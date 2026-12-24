@@ -18996,16 +18996,26 @@
   ],
   "0a45fbed0888215b": "Add a new member",
   "3f00d4016493b6bd": "Add every ready agent",
-  "caa69c4dfce3b9ed": [
+  "a23d25b7e98adbd9": [
     {
       "i": 1,
       "v": "v"
     },
-    " cannot join yet. Check the sign-in under",
+    " cannot join yet. See why under",
     " ",
     {
       "t": "Link",
       "i": 2,
+      "c": "Settings → Providers"
+    },
+    "."
+  ],
+  "299f3a7c231aae43": [
+    "To work with more agents, such as Antigravity, add them under",
+    " ",
+    {
+      "t": "Link",
+      "i": 1,
       "c": "Settings → Providers"
     },
     "."
