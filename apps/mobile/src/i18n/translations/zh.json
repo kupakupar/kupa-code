@@ -8229,6 +8229,34 @@
       }
     ]
   ],
+  "e0dfafb94c54b31d": [
+    [
+      "status",
+      "select",
+      {
+        "completed": "已查看群成员",
+        "declined": "已拒绝查看群成员",
+        "failed": "查看群成员失败",
+        "inProgress": "正在查看群成员",
+        "other": "正在查看群成员",
+        "stopped": "已停止查看群成员"
+      }
+    ]
+  ],
+  "3893fbdd6d428bc3": [
+    [
+      "status",
+      "select",
+      {
+        "completed": "已发送群消息",
+        "declined": "已拒绝发送群消息",
+        "failed": "发送群消息失败",
+        "inProgress": "正在发送群消息",
+        "other": "正在发送群消息",
+        "stopped": "已停止发送群消息"
+      }
+    ]
+  ],
   "ef5f40b191887936": [
     [
       "status",
@@ -9562,6 +9590,8 @@
   "38fde2d59c82c5f1": "合并 PR",
   "22f467e9b33118ac": "读取 CI 日志",
   "19a158e0e79f75a5": "重新运行 CI",
+  "10387ff164b7e002": "查看群成员",
+  "e0f2f7a42b2d814e": "发送群消息",
   "c0ccdf04ac123a4d": "列出 issue",
   "7ecbb6ac7c1ff728": "读取 issue",
   "751a7c7e9d81ed38": "提交 issue",

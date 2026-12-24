@@ -57,7 +57,7 @@ export function GroupComposer({
   operable: ReadonlyArray<GroupChatMember>;
   draft: ComposerDraft;
   onDraftChange: (update: (draft: ComposerDraft) => ComposerDraft) => void;
-  onSend: (message: Omit<GroupMessageDraft, "groupId">) => void;
+  onSend: (message: Omit<GroupMessageDraft, "groupId" | "uncheckedQuoteFor">) => void;
   onStop: (members: ReadonlyArray<GroupChatMember>) => void;
 }) {
   const gt = useGT();

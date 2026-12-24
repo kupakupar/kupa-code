@@ -249,6 +249,8 @@ const T3_MCP_TOOL_DEFINITIONS = {
   request_secret: tool(["Ask for", "Asking for", "Asked for", "a secret"], "secret-request"),
   create_threads: tool(["Create", "Creating", "Created", "Kupa threads"], "thread-create"),
   t3_thread_start: tool(["Start", "Starting", "Started", "a Kupa thread"], "thread-create"),
+  t3_group_peers: tool(["List", "Listing", "Listed", "group members"], "thread-list"),
+  t3_group_send: tool(["Send", "Sending", "Sent", "a group message"], "thread-send"),
   t3_thread_list: tool(["List", "Listing", "Listed", "Kupa threads"], "thread-list"),
   t3_thread_read: tool(["Read", "Reading", "Read", "a Kupa thread"], "thread-read"),
   t3_thread_send: tool(["Send", "Sending", "Sent", "to a Kupa thread"], "thread-send"),

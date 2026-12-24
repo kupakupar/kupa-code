@@ -1,5 +1,6 @@
 import type { UploadChatImageAttachment } from "@t3tools/contracts";
 
+import { withUncheckedQuote } from "./quote";
 import { groupMessageId } from "./rooms";
 import type { GroupMemberKey } from "./types";
 
@@ -18,6 +19,8 @@ export interface OutgoingDelivery {
   readonly attempt: number;
   readonly state: OutgoingState;
   readonly error: string | null;
+  /** This member's server does not hold the quoted message, so its copy must not ask to look it up. */
+  readonly uncheckedQuote?: boolean;
 }
 
 export interface OutgoingMessage {
@@ -38,8 +41,9 @@ export function outgoingMessage(input: {
   readonly images: ReadonlyArray<UploadChatImageAttachment>;
   readonly createdAt: string;
   readonly recipients: ReadonlyArray<GroupMemberKey>;
+  readonly uncheckedQuoteFor?: ReadonlyArray<GroupMemberKey>;
 }): OutgoingMessage {
-  const { recipients, ...message } = input;
+  const { recipients, uncheckedQuoteFor = [], ...message } = input;
   return {
     ...message,
     deliveries: recipients.map((memberKey, index) => ({
@@ -48,8 +52,13 @@ export function outgoingMessage(input: {
       attempt: 0,
       state: "sending",
       error: null,
+      ...(uncheckedQuoteFor.includes(memberKey) ? { uncheckedQuote: true } : {}),
     })),
   };
+}
+
+export function outgoingText(message: OutgoingMessage, delivery: OutgoingDelivery): string {
+  return delivery.uncheckedQuote === true ? withUncheckedQuote(message.text) : message.text;
 }
 
 /**

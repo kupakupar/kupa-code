@@ -598,7 +598,7 @@ const T3_TOOL_SENTENCES: ReadonlyMap<string, T3ToolSentence> = new Map<string, T
     },
   ],
   [
-    "Create\nCreating\nCreated\nT3 threads",
+    "Create\nCreating\nCreated\nKupa threads",
     {
       detail: ({ status }: { status: string }) =>
         msg`${select(
@@ -632,7 +632,41 @@ const T3_TOOL_SENTENCES: ReadonlyMap<string, T3ToolSentence> = new Map<string, T
     },
   ],
   [
-    "List\nListing\nListed\nT3 threads",
+    "List\nListing\nListed\ngroup members",
+    {
+      detail: ({ status }: { status: string }) =>
+        msg`${select(
+          { status },
+          {
+            inProgress: "Listing group members",
+            completed: "Listed group members",
+            failed: "Failed to list group members",
+            declined: "Declined to list group members",
+            stopped: "Stopped listing group members",
+            other: "Listing group members",
+          },
+        )}`,
+    },
+  ],
+  [
+    "Send\nSending\nSent\na group message",
+    {
+      detail: ({ status }: { status: string }) =>
+        msg`${select(
+          { status },
+          {
+            inProgress: "Sending a group message",
+            completed: "Sent a group message",
+            failed: "Failed to send a group message",
+            declined: "Declined to send a group message",
+            stopped: "Stopped sending a group message",
+            other: "Sending a group message",
+          },
+        )}`,
+    },
+  ],
+  [
+    "List\nListing\nListed\nKupa threads",
     {
       detail: ({ status }: { status: string }) =>
         msg`${select(
@@ -1533,7 +1567,7 @@ const T3_TOOL_SENTENCES: ReadonlyMap<string, T3ToolSentence> = new Map<string, T
     },
   ],
   [
-    "Update\nUpdating\nUpdated\nT3 thread metadata",
+    "Update\nUpdating\nUpdated\nKupa thread metadata",
     {
       detail: ({ status }: { status: string }) =>
         msg`${select(
@@ -1992,7 +2026,7 @@ const T3_TOOL_SENTENCES: ReadonlyMap<string, T3ToolSentence> = new Map<string, T
     },
   ],
   [
-    "Write\nWriting\nWrote\nT3 feedback",
+    "Write\nWriting\nWrote\nKupa feedback",
     {
       detail: ({ status }: { status: string }) =>
         msg`${select(
@@ -2009,7 +2043,7 @@ const T3_TOOL_SENTENCES: ReadonlyMap<string, T3ToolSentence> = new Map<string, T
     },
   ],
   [
-    "Search\nSearching\nSearched\nT3 tools",
+    "Search\nSearching\nSearched\nKupa tools",
     {
       detail: ({ status }: { status: string }) =>
         msg`${select(

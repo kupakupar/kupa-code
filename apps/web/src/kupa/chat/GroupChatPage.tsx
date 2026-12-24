@@ -43,7 +43,7 @@ import {
 import { useGroupChatController, useGroupTimeline, useReadGroup } from "../gateway/useRooms";
 import { splitPeerReviewDisplay } from "../model/peerReview";
 import { splitQuote } from "../model/quote";
-import type { RecalledMessage } from "../model/rooms";
+import { canCheckQuote, type RecalledMessage } from "../model/rooms";
 import type {
   GroupChat,
   GroupChatController,
@@ -386,7 +386,17 @@ function GroupConversation({
           draft={draft}
           onDraftChange={(change) => updateDraft(group.id, change)}
           onSend={(message) => {
-            controller.send({ groupId: group.id, ...message });
+            const quoted = timeline.items.find(({ id }) => id === draft.quote?.itemId);
+            controller.send({
+              groupId: group.id,
+              ...message,
+              uncheckedQuoteFor:
+                draft.quote === null
+                  ? []
+                  : message.recipients
+                      .filter((recipient) => !canCheckQuote(quoted, group.members, recipient))
+                      .map(({ key }) => key),
+            });
             timelineRef.current?.toLatest();
           }}
           onStop={(members) => void controller.stop(allowed(members))}

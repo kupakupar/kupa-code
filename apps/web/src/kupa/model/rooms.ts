@@ -595,6 +595,29 @@ export function latestGroupMessage(
   };
 }
 
+/**
+ * Whether `recipient`'s server can compare a quote of `item` with the original. It needs a copy in
+ * the same project on that server, and words that no longer change.
+ */
+export function canCheckQuote(
+  item: GroupTimelineItem | undefined,
+  members: ReadonlyArray<GroupChatMember>,
+  recipient: GroupChatMember,
+): boolean {
+  const holders =
+    item?.kind === "message"
+      ? item.deliveries.map(({ memberKey }) => memberKey)
+      : item?.kind === "reply" && !item.streaming
+        ? [item.memberKey]
+        : [];
+  return members.some(
+    (member) =>
+      holders.includes(member.key) &&
+      member.threadRef.environmentId === recipient.threadRef.environmentId &&
+      member.thread.projectId === recipient.thread.projectId,
+  );
+}
+
 /** What an item says, for copying and quoting; null when it is not a message. */
 export function itemText(item: GroupTimelineItem): string | null {
   switch (item.kind) {

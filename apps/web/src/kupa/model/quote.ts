@@ -7,26 +7,71 @@ export interface Quote {
 }
 
 const MAX_QUOTE_CHARS = 600;
-const QUOTED = /^> 引用 (.+?)（#([^\s（）]+)）\n((?:>[^\n]*(?:\n|$))*)\n?/;
+/** The server looks a quote with this word up, and refuses a message whose quote it cannot find. */
+const CHECKED = "> 引用 ";
+/** The same quote for a server that does not hold the original: plain text that vouches for nothing. */
+const UNCHECKED = "> 摘自 ";
+const QUOTED = /^> (?:引用|摘自) (.+?)（#([^\s（）]+)）\n((?:>[^\n]*(?:\n|$))*)\n?/;
 
 /** What is kept of a quoted message: enough to recognise it, not a second copy of a long report. */
 export function quoteExcerpt(text: string): string {
   const trimmed = text.trim().replace(/\n{3,}/g, "\n\n");
   return trimmed.length <= MAX_QUOTE_CHARS
     ? trimmed
-    : `${trimmed.slice(0, MAX_QUOTE_CHARS).trimEnd()}…`;
+    : `${trimmed
+        .slice(0, MAX_QUOTE_CHARS)
+        .replace(/[\uD800-\uDBFF]$/, "")
+        .trimEnd()}…`;
+}
+
+const bare = (text: string) => text.replace(/[^\p{L}\p{N}]+/gu, "");
+
+const shownText = (line: string) =>
+  line
+    .replace(/^\s*(?:```|~~~).*$/, "")
+    .replace(/^\s*\d+[.)]\s+/, "")
+    .replace(/!?\[([^\]]*)\]\([^)]*\)/g, "$1");
+
+/**
+ * The stored lines behind words selected on screen. The server compares a quote with what the
+ * member wrote, and there "**bold**" is not "bold".
+ */
+export function quotedSource(source: string, selection: string): string {
+  if (source.includes(selection)) return selection;
+  const wanted = bare(selection);
+  const lines = source.split("\n");
+  const ends: number[] = [];
+  let shown = "";
+  for (const line of lines) {
+    shown += bare(shownText(line));
+    ends.push(shown.length);
+  }
+  const start = wanted === "" ? -1 : shown.indexOf(wanted);
+  if (start < 0) return source;
+  const first = ends.findIndex((end) => end > start);
+  const last = ends.findIndex((end) => end >= start + wanted.length);
+  return lines
+    .slice(first, last + 1)
+    .join("\n")
+    .trim();
 }
 
 export function withQuote(quote: Quote | null, text: string): string {
-  if (quote === null) return text;
+  // Typed or pasted, this opening is not a quote the server could look up.
+  if (quote === null) return text.startsWith(CHECKED) ? text.replace(CHECKED, ">引用 ") : text;
   const author = quote.author.replace(/\s+/g, " ").trim() || "?";
   const body = quoteExcerpt(quote.text).split("\n");
   return [
-    `> 引用 ${author}（#${encodeURIComponent(quote.itemId)}）`,
+    `${CHECKED}${author}（#${encodeURIComponent(quote.itemId)}）`,
     ...body.map((line) => `> ${line}`),
     "",
     text,
   ].join("\n");
+}
+
+/** `text` for a server that cannot look its quote up. */
+export function withUncheckedQuote(text: string): string {
+  return text.startsWith(CHECKED) ? UNCHECKED + text.slice(CHECKED.length) : text;
 }
 
 /** Splits a stored message back into what it quotes and what it says. */

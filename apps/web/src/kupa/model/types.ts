@@ -196,6 +196,8 @@ export interface GroupMessageDraft {
   readonly text: string;
   readonly images: ReadonlyArray<UploadChatImageAttachment>;
   readonly recipients: ReadonlyArray<GroupChatMember>;
+  /** Recipients whose server does not hold the quoted message. */
+  readonly uncheckedQuoteFor: ReadonlyArray<GroupMemberKey>;
 }
 
 export interface RecallResult {

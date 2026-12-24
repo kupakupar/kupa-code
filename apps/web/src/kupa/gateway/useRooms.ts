@@ -41,6 +41,7 @@ import {
   isUndelivered,
   outgoingCommandId,
   outgoingMessage,
+  outgoingText,
   retryUndelivered,
   settleDelivery,
 } from "../model/outbox";
@@ -247,7 +248,7 @@ export function useGroupChatController(): GroupChatController {
             message: {
               messageId: groupMessageId(message.id, delivery.index),
               role: "user",
-              text: message.text,
+              text: outgoingText(message, delivery),
               attachments: message.images,
             },
             runtimeMode: thread.runtimeMode,
@@ -330,7 +331,7 @@ export function useGroupChatController(): GroupChatController {
       return succeeded(gt`Could not update ${{ name: member.name }}`, results);
     },
 
-    send: ({ groupId, text, images, recipients }: GroupMessageDraft) => {
+    send: ({ groupId, text, images, recipients, uncheckedQuoteFor }: GroupMessageDraft) => {
       const message = outgoingMessage({
         id: randomUUID(),
         groupId,
@@ -338,6 +339,7 @@ export function useGroupChatController(): GroupChatController {
         images,
         createdAt: new Date().toISOString(),
         recipients: recipients.map((member) => member.key),
+        uncheckedQuoteFor,
       });
       putOutgoing(message);
       void deliver(message.id, recipients);

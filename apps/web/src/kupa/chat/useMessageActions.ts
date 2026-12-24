@@ -14,7 +14,7 @@ import { useState } from "react";
 
 import type { ContextMenuAction } from "../design/ContextMenu";
 import { splitPeerReviewDisplay } from "../model/peerReview";
-import { type Quote, quoteExcerpt, splitQuote } from "../model/quote";
+import { type Quote, quotedSource, quoteExcerpt, splitQuote } from "../model/quote";
 import { hasUndelivered, itemText } from "../model/rooms";
 import type { GroupChatMember, GroupMemberKey, GroupTimelineItem } from "../model/types";
 
@@ -71,7 +71,8 @@ export function useMessageActions({
           : null;
     const stored = itemText(current);
     const said = stored === null ? "" : splitQuote(stored).text;
-    const text = selection || (splitPeerReviewDisplay(said)?.task ?? said).trim();
+    const whole = (splitPeerReviewDisplay(said)?.task ?? said).trim();
+    const text = selection || whole;
     const actions: ContextMenuAction[] = [];
 
     if (text !== "") {
@@ -94,7 +95,7 @@ export function useMessageActions({
             {
               itemId: current.id,
               author: own ? gt`User` : (author?.name ?? gt`Automation`),
-              text: quoteExcerpt(text),
+              text: quoteExcerpt(quotedSource(whole, text)),
             },
             author,
           ),
