@@ -362,7 +362,7 @@ function HtmlArtifact({
             key={preview ? "preview" : "source"}
             source={source}
             allowedURLs={["about:blank", "about:srcdoc"]}
-            javaScriptEnabled={preview}
+            javaScriptEnabled={false}
             ephemeral
             nested
             layout={{ height: 384 }}
