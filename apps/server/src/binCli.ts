@@ -316,7 +316,7 @@ function makeSubcommandEntries(
     {
       name: "triage",
       description:
-        "Investigate a T3 Code problem on this machine with Claude Code, Codex, or Antigravity, and help file a good issue.",
+        "Investigate a Kupa Code problem with Claude Code, Codex, or Antigravity and prepare a private report for review.",
       load: () => import("./cli/triage.ts").then((m) => m.triageCommand),
     },
     cloudEnabled
@@ -371,7 +371,7 @@ async function buildCli({
 
   return Command.make("t3", { ...sharedServerCommandFlags }).pipe(
     Command.withDescription(
-      "Run T3 Code in this terminal and open it in your browser. To use it from your other devices, run `t3 up`.",
+      "Run Kupa Code in this terminal and open it in your browser. To use it from your other devices, run `t3 up`.",
     ),
     Command.withHandler((flags) =>
       Effect.promise(() => import("./cli/serverCommand.ts")).pipe(

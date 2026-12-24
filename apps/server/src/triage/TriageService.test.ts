@@ -60,6 +60,9 @@ const makeTriage = (
         ...git,
         execute: (input) => {
           const command = input.args[0] ?? "";
+          if (command === "ls-remote" || command === "remote") {
+            assert.include(input.args, "https://github.com/kupakupar/kupa-code");
+          }
           commands.push(command);
           return answer(command, input).pipe(
             Effect.map((stdout) => ({
@@ -88,7 +91,7 @@ it.effect("reuses a finished clone without fetching", () =>
   Effect.gen(function* () {
     const fs = yield* FileSystem.FileSystem;
     const config = yield* ServerConfig.ServerConfig;
-    yield* fs.makeDirectory(`${config.baseDir}/source/${RELEASE_COMMIT}/.git`, {
+    yield* fs.makeDirectory(`${config.baseDir}/kupa-code-source/${RELEASE_COMMIT}/.git`, {
       recursive: true,
     });
     const { triage, commands } = yield* makeTriage();
@@ -97,6 +100,7 @@ it.effect("reuses a finished clone without fetching", () =>
 
     assert.deepEqual(commands, ["ls-remote", "rev-parse"]);
     assert.include(yield* readContext, "The server cloned the source for its own version");
+    assert.include(yield* readContext, "https://github.com/kupakupar/kupa-code");
   }).pipe(Effect.provide(TestLayer)),
 );
 
@@ -124,7 +128,9 @@ it.effect("removes clean clones of earlier builds from the source cache", () =>
   Effect.gen(function* () {
     const fs = yield* FileSystem.FileSystem;
     const config = yield* ServerConfig.ServerConfig;
-    const source = `${config.baseDir}/source`;
+    const source = `${config.baseDir}/kupa-code-source`;
+    const previous = `${config.baseDir}/source/24a5119/.git`;
+    yield* fs.makeDirectory(previous, { recursive: true });
     yield* fs.makeDirectory(`${source}/${RELEASE_COMMIT}/.git`, { recursive: true });
     yield* fs.makeDirectory(`${source}/24a5119/.git`, { recursive: true });
     const { triage } = yield* makeTriage();
@@ -132,6 +138,7 @@ it.effect("removes clean clones of earlier builds from the source cache", () =>
     yield* triage.prepare({ client: {} });
 
     assert.deepEqual((yield* fs.readDirectory(source)).toSorted(), [RELEASE_COMMIT]);
+    assert.isTrue(yield* fs.exists(previous));
   }).pipe(Effect.provide(TestLayer)),
 );
 
@@ -140,7 +147,7 @@ it.effect("keeps clones of earlier builds that hold local work", () =>
     const fs = yield* FileSystem.FileSystem;
     const config = yield* ServerConfig.ServerConfig;
     const git = yield* GitVcsDriver.GitVcsDriver;
-    const source = `${config.baseDir}/source`;
+    const source = `${config.baseDir}/kupa-code-source`;
     const run = (cwd: string, ...args: string[]) =>
       git
         .execute({

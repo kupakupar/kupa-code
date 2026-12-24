@@ -102,23 +102,21 @@ const recordTwentyEvents = Effect.gen(function* () {
 const analyticsLayerWith = (
   client: HttpClient.HttpClient,
   policy?: ManagedPolicyDocument,
-  telemetryEnv: { readonly T3CODE_TELEMETRY_ENABLED?: boolean } = {
+  telemetryEnv: {
+    readonly T3CODE_TELEMETRY_ENABLED?: boolean;
+    readonly T3CODE_TELEMETRY_KEY?: string;
+    readonly T3CODE_TELEMETRY_HOST?: string;
+  } = {
     T3CODE_TELEMETRY_ENABLED: true,
+    T3CODE_TELEMETRY_KEY: "phc_test_key",
+    T3CODE_TELEMETRY_HOST: "http://localhost",
   },
 ) =>
   AnalyticsService.layer.pipe(
     Layer.provideMerge(
       ServerConfig.ServerConfig.layerTest(process.cwd(), { prefix: "t3-telemetry-retry-" }),
     ),
-    Layer.provide(
-      ConfigProvider.layer(
-        ConfigProvider.fromUnknown({
-          ...telemetryEnv,
-          T3CODE_TELEMETRY_KEY: "phc_test_key",
-          T3CODE_TELEMETRY_HOST: "http://localhost",
-        }),
-      ),
-    ),
+    Layer.provide(ConfigProvider.layer(ConfigProvider.fromUnknown(telemetryEnv))),
     Layer.provide(
       Layer.mergeAll(
         Layer.succeed(HostProcess.Platform, "win32"),
@@ -170,6 +168,35 @@ const sendFor = (
   });
 
 it.layer(Layer.mergeAll(NodeServices.layer, NodeCrypto.layer))("AnalyticsService test", (it) => {
+  it.effect("never records or sends without explicit consent, destination and key", () =>
+    Effect.gen(function* () {
+      const host = { T3CODE_TELEMETRY_HOST: "http://localhost" };
+      const key = { T3CODE_TELEMETRY_KEY: "fixture" };
+      const enabled = { T3CODE_TELEMETRY_ENABLED: true };
+      for (const config of [
+        {},
+        enabled,
+        { ...host, ...key },
+        { ...enabled, ...key },
+        { ...enabled, ...host },
+        { ...enabled, ...key, T3CODE_TELEMETRY_HOST: " " },
+      ]) {
+        const batches = yield* sendFor(
+          0,
+          respondWithStatus(204),
+          Effect.gen(function* () {
+            const analytics = yield* AnalyticsService.AnalyticsService;
+            assert.isFalse(yield* analytics.record("test.unconfigured"));
+            yield* analytics.flush;
+          }),
+          undefined,
+          config,
+        ).pipe(Effect.provideService(HostProcess.Environment, {}));
+        assert.deepEqual(batches, []);
+      }
+    }),
+  );
+
   it.effect("waits for desktop shell consent and honors a late telemetry opt-out", () =>
     Effect.gen(function* () {
       const env: NodeJS.ProcessEnv = { T3CODE_DESKTOP_SHELL_DISCOVERY_PENDING: "1" };

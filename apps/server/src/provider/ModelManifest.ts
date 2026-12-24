@@ -4,6 +4,7 @@ import {
   type ProviderDriverKind,
 } from "@t3tools/contracts";
 import * as Clock from "effect/Clock";
+import * as Config from "effect/Config";
 import * as Context from "effect/Context";
 import * as DateTime from "effect/DateTime";
 import * as Effect from "effect/Effect";
@@ -25,12 +26,8 @@ import {
 } from "./providerCompatibility.ts";
 import * as ModelCatalog from "@t3tools/provider-core/server/ModelCatalog";
 
-const MODEL_MANIFEST_URL =
-  "https://raw.githubusercontent.com/pingdotgg/t3code/main/apps/server/src/provider/model-manifest.json";
-
 const MANIFEST_TTL_MS = 60 * 60 * 1000;
 
-/** GitHub's raw CDN caches about this long, so a shorter window buys nothing. */
 const MANIFEST_ON_DEMAND_TTL_MS = 5 * 60 * 1000;
 
 /** Back off failed fetches so offline health checks do not each wait on the network. */
@@ -212,6 +209,11 @@ export const make = Effect.gen(function* () {
   const config = yield* ServerConfig;
   const settingsService = yield* ServerSettings.ServerSettingsService;
   const httpClient = yield* HttpClient.HttpClient;
+  const manifestUrl = yield* Config.String("KUPA_MODEL_MANIFEST_URL").pipe(
+    Config.withDefault(""),
+    Effect.map((url) => url.trim()),
+    Effect.orElseSucceed(() => ""),
+  );
   const serviceScope = yield* Effect.scope;
 
   const cachePath = path.join(config.stateDir, "model-manifest.json");
@@ -241,6 +243,7 @@ export const make = Effect.gen(function* () {
     ttlMs = MANIFEST_TTL_MS,
   ) {
     yield* ensureDiskCacheLoaded;
+    if (!manifestUrl) return manifest;
     const now = yield* Clock.currentTimeMillis;
     // Expire future timestamps after clock rollback; disk caches cross restarts, ruling out monotonic time.
     const isWithin = (sinceMs: number | null, windowMs: number) =>
@@ -251,10 +254,10 @@ export const make = Effect.gen(function* () {
     const settings = yield* settingsService.getSettings.pipe(
       Effect.catchCause(() => Effect.succeed(null)),
     );
-    if (settings !== null && !settings.enableProviderUpdateChecks) return manifest;
+    if (!settings?.enableProviderUpdateChecks) return manifest;
 
     lastAttemptMs = now;
-    const fetched = yield* httpClient.get(MODEL_MANIFEST_URL).pipe(
+    const fetched = yield* httpClient.get(manifestUrl).pipe(
       Effect.flatMap(HttpClientResponse.filterStatusOk),
       Effect.flatMap((response) => response.json),
       Effect.flatMap((json) => decodeManifest(json)),

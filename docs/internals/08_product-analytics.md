@@ -47,8 +47,7 @@ count as product use.
 - Delivery ([`AnalyticsService.ts`](../../apps/server/src/telemetry/AnalyticsService.ts)) attaches a
   UUID per event, backs off on failure, and drops batches after bounded retries so a stuck batch
   cannot loop forever.
-- Dev-runner servers and servers on CI runners disable telemetry (and relay tracing) by default so
-  they do not inflate install counts. CI detection is `isCiEnvironment` in
-  [`otelEnvironment.ts`](../../packages/shared/src/otelEnvironment.ts). An explicit
-  `T3CODE_TELEMETRY_ENABLED=true` overrides both defaults; a managed policy that denies telemetry
-  overrides everything.
+- Kupa Code disables product analytics by default. It requires `T3CODE_TELEMETRY_ENABLED=true`,
+  a nonempty `T3CODE_TELEMETRY_HOST` and a nonempty `T3CODE_TELEMETRY_KEY`. No destination or
+  key ships with the server. Managed policy and `DO_NOT_TRACK` can still block collection.
+  Desktop shell discovery must confirm consent before any event is recorded.

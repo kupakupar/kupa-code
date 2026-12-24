@@ -48,6 +48,17 @@ const setup = Effect.gen(function* () {
 });
 
 it.layer(NodeServices.layer)("t3 install", (it) => {
+  it.effect("directs non-standalone installs to Kupa releases without executing an installer", () =>
+    Effect.gen(function* () {
+      const { provide } = yield* setup;
+      const error = yield* provide(
+        installCli().pipe(Effect.provideService(HostProcess.IsExecutable, false), Effect.flip),
+      );
+      assert.include(error.message, "https://github.com/kupakupar/kupa-code/releases");
+      assert.notInclude(error.message, "t3.codes");
+    }),
+  );
+
   it.effect("installs the running runtime, records it, and never replaces another t3", () =>
     Effect.gen(function* () {
       const fs = yield* FileSystem.FileSystem;
