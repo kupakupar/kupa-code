@@ -535,6 +535,7 @@ export function useGroupTimeline(group: GroupChat) {
         queued: (feed?.queue?.queuedRuns ?? []).map((queued) => ({
           messageId: queued.messageId,
           runId: queued.run.id,
+          held: queued.run.queueHeld === true,
           createdAt: DateTime.formatIso(queued.run.requestedAt),
           text: queued.text,
           attachments: queued.attachments,

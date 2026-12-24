@@ -8,7 +8,7 @@ import type { GroupChatMember } from "../model/types";
 
 const MINUTE_MS = 60_000;
 
-/** Who is working and for how long, and whose queue a stop left waiting. Empty when all is quiet. */
+/** Who is working and for how long, and whose queue a stop or restart paused. Empty when all is quiet. */
 export function WorkingMembers({
   members,
   heldMembers,
@@ -69,7 +69,7 @@ export function WorkingMembers({
       {heldMembers.length === 0 ? null : (
         <li className="kupa-label flex min-h-7 max-w-full items-center gap-1.5 rounded-md bg-(--warning-surface) ps-2 pe-0.5 text-warning-foreground">
           <span className="min-w-0 wrap-anywhere">
-            {gt`Messages are waiting for ${{ names: heldMembers.map(({ name }) => name).join(", ") }}`}
+            {gt`Queued messages for ${{ names: heldMembers.map(({ name }) => name).join(", ") }} are paused. They run after you continue.`}
           </span>
           <Button
             size="xs"

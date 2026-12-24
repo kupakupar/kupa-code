@@ -319,6 +319,7 @@ type MessageAttribution = {
 export interface GroupQueuedMessage {
   readonly messageId: MessageId;
   readonly runId: RunId;
+  readonly held: boolean;
   readonly createdAt: string;
   readonly text: string;
   readonly attachments: ReadonlyArray<ChatAttachment>;
@@ -517,7 +518,7 @@ export function mergeGroupTimeline(
         messageId: message.messageId,
         runId: null,
         queuedRunId: message.runId,
-        state: "queued",
+        state: message.held ? "held" : "queued",
       });
     }
   }

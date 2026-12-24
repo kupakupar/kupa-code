@@ -139,6 +139,7 @@ describe("mergeGroupTimeline", () => {
           {
             messageId: groupMessageId(shared, 1),
             runId: RunId.make("run-1"),
+            held: false,
             createdAt: "2026-01-01T00:00:01.000Z",
             text: "hi",
             attachments: [],

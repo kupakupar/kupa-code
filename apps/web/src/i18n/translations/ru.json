@@ -17671,7 +17671,11 @@
   "119935ef9a12f8f7": "Back to group settings",
   "85c64e073551c278": "Close group settings",
   "4b6fcafd351f47a2": ["Members (", ["count"], ")"],
-  "ab55a3de7a984289": ["Messages are waiting for ", ["names"]],
+  "93c3113e92561a9d": [
+    "Queued messages for ",
+    ["names"],
+    " are paused. They run after you continue."
+  ],
   "04894d8742a3f693": ["Hidden on this device: ", ["count"]],
   "8a2b1cb9b1cb5f06": "Group settings",
   "3db78c823915f183": "Show them again",
@@ -22229,6 +22233,7 @@
   ],
   "c5fb6a29a559242c": "a former member",
   "5ce2351d9443ca28": ["Queued for ", ["names"]],
+  "1625ee907609d542": ["Paused for ", ["names"]],
   "7dd12a17bb185e4a": ["Recalled from ", ["names"]],
   "e83b07c1c974742b": "Group messages",
   "1c299c61ae60fc6c": "Go to the latest message",
