@@ -580,7 +580,7 @@ export const runUpdate = Effect.fn("cli.update.run")(function* (input: {
   let restartService = false;
   if (serviceInstalled && !serviceCurrent) {
     yield* Console.log(
-      "  A background service is installed for this T3 home. Restarting it interrupts anything running in it: agent turns, terminals, remote clients.",
+      "  Restarting the background service for this Kupa Code data directory interrupts active agent turns, terminals and remote connections.",
     );
     if (input.assumeYes) {
       restartService = true;
@@ -756,7 +756,7 @@ export const runUpdate = Effect.fn("cli.update.run")(function* (input: {
     );
   } else if (status.installed && status.installedBaseDir === undefined) {
     yield* Console.log(
-      `  A background service definition was found, but its T3 home could not be determined, so it was left unchanged. Check ${status.unitPath}.`,
+      `  The background service was left unchanged because its Kupa Code data directory could not be identified. Check ${status.unitPath}.`,
     );
   } else if (status.installed && !servesThisHome) {
     yield* Console.log(
