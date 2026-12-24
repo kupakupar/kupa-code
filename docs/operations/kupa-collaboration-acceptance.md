@@ -22,7 +22,24 @@
 - [ ] **暂停和长任务**。在独立工作树中运行可观察进度的长任务，期间排队两条消息，暂停、恢复、等待审批、取消各测一次。分别在运行中、暂停中和撤回后重启服务。核对运行顺序、会话标识、审批与重复副作用。分开记录进程丢失后的继续执行和原生会话恢复。两个并行工作树中取消一个，另一个及用户原有分支必须保持不变。
 - [ ] **会话呈现**。在群聊、单聊、历史和搜索中定位同一条消息。折叠长对话、展开、跳转和返回均保留阅读位置。折叠不触发模型调用。只有提供方报告真实压缩时才展示原生上下文压缩结果。
 
+### 用户群发的回执约定
+
+客户端为每批分配一个 UUID，按收件线程固定序号。每次 `startTurn` 传入原 `groupId`、消息标识 `gm_<UUID>.<序号>` 和命令标识 `gm_<UUID>.<序号>.<尝试次数>`。掉线后沿用原命令，明确拒绝后只增加失败成员的尝试次数。其他成员的成功回执不回滚。客户端保存整批状态，服务端逐成员确认。成功后换命令、新成员占用已有序号或同一线程重复收取同批消息，均应拒绝。验证三人中一人暂时离群、随后重新加入，最终每人各一条消息和一次运行。
+
+引用校验覆盖群发正文中的桌面引用标记。共享消息按批次查找，成员消息按环境、线程和消息标识查找。服务端在写入回执的事务中核对当前同项目、同群成员及原文摘录。原文已撤回、跨环境、无对应消息的计划卡片或无法核实的摘录均拒绝发送，不能借引用获取文件。署名是客户端的展示文案，不是权限依据。已投递给模型的历史文字不会随原文撤回而自动消失。
+
+撤回用新的 `queued-run.cancel` 命令绑定原线程和运行，只有重试同一次撤回才复用撤回命令 ID。启动已经生效时返回失败，原发送回执不能用作撤回凭据。连接中断属于未确认状态，恢复后先对照运行状态，不能直接显示撤回成功。
+
+## 更新与诊断
+
+- [ ] 使用隔离配置启动，未显式启用、未指定遥测地址或缺少密钥时均无产品遥测请求。默认模型目录只读随包清单和已有缓存。指定可信的 `KUPA_MODEL_MANIFEST_URL` 后，仍要尊重提供方更新检查开关。
+- [ ] 分别检查 CLI 版本列表、资源下载与 SSH 安装脚本。默认仓库为 `kupakupar/kupa-code`。没有可用版本时停止并提示，不能回退到上游。显式指定的受信任镜像仍可用。
+- [ ] 诊断仅使用 Kupa 独立源码缓存。模拟私库不可达，仍能生成脱敏反馈草稿，不自动发工单，不清除旧版缓存。
+
 ## 文件和网页
+
+- [ ] 在两棵工作树创建同名网页、样式表和图片。切换成员后按各自线程签发链接。跨树绝对路径、相对越界和指向树外的链接都应失败。成员退群、归档或切换工作树后重取旧链接，应无法继续读取。单独测试个人会话显式打开外部文件的兼容路径。
+- [ ] 分开测试普通 HTML 和 `html_render`。普通页面即使加全屏参数也不能执行脚本。受控卡片只允许当前构建自带的脚本哈希，检查主题、尺寸和全屏 Esc。截图和测量同样拦截页面脚本。旧版卡片脚本不匹配时保持静态。沙箱字体采用已签名的匿名请求，不能携带登录凭据。
 
 - [ ] 使用群内非当前成员生成的 QA 页面和附件。由时间线、文件列表、代码链接和差异视图进入，核对来源工作区。并列检查静态预览、只读源码、下载原件和显式外部打开。禁止自动外部启动，外部打开前说明可能执行脚本。
 - [ ] 新建含中文标题、相对 CSS、子目录图片、内联与外部脚本、事件属性、表单和远端图片的本地样本。用受控测试地址记录请求。检查可见正文和样式、禁止脚本和外发、无表单提交、禁止弹窗。检查 [CSP 沙箱](https://developer.mozilla.org/en-US/docs/Web/HTTP/Reference/Headers/Content-Security-Policy/sandbox)、无引用来源、相同修改时间的刷新和超大文件响应。动态网页缺少静态内容时必须解释原因并提供源码。
@@ -35,6 +52,10 @@
 在隔离的仓库根目录执行，测试使用临时数据库和适配器夹具。安装包仍需在隔离的 Windows 环境以真实提供方完成以上人工路径。
 
 ```powershell
+vp test run apps/server/src/orchestration-v2/runtimeLayer.test.ts -t "lost web send receipt|starts the Send now|applies lifecycle commands"
+vp test run apps/server/src/htmlRender/HtmlRender.test.ts apps/server/src/ws.test.ts packages/client-runtime/src/operations/commands.test.ts packages/contracts/src/orchestrationV2.test.ts
+vp test run apps/server/src/telemetry/AnalyticsService.test.ts apps/server/src/provider/ModelManifest.test.ts apps/server/src/triage/triagePrompt.test.ts apps/server/src/triage/TriageService.test.ts apps/server/src/cli/triage.test.ts
+vp test run packages/shared/src/cliRelease.test.ts apps/server/src/cloud/servicePreflight.test.ts apps/server/src/cli/update.test.ts apps/server/src/cli/install.test.ts packages/ssh/src/tunnel.test.ts -t "cliRelease|legacy launcher protocol|authenticates each release page|non-standalone installs|rejects archive versions"
 vp test run apps/server/src/mcp/linkOrigin.test.ts apps/server/stories/QueueAndHolds.story.ts apps/server/stories/RestartAndRecovery.story.ts apps/server/replays/Recovery.replay.test.ts
 vp test run apps/server/src/http.test.ts apps/server/src/assets/AssetAccess.test.ts packages/shared/src/filePreview.test.ts packages/shared/src/markdownLinks.test.ts packages/shared/src/fileLinks.test.ts
 vp test run apps/server/src/vcs/GitVcsDriverCore.test.ts -t "worktree operations"
