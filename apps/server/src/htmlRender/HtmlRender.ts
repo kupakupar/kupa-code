@@ -11,6 +11,7 @@ import {
   HTML_RENDER_MEASURE_WIDTHS,
   htmlRenderTheme,
   htmlRenderThemeFragment,
+  HTML_RENDER_MAX_PAGE_BYTES,
   injectHtmlRenderBootstrap,
   type HtmlRenderReference,
 } from "@t3tools/shared/htmlRender";
@@ -45,7 +46,7 @@ import * as PreviewBrowserHost from "../preview/PreviewBrowserHost.ts";
 
 const MIB = 1024 * 1024;
 const MAX_IMAGE_BYTES = 10 * MIB;
-const MAX_PAGE_BYTES = 25 * MIB;
+const MAX_PAGE_BYTES = HTML_RENDER_MAX_PAGE_BYTES;
 const HTML_FILE_EXTENSION = /\.html?$/i;
 // Like the image check, judge the bytes: a renamed .env or key does not start like a page.
 const HTML_DOCUMENT_START = /^\s*<(?:!doctype\s+html|html)[\s>]/i;

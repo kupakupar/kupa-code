@@ -14,6 +14,7 @@ import {
   AssetWorkspaceResolutionError,
   AssetWorkspaceRootNormalizationError,
   SOURCE_CONTROL_MEDIA_ASSET,
+  ProjectId,
   ThreadId,
   NativeAppIconReference,
   TurnItemId,
@@ -51,6 +52,7 @@ import { parseAttachmentFileExtension, resolveAttachmentPathById } from "../atta
 import * as ServerConfig from "../config.ts";
 import { findThemeBackground } from "../environmentTheme.ts";
 import * as Orchestrator from "../orchestration-v2/Orchestrator.ts";
+import { isActiveGroupMember } from "../orchestration-v2/threadGroups.ts";
 import { expandHomePath } from "@t3tools/provider-core/server/pathExpansion";
 import * as ProjectFaviconResolver from "../project/ProjectFaviconResolver.ts";
 import * as BuiltInDrivers from "../sourceControl/builtInDrivers.ts";
@@ -127,10 +129,18 @@ const isPreviewDependencyPath = (filePath: string, path: Path.Path) =>
   !filePath.split(/[\\/]/).some((segment) => segment.startsWith(".")) &&
   PREVIEW_ASSET_EXTENSIONS.has(path.extname(filePath).toLowerCase());
 
+const MemberWorkspace = Schema.Struct({
+  threadId: ThreadId,
+  projectId: ProjectId,
+  groupId: Schema.String,
+  worktreePath: Schema.NullOr(Schema.String),
+});
+
 const AssetClaimsSchema = Schema.Union([
   Schema.Struct({
     version: Schema.Literal(1),
     kind: Schema.Literal("workspace-file"),
+    member: Schema.optionalKey(MemberWorkspace),
     workspaceRoot: Schema.String,
     baseRelativePath: Schema.String,
     /** The opened page, which the files it requests are tracked under; absent on older URLs. */
@@ -140,6 +150,7 @@ const AssetClaimsSchema = Schema.Union([
   Schema.Struct({
     version: Schema.Literal(1),
     kind: Schema.Literal("workspace-file-exact"),
+    member: Schema.optionalKey(MemberWorkspace),
     workspaceRoot: Schema.String,
     relativePath: Schema.String,
     expiresAt: Schema.Number,
@@ -147,6 +158,7 @@ const AssetClaimsSchema = Schema.Union([
   Schema.Struct({
     version: Schema.Literal(1),
     kind: Schema.Literal("media-file-exact"),
+    member: Schema.optionalKey(MemberWorkspace),
     filePath: Schema.String,
     download: Schema.optionalKey(Schema.Boolean),
     device: Schema.String,
@@ -221,7 +233,7 @@ export type ResolvedAsset =
       readonly fileName?: string;
       readonly mimeType?: string;
       readonly file?: OpenMediaFile;
-      readonly renderIntent?: "mcp-app" | "file-preview";
+      readonly renderIntent?: "mcp-app" | "file-preview" | "html-attachment";
       readonly mcpAppDocumentProof?: string;
     }
   | {
@@ -499,6 +511,7 @@ const finalizeAbsoluteMediaFileAsset = Effect.fn("AssetAccess.finalizeAbsoluteMe
 
 const finalizeWorkspaceFileAsset = Effect.fn("AssetAccess.finalizeWorkspaceFileAsset")(
   function* (input: {
+    readonly member?: typeof MemberWorkspace.Type | undefined;
     readonly workspaceRoot: string;
     readonly requestedPath: string;
     readonly resource: AssetResource;
@@ -543,6 +556,8 @@ const finalizeWorkspaceFileAsset = Effect.fn("AssetAccess.finalizeWorkspaceFileA
       ),
     );
     if (!canonicalFile) {
+      if (input.member)
+        return yield* new AssetWorkspaceAssetNotFoundError({ resource: input.resource });
       // A link out of the root gets the single-file grant an absolute path would.
       const linkedFile = yield* resolveCanonicalFile(resolved.absolutePath).pipe(
         Effect.mapError(
@@ -623,6 +638,7 @@ const finalizeWorkspaceFileAsset = Effect.fn("AssetAccess.finalizeWorkspaceFileA
 
 export const issueAssetUrl = Effect.fn("AssetAccess.issueAssetUrl")(function* (input: {
   readonly resource: AssetResource;
+  readonly member?: typeof MemberWorkspace.Type | undefined;
   readonly workspaceRoot?: string;
   readonly projectFaviconPath?: string;
   /** Where a cloned project's checkout stands, while the clone tracker still knows it. */
@@ -658,8 +674,25 @@ export const issueAssetUrl = Effect.fn("AssetAccess.issueAssetUrl")(function* (i
           );
         requestedPath = path.resolve(workspaceRoot, requestedPath);
       }
+      let expectedCanonicalPath: string | undefined;
+      if (input.member) {
+        if (
+          !input.workspaceRoot ||
+          !isWithinRoot(path, path.resolve(requestedPath), path.resolve(input.workspaceRoot))
+        ) {
+          return yield* new AssetWorkspaceAssetNotFoundError({ resource: input.resource });
+        }
+        const checked = yield* resolveCanonicalWorkspaceFile({
+          workspaceRoot: input.workspaceRoot,
+          relativePath: path.relative(input.workspaceRoot, requestedPath),
+        }).pipe(Effect.orElseSucceed(() => null));
+        if (!checked)
+          return yield* new AssetWorkspaceAssetNotFoundError({ resource: input.resource });
+        expectedCanonicalPath = checked;
+      }
       const finalized = yield* finalizeAbsoluteMediaFileAsset({
         requestedPath,
+        ...(expectedCanonicalPath === undefined ? {} : { expectedCanonicalPath }),
         workspaceRoot: input.workspaceRoot,
         resource: input.resource,
         expiresAt,
@@ -687,6 +720,7 @@ export const issueAssetUrl = Effect.fn("AssetAccess.issueAssetUrl")(function* (i
       );
       const finalized = yield* finalizeWorkspaceFileAsset({
         workspaceRoot,
+        member: input.member,
         requestedPath: input.resource.path,
         resource: input.resource,
         expiresAt,
@@ -964,6 +998,14 @@ export const issueAssetUrl = Effect.fn("AssetAccess.issueAssetUrl")(function* (i
     }
   }
 
+  if (
+    input.member &&
+    (claims.kind === "workspace-file" ||
+      claims.kind === "workspace-file-exact" ||
+      claims.kind === "media-file-exact")
+  ) {
+    claims = { ...claims, member: input.member };
+  }
   if (claims.kind === "project-favicon" || claims.kind === "project-favicon-external") {
     const issuedAt = yield* Clock.currentTimeMillis;
     expiresAt =
@@ -1022,6 +1064,26 @@ export const resolveAsset = Effect.fn("AssetAccess.resolveAsset")(function* (
   const claims = decodeClaims(encodedPayload);
   if (!claims || claims.expiresAt <= (yield* Clock.currentTimeMillis)) return null;
 
+  if ("member" in claims && claims.member) {
+    const member = claims.member;
+    const orchestrator = yield* Orchestrator.OrchestratorV2;
+    const current = yield* orchestrator
+      .getThreadRecords(member.threadId, [])
+      .pipe(Effect.orElseSucceed(() => null));
+    if (
+      !current ||
+      current.thread.worktreePath !== member.worktreePath ||
+      !isActiveGroupMember(current.thread, member.projectId, member.groupId)
+    )
+      return null;
+    if ("workspaceRoot" in claims) {
+      const root = yield* canonicalPath(claims.workspaceRoot).pipe(
+        Effect.orElseSucceed(() => null),
+      );
+      if (root !== claims.workspaceRoot) return null;
+    }
+  }
+
   if (claims.kind === "attachment") {
     const config = yield* ServerConfig.ServerConfig;
     const attachmentPath = resolveAttachmentPathById({
@@ -1053,7 +1115,11 @@ export const resolveAsset = Effect.fn("AssetAccess.resolveAsset")(function* (
       ...(claims.download ? { download: true } : {}),
       ...(claims.fileName !== undefined ? { fileName: claims.fileName } : {}),
       ...(claims.mimeType !== undefined ? { mimeType: claims.mimeType } : {}),
-      ...(claims.renderIntent === "mcp-app" ? { renderIntent: "mcp-app" as const } : {}),
+      ...(claims.renderIntent === "mcp-app"
+        ? { renderIntent: "mcp-app" as const }
+        : claims.mimeType === "text/html" && !claims.download
+          ? { renderIntent: "html-attachment" as const }
+          : {}),
       ...(Option.isSome(mcpAppDocumentProof)
         ? { mcpAppDocumentProof: mcpAppDocumentProof.value }
         : {}),

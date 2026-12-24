@@ -337,7 +337,6 @@ import * as SessionStore from "./auth/SessionStore.ts";
 import { failEnvironmentAuthInvalid, failEnvironmentInternal } from "./auth/http.ts";
 import { isDirectRouteRequest, isTailscalePeerRequest } from "./auth/utils.ts";
 import * as SourceControlRateLimit from "@t3tools/source-control-core/server/SourceControlRateLimit";
-import { isNetworkPath } from "@t3tools/shared/path";
 import * as RelayClient from "@t3tools/shared/relayClient";
 import {
   parseSocketAckWindow,
@@ -3149,6 +3148,7 @@ export const layerOrchestrationDispatchWsRpc = (options: {
     Effect.gen(function* () {
       const { currentSession, clientAnalyticsProps: originProps } = options;
       const intakeContext = yield* Effect.context<
+        | ServerEnvironment.ServerEnvironment
         | ThreadManagementService.ThreadManagementService
         | ThreadLaunchService.ThreadLaunchService
         | FileSystem.FileSystem
@@ -4718,17 +4718,12 @@ const layerWsRpc = (
           [WS_METHODS.assetsCreateUrl]:
             /* Request instrumentation already owns the span; keep this helper in that context. */
             Effect.fnUntraced(function* (input) {
-              const path = yield* Path.Path;
               if (
                 input.resource._tag === "attachment" ||
                 input.resource._tag === "native-app-icon" ||
                 input.resource._tag === "environment-theme-background" ||
                 input.resource._tag === "tool-output-image" ||
-                input.resource._tag === SOURCE_CONTROL_MEDIA_ASSET ||
-                // A network path is served only from the thread's project, looked up below.
-                (input.resource._tag === "media-file" &&
-                  path.isAbsolute(input.resource.path) &&
-                  !isNetworkPath(input.resource.path))
+                input.resource._tag === SOURCE_CONTROL_MEDIA_ASSET
               ) {
                 return yield* issueAssetUrl({ resource: input.resource });
               }
@@ -4795,6 +4790,16 @@ const layerWsRpc = (
               return yield* issueAssetUrl({
                 resource: input.resource,
                 workspaceRoot: thread.thread.worktreePath ?? project.value.workspaceRoot,
+                ...(thread.thread.group
+                  ? {
+                      member: {
+                        threadId: input.resource.threadId,
+                        projectId: thread.thread.projectId,
+                        groupId: thread.thread.group.id,
+                        worktreePath: thread.thread.worktreePath,
+                      },
+                    }
+                  : {}),
               });
             }),
           [WS_METHODS.assetsPersistChatAttachments]: (input) =>

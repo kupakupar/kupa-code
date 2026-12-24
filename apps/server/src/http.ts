@@ -17,6 +17,12 @@ import {
 } from "@t3tools/shared/mcpApp";
 import { hostPreviewMimeTypeFromExtension } from "@t3tools/shared/filePreview";
 import {
+  HTML_RENDER_BOOTSTRAP_SCRIPT,
+  HTML_RENDER_ESCAPE_SCRIPT,
+  HTML_RENDER_FULLSCREEN_PARAM,
+  HTML_RENDER_MAX_PAGE_BYTES,
+} from "@t3tools/shared/htmlRender";
+import {
   DESKTOP_READINESS_CHALLENGE_MAX_LENGTH,
   DESKTOP_READINESS_CHALLENGE_PARAM,
   DESKTOP_READINESS_PROOF_PATH,
@@ -84,23 +90,11 @@ import {
 import { matchesConditionalHeaders, matchesIfNoneMatch, weakFileEtag } from "./httpConditional.ts";
 import { allowLongUpload } from "./httpResponseErrorGuard.ts";
 import { requestUrl } from "./requestUrl.ts";
+import { HTML_CONTENT_SECURITY_POLICY, renderBridgePolicy } from "./htmlRender/documentPolicy.ts";
 
 const OTLP_TRACES_PROXY_PATH = "/api/observability/v1/traces";
 const LOOPBACK_HOSTNAMES = new Set(["127.0.0.1", "::1", "localhost"]);
 const SVG_CONTENT_SECURITY_POLICY = "default-src 'none'; style-src 'unsafe-inline'; sandbox";
-// File and chat previews can open without a click. Only the separate MCP app flow runs code.
-const HTML_CONTENT_SECURITY_POLICY = [
-  "sandbox",
-  "default-src 'none'",
-  "script-src 'none'",
-  "style-src 'self' 'unsafe-inline'",
-  "img-src 'self' data:",
-  "font-src 'self' data:",
-  "media-src 'self'",
-  "connect-src 'none'",
-  "base-uri 'none'",
-  "form-action 'none'",
-].join("; ");
 const MCP_APP_CONTENT_SECURITY_POLICY =
   "sandbox allow-scripts allow-forms allow-popups allow-downloads";
 
@@ -287,7 +281,8 @@ export const assetFileResponse = Effect.fn("assetFileResponse")(function* (
     readonly fileName?: string;
     readonly mimeType?: string;
     readonly file?: OpenMediaFile;
-    readonly renderIntent?: "mcp-app" | "file-preview";
+    readonly renderIntent?: "mcp-app" | "file-preview" | "html-attachment";
+    readonly forwardHtmlEscape?: boolean;
     readonly mcpAppDocumentProof?: string;
   },
   rangeHeader?: string,
@@ -304,6 +299,8 @@ export const assetFileResponse = Effect.fn("assetFileResponse")(function* (
   if (isFilePreview) {
     // The signed URL stays the same while the workspace file changes, so a reload must revalidate.
     headers["Cache-Control"] = "private, no-cache";
+    // A sandboxed document requests its signed font anonymously with an opaque Origin, even in dev.
+    if (headers["Content-Type"]?.startsWith("font/")) headers["Access-Control-Allow-Origin"] = "*";
   }
   if (
     asset.renderIntent === "mcp-app" &&
@@ -329,6 +326,31 @@ export const assetFileResponse = Effect.fn("assetFileResponse")(function* (
       proof === undefined || isFrameNavigation ? injectMcpAppDocumentBootstrap(html, proof) : html,
     );
     return bytesOrHeadResponse(body, headers, method);
+  }
+  if (
+    asset.renderIntent === "html-attachment" &&
+    isFrameNavigation &&
+    !asset.download &&
+    headers["Content-Type"] === "text/html; charset=utf-8"
+  ) {
+    const bytes = yield* readBoundedFile(asset.path, HTML_RENDER_MAX_PAGE_BYTES);
+    if (bytes !== null) {
+      const html = new TextDecoder().decode(bytes);
+      if (html.includes(HTML_RENDER_BOOTSTRAP_SCRIPT)) {
+        const fullscreen = asset.forwardHtmlEscape === true;
+        headers["Content-Security-Policy"] = yield* renderBridgePolicy(fullscreen);
+        headers["Cache-Control"] = "private, no-store";
+        const body = fullscreen
+          ? new TextEncoder().encode(
+              html.replace(
+                HTML_RENDER_BOOTSTRAP_SCRIPT,
+                () => HTML_RENDER_BOOTSTRAP_SCRIPT + HTML_RENDER_ESCAPE_SCRIPT,
+              ),
+            )
+          : bytes;
+        return bytesOrHeadResponse(body, headers, method);
+      }
+    }
   }
   const isFilePreviewHtml =
     isFilePreview && !asset.download && headers["Content-Type"] === "text/html; charset=utf-8";
@@ -890,7 +912,11 @@ export const layerAssetRoute = HttpRouter.add(
       );
     }
     return yield* assetFileResponse(
-      asset,
+      "renderIntent" in asset &&
+        asset.renderIntent === "html-attachment" &&
+        url.value.searchParams.has(HTML_RENDER_FULLSCREEN_PARAM)
+        ? { ...asset, forwardHtmlEscape: true }
+        : asset,
       request.method === "GET" ? request.headers.range : undefined,
       request.headers["if-range"],
       request.method === "HEAD" ? "HEAD" : "GET",

@@ -18,6 +18,12 @@ import {
 import type * as ProviderAdapter from "@t3tools/provider-core/server/ProviderAdapter";
 import { PROJECT_FAVICON_FALLBACK_MARKER } from "@t3tools/shared/projectFavicon";
 import { MCP_APP_MAX_HTML_BYTES } from "@t3tools/shared/mcpApp";
+import {
+  HTML_RENDER_BOOTSTRAP_SCRIPT,
+  HTML_RENDER_ESCAPE_SCRIPT,
+  injectHtmlRenderBootstrap,
+} from "@t3tools/shared/htmlRender";
+import * as Digest from "effect/crypto/Digest";
 import { describe, expect, it } from "@effect/vitest";
 import * as DateTime from "effect/DateTime";
 import * as Effect from "effect/Effect";
@@ -289,6 +295,80 @@ it.layer(layerOrchestrator, { excludeTestServices: true })("AssetAccess", (it) =
       yield* fs.remove(imagePath);
       expect(yield* resolveAsset(token, suffix.slice(separator + 1))).toBeNull();
     }).pipe(Effect.scoped, Effect.provide(layerTest)),
+  );
+
+  it.effect("binds a member's page, stylesheet and media to its worktree at issue and read", () =>
+    Effect.gen(function* () {
+      const fs = yield* FileSystem.FileSystem;
+      const path = yield* Path.Path;
+      const orchestrator = yield* Orchestrator.OrchestratorV2;
+      const root = yield* fs.makeTempDirectoryScoped({ prefix: "kupa-members-" });
+      const first = path.join(root, "first");
+      const second = path.join(root, "second");
+      for (const dir of [first, second]) {
+        yield* fs.makeDirectory(dir);
+        yield* fs.writeFileString(path.join(dir, "page.html"), "<p>Review</p>");
+        yield* fs.writeFileString(path.join(dir, "page.css"), "body{}");
+        yield* fs.writeFile(path.join(dir, "page.png"), screenshotPng);
+      }
+      const threadId = ThreadId.make("group-asset-member");
+      const projectId = ProjectId.make("project:asset-access");
+      const member = { threadId, projectId, groupId: "asset-review", worktreePath: first };
+      yield* orchestrator.dispatch({
+        type: "thread.create",
+        commandId: CommandId.make("group-asset:create"),
+        threadId,
+        projectId,
+        title: "Member",
+        modelSelection: { instanceId: codexInstanceId, model: "gpt-5.1-codex" },
+        runtimeMode: "full-access",
+        interactionMode: "default",
+        branch: null,
+        worktreePath: first,
+        createdBy: "user",
+        creationSource: "web",
+      });
+      yield* orchestrator.dispatch({
+        type: "thread.group.set",
+        commandId: CommandId.make("group-asset:join"),
+        threadId,
+        group: { id: member.groupId, name: "Review" },
+        expectedGroup: null,
+      });
+      const issue = (_tag: "media-file" | "workspace-file", file: string) =>
+        issueAssetUrl({
+          member,
+          workspaceRoot: first,
+          resource: { _tag, threadId, path: file },
+        });
+      for (const kind of ["media-file", "workspace-file"] as const) {
+        for (const file of ["../second/page.png", path.join(second, "page.png")]) {
+          expect(yield* issue(kind, file).pipe(Effect.flip)).toBeDefined();
+        }
+      }
+      const page = yield* issue("workspace-file", "page.html");
+      const image = yield* issue("media-file", path.join(first, "page.png"));
+      const open = (url: string, name: string) =>
+        resolveAsset(url.slice(`${ASSET_ROUTE_PREFIX}/`.length).split("/")[0]!, name);
+      const checks = [
+        [page.relativeUrl, "page.html"],
+        [page.relativeUrl, "page.css"],
+        [image.relativeUrl, "page.png"],
+      ] as const;
+      for (const [url, name] of checks) {
+        expect(yield* open(url, name)).toMatchObject({
+          path: yield* fs.realPath(path.join(first, name)),
+        });
+      }
+      yield* orchestrator.dispatch({
+        type: "thread.metadata.update",
+        commandId: CommandId.make("group-asset:move"),
+        threadId,
+        worktreePath: second,
+        expectedWorktreePath: first,
+      });
+      for (const [url, name] of checks) expect(yield* open(url, name)).toBeNull();
+    }).pipe(Effect.provide(layerTest)),
   );
 
   it.effect("issues exact URLs for media and browser documents outside the workspace", () =>
@@ -2014,6 +2094,79 @@ it.layer(layerOrchestrator, { excludeTestServices: true })("AssetAccess", (it) =
     ),
   );
 
+  it.effect(
+    "permits only bundled render bridges on a signed card and forwards Escape only in fullscreen",
+    () =>
+      Effect.scoped(
+        Effect.gen(function* () {
+          const orchestrator = yield* Orchestrator.OrchestratorV2;
+          const shared = yield* Layer.build(
+            Layer.mergeAll(layerTest, Layer.succeed(Orchestrator.OrchestratorV2, orchestrator)),
+          );
+          const fs = yield* FileSystem.FileSystem;
+          const path = yield* Path.Path;
+          const config = yield* ServerConfig.ServerConfig.pipe(Effect.provide(shared));
+          const attachmentId = "thread-1-00000000-0000-4000-8000-000000000095-html";
+          const file = path.join(config.attachmentsDir, `${attachmentId}.html`);
+          yield* fs.makeDirectory(config.attachmentsDir, { recursive: true });
+          const raw =
+            '<!doctype html><html><head></head><body onload="alert(1)"><script>window.untrusted = true</script>审查</body></html>';
+          const card = injectHtmlRenderBootstrap(raw);
+          yield* fs.writeFileString(file, card);
+          const issued = yield* issueAssetUrl({
+            resource: {
+              _tag: "attachment",
+              attachmentId,
+              mimeType: "text/html",
+              disposition: "inline",
+            },
+          }).pipe(Effect.provide(shared));
+          const { handler, dispose } = HttpRouter.toWebHandler(
+            layerAssetRoute.pipe(Layer.provideMerge(Layer.succeedContext(shared))),
+            { disableLogger: true },
+          );
+          yield* Effect.addFinalizer(() => Effect.promise(dispose));
+          const page = new URL(issued.relativeUrl, "http://127.0.0.1");
+          const digest = yield* Digest.Digest.pipe(Effect.provide(NodeCrypto.layerDigest));
+          const hash = (tag: string) =>
+            digest
+              .digest(Digest.sha256, new TextEncoder().encode(tag.slice(8, -9)))
+              .pipe(Effect.map((bytes) => `'sha256-${Buffer.from(bytes).toString("base64")}'`));
+          const bootstrap = yield* hash(HTML_RENDER_BOOTSTRAP_SCRIPT);
+          const escape = yield* hash(HTML_RENDER_ESCAPE_SCRIPT);
+          const read = (dest: string) =>
+            Effect.promise(() =>
+              handler(
+                new Request(page, {
+                  headers: { "sec-fetch-dest": dest, "sec-fetch-mode": "navigate" },
+                }),
+              ),
+            );
+          for (const fullscreen of [false, true]) {
+            if (fullscreen) page.searchParams.set("t3-fullscreen", "");
+            const frame = yield* read("iframe");
+            const policy = frame.headers.get("content-security-policy")?.split("; ");
+            expect(policy).toContain("sandbox allow-scripts");
+            expect(policy).toContain("script-src-attr 'none'");
+            expect(policy).toContain("connect-src 'none'");
+            expect(policy?.filter((item) => item.startsWith("script-src "))).toEqual([
+              fullscreen ? `script-src ${bootstrap} ${escape}` : `script-src ${bootstrap}`,
+            ]);
+            const body = yield* Effect.promise(() => frame.text());
+            expect(body.includes(HTML_RENDER_ESCAPE_SCRIPT)).toBe(fullscreen);
+            expect(body).toContain(HTML_RENDER_BOOTSTRAP_SCRIPT);
+          }
+          expect((yield* read("document")).headers.get("content-security-policy")).toContain(
+            "script-src 'none'",
+          );
+          yield* fs.writeFileString(file, raw);
+          expect((yield* read("iframe")).headers.get("content-security-policy")).toContain(
+            "script-src 'none'",
+          );
+        }),
+      ).pipe(Effect.provide(NodeServices.layer)),
+  );
+
   it.effect("keeps signed HTML static even in fullscreen and revalidates CSS by content hash", () =>
     Effect.scoped(
       Effect.gen(function* () {
@@ -2033,6 +2186,10 @@ it.layer(layerOrchestrator, { excludeTestServices: true })("AssetAccess", (it) =
           '<!doctype html><link rel="stylesheet" href="report.css"><h1>审查报告</h1><script src="app.js"></script>';
         yield* fs.writeFileString(htmlPath, html);
         yield* fs.writeFileString(path.join(workspaceRoot, "app.js"), "alert(1)");
+        yield* fs.writeFile(
+          path.join(workspaceRoot, "report.woff2"),
+          new Uint8Array([119, 79, 70, 50]),
+        );
         yield* fs.writeFileString(cssPath, "body{color:red}");
         yield* fs.utimes(cssPath, firstModified, firstModified);
 
@@ -2064,6 +2221,14 @@ it.layer(layerOrchestrator, { excludeTestServices: true })("AssetAccess", (it) =
         expect(yield* Effect.promise(() => response.text())).toBe(html);
         const script = yield* Effect.promise(() => handler(new Request(new URL("app.js", page))));
         expect(script.status).toBe(404);
+
+        const font = yield* Effect.promise(() =>
+          handler(new Request(new URL("report.woff2", page), { headers: { Origin: "null" } })),
+        );
+        expect(font.status).toBe(200);
+        expect(font.headers.get("content-type")).toBe("font/woff2");
+        expect(font.headers.get("access-control-allow-origin")).toBe("*");
+        expect(font.headers.get("access-control-allow-credentials")).toBeNull();
 
         const cssUrl = new URL("report.css", page).toString();
         const initial = yield* Effect.promise(() => handler(new Request(cssUrl)));
