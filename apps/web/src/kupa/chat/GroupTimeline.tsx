@@ -481,6 +481,7 @@ function DeliveryStatus({ item, members }: { item: ItemOf<"message">; members: M
   const nameOf = (key: GroupMemberKey) => members.get(key)?.name ?? gt`a former member`;
   const names = (keys: ReadonlyArray<GroupMemberKey>) => keys.map(nameOf).join(", ");
   const queued = item.deliveries.filter(({ state }) => state === "queued");
+  const held = item.deliveries.filter(({ state }) => state === "held");
   const failed = item.outgoing.filter(isUndelivered);
   const reason = failed.find(({ error }) => error !== null)?.error ?? undefined;
   const sending = item.outgoing.some(({ state }) => state === "sending");
@@ -493,6 +494,11 @@ function DeliveryStatus({ item, members }: { item: ItemOf<"message">; members: M
       {queued.length > 0 ? (
         <span className="kupa-meta text-muted-foreground">
           {gt`Queued for ${{ names: names(queued.map(({ memberKey }) => memberKey)) }}`}
+        </span>
+      ) : null}
+      {held.length > 0 ? (
+        <span className="kupa-meta text-warning-foreground">
+          {gt`Paused for ${{ names: names(held.map(({ memberKey }) => memberKey)) }}`}
         </span>
       ) : null}
       {item.recalledFrom.length > 0 ? (

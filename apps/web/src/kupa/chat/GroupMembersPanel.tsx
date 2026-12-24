@@ -144,9 +144,9 @@ export function GroupMembersPanel({
             {heldMembers.length > 0 ? (
               <div className="flex flex-col gap-2 border-t p-4">
                 <p className="kupa-label text-muted-foreground">
-                  {gt`Messages are waiting for ${{
+                  {gt`Queued messages for ${{
                     names: heldMembers.map((candidate) => candidate.name).join(", "),
-                  }}`}
+                  }} are paused. They run after you continue.`}
                 </p>
                 <Button
                   size="sm"

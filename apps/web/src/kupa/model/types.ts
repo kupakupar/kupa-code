@@ -67,7 +67,8 @@ export interface GroupMessageDelivery {
   readonly runId: RunId | null;
   /** Set while the message waits in the member's queue; cancelling this run takes it back. */
   readonly queuedRunId: RunId | null;
-  readonly state: "delivered" | "queued";
+  /** Held: a stop or a restart paused the queue, and only a person can continue it. */
+  readonly state: "delivered" | "queued" | "held";
 }
 
 export type GroupMessageSender =
