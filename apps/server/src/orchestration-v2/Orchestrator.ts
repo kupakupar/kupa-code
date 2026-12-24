@@ -7373,7 +7373,9 @@ const makeOrchestrator = Effect.fn("orchestrationV2.Orchestrator.layer")(functio
     function* (
       command: Extract<
         OrchestrationV2Command,
-        { readonly type: "message.dispatch" | "queued-message.promote-to-steer" }
+        {
+          readonly type: "message.dispatch" | "queued-message.promote-to-steer" | "queued-run.edit";
+        }
       >,
       text: string,
     ) {
@@ -14313,6 +14315,7 @@ const makeOrchestrator = Effect.fn("orchestrationV2.Orchestrator.layer")(functio
         cause: "A guest's message cannot be edited. Cancel it instead.",
       });
     }
+    yield* ensureWithinTurnInputLimit(command, command.text);
     const modelSelection = command.modelSelection ?? queuedRunModelSelection(projection, queuedRun);
     yield* ensureGoalCommandSupported(
       command,
