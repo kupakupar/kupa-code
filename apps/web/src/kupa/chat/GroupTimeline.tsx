@@ -812,9 +812,14 @@ export function GroupTimeline({
       setFlashing(itemId);
       setLeftAt(lastId);
     });
-    scrollerRef.current
-      ?.querySelector(`[data-item-id="${CSS.escape(itemId)}"]`)
-      ?.scrollIntoView({ block: "center" });
+    const scroller = scrollerRef.current;
+    // Compared one by one: the id of a member's message holds a NUL, which no selector can match.
+    const row = [...(scroller?.querySelectorAll("[data-item-id]") ?? [])].find(
+      (element) => element.getAttribute("data-item-id") === itemId,
+    );
+    if (!scroller || !row) return;
+    // The middle of a report longer than the window says nothing about which message it is.
+    row.scrollIntoView({ block: row.clientHeight > scroller.clientHeight ? "start" : "center" });
   };
   useImperativeHandle(ref, () => ({ toLatest, reveal }));
 

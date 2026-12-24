@@ -331,6 +331,8 @@ export function GroupComposer({
         <Textarea
           ref={textareaRef}
           unstyled
+          // Where the keyboard goes when the button it pressed disappears, as "Go to the latest" does.
+          data-workspace-focus-default
           dir={textDirection(text)}
           aria-label={gt`Message the group`}
           placeholder={
