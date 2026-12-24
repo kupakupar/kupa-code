@@ -274,6 +274,11 @@ const filePreviewHashedResponse = Effect.fn("filePreviewHashedResponse")(functio
   return bytesOrHeadResponse(body, headers, method);
 });
 
+export const isAssetFrameNavigation = (request: HttpServerRequest.HttpServerRequest) =>
+  request.headers.origin === undefined &&
+  (request.headers["sec-fetch-mode"] ?? "navigate") === "navigate" &&
+  (request.headers["sec-fetch-dest"] ?? "iframe") === "iframe";
+
 export const assetFileResponse = Effect.fn("assetFileResponse")(function* (
   asset: {
     readonly path: string;
@@ -920,9 +925,7 @@ export const layerAssetRoute = HttpRouter.add(
       request.method === "GET" ? request.headers.range : undefined,
       request.headers["if-range"],
       request.method === "HEAD" ? "HEAD" : "GET",
-      request.headers.origin === undefined &&
-        (request.headers["sec-fetch-mode"] ?? "navigate") === "navigate" &&
-        (request.headers["sec-fetch-dest"] ?? "iframe") === "iframe",
+      isAssetFrameNavigation(request),
       {
         ifNoneMatch: request.headers["if-none-match"],
         ifModifiedSince: request.headers["if-modified-since"],
