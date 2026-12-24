@@ -71,13 +71,20 @@ function HtmlArtifact({
         <span className="px-2 font-mono text-xs text-muted-foreground">HTML</span>
       </div>
       {preview ? (
-        <iframe
-          title={name}
-          sandbox="allow-scripts"
-          referrerPolicy="no-referrer"
-          srcDoc={pullRequestArtifactDocument(html, true)}
-          className="block h-[60dvh] w-full border-0 bg-white"
-        />
+        <>
+          <p className="border-b px-3 py-1.5 text-xs text-muted-foreground">
+            <T>
+              Static preview: scripts are off, so animated or interactive parts do not work here.
+            </T>
+          </p>
+          <iframe
+            title={name}
+            sandbox=""
+            referrerPolicy="no-referrer"
+            srcDoc={pullRequestArtifactDocument(html, true)}
+            className="block h-[60dvh] w-full border-0 bg-white"
+          />
+        </>
       ) : (
         <pre className="max-h-80 overflow-auto bg-muted/30 p-3 font-mono text-xs leading-relaxed">
           {html}

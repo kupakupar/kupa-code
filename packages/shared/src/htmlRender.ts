@@ -20,7 +20,6 @@ import {
   bootstrap,
   escape,
   nativeOpenImage,
-  filePreviewScroll,
 } from "./htmlRender/assets.generated.ts";
 import { graphemeCutIndex } from "./String.ts";
 
@@ -569,10 +568,3 @@ export function injectHtmlRenderBootstrap(html: string): string {
   }
   return `<!doctype html><head>${markup}</head>${html}`;
 }
-
-/**
- * Appended after a served workspace page so it lands at the end of the body without changing
- * the doctype. A preview frame is an opaque origin, so only the page can report and restore its
- * scroll position across the reload that follows each workspace change.
- */
-export const FILE_PREVIEW_SCROLL_SCRIPT = `<script>${filePreviewScroll}</script>`;
