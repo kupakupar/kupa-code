@@ -26,6 +26,7 @@ import { Textarea } from "~/components/ui/textarea";
 import { toastManager } from "~/components/ui/toast";
 import { GroupMemberAvatar } from "../design/Avatar";
 import { type ComposerDraft, EMPTY_DRAFT } from "../gateway/chatStore";
+import { useSendPreferences } from "../gateway/useSendPreferences";
 import { buildPeerReviewPrompt, canPeerReview } from "../model/peerReview";
 import { withQuote } from "../model/quote";
 import {
@@ -34,13 +35,15 @@ import {
   insertMention,
   resolveRecipients,
 } from "../model/rooms";
-import type { GroupChatMember, GroupMessageDraft } from "../model/types";
+import type { GroupChatMember, GroupMessageDraft, WhileWorking } from "../model/types";
 
 export interface ComposerHandle {
   readonly focus: () => void;
   /** Adds an @mention at the end of the text. */
   readonly mention: (name: string) => void;
 }
+
+const otherWay: Record<WhileWorking, WhileWorking> = { steer: "queue", queue: "steer" };
 
 export function GroupComposer({
   ref,
@@ -68,7 +71,11 @@ export function GroupComposer({
   // The "@" whose suggestions Escape closed, until another mention starts.
   const [dismissedAt, setDismissedAt] = useState<number | null>(null);
   const [dropping, setDropping] = useState(false);
+  /** Set for the next message only, against the choice in Settings. */
+  const [opposite, setOpposite] = useState(false);
   const { text, images, quote } = draft;
+  const preferences = useSendPreferences(text);
+  const whileWorking = opposite ? otherWay[preferences.whileWorking] : preferences.whileWorking;
 
   const canOperate = operable.length > 0;
   const recipients = resolveRecipients(text, members);
@@ -83,6 +90,7 @@ export function GroupComposer({
   const working = operable.filter(
     ({ status }) => status === "working" || status === "needs-approval" || status === "needs-input",
   );
+  const reachesWorking = reachable.some((member) => working.includes(member));
   const tooLong = withQuote(quote, text).length > PROVIDER_SEND_TURN_MAX_INPUT_CHARS;
   const canSend =
     canOperate &&
@@ -163,7 +171,7 @@ export function GroupComposer({
     mention: (name) => placeMention(name, text.length, text.length),
   }));
 
-  const send = () => {
+  const send = (how: WhileWorking = whileWorking) => {
     if (!canSend) return;
     const said = withQuote(quote, text.trim());
     const outgoing = draft.peerReview ? buildPeerReviewPrompt(said, reachable, randomUUID()) : said;
@@ -174,8 +182,14 @@ export function GroupComposer({
       });
       return;
     }
-    onSend({ text: outgoing, images: images.map((image) => image.file), recipients: reachable });
+    onSend({
+      text: outgoing,
+      images: images.map((image) => image.file),
+      recipients: reachable,
+      whileWorking: how,
+    });
     onDraftChange(() => EMPTY_DRAFT);
+    setOpposite(false);
     setCaret(0);
   };
 
@@ -201,10 +215,12 @@ export function GroupComposer({
         return;
       }
     }
-    if (event.key === "Enter" && !event.shiftKey) {
-      event.preventDefault();
-      send();
-    }
+    if (event.key !== "Enter" || event.shiftKey) return;
+    const modified = event.ctrlKey || event.metaKey;
+    if (preferences.enterBreaksLine && !modified) return;
+    event.preventDefault();
+    // As in every other chat, the modifier sends the other way when Enter alone already sends.
+    send(modified && !preferences.enterBreaksLine ? otherWay[whileWorking] : whileWorking);
   };
 
   const onPaste = (event: ClipboardEvent<HTMLTextAreaElement>) => {
@@ -433,6 +449,29 @@ export function GroupComposer({
             <T>Peer review</T>
           </Button>
         </SharedTooltipTrigger>
+        {reachesWorking ? (
+          <SharedTooltipTrigger
+            render={
+              <Button
+                size="xs"
+                variant="outline"
+                aria-pressed={whileWorking === "queue"}
+                onClick={() => setOpposite(!opposite)}
+              />
+            }
+            label={
+              whileWorking === "queue"
+                ? gt`Members at work read this after their current task. You can recall it until then. Click to have it read right away.`
+                : gt`Members at work read this right away when their agent can, so it cannot be recalled. Click to queue it instead.`
+            }
+          >
+            {whileWorking === "queue" ? (
+              <T context="a message waits until the member finishes its current task">Queue</T>
+            ) : (
+              <T context="a message reaches a member in the middle of its task">Read now</T>
+            )}
+          </SharedTooltipTrigger>
+        ) : null}
         <p className="kupa-label min-w-0 flex-1 truncate px-1 text-end text-muted-foreground">
           {recipients.everyone
             ? gt`To everyone`
@@ -452,7 +491,7 @@ export function GroupComposer({
             </span>
           </Button>
         ) : null}
-        <Button size="sm" disabled={!canSend} onClick={send}>
+        <Button size="sm" disabled={!canSend} onClick={() => send()}>
           <SendHorizontalIcon />
           <T context="sends the typed message">Send</T>
         </Button>

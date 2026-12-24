@@ -245,6 +245,7 @@ export function useGroupChatController(): GroupChatController {
             commandId: CommandId.make(outgoingCommandId(message, delivery)),
             threadId: threadRef.threadId,
             groupId: message.groupId,
+            dispatchMode: message.whileWorking === "queue" ? "queue" : "auto",
             message: {
               messageId: groupMessageId(message.id, delivery.index),
               role: "user",
@@ -331,7 +332,14 @@ export function useGroupChatController(): GroupChatController {
       return succeeded(gt`Could not update ${{ name: member.name }}`, results);
     },
 
-    send: ({ groupId, text, images, recipients, uncheckedQuoteFor }: GroupMessageDraft) => {
+    send: ({
+      groupId,
+      text,
+      images,
+      recipients,
+      uncheckedQuoteFor,
+      whileWorking,
+    }: GroupMessageDraft) => {
       const message = outgoingMessage({
         id: randomUUID(),
         groupId,
@@ -340,6 +348,7 @@ export function useGroupChatController(): GroupChatController {
         createdAt: new Date().toISOString(),
         recipients: recipients.map((member) => member.key),
         uncheckedQuoteFor,
+        whileWorking,
       });
       putOutgoing(message);
       void deliver(message.id, recipients);

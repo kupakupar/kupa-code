@@ -2,7 +2,7 @@ import type { UploadChatImageAttachment } from "@t3tools/contracts";
 
 import { withUncheckedQuote } from "./quote";
 import { groupMessageId } from "./rooms";
-import type { GroupMemberKey } from "./types";
+import type { GroupMemberKey, WhileWorking } from "./types";
 
 /**
  * One recipient's copy of a message on its way out.
@@ -30,6 +30,8 @@ export interface OutgoingMessage {
   readonly images: ReadonlyArray<UploadChatImageAttachment>;
   readonly createdAt: string;
   readonly deliveries: ReadonlyArray<OutgoingDelivery>;
+  /** Absent on messages kept by versions that always steered. */
+  readonly whileWorking?: WhileWorking;
   /** Its images were too large to keep when the app closed, so sending it again would lack them. */
   readonly imagesLost?: boolean;
 }
@@ -42,6 +44,7 @@ export function outgoingMessage(input: {
   readonly createdAt: string;
   readonly recipients: ReadonlyArray<GroupMemberKey>;
   readonly uncheckedQuoteFor?: ReadonlyArray<GroupMemberKey>;
+  readonly whileWorking?: WhileWorking;
 }): OutgoingMessage {
   const { recipients, uncheckedQuoteFor = [], ...message } = input;
   return {
