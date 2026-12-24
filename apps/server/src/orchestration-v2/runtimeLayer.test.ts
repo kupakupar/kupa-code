@@ -80,6 +80,7 @@ import * as ProjectService from "../project/ProjectService.ts";
 import * as ProjectSetupScriptRunner from "../project/ProjectSetupScriptRunner.ts";
 import * as ServerSettings from "../serverSettings.ts";
 import * as McpSessionRegistryTestkit from "../mcp/McpSessionRegistry.testkit.ts";
+import * as DocumentText from "../provider/DocumentText.ts";
 import * as ModelManifest from "../provider/ModelManifest.ts";
 import * as ProviderInstanceRegistry from "../provider/ProviderInstanceRegistry.ts";
 import type { ProviderInstance } from "@t3tools/provider-core/server/driver";
@@ -103,6 +104,7 @@ import { layerNoTaskFolders } from "../../testkit/ProviderTurnStartFixtures.ts";
 import * as RuntimeLayer from "./runtimeLayer.ts";
 import { shellStreamItemFromThreadShell } from "./ShellStream.ts";
 import * as ThreadManagementService from "./ThreadManagementService.ts";
+import * as ThreadMessageIntake from "./ThreadMessageIntake.ts";
 import * as ManagedProjectFolders from "../project/ManagedProjectFolders.ts";
 import * as ThreadWorkspaceService from "../project/ThreadWorkspaceService.ts";
 import * as ScheduledTaskService from "../scheduledTasks/ScheduledTaskService.ts";
@@ -1984,6 +1986,193 @@ it.layer(layerTest)("OrchestrationV2LayerLive", (it) => {
     }),
   );
 
+  it.effect(
+    "replays a lost web send receipt without duplicating the message, run or provider start",
+    () =>
+      Effect.gen(function* () {
+        const orchestrator = yield* Orchestrator.OrchestratorV2;
+        const outbox = yield* EffectOutbox.EffectOutboxV2;
+        const threadId = ThreadId.make("runtime-group-retry");
+        const create = (id: ThreadId) =>
+          orchestrator.dispatch({
+            type: "thread.create",
+            createdBy: "user",
+            creationSource: "web",
+            commandId: CommandId.make(`${id}:create`),
+            threadId: id,
+            projectId: ProjectId.make("runtime-group-retry-project"),
+            title: "Retry a group recipient",
+            modelSelection,
+            runtimeMode: "full-access",
+            interactionMode: "default",
+            branch: null,
+            worktreePath: process.cwd(),
+          });
+        const groupId = "runtime-review";
+        const join = (id: ThreadId) =>
+          orchestrator.dispatch({
+            type: "thread.group.set",
+            threadId: id,
+            commandId: CommandId.make(`${id}:join`),
+            group: { id: groupId, name: "Review" },
+            expectedGroup: null,
+          });
+        const second = ThreadId.make("second:member");
+        const third = ThreadId.make("third:member");
+        for (const id of [threadId, second, third]) yield* create(id);
+        yield* join(threadId);
+        yield* join(second);
+        const messageId = MessageId.make("gm_3087fb0f-a6a3-42a4-b9e8-dccad20bea9a.1");
+        const commandId = CommandId.make(`${messageId}.0`);
+        const groupSend = {
+          type: "message.dispatch",
+          createdBy: "user",
+          creationSource: "web",
+          groupId,
+          commandId,
+          threadId,
+          messageId,
+          text: "Review the same change.",
+          attachments: [],
+          dispatchMode: { type: "start_immediately" },
+        } as const;
+        const send = ThreadMessageIntake.dispatchCommand(groupSend, { managesProviders: false });
+        const deliver = (recipient: ThreadId, index: number, attempt: number) => {
+          const id = MessageId.make(`${messageId.slice(0, -1)}${index}`);
+          return ThreadMessageIntake.dispatchCommand(
+            {
+              ...groupSend,
+              threadId: recipient,
+              messageId: id,
+              commandId: CommandId.make(`${id}.${attempt}`),
+            },
+            { managesProviders: false },
+          );
+        };
+        const accepted = yield* send;
+        yield* deliver(second, 2, 0);
+        assert.instanceOf(
+          yield* deliver(third, 3, 0).pipe(Effect.flip),
+          Orchestrator.OrchestratorDispatchError,
+        );
+        assert.isEmpty((yield* orchestrator.getThreadProjection(third)).messages);
+        yield* join(third);
+        assert.instanceOf(
+          yield* deliver(third, 2, 1).pipe(Effect.flip),
+          Orchestrator.OrchestratorDispatchError,
+        );
+        yield* deliver(third, 3, 1);
+        for (const id of [second, third]) {
+          const copy = yield* orchestrator.getThreadProjection(id);
+          assert.lengthOf(copy.messages, 1);
+          assert.lengthOf(copy.runs, 1);
+        }
+        const retries = yield* Effect.all([send, send], { concurrency: "unbounded" });
+        for (const retry of retries) {
+          assert.isTrue(retry.replayed);
+          assert.equal(retry.sequence, accepted.sequence);
+        }
+        for (const changed of [
+          { text: "Different change." },
+          { groupId: "another" },
+          { commandId: CommandId.make(`${messageId}.1`) },
+        ]) {
+          assert.instanceOf(
+            yield* orchestrator.dispatch({ ...groupSend, ...changed }).pipe(Effect.flip),
+            Orchestrator.OrchestratorDispatchError,
+          );
+        }
+        const projection = yield* orchestrator.getThreadProjection(threadId);
+        assert.deepEqual(
+          projection.messages.map((message) => message.id),
+          [messageId],
+        );
+        assert.deepEqual(
+          projection.runs.map((run) => run.userMessageId),
+          [messageId],
+        );
+        const effects = yield* outbox.listByCommandId(commandId);
+        assert.lengthOf(
+          effects.filter((effect) => effect.request.type === "provider-turn.start"),
+          1,
+        );
+        const reusedSend = yield* orchestrator
+          .dispatch({
+            type: "queued-run.cancel",
+            commandId,
+            threadId,
+            runId: projection.runs[0]!.id,
+          })
+          .pipe(Effect.flip);
+        assert.instanceOf(reusedSend, Orchestrator.OrchestratorDispatchError);
+        assert.equal(
+          reusedSend.cause,
+          "This command ID was already used for a different operation.",
+        );
+        const replyId = MessageId.make("gm_271a7d75-b32b-4d0f-817f-1dd0af2a3ade.0");
+        const quote = (ref: string, excerpt: string, attempt: number) =>
+          orchestrator.dispatch({
+            ...groupSend,
+            messageId: replyId,
+            commandId: CommandId.make(`${replyId}.${attempt}`),
+            text: `> 引用 User（#${encodeURIComponent(ref)}）\n> ${excerpt}\n\nCheck again.`,
+            dispatchMode: { type: "queue_after_active" },
+          });
+        const shared = messageId.slice(3, -2);
+        assert.instanceOf(
+          yield* quote(shared, "forged", 0).pipe(Effect.flip),
+          Orchestrator.OrchestratorDispatchError,
+        );
+        assert.instanceOf(
+          yield* quote(`elsewhere\u0000${threadId}:${messageId}`, groupSend.text, 1).pipe(
+            Effect.flip,
+          ),
+          Orchestrator.OrchestratorDispatchError,
+        );
+        yield* quote(shared, groupSend.text, 2);
+        const after = yield* orchestrator.getThreadProjection(threadId);
+        assert.lengthOf(after.messages, 2);
+        assert.lengthOf(after.runs, 2);
+        assert.equal(after.messages[1]?.groupId, groupId);
+        const directId = MessageId.make("gm_88f95d31-b2c8-470f-aa13-fa998678d4a0.1");
+        const direct = (attempt: number) =>
+          orchestrator.dispatch({
+            ...groupSend,
+            messageId: directId,
+            commandId: CommandId.make(`${directId}.${attempt}`),
+            text: `> 引用 User（#${encodeURIComponent(`runtime-layer-test\u0000${second}:${messageId.slice(0, -1)}2`)}）\n> same change\n\nCheck the selection.`,
+            dispatchMode: { type: "queue_after_active" },
+          });
+        yield* orchestrator.dispatch({
+          type: "thread.group.set",
+          commandId: CommandId.make("second:leave"),
+          threadId: second,
+          group: null,
+          expectedGroup: { id: groupId, name: "Review" },
+        });
+        assert.instanceOf(
+          yield* direct(0).pipe(Effect.flip),
+          Orchestrator.OrchestratorDispatchError,
+        );
+        yield* orchestrator.dispatch({
+          type: "thread.group.set",
+          commandId: CommandId.make("second:return"),
+          threadId: second,
+          group: { id: groupId, name: "Review" },
+          expectedGroup: null,
+        });
+        yield* direct(1);
+      }).pipe(
+        Effect.provide(
+          Layer.mergeAll(
+            layerServerEnvironmentTest,
+            layerServerConfig,
+            DocumentText.layer.pipe(Layer.provideMerge(NodeServices.layer)),
+          ),
+        ),
+      ),
+  );
+
   it.effect("starts the Send now message once its predecessor's checkpoint capture settles", () =>
     Effect.gen(function* () {
       const orchestrator = yield* Orchestrator.OrchestratorV2;
@@ -2122,6 +2311,27 @@ it.layer(layerTest)("OrchestrationV2LayerLive", (it) => {
         started?.type === "run.updated" ? started.payload.id : undefined,
         selectedRun.id,
       );
+      const lateCancel = yield* orchestrator
+        .dispatch({
+          type: "queued-run.cancel",
+          commandId: CommandId.make(`${threadId}:late-cancel`),
+          threadId,
+          runId: selectedRun.id,
+        })
+        .pipe(Effect.flip);
+      assert.instanceOf(lateCancel, Orchestrator.OrchestratorDispatchError);
+      assert.equal(lateCancel.cause, "This message has already started and cannot be recalled.");
+      const after = yield* orchestrator.getThreadProjection(threadId);
+      assert.notEqual(after.runs.find((item) => item.id === selectedRun.id)?.status, "cancelled");
+      const remaining = after.runs.find((item) => item.status === "queued")!;
+      const cancel = orchestrator.dispatch({
+        type: "queued-run.cancel",
+        commandId: CommandId.make(`${threadId}:cancel-older`),
+        threadId,
+        runId: remaining.id,
+      });
+      yield* cancel;
+      assert.isTrue((yield* cancel).replayed);
     }),
   );
 
@@ -3314,11 +3524,12 @@ it.layer(layerTest)("OrchestrationV2LayerLive lifecycle", (it) => {
           expectedGroup,
         });
       // Clients hide groups while the Labs setting is off. One that still writes is refused.
+      const settings = yield* ServerSettings.ServerSettingsService;
+      yield* settings.updateSettings({ threadGroupsEnabled: false });
       assert.instanceOf(
         yield* setGroup("lifecycle-group-off").pipe(Effect.flip),
         Orchestrator.OrchestratorDispatchError,
       );
-      const settings = yield* ServerSettings.ServerSettingsService;
       yield* settings.updateSettings({ threadGroupsEnabled: true });
       yield* setGroup("lifecycle-group");
       // The group the thread already has is accepted and changes nothing. Its retry replays.

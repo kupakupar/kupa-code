@@ -78,7 +78,8 @@ and permission claims match what the protocol can enforce.
 ## Model manifest
 
 The bundled [`model-manifest.json`](../../apps/server/src/provider/model-manifest.json) enables
-offline startup while remote fetches from `main` update metadata between releases. A bundled
+offline startup. Kupa Code checks a remote catalog only when `KUPA_MODEL_MANIFEST_URL` points
+to a trusted manifest and provider update checks are enabled. The bundled
 manifest outranks the cached remote copy by `updatedAt`, so **bump `updatedAt` on every edit**.
 Declare broken-version minimums in the manifest policy rather than as driver constants. Test catalog
 and adapter semantics with synthetic model names so adding a model never requires duplicating config

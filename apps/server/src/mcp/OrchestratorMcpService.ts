@@ -128,7 +128,8 @@ import {
   runOutcome,
 } from "../orchestration-v2/RestartBackgroundNote.ts";
 import * as ThreadManagementService from "../orchestration-v2/ThreadManagementService.ts";
-import { GroupSendGuard, isActiveGroupMember } from "../orchestration-v2/threadGroups.ts";
+import * as GroupDelivery from "../collaboration/GroupDelivery.ts";
+import { isActiveGroupMember } from "../orchestration-v2/threadGroups.ts";
 import { placeholderThreadTitle } from "../orchestration-v2/placeholderThreadTitle.ts";
 import { firstLineTitle } from "./firstLineTitle.ts";
 import * as ThreadLaunchService from "../orchestration-v2/ThreadLaunchService.ts";
@@ -1608,6 +1609,7 @@ const make = Effect.gen(function* () {
   const random = yield* SecureRandom.SecureRandom;
   const digest = yield* Digest.Digest;
   const threadManagement = yield* ThreadManagementService.ThreadManagementService;
+  const enqueueGroupMessage = yield* GroupDelivery.make;
   const providerRegistry = yield* ProviderRegistry.ProviderRegistry;
   const providerAdapters = yield* ProviderAdapterRegistry.ProviderAdapterRegistryV2;
   const scheduledTasks = yield* ScheduledTaskService.ScheduledTaskService;
@@ -4312,59 +4314,54 @@ const make = Effect.gen(function* () {
         yield* assertTargetWithinLimits(limits, target.thread, scope.client);
         yield* assertSendableThread(target.thread, parent?.thread.id);
 
-        const mode = expectedGroupId === undefined ? (input.mode ?? "auto") : "queue";
         const key = yield* requestKey(input.clientRequestId);
-        const operation =
-          expectedGroupId === undefined ? "thread-send" : `group-send:${expectedGroupId}`;
-        const messageId = stableOperationMessageId({ scope, requestKey: key, operation });
-        const commandId = stableCommandId({ scope, requestKey: key, operation });
-        const send = threadManagement
-          .sendToThread({
-            projectId: target.thread.projectId,
-            commandId,
-            threadId: input.threadId,
-            ...(parent === undefined ? {} : { senderThreadId: parent.thread.id }),
-            // A linked environment's agent has no thread here; the link names it.
-            ...(parent === undefined && scope.client?.senderThread !== undefined
-              ? { linkedSender: scope.client.senderThread }
-              : {}),
-            messageId,
-            text: input.message,
-            attachments: [],
-            mode,
-            ...(input.freshContext ? { freshContext: true } : {}),
-            ...(input.outputSchema === undefined ? {} : { outputSchema: input.outputSchema }),
-            createdBy: "agent",
-            creationSource: "mcp",
-          })
-          .pipe(
-            Effect.mapError((error) =>
-              isThreadManagementError(error)
-                ? threadManagementFailure(error)
-                : error._tag === "OrchestratorSteerBlockedByQuestionError" ||
-                    error._tag === "OrchestratorSubagentThreadReadOnlyError"
-                  ? failure("thread_not_sendable", error.message)
-                  : failure(
-                      "orchestration_error",
-                      `Unable to send to thread ${input.threadId}: ${userFacingDispatchErrorMessage(error) ?? errorMessage(error)}`,
-                    ),
-            ),
-          );
-        const result = yield* expectedGroupId !== undefined && parent
-          ? send.pipe(
-              Effect.provideService(GroupSendGuard, {
-                commandId,
-                senderThreadId: parent.thread.id,
-                threadId: target.thread.id,
+        const identity = { scope, requestKey: key, operation: "thread-send" };
+        const send =
+          expectedGroupId !== undefined && parent
+            ? enqueueGroupMessage({
                 projectId: parent.thread.projectId,
                 groupId: expectedGroupId,
-              }),
-            )
-          : send;
+                senderThreadId: parent.thread.id,
+                recipientThreadId: target.thread.id,
+                requestKey: key,
+                text: input.message,
+              })
+            : threadManagement.sendToThread({
+                projectId: target.thread.projectId,
+                commandId: stableCommandId(identity),
+                threadId: input.threadId,
+                ...(parent === undefined ? {} : { senderThreadId: parent.thread.id }),
+                // A linked environment's agent has no thread here; the link names it.
+                ...(parent === undefined && scope.client?.senderThread !== undefined
+                  ? { linkedSender: scope.client.senderThread }
+                  : {}),
+                messageId: stableOperationMessageId(identity),
+                text: input.message,
+                attachments: [],
+                mode: input.mode ?? "auto",
+                ...(input.freshContext ? { freshContext: true } : {}),
+                ...(input.outputSchema === undefined ? {} : { outputSchema: input.outputSchema }),
+                createdBy: "agent",
+                creationSource: "mcp",
+              });
+        const result = yield* send.pipe(
+          Effect.mapError((error) => {
+            if (error._tag === "GroupMessageConflict")
+              return failure("invalid_request", error.message);
+            if (isThreadManagementError(error)) return threadManagementFailure(error);
+            return error._tag === "OrchestratorSteerBlockedByQuestionError" ||
+              error._tag === "OrchestratorSubagentThreadReadOnlyError"
+              ? failure("thread_not_sendable", error.message)
+              : failure(
+                  "orchestration_error",
+                  `Unable to send to thread ${input.threadId}: ${userFacingDispatchErrorMessage(error) ?? errorMessage(error)}`,
+                );
+          }),
+        );
         return {
           threadId: input.threadId,
           link: threadLinkFor(scope, input.threadId, target.thread.title),
-          messageId,
+          messageId: result.message.id,
           runId: result.run.id,
           ...(result.run.delegatedTaskId === undefined
             ? {}

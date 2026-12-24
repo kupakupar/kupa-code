@@ -503,7 +503,9 @@ describe("HtmlRender", () => {
         });
 
         const texts = preview.consoleMessages.map((message) => message.text);
-        expect(texts).toContain("secret: none");
+        expect(texts).not.toContain("secret: none");
+        expect(texts).not.toContain("frame loaded");
+        expect(preview.contentHeight).toBeGreaterThan(0);
         expect(texts.join(" ")).not.toContain("abc123");
       }).pipe(Effect.scoped, Effect.provide(layerHtmlRender(executable)));
     }),

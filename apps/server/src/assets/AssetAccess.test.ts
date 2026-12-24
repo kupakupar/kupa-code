@@ -1,3 +1,5 @@
+// oxlint-disable-next-line effecttsgo/node-builtin-import -- Effect's filesystem cannot create Windows directory junctions.
+import * as NodeFSP from "node:fs/promises";
 import * as NodeCrypto from "@effect/platform-node/NodeCrypto";
 import * as NodeServices from "@effect/platform-node/NodeServices";
 import * as NodeHttpPlatform from "@effect/platform-node/NodeHttpPlatform";
@@ -18,6 +20,12 @@ import {
 import type * as ProviderAdapter from "@t3tools/provider-core/server/ProviderAdapter";
 import { PROJECT_FAVICON_FALLBACK_MARKER } from "@t3tools/shared/projectFavicon";
 import { MCP_APP_MAX_HTML_BYTES } from "@t3tools/shared/mcpApp";
+import {
+  HTML_RENDER_BOOTSTRAP_SCRIPT,
+  HTML_RENDER_ESCAPE_SCRIPT,
+  injectHtmlRenderBootstrap,
+} from "@t3tools/shared/htmlRender";
+import * as Digest from "effect/crypto/Digest";
 import { describe, expect, it } from "@effect/vitest";
 import * as DateTime from "effect/DateTime";
 import * as Effect from "effect/Effect";
@@ -289,6 +297,91 @@ it.layer(layerOrchestrator, { excludeTestServices: true })("AssetAccess", (it) =
       yield* fs.remove(imagePath);
       expect(yield* resolveAsset(token, suffix.slice(separator + 1))).toBeNull();
     }).pipe(Effect.scoped, Effect.provide(layerTest)),
+  );
+
+  it.effect("binds a member's page, stylesheet and media to its worktree at issue and read", () =>
+    Effect.gen(function* () {
+      const fs = yield* FileSystem.FileSystem;
+      const path = yield* Path.Path;
+      const orchestrator = yield* Orchestrator.OrchestratorV2;
+      const root = yield* fs.makeTempDirectoryScoped({ prefix: "kupa-members-" });
+      const first = path.join(root, "first");
+      const second = path.join(root, "second");
+      for (const dir of [first, second]) {
+        yield* fs.makeDirectory(dir);
+        yield* fs.writeFileString(path.join(dir, "page.html"), "<p>Review</p>");
+        yield* fs.writeFileString(path.join(dir, "page.css"), "body{}");
+        yield* fs.writeFile(path.join(dir, "page.png"), screenshotPng);
+      }
+      const threadId = ThreadId.make("group-asset-member");
+      const projectId = ProjectId.make("project:asset-access");
+      const member = { threadId, projectId, groupId: "asset-review", worktreePath: first };
+      yield* orchestrator.dispatch({
+        type: "thread.create",
+        commandId: CommandId.make("group-asset:create"),
+        threadId,
+        projectId,
+        title: "Member",
+        modelSelection: { instanceId: codexInstanceId, model: "gpt-5.1-codex" },
+        runtimeMode: "full-access",
+        interactionMode: "default",
+        branch: null,
+        worktreePath: first,
+        createdBy: "user",
+        creationSource: "web",
+      });
+      yield* orchestrator.dispatch({
+        type: "thread.group.set",
+        commandId: CommandId.make("group-asset:join"),
+        threadId,
+        group: { id: member.groupId, name: "Review" },
+        expectedGroup: null,
+      });
+      const issue = (_tag: "media-file" | "workspace-file", file: string) =>
+        issueAssetUrl({
+          member,
+          workspaceRoot: first,
+          resource: { _tag, threadId, path: file },
+        });
+      for (const kind of ["media-file", "workspace-file"] as const) {
+        for (const file of ["../second/page.png", path.join(second, "page.png")]) {
+          expect(yield* issue(kind, file).pipe(Effect.flip)).toBeDefined();
+        }
+      }
+      const page = yield* issue("workspace-file", "page.html");
+      const image = yield* issue("media-file", path.join(first, "page.png"));
+      const open = (url: string, name: string) =>
+        resolveAsset(url.slice(`${ASSET_ROUTE_PREFIX}/`.length).split("/")[0]!, name);
+      const linked = path.join(first, "linked");
+      yield* Effect.promise(() =>
+        NodeFSP.symlink(
+          second,
+          linked,
+          HostProcess.Platform.defaultValue() === "win32" ? "junction" : "dir",
+        ),
+      );
+      expect(yield* issue("workspace-file", "linked/page.html").pipe(Effect.flip)).toBeDefined();
+      expect(yield* issue("media-file", "linked/page.png").pipe(Effect.flip)).toBeDefined();
+      expect(yield* open(page.relativeUrl, "linked/page.css")).toBeNull();
+      const checks = [
+        [page.relativeUrl, "page.html"],
+        [page.relativeUrl, "page.css"],
+        [image.relativeUrl, "page.png"],
+      ] as const;
+      for (const [url, name] of checks) {
+        expect(yield* open(url, name)).toMatchObject({
+          path: yield* fs.realPath(path.join(first, name)),
+        });
+      }
+      yield* orchestrator.dispatch({
+        type: "thread.metadata.update",
+        commandId: CommandId.make("group-asset:move"),
+        threadId,
+        worktreePath: second,
+        expectedWorktreePath: first,
+      });
+      for (const [url, name] of checks) expect(yield* open(url, name)).toBeNull();
+    }).pipe(Effect.provide(layerTest)),
   );
 
   it.effect("issues exact URLs for media and browser documents outside the workspace", () =>
@@ -957,16 +1050,16 @@ it.layer(layerOrchestrator, { excludeTestServices: true })("AssetAccess", (it) =
         }
         for (const name of [
           "site/page.html",
-          "site/app.js",
+          "site/app.css",
           "site/img/logo.png",
-          "src/main.js",
+          "src/main.css",
           "templates/page.html",
         ]) {
           yield* fs.writeFileString(path.join(root, name), "fixture");
         }
-        yield* fs.symlink(path.join(root, "src", "main.js"), path.join(site, "main.js"));
+        yield* fs.symlink(path.join(root, "src", "main.css"), path.join(site, "main.css"));
         yield* fs.symlink(path.join(root, "src"), path.join(site, "vendor"));
-        yield* fs.symlink(path.join(site, "app.js"), path.join(site, "alias.js"));
+        yield* fs.symlink(path.join(site, "app.css"), path.join(site, "alias.css"));
         yield* fs.symlink(
           path.join(root, "templates", "page.html"),
           path.join(site, "linked.html"),
@@ -985,10 +1078,10 @@ it.layer(layerOrchestrator, { excludeTestServices: true })("AssetAccess", (it) =
           return suffix.slice(0, suffix.indexOf("/"));
         });
         const token = yield* tokenFor("page.html");
-        for (const name of ["page.html", "app.js", "alias.js", "img/logo.png"]) {
+        for (const name of ["page.html", "app.css", "alias.css", "img/logo.png"]) {
           expect(yield* resolveAsset(token, name), name).toMatchObject({ kind: "file" });
         }
-        for (const name of ["main.js", "vendor/main.js", "linked.html"]) {
+        for (const name of ["main.css", "vendor/main.css", "linked.html"]) {
           expect(yield* resolveAsset(token, name), name).toBeNull();
         }
 
@@ -997,8 +1090,8 @@ it.layer(layerOrchestrator, { excludeTestServices: true })("AssetAccess", (it) =
         expect(yield* resolveAsset(linkedToken, "linked.html")).toMatchObject({
           path: yield* fs.realPath(path.join(root, "templates", "page.html")),
         });
-        expect(yield* resolveAsset(linkedToken, "app.js")).toMatchObject({ kind: "file" });
-        expect(yield* resolveAsset(linkedToken, "main.js")).toBeNull();
+        expect(yield* resolveAsset(linkedToken, "app.css")).toMatchObject({ kind: "file" });
+        expect(yield* resolveAsset(linkedToken, "main.css")).toBeNull();
       }).pipe(Effect.provide(layerTest)),
   );
 
@@ -1039,6 +1132,10 @@ it.layer(layerOrchestrator, { excludeTestServices: true })("AssetAccess", (it) =
         path: canonicalCssPath,
         renderIntent: "file-preview",
       });
+      for (const name of ["app.js", "module.mjs", "bundle.JS"]) {
+        yield* fileSystem.writeFileString(path.join(root, name), "alert(1)");
+        expect(yield* resolveAsset(token, name), name).toBeNull();
+      }
       yield* fileSystem.makeDirectory(path.join(root, "clips"));
       for (const mediaName of ["clips/clip.mp4", "clips/clip.webm", "clips/clip.mp3"]) {
         const mediaPath = path.join(root, mediaName);
@@ -1154,7 +1251,10 @@ it.layer(layerOrchestrator, { excludeTestServices: true })("AssetAccess", (it) =
           yield* fileSystem.writeFileString(target, text);
           yield* fileSystem.utimes(target, timestamp, timestamp);
         });
-      yield* write("a.html", '<link rel="stylesheet" href="a.css"><script src="late.js"></script>');
+      yield* write(
+        "a.html",
+        '<link rel="stylesheet" href="a.css"><link rel="stylesheet" href="late.css">',
+      );
       yield* write("a.css", "body { color: red; }");
       yield* write("b.html", "<h1>b</h1>");
       const mint = (name: string) =>
@@ -1181,7 +1281,7 @@ it.layer(layerOrchestrator, { excludeTestServices: true })("AssetAccess", (it) =
       const opened = yield* revisions();
       expect(opened[0]).toBeDefined();
       expect(opened[1]).not.toBe(opened[0]);
-      yield* load("a.html", ["a.html", "a.css", "late.js"]);
+      yield* load("a.html", ["a.html", "a.css", "late.css"]);
       yield* load("b.html", ["b.html"]);
       expect(yield* revisions()).toEqual(opened);
 
@@ -1203,7 +1303,7 @@ it.layer(layerOrchestrator, { excludeTestServices: true })("AssetAccess", (it) =
       expect(afterStyleEdit[1]).toBe(afterPageEdit[1]);
 
       // So does a requested file that appears, and one that goes away.
-      yield* write("late.js", "document.title = 'late';");
+      yield* write("late.css", "h1 { color: red }");
       const afterCreate = yield* revisions();
       expect(afterCreate[0]).not.toBe(afterStyleEdit[0]);
       yield* fileSystem.remove(path.join(pages, "a.css"));
@@ -1212,7 +1312,7 @@ it.layer(layerOrchestrator, { excludeTestServices: true })("AssetAccess", (it) =
       expect(afterRemove[1]).toBe(afterPageEdit[1]);
 
       // Overlapping mints after one edit agree, so the edit reloads the page once.
-      yield* write("late.js", "document.title = 'later';");
+      yield* write("late.css", "h1 { color: tan }");
       const overlapping = yield* Effect.all(
         Array.from({ length: 8 }, () => mint("a.html")),
         { concurrency: "unbounded" },
@@ -1225,7 +1325,7 @@ it.layer(layerOrchestrator, { excludeTestServices: true })("AssetAccess", (it) =
         "b.html",
         Array.from(
           { length: WorkspacePreviewRevisions.MAX_TRACKED_FILES_PER_DOCUMENT },
-          (_, index) => `chunk-${index}.js`,
+          (_, index) => `chunk-${index}.css`,
         ),
       );
       expect((yield* mint("b.html")).fileRevision).toBeUndefined();
@@ -2008,7 +2108,7 @@ it.layer(layerOrchestrator, { excludeTestServices: true })("AssetAccess", (it) =
   );
 
   it.effect(
-    "revalidates file-preview CSS dependencies by content hash through the signed asset route",
+    "permits only bundled render bridges on a signed card and forwards Escape only in fullscreen",
     () =>
       Effect.scoped(
         Effect.gen(function* () {
@@ -2018,71 +2118,168 @@ it.layer(layerOrchestrator, { excludeTestServices: true })("AssetAccess", (it) =
           );
           const fs = yield* FileSystem.FileSystem;
           const path = yield* Path.Path;
-          const workspaceRoot = yield* fs.makeTempDirectoryScoped({
-            prefix: "t3-asset-preview-dep-",
-          });
-          const htmlPath = path.join(workspaceRoot, "report.html");
-          const cssPath = path.join(workspaceRoot, "report.css");
-          const firstModified = DateTime.toDateUtc(DateTime.makeUnsafe("2026-02-01T00:00:00.000Z"));
-          yield* fs.writeFileString(
-            htmlPath,
-            '<!doctype html><link rel="stylesheet" href="report.css"><h1>Report</h1>',
-          );
-          yield* fs.writeFileString(cssPath, "body{color:red}");
-          yield* fs.utimes(cssPath, firstModified, firstModified);
-
+          const config = yield* ServerConfig.ServerConfig.pipe(Effect.provide(shared));
+          const attachmentId = "thread-1-00000000-0000-4000-8000-000000000095-html";
+          const file = path.join(config.attachmentsDir, `${attachmentId}.html`);
+          yield* fs.makeDirectory(config.attachmentsDir, { recursive: true });
+          const raw =
+            '<!doctype html><html><head></head><body onload="alert(1)"><script>window.untrusted = true</script>审查</body></html>';
+          const card = injectHtmlRenderBootstrap(raw);
+          yield* fs.writeFileString(file, card);
           const issued = yield* issueAssetUrl({
             resource: {
-              _tag: "workspace-file",
-              threadId: ThreadId.make("thread-preview-dep"),
-              path: "report.html",
+              _tag: "attachment",
+              attachmentId,
+              mimeType: "text/html",
+              disposition: "inline",
             },
-            workspaceRoot,
           }).pipe(Effect.provide(shared));
-
           const { handler, dispose } = HttpRouter.toWebHandler(
             layerAssetRoute.pipe(Layer.provideMerge(Layer.succeedContext(shared))),
             { disableLogger: true },
           );
           yield* Effect.addFinalizer(() => Effect.promise(dispose));
-
-          const cssUrl = new URL("report.css", `http://localhost${issued.relativeUrl}`).toString();
-          const initial = yield* Effect.promise(() => handler(new Request(cssUrl)));
-          expect(initial.status).toBe(200);
-          expect(initial.headers.get("content-type")).toBe("text/css");
-          expect(initial.headers.get("cache-control")).toBe("private, no-cache");
-          expect(initial.headers.get("last-modified")).toBeNull();
-          const etagV1 = initial.headers.get("etag");
-          expect(etagV1).toMatch(/^W\/"fp-[0-9a-f]{32}"$/);
-          expect(yield* Effect.promise(() => initial.text())).toBe("body{color:red}");
-
-          const unchanged = yield* Effect.promise(() =>
-            handler(new Request(cssUrl, { headers: { "if-none-match": etagV1! } })),
+          const page = new URL(issued.relativeUrl, "http://127.0.0.1");
+          const digest = yield* Digest.Digest.pipe(Effect.provide(NodeCrypto.layerDigest));
+          const hash = (tag: string) =>
+            digest
+              .digest(Digest.sha256, new TextEncoder().encode(tag.slice(8, -9)))
+              .pipe(Effect.map((bytes) => `'sha256-${Buffer.from(bytes).toString("base64")}'`));
+          const bootstrap = yield* hash(HTML_RENDER_BOOTSTRAP_SCRIPT);
+          const escape = yield* hash(HTML_RENDER_ESCAPE_SCRIPT);
+          const read = (dest: string) =>
+            Effect.promise(() =>
+              handler(
+                new Request(page, {
+                  headers: { "sec-fetch-dest": dest, "sec-fetch-mode": "navigate" },
+                }),
+              ),
+            );
+          for (const fullscreen of [false, true]) {
+            if (fullscreen) page.searchParams.set("t3-fullscreen", "");
+            const frame = yield* read("iframe");
+            const policy = frame.headers.get("content-security-policy")?.split("; ");
+            expect(policy).toContain("sandbox allow-scripts");
+            expect(policy).toContain("script-src-attr 'none'");
+            expect(policy).toContain("connect-src 'none'");
+            expect(policy?.filter((item) => item.startsWith("script-src "))).toEqual([
+              fullscreen ? `script-src ${bootstrap} ${escape}` : `script-src ${bootstrap}`,
+            ]);
+            const body = yield* Effect.promise(() => frame.text());
+            expect(body.includes(HTML_RENDER_ESCAPE_SCRIPT)).toBe(fullscreen);
+            expect(body).toContain(HTML_RENDER_BOOTSTRAP_SCRIPT);
+          }
+          expect((yield* read("document")).headers.get("content-security-policy")).toContain(
+            "script-src 'none'",
           );
-          expect(unchanged.status).toBe(304);
-          expect(unchanged.headers.get("etag")).toBe(etagV1);
-
-          yield* fs.writeFileString(cssPath, "body{color:tan}");
-          yield* fs.utimes(cssPath, firstModified, firstModified);
-
-          const updatedByEtag = yield* Effect.promise(() =>
-            handler(new Request(cssUrl, { headers: { "if-none-match": etagV1! } })),
+          yield* fs.writeFileString(file, raw);
+          expect((yield* read("iframe")).headers.get("content-security-policy")).toContain(
+            "script-src 'none'",
           );
-          expect(updatedByEtag.status).toBe(200);
-          expect(updatedByEtag.headers.get("etag")).not.toBe(etagV1);
-          expect(updatedByEtag.headers.get("last-modified")).toBeNull();
-          expect(yield* Effect.promise(() => updatedByEtag.text())).toBe("body{color:tan}");
-
-          const updatedByMtime = yield* Effect.promise(() =>
-            handler(
-              new Request(cssUrl, {
-                headers: { "if-modified-since": firstModified.toUTCString() },
-              }),
-            ),
-          );
-          expect(updatedByMtime.status).toBe(200);
-          expect(yield* Effect.promise(() => updatedByMtime.text())).toBe("body{color:tan}");
         }),
       ).pipe(Effect.provide(NodeServices.layer)),
+  );
+
+  it.effect("keeps signed HTML static even in fullscreen and revalidates CSS by content hash", () =>
+    Effect.scoped(
+      Effect.gen(function* () {
+        const orchestrator = yield* Orchestrator.OrchestratorV2;
+        const shared = yield* Layer.build(
+          Layer.mergeAll(layerTest, Layer.succeed(Orchestrator.OrchestratorV2, orchestrator)),
+        );
+        const fs = yield* FileSystem.FileSystem;
+        const path = yield* Path.Path;
+        const workspaceRoot = yield* fs.makeTempDirectoryScoped({
+          prefix: "t3-asset-preview-dep-",
+        });
+        const htmlPath = path.join(workspaceRoot, "report.html");
+        const cssPath = path.join(workspaceRoot, "report.css");
+        const firstModified = DateTime.toDateUtc(DateTime.makeUnsafe("2026-02-01T00:00:00.000Z"));
+        const html =
+          '<!doctype html><link rel="stylesheet" href="report.css"><h1>审查报告</h1><script src="app.js"></script>';
+        yield* fs.writeFileString(htmlPath, html);
+        yield* fs.writeFileString(path.join(workspaceRoot, "app.js"), "alert(1)");
+        yield* fs.writeFile(
+          path.join(workspaceRoot, "report.woff2"),
+          new Uint8Array([119, 79, 70, 50]),
+        );
+        yield* fs.writeFileString(cssPath, "body{color:red}");
+        yield* fs.utimes(cssPath, firstModified, firstModified);
+
+        const issued = yield* issueAssetUrl({
+          resource: {
+            _tag: "workspace-file",
+            threadId: ThreadId.make("thread-preview-dep"),
+            path: "report.html",
+          },
+          workspaceRoot,
+        }).pipe(Effect.provide(shared));
+
+        const { handler, dispose } = HttpRouter.toWebHandler(
+          layerAssetRoute.pipe(Layer.provideMerge(Layer.succeedContext(shared))),
+          { disableLogger: true },
+        );
+        yield* Effect.addFinalizer(() => Effect.promise(dispose));
+
+        const page = new URL(issued.relativeUrl, "http://127.0.0.1");
+        page.searchParams.set("t3-fullscreen", "1");
+        const response = yield* Effect.promise(() => handler(new Request(page)));
+        expect(response.status).toBe(200);
+        expect(response.headers.get("content-type")).toBe("text/html; charset=utf-8");
+        expect(response.headers.get("referrer-policy")).toBe("no-referrer");
+        const policy = response.headers.get("content-security-policy")?.split("; ");
+        expect(policy).toContain("sandbox");
+        expect(policy).toContain("script-src 'none'");
+        expect(policy).toContain("default-src 'none'");
+        expect(yield* Effect.promise(() => response.text())).toBe(html);
+        const script = yield* Effect.promise(() => handler(new Request(new URL("app.js", page))));
+        expect(script.status).toBe(404);
+
+        const font = yield* Effect.promise(() =>
+          handler(new Request(new URL("report.woff2", page), { headers: { Origin: "null" } })),
+        );
+        expect(font.status).toBe(200);
+        expect(font.headers.get("content-type")).toBe("font/woff2");
+        expect(font.headers.get("access-control-allow-origin")).toBe("*");
+        expect(font.headers.get("access-control-allow-credentials")).toBeNull();
+
+        const cssUrl = new URL("report.css", page).toString();
+        const initial = yield* Effect.promise(() => handler(new Request(cssUrl)));
+        expect(initial.status).toBe(200);
+        expect(initial.headers.get("content-type")).toBe("text/css");
+        expect(initial.headers.get("cache-control")).toBe("private, no-cache");
+        expect(initial.headers.get("last-modified")).toBeNull();
+        const etagV1 = initial.headers.get("etag");
+        expect(etagV1).toMatch(/^W\/"fp-[0-9a-f]{32}"$/);
+        expect(yield* Effect.promise(() => initial.text())).toBe("body{color:red}");
+
+        const unchanged = yield* Effect.promise(() =>
+          handler(new Request(cssUrl, { headers: { "if-none-match": etagV1! } })),
+        );
+        expect(unchanged.status).toBe(304);
+        expect(unchanged.headers.get("etag")).toBe(etagV1);
+
+        yield* fs.writeFileString(cssPath, "body{color:tan}");
+        yield* fs.utimes(cssPath, firstModified, firstModified);
+
+        const updatedByEtag = yield* Effect.promise(() =>
+          handler(new Request(cssUrl, { headers: { "if-none-match": etagV1! } })),
+        );
+        expect(updatedByEtag.status).toBe(200);
+        expect(updatedByEtag.headers.get("etag")).not.toBe(etagV1);
+        expect(updatedByEtag.headers.get("last-modified")).toBeNull();
+        expect(yield* Effect.promise(() => updatedByEtag.text())).toBe("body{color:tan}");
+
+        const updatedByMtime = yield* Effect.promise(() =>
+          handler(
+            new Request(cssUrl, {
+              headers: { "if-modified-since": firstModified.toUTCString() },
+            }),
+          ),
+        );
+        expect(updatedByMtime.status).toBe(200);
+        expect(yield* Effect.promise(() => updatedByMtime.text())).toBe("body{color:tan}");
+      }),
+    ).pipe(Effect.provide(NodeServices.layer)),
   );
 });

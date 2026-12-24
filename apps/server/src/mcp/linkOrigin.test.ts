@@ -33,11 +33,13 @@ import * as Fiber from "effect/Fiber";
 import * as FileSystem from "effect/FileSystem";
 import * as FetchHttpClient from "effect/http/FetchHttpClient";
 import * as Layer from "effect/Layer";
+import * as Path from "effect/Path";
 import { McpSchema, McpServer } from "effect/ai";
 
 import * as McpToolkitSupport from "../../testkit/McpToolkitSupport.ts";
 import * as ProviderReplayHarness from "../../testkit/ProviderReplayHarness.ts";
 import * as ServerSecretStore from "../auth/ServerSecretStore.ts";
+import * as GroupDelivery from "../collaboration/GroupDelivery.ts";
 import * as ServerConfig from "../config.ts";
 import * as ServerEnvironment from "../environment/ServerEnvironment.ts";
 import { CodexProviderCapabilities } from "../orchestration-v2/Adapters/CodexAdapterSupport.ts";
@@ -77,8 +79,12 @@ const adapter: ProviderAdapter.ProviderAdapter["Service"] = {
   openSession: () => Effect.die("No provider process needed for these commands"),
 };
 
-const makeTestLayer = () => {
-  const layerDatabase = SqlitePersistence.layerMemory.pipe(Layer.provide(NodeServices.layer));
+const makeTestLayer = (database?: string) => {
+  const layerDatabase = (
+    database === undefined
+      ? SqlitePersistence.layerMemory
+      : SqlitePersistence.layerFromPath(database)
+  ).pipe(Layer.provide(Layer.mergeAll(NodeServices.layer, NodeCrypto.layer)));
   const layerConfig = ServerConfig.layerTest(process.cwd(), { prefix: "t3-link-origin-" }).pipe(
     Layer.provide(NodeServices.layer),
   );
@@ -286,6 +292,87 @@ const usersOwnThread = Effect.gen(function* () {
   });
   return threadId;
 });
+
+it.effect(
+  "reopens group receipts after cancellation and concurrent retries in a fresh SQLite runtime",
+  () =>
+    Effect.gen(function* () {
+      const fs = yield* FileSystem.FileSystem;
+      const path = yield* Path.Path;
+      const directory = yield* fs.makeTempDirectoryScoped({ prefix: "kupa-receipts-" });
+      const database = path.join(directory, "state.sqlite");
+      const senderThreadId = ThreadId.make("sender");
+      const recipientThreadId = ThreadId.make("recipient");
+      const group = { id: "review", name: "Review" };
+      const message = {
+        projectId,
+        groupId: group.id,
+        senderThreadId,
+        recipientThreadId,
+        requestKey: "same-broadcast",
+        text: "Check recovery.",
+      };
+      const receipt = yield* Effect.gen(function* () {
+        const orchestrator = yield* Orchestrator.OrchestratorV2;
+        for (const threadId of [senderThreadId, recipientThreadId]) {
+          yield* orchestrator.dispatch({
+            type: "thread.create",
+            commandId: CommandId.make(`create:${threadId}`),
+            threadId,
+            projectId,
+            group,
+            title: threadId,
+            modelSelection: { instanceId, model: "gpt-5" },
+            runtimeMode: "auto",
+            interactionMode: "default",
+            branch: null,
+            worktreePath: null,
+            createdBy: "user",
+            creationSource: "web",
+          });
+        }
+        yield* orchestrator.dispatch({
+          type: "message.dispatch",
+          commandId: CommandId.make("busy"),
+          threadId: recipientThreadId,
+          messageId: MessageId.make("active"),
+          text: "Long task.",
+          attachments: [],
+          dispatchMode: { type: "start_immediately" },
+          createdBy: "user",
+          creationSource: "web",
+        });
+        const enqueue = yield* GroupDelivery.make;
+        const [first, retry] = yield* Effect.all([enqueue(message), enqueue(message)], {
+          concurrency: 2,
+        });
+        assert.equal(first.run.id, retry.run.id);
+        assert.equal(first.run.status, "queued");
+        yield* orchestrator.dispatch({
+          type: "queued-run.cancel",
+          commandId: CommandId.make("recall"),
+          threadId: recipientThreadId,
+          runId: first.run.id,
+        });
+        return first.run.id;
+      }).pipe(Effect.provide(makeTestLayer(database)), Effect.scoped);
+
+      yield* Effect.gen(function* () {
+        const enqueue = yield* GroupDelivery.make;
+        const replay = yield* enqueue(message);
+        assert.equal(replay.run.id, receipt);
+        assert.equal(replay.run.status, "cancelled");
+        assert.isTrue(replay.dispatch.replayed);
+        const threads = yield* ThreadManagement.ThreadManagementService;
+        const projection = yield* threads.getThreadProjection(recipientThreadId);
+        assert.equal(
+          projection.messages.filter((item) => item.senderThreadId === senderThreadId).length,
+          1,
+        );
+        assert.isFalse(projection.runs.some((run) => run.status === "queued"));
+      }).pipe(Effect.provide(makeTestLayer(database)), Effect.scoped);
+    }).pipe(Effect.provide(NodeServices.layer)),
+);
 
 it.layer(makeTestLayer())("work a link starts", (it) => {
   it.effect("finds only the caller's accepted launch without starting or replaying work", () =>
@@ -513,7 +600,7 @@ it.layer(makeTestLayer())("work a link starts", (it) => {
             creationSource: "web",
           });
         }
-        const agent: McpInvocationContext.McpInvocationScope = {
+        const agent: McpInvocationContext.McpThreadInvocationScope = {
           environmentId: boxEnvironmentId,
           requestNamespace: "session:peer",
           thread: {
@@ -548,11 +635,11 @@ it.layer(makeTestLayer())("work a link starts", (it) => {
           failureCode(yield* call(agent, "t3_group_peers", { groupId: "same-name" })),
           "capability_denied",
         );
-        const send = (threadId: ThreadId) =>
-          call(agent, "t3_group_send", {
+        const send = (threadId: ThreadId, caller = agent, message = "Check types.") =>
+          call(caller, "t3_group_send", {
             groupId,
             threadId,
-            message: "Check types.",
+            message,
             clientRequestId: "check",
           });
         for (const id of [source, outside, elsewhere, archived, ThreadId.make("peer:missing")]) {
@@ -564,6 +651,30 @@ it.layer(makeTestLayer())("work a link starts", (it) => {
         const receipt = sent.structuredContent as OrchestratorMcpThreadSendResult;
         assert.equal(receipt.delivery, "queued");
         assert.deepEqual((yield* send(target)).structuredContent, receipt);
+
+        // Retry the missed recipient of the same broadcast after its mode becomes compatible.
+        yield* orchestrator.dispatch({
+          type: "thread.runtime-mode.set",
+          commandId: CommandId.make("allow:peer"),
+          threadId: higher,
+          runtimeMode: "auto",
+        });
+        const retried = yield* send(higher);
+        assert.equal(retried.isError, false, JSON.stringify(retried.content));
+        const other = retried.structuredContent as OrchestratorMcpThreadSendResult;
+        assert.notEqual(other.messageId, receipt.messageId);
+        assert.deepEqual(
+          (yield* threads.getThreadProjection(higher)).messages.map((message) => message.id),
+          [other.messageId],
+        );
+
+        const resumed = {
+          ...agent,
+          requestNamespace: "session:resumed",
+          thread: { ...agent.thread, providerSessionId: "session:resumed" },
+        };
+        assert.deepEqual((yield* send(target, resumed)).structuredContent, receipt);
+        assert.equal(failureCode(yield* send(target, resumed, "Other work.")), "invalid_request");
         const projection = yield* threads.getThreadProjection(target);
         assert.deepEqual(
           projection.messages
@@ -572,15 +683,22 @@ it.layer(makeTestLayer())("work a link starts", (it) => {
           [receipt.messageId],
         );
 
-        // Model a send already through MCP preflight when either thread leaves.
-        for (const member of [target, source]) {
-          yield* orchestrator.dispatch({
-            type: "thread.group.set",
-            commandId: CommandId.make(`leave:${member}`),
-            threadId: member,
-            group: null,
-          });
-          assert.equal(failureCode(yield* send(target)), "capability_denied");
+        yield* orchestrator.dispatch({
+          type: "queued-run.cancel",
+          commandId: CommandId.make("recall:peer"),
+          threadId: target,
+          runId: receipt.runId,
+        });
+        assert.deepEqual((yield* send(target, resumed)).structuredContent, {
+          ...receipt,
+          status: "cancelled",
+        });
+        assert.isFalse(
+          (yield* threads.getThreadProjection(target)).runs.some((run) => run.status === "queued"),
+        );
+
+        // Model a send already through MCP preflight when a member leaves or loses access.
+        const checkStaleSend = Effect.fn(function* (member: string) {
           const commandId = CommandId.make(`stale:${member}`);
           const messageId = MessageId.make(`stale:${member}`);
           yield* threads
@@ -612,6 +730,29 @@ it.layer(makeTestLayer())("work a link starts", (it) => {
               (message) => message.id === messageId,
             ),
           );
+        });
+        yield* orchestrator.dispatch({
+          type: "thread.runtime-mode.set",
+          commandId: CommandId.make("restrict:sender"),
+          threadId: source,
+          runtimeMode: "approval-required",
+        });
+        yield* checkStaleSend("restricted");
+        yield* orchestrator.dispatch({
+          type: "thread.runtime-mode.set",
+          commandId: CommandId.make("restore:sender"),
+          threadId: source,
+          runtimeMode: "auto",
+        });
+        for (const member of [target, source]) {
+          yield* orchestrator.dispatch({
+            type: "thread.group.set",
+            commandId: CommandId.make(`leave:${member}`),
+            threadId: member,
+            group: null,
+          });
+          assert.equal(failureCode(yield* send(target)), "capability_denied");
+          yield* checkStaleSend(member);
           yield* orchestrator.dispatch({
             type: "thread.group.set",
             commandId: CommandId.make(`rejoin:${member}`),

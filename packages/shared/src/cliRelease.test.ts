@@ -1,8 +1,23 @@
 import { describe, expect, it } from "vite-plus/test";
 
-import { cliArchiveTarCommand, newestCliReleaseVersion, parseChecksums } from "./cliRelease.ts";
+import {
+  cliArchiveTarCommand,
+  cliReleaseAssetUrl,
+  cliReleaseDownloadBaseUrl,
+  newestCliReleaseVersion,
+  parseChecksums,
+} from "./cliRelease.ts";
 
 describe("cliRelease", () => {
+  it("uses the Kupa repository for CLI and SSH archives while retaining custom mirrors", () => {
+    const base = "https://github.com/kupakupar/kupa-code/releases/download/v1.2.3";
+    expect(cliReleaseDownloadBaseUrl("1.2.3")).toBe(base);
+    expect(cliReleaseAssetUrl("1.2.3", "SHA256SUMS", "  ")).toBe(`${base}/SHA256SUMS`);
+    expect(cliReleaseAssetUrl("1.2.3", "archive.zip", "https://mirror.example.test/path")).toBe(
+      "https://mirror.example.test/path/v1.2.3/archive.zip",
+    );
+  });
+
   it("parses sha256sum output including binary-mode markers", () => {
     const checksums = parseChecksums(
       [

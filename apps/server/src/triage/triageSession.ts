@@ -38,7 +38,7 @@ export const describeServerProcess = Effect.fn("triage.describeServerProcess")(f
 
 /** The source cache the playbook clones into, one subdirectory per commit. */
 export const triageSourceCacheDir = (baseDir: string, path: Path.Path) =>
-  path.join(baseDir, "source");
+  path.join(baseDir, "kupa-code-source");
 
 /**
  * Writes `context.md` and the playbook prompt into a fresh `<stateDir>/triage/<time>`

@@ -291,6 +291,8 @@ export const HTML_RENDER_LAYOUT_GUIDE = [
 ].join(" ");
 
 export const HTML_RENDER_FULLSCREEN_PARAM = "t3-fullscreen";
+export const HTML_RENDER_BOOTSTRAP_SCRIPT = `<script>${bootstrap}</script>`;
+export const HTML_RENDER_MAX_PAGE_BYTES = 25 * 1024 * 1024;
 
 // Served with the fullscreen document so previously published pages get the bridge too.
 export const HTML_RENDER_ESCAPE_SCRIPT = `<script>${escape}</script>`;
@@ -518,7 +520,7 @@ function bootstrapMarkup(markup: string): string {
       : '<meta name="viewport" content="width=device-width, initial-scale=1">',
     `<style id="t3-theme">${defaultCss}</style>`,
     `<style>${baseCss}</style>`,
-    `<script>${bootstrap}</script>`,
+    HTML_RENDER_BOOTSTRAP_SCRIPT,
   ].join("");
 }
 

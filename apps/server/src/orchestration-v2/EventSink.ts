@@ -45,7 +45,9 @@ import * as EventStore from "./EventStore.ts";
 import * as ProjectionStore from "./ProjectionStore.ts";
 import * as ProjectStore from "./ProjectStore.ts";
 import * as TurnItemPositionStore from "./TurnItemPositionStore.ts";
+import { exceededDispatchModeLimit } from "./DispatchModeLimit.ts";
 import { GroupSendGuard, isActiveGroupMember } from "./threadGroups.ts";
+import * as UserGroupDelivery from "../collaboration/UserGroupDelivery.ts";
 
 export class EventSinkWriteError extends Schema.TaggedError<EventSinkWriteError>()(
   "EventSinkWriteError",
@@ -226,6 +228,7 @@ export interface EventSinkV2Shape {
   >;
   readonly commitCommand: (input: {
     readonly commandId: CommandId;
+    readonly groupMessageId?: string;
     readonly threadId: ThreadId;
     readonly commandType: string;
     readonly acceptedAt: DateTime.Utc;
@@ -1126,8 +1129,30 @@ const layerBase: Layer.Layer<
             return { ...existing, committed: false as const, cancelledEffectIds: [] };
           }
 
-          // The sender can leave while a send waits for the recipient's lock. Read both
-          // memberships in the same write transaction as the message and its receipt.
+          if (input.groupMessageId !== undefined) {
+            const event = input.events.find(
+              (item) => item.type === "message.updated" && item.payload.id === input.groupMessageId,
+            );
+            if (
+              event?.type !== "message.updated" ||
+              event.payload.threadId !== input.threadId ||
+              !(yield* UserGroupDelivery.permitsDelivery(
+                sql,
+                projectionStore,
+                event.payload,
+                input.commandId,
+              ))
+            ) {
+              return yield* new EventSinkWriteError({
+                commandId: input.commandId,
+                eventCount: input.events.length,
+                cause: "The group, delivery or quoted message is no longer valid.",
+              });
+            }
+          }
+
+          // The sender can leave or lose permissions while waiting for the recipient's lock.
+          // Read both memberships and modes in the transaction that writes the receipt.
           if (guard?.commandId === input.commandId) {
             const sender = yield* projectionStore.getThreadRecords(guard.senderThreadId, []);
             const target = yield* projectionStore.getThreadRecords(input.threadId, []);
@@ -1135,12 +1160,14 @@ const layerBase: Layer.Layer<
               guard.threadId !== input.threadId ||
               guard.senderThreadId === input.threadId ||
               !isActiveGroupMember(sender.thread, guard.projectId, guard.groupId) ||
-              !isActiveGroupMember(target.thread, guard.projectId, guard.groupId)
+              !isActiveGroupMember(target.thread, guard.projectId, guard.groupId) ||
+              exceededDispatchModeLimit(sender.thread, target.thread) !== undefined
             ) {
               return yield* new EventSinkWriteError({
                 commandId: input.commandId,
                 eventCount: input.events.length,
-                cause: "Group membership changed before the message could be queued.",
+                cause:
+                  "Group membership or permissions changed before the message could be queued.",
               });
             }
           }

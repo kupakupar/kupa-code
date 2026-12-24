@@ -1,5 +1,9 @@
 import { assert, describe, it } from "@effect/vitest";
-import { ProviderInstanceId, ScheduledTaskId } from "@t3tools/contracts";
+import {
+  PROVIDER_SEND_TURN_MAX_INPUT_CHARS,
+  ProviderInstanceId,
+  ScheduledTaskId,
+} from "@t3tools/contracts";
 
 import { Provider, Story, Thread } from "../testkit/story/Story.ts";
 
@@ -277,6 +281,17 @@ describe("Spec: Queue and Holds", () => {
         Thread.queue(t1, "to-remove", { modelSelection: codexModel }),
       ),
 
+      Story.when(
+        Thread.editQueued(t1, 0, {
+          text:
+            "x".repeat(PROVIDER_SEND_TURN_MAX_INPUT_CHARS - 100) +
+            "[Assistant quote](t3-citation://v1/a/b/c?text=ok&start=0&end=2&prefix=&suffix=)",
+        }),
+      ),
+      Story.rejected("OrchestratorCommandRejectedError", /after expanding quotes/),
+      Story.projection(t1, (p) => {
+        assert.equal(p.messages.find((m) => m.id === p.runs[1]!.userMessageId)?.text, "original");
+      }),
       Story.when(
         Thread.editQueued(t1, 0, {
           text: "edited prompt",
