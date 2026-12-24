@@ -30,6 +30,10 @@ it.effect("root help stubs describe each subcommand like the subcommand itself",
     const stubs = describe(yield* makeCli({ args: [], cloudEnabled: true }));
     const loaded = describe(yield* makeCli({ cloudEnabled: true }));
     assert.deepStrictEqual(stubs, loaded);
+    for (const { name, description, shortDescription } of loaded) {
+      assert.notMatch(`${description} ${shortDescription}`, /\bT3 Code\b|T3's browser/, name);
+    }
+    assert.include(loaded.find(({ name }) => name === "feedback")?.description ?? "", "T3 team");
   }),
 );
 

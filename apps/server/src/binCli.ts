@@ -155,67 +155,87 @@ interface LazySubcommandDescriptor {
   readonly load: () => Promise<LoadedCliSubcommand>;
 }
 
+// Keep product help consistent in the launcher, individual commands and shell completions.
+function productCommand<const Name extends string, Input, ContextInput, E, R>(
+  entry: Omit<LazySubcommandDescriptor, "load" | "name"> & {
+    readonly name: Name;
+    readonly description: string;
+    readonly load: () => Promise<Command.Command<Name, Input, ContextInput, E, R>>;
+  },
+) {
+  return {
+    ...entry,
+    load: async () => {
+      const command = await entry.load();
+      const described = Command.withDescription(command, entry.description);
+      return entry.shortDescription === undefined
+        ? described
+        : Command.withShortDescription(described, entry.shortDescription);
+    },
+  };
+}
+
 function makeSubcommandEntries(
   cloudEnabled: boolean,
 ): ReadonlyArray<CliSubcommand | LazySubcommandDescriptor> {
   return [
     helpCommand,
-    {
+    productCommand({
       name: "acp-mcp-bridge",
-      description: "Bridge T3 Code's MCP endpoint to stdio for ACP agents.",
+      description: "Bridge Kupa Code's MCP endpoint to stdio for ACP agents.",
       unlisted: true,
-      load: () => import("./cli/acpMcpBridge.ts").then((m) => m.acpMcpBridgeCommand),
-    },
-    {
+      load: async () => (await import("./cli/acpMcpBridge.ts")).acpMcpBridgeCommand,
+    }),
+    productCommand({
       name: "acp-mcp-call",
-      description: "Call one T3 Code MCP tool from an ACP agent terminal.",
+      description: "Call one Kupa Code MCP tool from an ACP agent terminal.",
       unlisted: true,
-      load: () => import("./cli/acpMcpBridge.ts").then((m) => m.acpMcpCallCommand),
-    },
+      load: async () => (await import("./cli/acpMcpBridge.ts")).acpMcpCallCommand,
+    }),
     {
       name: "start",
       description: "Same as `t3`.",
       unlisted: true,
       load: () => import("./cli/serverCommand.ts").then((m) => m.startCommand),
     },
-    {
+    productCommand({
       name: "serve",
-      shortDescription: "Run T3 Code in this terminal, with no browser.",
+      shortDescription: "Run Kupa Code in this terminal, with no browser.",
       description:
-        "Run T3 Code in this terminal without opening a browser, and print pairing details. The background service runs this too, without printing them: pair with `t3 pair`. To set up access from your other devices, run `t3 up`.",
-      load: () => import("./cli/serverCommand.ts").then((m) => m.serveCommand),
-    },
-    {
+        "Run Kupa Code in this terminal without opening a browser, and print pairing details. The background service runs this too, without printing them: pair with `t3 pair`. To set up access from your other devices, run `t3 up`.",
+      load: async () => (await import("./cli/serverCommand.ts")).serveCommand,
+    }),
+    productCommand({
       name: "app",
-      description: "Open a project in the running T3 Code desktop app.",
-      load: () => import("./cli/app.ts").then((m) => m.appCommand),
-    },
-    {
+      description: "Open a project in the running Kupa Code desktop app.",
+      load: async () => (await import("./cli/app.ts")).appCommand,
+    }),
+    productCommand({
       name: "pair",
-      description: "Mint a pairing token for a running T3 Code server and print it as a QR code.",
-      load: () => import("./cli/pair.ts").then((m) => m.pairCommand),
-    },
+      description: "Mint a pairing token for a running Kupa Code server and print it as a QR code.",
+      load: async () => (await import("./cli/pair.ts")).pairCommand,
+    }),
     {
       name: "auth",
       description: "Manage the local auth control plane for headless deployments.",
       load: () => import("./cli/auth.ts").then((m) => m.authCommand),
     },
-    {
+    productCommand({
       name: "environment",
       description:
-        "Name this environment, or link other T3 Code environments so agents here can work there.",
-      load: () => import("./cli/environment.ts").then((m) => m.environmentCommand),
-    },
+        "Name this environment, or link other Kupa Code environments so agents here can work there.",
+      load: async () => (await import("./cli/environment.ts")).environmentCommand,
+    }),
     {
       name: "mcp",
       description: "Connect outside agents to this environment over MCP.",
       load: () => import("./cli/connect.ts").then((m) => m.mcpCommand),
     },
-    {
+    productCommand({
       name: "browser",
-      description: "Open pages in T3's browser and set it up on this host.",
-      load: () => import("./cli/browser.ts").then((m) => m.browserCommand),
-    },
+      description: "Open pages in the Kupa Code browser and set it up on this host.",
+      load: async () => (await import("./cli/browser.ts")).browserCommand,
+    }),
     {
       name: "project",
       description: "Manage projects.",
@@ -226,34 +246,34 @@ function makeSubcommandEntries(
       description: "Start, message, and read threads on the running server.",
       load: () => import("./cli/thread.ts").then((m) => m.threadCommand),
     },
-    {
+    productCommand({
       name: "feedback",
       description:
-        "Send feedback about T3 Code to the T3 team. Needs Agent feedback set to Automatic in Settings > Labs; to approve a report first, ask your agent in a thread.",
-      load: () => import("./cli/feedback.ts").then((m) => m.feedbackCommand),
-    },
+        "Send a report to the upstream T3 team. This requires automatic agent feedback in Settings > Labs. To review a report before sending it, ask your agent in a thread.",
+      load: async () => (await import("./cli/feedback.ts")).feedbackCommand,
+    }),
     {
       name: "workflow",
       description: "Start, inspect and steer durable workflow runs on the running server.",
       load: () => import("./cli/workflow.ts").then((m) => m.workflowCommand),
     },
-    {
+    productCommand({
       name: "up",
-      shortDescription: "Set up remote access and the T3 Code background service.",
+      shortDescription: "Set up remote access and the Kupa Code background service.",
       description:
-        "Set up remote access and the T3 Code background service. Access flags skip the question, and routes not named keep their settings. Without a terminal, a needed restart runs without asking and stops running agent turns.",
-      load: () => import("./cli/up.ts").then((m) => m.upCommand),
-    },
+        "Set up remote access and the Kupa Code background service. Access flags skip the question, and routes not named keep their settings. Without a terminal, a needed restart runs without asking and stops running agent turns.",
+      load: async () => (await import("./cli/up.ts")).upCommand,
+    }),
     {
       name: "status",
       description: "Show service setup and remote access settings.",
       load: () => import("./cli/up.ts").then((m) => m.statusCommand),
     },
-    {
+    productCommand({
       name: "service",
-      description: "Manage the T3 Code background service.",
-      load: () => import("./cli/service.ts").then((m) => m.serviceCommand),
-    },
+      description: "Manage the Kupa Code background service.",
+      load: async () => (await import("./cli/service.ts")).serviceCommand,
+    }),
     {
       name: "update",
       description:
@@ -302,12 +322,12 @@ function makeSubcommandEntries(
       description: "Inspect the local server trace file.",
       load: () => import("./cli/trace.ts").then((m) => m.traceCommand),
     },
-    {
+    productCommand({
       name: "doctor",
       description:
-        "Inspect this T3 Code data directory and repair it. Pauses and restarts the background service as needed.",
-      load: () => import("./cli/doctor.ts").then((m) => m.doctorCommand),
-    },
+        "Inspect this Kupa Code data directory and repair it. Pauses and restarts the background service as needed.",
+      load: async () => (await import("./cli/doctor.ts")).doctorCommand,
+    }),
     {
       name: "policy",
       description: "Inspect the administrator's managed policy.",
