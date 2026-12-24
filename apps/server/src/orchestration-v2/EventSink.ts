@@ -45,6 +45,7 @@ import * as EventStore from "./EventStore.ts";
 import * as ProjectionStore from "./ProjectionStore.ts";
 import * as ProjectStore from "./ProjectStore.ts";
 import * as TurnItemPositionStore from "./TurnItemPositionStore.ts";
+import { exceededDispatchModeLimit } from "./DispatchModeLimit.ts";
 import { GroupSendGuard, isActiveGroupMember } from "./threadGroups.ts";
 
 export class EventSinkWriteError extends Schema.TaggedError<EventSinkWriteError>()(
@@ -1126,8 +1127,8 @@ const layerBase: Layer.Layer<
             return { ...existing, committed: false as const, cancelledEffectIds: [] };
           }
 
-          // The sender can leave while a send waits for the recipient's lock. Read both
-          // memberships in the same write transaction as the message and its receipt.
+          // The sender can leave or lose permissions while waiting for the recipient's lock.
+          // Read both memberships and modes in the transaction that writes the receipt.
           if (guard?.commandId === input.commandId) {
             const sender = yield* projectionStore.getThreadRecords(guard.senderThreadId, []);
             const target = yield* projectionStore.getThreadRecords(input.threadId, []);
@@ -1135,12 +1136,14 @@ const layerBase: Layer.Layer<
               guard.threadId !== input.threadId ||
               guard.senderThreadId === input.threadId ||
               !isActiveGroupMember(sender.thread, guard.projectId, guard.groupId) ||
-              !isActiveGroupMember(target.thread, guard.projectId, guard.groupId)
+              !isActiveGroupMember(target.thread, guard.projectId, guard.groupId) ||
+              exceededDispatchModeLimit(sender.thread, target.thread) !== undefined
             ) {
               return yield* new EventSinkWriteError({
                 commandId: input.commandId,
                 eventCount: input.events.length,
-                cause: "Group membership changed before the message could be queued.",
+                cause:
+                  "Group membership or permissions changed before the message could be queued.",
               });
             }
           }

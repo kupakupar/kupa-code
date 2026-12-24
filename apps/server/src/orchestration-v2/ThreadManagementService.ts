@@ -1098,7 +1098,8 @@ const make = Effect.gen(function* () {
     if (
       message === undefined ||
       run === undefined ||
-      (turnItem === null && run.status !== "queued")
+      // A recalled queue entry never acquired a turn item. Its receipt still proves cancellation.
+      (turnItem === null && run.status !== "queued" && !cancelledBeforeStart(run))
     ) {
       return yield* new ThreadManagementDurableRunProjectionError({
         threadId: input.threadId,

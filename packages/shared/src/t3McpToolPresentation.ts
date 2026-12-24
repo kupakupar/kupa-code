@@ -230,6 +230,18 @@ const T3_MCP_TOOL_DEFINITIONS = {
     ["Get", "Getting", "Got", "orchestration capabilities"],
     "capabilities",
   ),
+  t3_group_peers: tool(
+    ["查看", "正在查看", "已查看", "群成员"],
+    "thread-list",
+    "t3-code",
+    "查看群成员",
+  ),
+  t3_group_send: tool(
+    ["发送", "正在发送", "已发送", "群消息"],
+    "thread-send",
+    "t3-code",
+    "发送群消息",
+  ),
   delegate_task: tool(["Delegate", "Delegating", "Delegated", "a child task"], "delegate"),
   task_status: tool(["Get", "Getting", "Got", "delegated task status"], "task-status"),
   task_cancel: tool(
