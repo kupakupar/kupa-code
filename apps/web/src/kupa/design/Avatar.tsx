@@ -2,12 +2,12 @@ import { useAtomValue } from "@effect/atom-react";
 import { msg, type Msg, useMessages } from "gt-react";
 import { UserRoundIcon } from "lucide-react";
 
-import { cn } from "../../lib/utils";
-import { deriveProviderInstanceEntries } from "../../providerInstances";
-import { providersIgnoringCheckedAtAtom } from "../../state/server";
-import { ProviderInstanceIcon } from "../chat/ProviderInstanceIcon";
-import { ThreadGroupIcon } from "../ProjectFavicon";
-import type { GroupChat, GroupChatMember, GroupMemberStatus } from "./groupChat.types";
+import { cn } from "~/lib/utils";
+import { deriveProviderInstanceEntries } from "~/providerInstances";
+import { providersIgnoringCheckedAtAtom } from "~/state/server";
+import { ProviderInstanceIcon } from "~/components/chat/ProviderInstanceIcon";
+import { ThreadGroupIcon } from "~/components/ProjectFavicon";
+import type { GroupChat, GroupChatMember, GroupMemberStatus } from "~/kupa/model/types";
 
 const TONES = [
   "bg-sky-500/20",

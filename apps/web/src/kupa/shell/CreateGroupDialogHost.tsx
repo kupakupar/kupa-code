@@ -1,9 +1,9 @@
 import { useNavigate, useRouter } from "@tanstack/react-router";
 import { useEffect } from "react";
 
-import { GroupInviteDialog } from "../groupChat/GroupInviteDialog";
-import { useGroupChatController } from "../groupChat/useGroupChatController";
-import { setCreatingGroup, useWorkbenchStore } from "./workbenchStore";
+import { GroupInviteDialog } from "~/kupa/chat/GroupInviteDialog";
+import { useGroupChatController } from "~/kupa/gateway/useRooms";
+import { setCreatingGroup, useWorkbenchStore } from "~/kupa/shell/workbenchStore";
 
 function CreateGroupDialog() {
   const controller = useGroupChatController();

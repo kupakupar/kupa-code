@@ -40,7 +40,7 @@ import {
   usePanelNavigationSuppression,
 } from "../panelAnimations";
 import { BackgroundThreadAnnouncer } from "./BackgroundThreadAnnouncer";
-import { ShellNavRail } from "./groupChat/GroupNavRail";
+import { ShellNavRail } from "~/kupa/shell/NavRail";
 import { HistorySwipeNavigation } from "./HistorySwipeNavigation";
 import { RecentThreadSwitcher } from "./recentThreads/RecentThreadSwitcher";
 import { SidebarBrandWidthProbe } from "./sidebar/SidebarChrome";
@@ -64,7 +64,7 @@ import {
   useSidebar,
   useSidebarVisibility,
 } from "./ui/sidebar";
-import { WorkbenchSidebar } from "./workbench/WorkbenchSidebar";
+import { WorkbenchSidebar } from "~/kupa/shell/WorkbenchSidebar";
 import { appAtomRegistry } from "../rpc/atomRegistry";
 import { registerCommands, registerMenuAction } from "../shortcuts/dispatcher";
 import { resolveThreadRouteRef } from "../threadRoutes";

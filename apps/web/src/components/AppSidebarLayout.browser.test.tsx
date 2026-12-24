@@ -17,7 +17,7 @@ vi.mock(import("../state/server"), async (original) => {
   return { ...actual, primaryServerKeybindingsAtom: Atom.make(keybindings) };
 });
 // The conversation list needs live environments; the shortcut lives in the shell around it.
-vi.mock(import("./workbench/WorkbenchSidebar"), () => ({
+vi.mock(import("~/kupa/shell/WorkbenchSidebar"), () => ({
   WorkbenchSidebar: (() => null) as never,
 }));
 

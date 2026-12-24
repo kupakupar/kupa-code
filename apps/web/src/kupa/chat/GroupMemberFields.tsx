@@ -6,22 +6,28 @@ import { resolveProjectSettings } from "@t3tools/shared/projectSettings";
 import { T, useGT, useMessages } from "gt-react";
 import { type ReactNode, useState } from "react";
 
-import { useEnvironmentSettings } from "../../hooks/useSettings";
-import { getCustomModelOptionsByInstance, selectsPlanAgent } from "../../modelSelection";
-import { providerInstanceEntriesFor } from "../../providerInstances";
-import { useManagedPolicy } from "../../state/managedPolicy";
+import { useEnvironmentSettings } from "~/hooks/useSettings";
+import { getCustomModelOptionsByInstance, selectsPlanAgent } from "~/modelSelection";
+import { providerInstanceEntriesFor } from "~/providerInstances";
+import { useManagedPolicy } from "~/state/managedPolicy";
+import { runtimeModeLimitsTarget, useProviderRuntimeModeLimits } from "~/state/runtimeModeLimits";
+import { providersIgnoringCheckedAtAtom } from "~/state/server";
+import { ProviderModelPicker } from "~/components/chat/ProviderModelPicker";
 import {
-  runtimeModeLimitsTarget,
-  useProviderRuntimeModeLimits,
-} from "../../state/runtimeModeLimits";
-import { providersIgnoringCheckedAtAtom } from "../../state/server";
-import { ProviderModelPicker } from "../chat/ProviderModelPicker";
-import { resolveCompatibleRuntimeMode, resolveRuntimeModeOptions } from "../chat/runtimeModeConfig";
-import { TraitsPicker } from "../chat/TraitsPicker";
-import { scheduledTaskDefaultModel } from "../settings/scheduledTasksSettings.logic";
-import { SETTINGS_PICKER_TRIGGER_CLASSNAME } from "../settings/settingsLayout";
-import { Input } from "../ui/input";
-import { Select, SelectItem, SelectPopup, SelectTrigger, SelectValue } from "../ui/select";
+  resolveCompatibleRuntimeMode,
+  resolveRuntimeModeOptions,
+} from "~/components/chat/runtimeModeConfig";
+import { TraitsPicker } from "~/components/chat/TraitsPicker";
+import { scheduledTaskDefaultModel } from "~/components/settings/scheduledTasksSettings.logic";
+import { SETTINGS_PICKER_TRIGGER_CLASSNAME } from "~/components/settings/settingsLayout";
+import { Input } from "~/components/ui/input";
+import {
+  Select,
+  SelectItem,
+  SelectPopup,
+  SelectTrigger,
+  SelectValue,
+} from "~/components/ui/select";
 
 /** The project's providers, and what a new member in it starts with. */
 export function useMemberModelOptions(
@@ -37,6 +43,10 @@ export function useMemberModelOptions(
     settings,
     entries,
     defaultSelection: scheduledTaskDefaultModel(settings, project, entries),
+    /** One starting choice for every agent that is installed and signed in here. */
+    readySelections: entries.flatMap(
+      (entry) => scheduledTaskDefaultModel(settings, project, [entry]) ?? [],
+    ),
     defaultRuntimeMode: resolveProjectSettings(settings, projectId, project).settings
       .defaultRuntimeMode,
   };

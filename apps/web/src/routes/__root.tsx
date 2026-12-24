@@ -23,7 +23,7 @@ import { CustomSnoozeDialogHost, UseInAnotherAppDialogHost } from "../components
 import { AddProjectToMachineDialogHost } from "../components/AddProjectToMachineDialog";
 import { ThreadHandoffDialogHost } from "../components/chat/ThreadHandoffDialog";
 import { ThreadGroupDialogHost } from "../components/ThreadGroupDialog";
-import { CreateGroupDialogHost } from "../components/workbench/CreateGroupDialogHost";
+import { CreateGroupDialogHost } from "~/kupa/shell/CreateGroupDialogHost";
 import { ThreadPopoutHost } from "../components/ThreadPopoutHost";
 import { GuestShareDialogHost } from "../components/chat/GuestShareControls";
 import { ThreadWorkspaceDialogHost } from "../components/chat/ThreadWorkspaceDialog";

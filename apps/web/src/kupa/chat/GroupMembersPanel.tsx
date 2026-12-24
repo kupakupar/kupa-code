@@ -1,37 +1,18 @@
-import { msg, T, useGT, useMessages } from "gt-react";
+import { T, useGT } from "gt-react";
 import { ArrowLeftIcon, ChevronRightIcon, PlayIcon, UserPlusIcon, XIcon } from "lucide-react";
 
 import { isElectron } from "~/env";
-import { cn } from "../../lib/utils";
-import { Badge } from "../ui/badge";
-import { Button } from "../ui/button";
+import { cn } from "~/lib/utils";
+import { Button } from "~/components/ui/button";
 import type {
   GroupChat,
   GroupChatController,
   GroupChatMember,
   GroupMemberKey,
-  GroupUnavailableCapability,
-} from "./groupChat.types";
-import { CommitInput, MemberField } from "./GroupMemberFields";
-import { GroupMemberSettings } from "./GroupMemberSettings";
-import { GroupMemberAvatar, GroupMemberStatusLabel, useMemberProvider } from "./GroupMemberAvatar";
-
-const UNAVAILABLE: Record<GroupUnavailableCapability, { title: string; description: string }> = {
-  sharedTranscript: {
-    title: msg("Shared history"),
-    description: msg(
-      "Members do not automatically share the full conversation. Use native peer review to send specific review messages; each member keeps its own thread.",
-    ),
-  },
-  pauseGroup: {
-    title: msg("Pause the group"),
-    description: msg("Stop ends the current runs. A paused run cannot be continued yet."),
-  },
-  groupTasks: {
-    title: msg("Group tasks"),
-    description: msg("Tasks stay in each member's original thread."),
-  },
-};
+} from "~/kupa/model/types";
+import { CommitInput, MemberField } from "~/kupa/chat/GroupMemberFields";
+import { GroupMemberSettings } from "~/kupa/chat/GroupMemberSettings";
+import { GroupMemberAvatar, GroupMemberStatusLabel, useMemberProvider } from "~/kupa/design/Avatar";
 
 function MemberRow({ member, onOpen }: { member: GroupChatMember; onOpen: () => void }) {
   const provider = useMemberProvider(member);
@@ -42,12 +23,12 @@ function MemberRow({ member, onOpen }: { member: GroupChatMember; onOpen: () => 
       <button
         type="button"
         onClick={onOpen}
-        className="flex w-full cursor-pointer items-center gap-3 px-4 py-2 text-left outline-none hover:bg-accent focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring"
+        className="flex w-full cursor-pointer items-center gap-3 px-4 py-2 text-left outline-none hover:bg-accent focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-inset"
       >
         <GroupMemberAvatar member={member} />
         <span className="min-w-0 flex-1">
           <span className="block truncate text-sm">{member.name}</span>
-          <span className="block truncate text-xs text-muted-foreground">
+          <span className="block truncate kupa-label text-muted-foreground">
             {provider === null ? modelName : `${provider.displayName} · ${modelName}`}
           </span>
         </span>
@@ -62,8 +43,10 @@ export function GroupMembersPanel({
   group,
   openMemberKey,
   heldMembers,
+  hiddenCount,
   controller,
   canOperate,
+  onShowHidden,
   onInvite,
   onOpenMember,
   onClose,
@@ -72,14 +55,15 @@ export function GroupMembersPanel({
   /** The member whose card is open, or null for the group itself. */
   openMemberKey: GroupMemberKey | null;
   heldMembers: ReadonlyArray<GroupChatMember>;
+  hiddenCount: number;
   controller: GroupChatController;
   canOperate: boolean;
+  onShowHidden: () => void;
   onInvite: () => void;
   onOpenMember: (key: GroupMemberKey | null) => void;
   onClose: () => void;
 }) {
   const gt = useGT();
-  const m = useMessages();
   const member = group.members.find((candidate) => candidate.key === openMemberKey);
   return (
     <aside
@@ -137,7 +121,7 @@ export function GroupMembersPanel({
               </MemberField>
             </div>
             <div className="flex items-center justify-between gap-2 border-t px-4 pt-3 pb-1">
-              <h3 className="text-xs text-muted-foreground">
+              <h3 className="kupa-label text-muted-foreground">
                 {gt`Members (${{ count: group.members.length }})`}
               </h3>
               <Button size="xs" variant="ghost" disabled={!canOperate} onClick={onInvite}>
@@ -156,7 +140,7 @@ export function GroupMembersPanel({
             </ul>
             {heldMembers.length > 0 ? (
               <div className="flex flex-col gap-2 border-t p-4">
-                <p className="text-xs text-muted-foreground">
+                <p className="kupa-label text-muted-foreground">
                   {gt`Messages are waiting for ${{
                     names: heldMembers.map((candidate) => candidate.name).join(", "),
                   }}`}
@@ -172,26 +156,22 @@ export function GroupMembersPanel({
                 </Button>
               </div>
             ) : null}
-            <details className="border-t p-4">
-              <summary className="cursor-pointer text-xs text-muted-foreground">
-                <T>Not available yet</T>
-              </summary>
-              <ul className="mt-3 flex flex-col gap-3">
-                {controller.unavailable.map((capability) => (
-                  <li key={capability} className="flex flex-col gap-1">
-                    <span className="flex items-center justify-between gap-2 text-sm text-muted-foreground">
-                      {m(UNAVAILABLE[capability].title)}
-                      <Badge size="sm" variant="outline">
-                        <T>Needs server support</T>
-                      </Badge>
-                    </span>
-                    <span className="text-xs text-muted-foreground">
-                      {m(UNAVAILABLE[capability].description)}
-                    </span>
-                  </li>
-                ))}
-              </ul>
-            </details>
+            {hiddenCount > 0 ? (
+              <div className="flex items-center justify-between gap-2 border-t p-4">
+                <span className="kupa-label text-muted-foreground">
+                  {gt`Hidden on this device: ${{ count: hiddenCount }}`}
+                </span>
+                <Button size="xs" variant="outline" onClick={onShowHidden}>
+                  <T>Show them again</T>
+                </Button>
+              </div>
+            ) : null}
+            <p className="kupa-label border-t p-4 text-muted-foreground">
+              <T>
+                Each member keeps its own conversation and only sees messages sent to it. Quote a
+                message, or use peer review, to pass on what another member said.
+              </T>
+            </p>
           </>
         )}
       </div>

@@ -1,10 +1,15 @@
-import { EnvironmentId, MessageId, ThreadId } from "@t3tools/contracts";
+import { EnvironmentId, MessageId, RunId, ThreadId } from "@t3tools/contracts";
 import { describe, expect, it } from "vite-plus/test";
 
-import type { TimelineEntry } from "../../session-logic";
-import { makeThreadFixture } from "../../test-fixtures";
-import type { ChatMessage } from "../../types";
-import { buildPeerReviewPrompt, canPeerReview, splitPeerReviewDisplay } from "./groupPeerReview";
+import type { TimelineEntry } from "~/session-logic";
+import { makeThreadFixture } from "~/test-fixtures";
+import type { ChatMessage } from "~/types";
+import {
+  buildPeerReviewPrompt,
+  canPeerReview,
+  splitPeerReviewDisplay,
+} from "~/kupa/model/peerReview";
+import { outgoingMessage, settleDelivery } from "./outbox";
 import {
   deriveConversations,
   deriveGroupChats,
@@ -15,7 +20,7 @@ import {
   latestGroupMessage,
   mergeGroupTimeline,
   resolveRecipients,
-} from "./groupChat.logic";
+} from "~/kupa/model/rooms";
 
 const environmentId = EnvironmentId.make("local");
 
@@ -133,6 +138,7 @@ describe("mergeGroupTimeline", () => {
         queued: [
           {
             messageId: groupMessageId(shared, 1),
+            runId: RunId.make("run-1"),
             createdAt: "2026-01-01T00:00:01.000Z",
             text: "hi",
             attachments: [],
@@ -183,6 +189,45 @@ describe("mergeGroupTimeline", () => {
       ["from-elsewhere", { kind: "automation" }],
       "reply",
     ]);
+  });
+});
+
+describe("messages only this app knows about", () => {
+  const shared = "0ca31581-177a-43f1-84ac-de9ad26b4719";
+  const [first, second] = groupOf("Claude", "Codex").members;
+  const outgoing = outgoingMessage({
+    id: shared,
+    groupId: "group-1",
+    text: "hi",
+    images: [],
+    createdAt: "2026-01-01T00:00:01.000Z",
+    recipients: [first!.key, second!.key],
+  });
+
+  it("show at once, and join the server's copy instead of doubling it", () => {
+    const local = { outgoing: [outgoing], recalled: [] };
+    const before = mergeGroupTimeline([], local);
+    expect(before).toMatchObject([{ kind: "message", id: shared, deliveries: [] }]);
+
+    const failed = settleDelivery(settleDelivery(outgoing, 0, "lost"), 1, "lost");
+    const after = mergeGroupTimeline(
+      [{ member: first!, entries: [message(groupMessageId(shared, 0), 1)], queued: [] }],
+      { outgoing: [failed], recalled: [] },
+    );
+    expect(after).toHaveLength(1);
+    // Claude's copy is on the server, so only Codex still counts as not delivered.
+    expect(after[0]).toMatchObject({ outgoing: [{ memberKey: second!.key, state: "lost" }] });
+  });
+
+  it("keep a recalled message as a note in its old place", () => {
+    const items = mergeGroupTimeline(
+      [{ member: first!, entries: [message("later", 5)], queued: [] }],
+      {
+        outgoing: [],
+        recalled: [{ id: shared, createdAt: "2026-01-01T00:00:02.000Z", text: "hi", quote: null }],
+      },
+    );
+    expect(items.map((item) => item.kind)).toEqual(["recalled", "message"]);
   });
 });
 

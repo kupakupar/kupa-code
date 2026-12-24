@@ -3,10 +3,10 @@ import { Link } from "@tanstack/react-router";
 import { T, Var } from "gt-react";
 import { BotIcon, ChevronLeftIcon } from "lucide-react";
 
-import { useQuietThreadShell } from "../../state/entities";
-import { directChat } from "../groupChat/groupChat.logic";
-import { GroupMemberAvatar } from "../groupChat/GroupMemberAvatar";
-import { Button } from "../ui/button";
+import { useQuietThreadShell } from "~/state/entities";
+import { directChat } from "~/kupa/model/rooms";
+import { GroupMemberAvatar } from "~/kupa/design/Avatar";
+import { Button } from "~/components/ui/button";
 
 /** The picture an agent has in the list and in its groups, for views that know only its thread. */
 export function ChatAvatar({ threadRef }: { threadRef: ScopedThreadRef | null }) {

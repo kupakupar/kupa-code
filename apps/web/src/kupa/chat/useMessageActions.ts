@@ -1,0 +1,168 @@
+import { useGT } from "gt-react";
+import {
+  AtSignIcon,
+  CopyIcon,
+  EyeOffIcon,
+  MessageSquareIcon,
+  QuoteIcon,
+  RotateCwIcon,
+  Trash2Icon,
+  Undo2Icon,
+} from "lucide-react";
+import { useState } from "react";
+
+import type { ContextMenuAction } from "../design/ContextMenu";
+import { splitPeerReviewDisplay } from "../model/peerReview";
+import { type Quote, quoteExcerpt, splitQuote } from "../model/quote";
+import { hasUndelivered, itemText } from "../model/rooms";
+import type { GroupChatMember, GroupMemberKey, GroupTimelineItem } from "../model/types";
+
+export interface MessageCommands {
+  readonly canOperate: boolean;
+  readonly copy: (text: string) => void;
+  readonly quote: (quote: Quote, author: GroupChatMember | null) => void;
+  readonly mention: (member: GroupChatMember) => void;
+  readonly recall: (item: Extract<GroupTimelineItem, { kind: "message" }>) => void;
+  readonly retry: (itemId: string) => void;
+  /** Throws away a message no member received. */
+  readonly discard: (itemId: string) => void;
+  readonly hide: (itemId: string) => void;
+  readonly openChat: (member: GroupChatMember) => void;
+}
+
+/** What the user selected inside `element`, which they mean when they copy or quote. */
+function selectedTextIn(element: Element): string {
+  const selection = element.ownerDocument.getSelection();
+  if (selection === null || selection.isCollapsed) return "";
+  return element.contains(selection.anchorNode) && element.contains(selection.focusNode)
+    ? selection.toString().trim()
+    : "";
+}
+
+/** The right-click menu of the message under the pointer. New actions go in the list below. */
+export function useMessageActions({
+  items,
+  members,
+  commands,
+}: {
+  items: ReadonlyArray<GroupTimelineItem>;
+  members: ReadonlyMap<GroupMemberKey, GroupChatMember>;
+  commands: MessageCommands;
+}) {
+  const gt = useGT();
+  const [target, setTarget] = useState<{ itemId: string; selection: string } | null>(null);
+  const item = items.find(({ id }) => id === target?.itemId);
+
+  const actionsFor = (
+    current: GroupTimelineItem,
+    selection: string,
+  ): ReadonlyArray<ContextMenuAction> => {
+    const own = current.kind === "message" && current.sender.kind === "you";
+    const author =
+      current.kind === "message"
+        ? current.sender.kind === "member"
+          ? (members.get(current.sender.memberKey) ?? null)
+          : null
+        : "memberKey" in current
+          ? (members.get(current.memberKey) ?? null)
+          : null;
+    const stored = itemText(current);
+    const said = stored === null ? "" : splitQuote(stored).text;
+    const text = selection || (splitPeerReviewDisplay(said)?.task ?? said).trim();
+    const actions: ContextMenuAction[] = [];
+
+    if (text !== "") {
+      actions.push({
+        key: "copy",
+        label: selection === "" ? gt`Copy` : gt`Copy selection`,
+        icon: CopyIcon,
+        onSelect: () => commands.copy(text),
+      });
+    }
+    // A message still on its way has no id a member could look up, so it cannot be answered yet.
+    const settled = current.kind !== "message" || current.deliveries.length > 0;
+    if (text !== "" && settled && commands.canOperate) {
+      actions.push({
+        key: "quote",
+        label: selection === "" ? gt`Quote` : gt`Quote selection`,
+        icon: QuoteIcon,
+        onSelect: () =>
+          commands.quote(
+            {
+              itemId: current.id,
+              author: own ? gt`User` : (author?.name ?? gt`Automation`),
+              text: quoteExcerpt(text),
+            },
+            author,
+          ),
+      });
+    }
+    if (author !== null && commands.canOperate) {
+      actions.push({
+        key: "mention",
+        label: gt`Mention ${{ name: author.name }}`,
+        icon: AtSignIcon,
+        onSelect: () => commands.mention(author),
+      });
+    }
+    if (current.kind === "message" && own && commands.canOperate) {
+      if (hasUndelivered(current)) {
+        actions.push({
+          key: "retry",
+          label: gt`Send again to those who missed it`,
+          icon: RotateCwIcon,
+          onSelect: () => commands.retry(current.id),
+        });
+      }
+      if (current.deliveries.length > 0) {
+        const waiting = current.deliveries.some(({ queuedRunId }) => queuedRunId !== null);
+        actions.push({
+          key: "recall",
+          label: gt`Recall`,
+          icon: Undo2Icon,
+          onSelect: () => commands.recall(current),
+          ...(waiting ? {} : { unavailable: gt`Every member has already read it` }),
+        });
+      } else if (hasUndelivered(current)) {
+        actions.push({
+          key: "discard",
+          label: gt`Delete unsent message`,
+          icon: Trash2Icon,
+          destructive: true,
+          onSelect: () => commands.discard(current.id),
+        });
+      }
+    }
+    if (author !== null) {
+      actions.push({
+        key: "open",
+        label: gt`Open ${{ name: author.name }}'s chat`,
+        icon: MessageSquareIcon,
+        onSelect: () => commands.openChat(author),
+      });
+    }
+    if (settled) {
+      actions.push({
+        key: "hide",
+        label: gt`Hide on this device`,
+        icon: EyeOffIcon,
+        onSelect: () => commands.hide(current.id),
+      });
+    }
+    return actions;
+  };
+
+  return {
+    actions: item === undefined ? [] : actionsFor(item, target?.selection ?? ""),
+    /** Picks the message at `element`. False leaves the browser's own menu, as for a link. */
+    target: (element: Element): boolean => {
+      const row = element.closest("[data-item-id]");
+      const itemId = row?.getAttribute("data-item-id") ?? null;
+      if (row === null || itemId === null || element.closest("a, input, textarea") !== null) {
+        return false;
+      }
+      setTarget({ itemId, selection: selectedTextIn(row) });
+      return true;
+    },
+  };
+}

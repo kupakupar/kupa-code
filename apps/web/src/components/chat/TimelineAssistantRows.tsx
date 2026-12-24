@@ -35,8 +35,8 @@ import { useV2ItemSupport } from "../../state/v2ItemSupport";
 import { TimelineRowCtx, TimelineRowActivityCtx, type TimelineRow } from "./timelineRowContext";
 import { MESSAGE_HEADING_LEVEL, MessageAuthorHeading } from "./TimelineRowParts";
 import { SharedTooltipTrigger } from "../ui/shared-tooltip";
-import { ChatBubble } from "../workbench/ChatBubble";
-import { ChatAvatar } from "../workbench/ChatIdentity";
+import { ChatBubble } from "~/kupa/design/Bubble";
+import { ChatAvatar } from "~/kupa/shell/ChatIdentity";
 
 export function AssistantTimelineRow({ row }: { row: Extract<TimelineRow, { kind: "message" }> }) {
   const ctx = use(TimelineRowCtx);

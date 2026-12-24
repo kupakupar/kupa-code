@@ -114,7 +114,7 @@ import {
   userMessageFileLabel,
 } from "./TimelineUserMessageRow.logic";
 import { SharedTooltipTrigger } from "../ui/shared-tooltip";
-import { OwnAvatar } from "../groupChat/GroupMemberAvatar";
+import { OwnAvatar } from "~/kupa/design/Avatar";
 
 // Drawn inside the media so dark screenshots keep an edge on the dark background.
 const MEDIA_EDGE_CLASS_NAME =

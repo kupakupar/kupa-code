@@ -1,46 +1,55 @@
 import { useAtomValue } from "@effect/atom-react";
 import { thrownErrorMessage } from "@t3tools/client-runtime/errors";
-import { parseThreadKey, threadKey } from "@t3tools/client-runtime/state/entities";
-import type { EnvironmentThreadShell } from "@t3tools/client-runtime/state/models";
 import {
   type AtomCommandResult,
   isAtomCommandInterrupted,
   squashAtomCommandFailure,
 } from "@t3tools/client-runtime/state/runtime";
-import { threadGroupName } from "@t3tools/client-runtime/state/thread-groups";
 import {
+  CommandId,
   type EnvironmentId,
   isListedThreadLineage,
+  OrchestrationV2DispatchCommandError,
   type OrchestrationV2ProjectedTurnItem,
   type ThreadGroup,
 } from "@t3tools/contracts";
 import * as DateTime from "effect/DateTime";
 import { Atom } from "effect/reactivity";
+import * as Schema from "effect/Schema";
 import { useGT, useMessages } from "gt-react";
+import { useEffect, useEffectEvent } from "react";
 
-import { useFormattingLocale } from "../../i18n/I18nProvider";
-import { newThreadId, randomUUID } from "../../lib/utils";
-import { deriveTimelineEntriesFromVisibleTurnItems } from "../../session-logic";
+import { useSetThreadGroups } from "~/components/ThreadGroupDialog";
+import { stackedThreadToast, toastManager } from "~/components/ui/toast";
+import { useMarkThreadVisited } from "~/hooks/useThreadActions";
+import { useFormattingLocale } from "~/i18n/I18nProvider";
+import { newThreadId, randomUUID } from "~/lib/utils";
+import { deriveTimelineEntriesFromVisibleTurnItems } from "~/session-logic";
 import {
   readThreadShells,
   useQuietThreadShells,
   useServerConfigs,
   waitForThreadShell,
-} from "../../state/entities";
-import { useConnectedEnvironmentIds } from "../../state/environments";
-import { environmentThreadDetails, threadEnvironment } from "../../state/threads";
-import { useAtomCommand } from "../../state/use-atom-command";
-import { useOrchestrationCommand } from "../../state/use-orchestration-command";
-import { DEFAULT_INTERACTION_MODE } from "../../types";
-import { useSetThreadGroups } from "../ThreadGroupDialog";
-import { stackedThreadToast, toastManager } from "../ui/toast";
+} from "~/state/entities";
+import { useConnectedEnvironmentIds } from "~/state/environments";
+import { environmentThreadDetails, threadEnvironment } from "~/state/threads";
+import { useAtomCommand } from "~/state/use-atom-command";
+import { useOrchestrationCommand } from "~/state/use-orchestration-command";
+import { DEFAULT_INTERACTION_MODE } from "~/types";
+import {
+  isUndelivered,
+  outgoingCommandId,
+  outgoingMessage,
+  retryUndelivered,
+  settleDelivery,
+} from "../model/outbox";
 import {
   deriveGroupChats,
   groupMessageId,
   latestActiveMember,
   latestGroupMessage,
   mergeGroupTimeline,
-} from "./groupChat.logic";
+} from "../model/rooms";
 import type {
   GroupChat,
   GroupChatController,
@@ -49,16 +58,23 @@ import type {
   GroupMemberChange,
   GroupMemberDraft,
   GroupMemberKey,
+  GroupMessageDelivery,
   GroupMessageDraft,
   GroupMessagePreview,
-  GroupUnavailableCapability,
-} from "./groupChat.types";
+} from "../model/types";
+import { changeOutgoing, dropOutgoing, putOutgoing, readOutgoing, useChatStore } from "./chatStore";
+import {
+  type EnvironmentThreadShell,
+  hasUnseenCompletion,
+  parseThreadKey,
+  threadGroupName,
+  threadKey,
+} from "./upstream";
 
-const UNAVAILABLE: ReadonlyArray<GroupUnavailableCapability> = [
-  "sharedTranscript",
-  "pauseGroup",
-  "groupTasks",
-];
+const isDispatchRefusal = Schema.is(OrchestrationV2DispatchCommandError);
+/** Long enough for the server's copy of a sent message to reach the timeline. */
+const SENT_COPY_LINGER_MS = 15_000;
+const NOTHING: ReadonlyArray<never> = [];
 
 type Failure = Extract<AtomCommandResult<unknown, unknown>, { readonly _tag: "Failure" }>;
 
@@ -79,7 +95,7 @@ export function useGroupChats(): Pick<
   };
 }
 
-/** The groups and every command the group page can send, all through T3 Code's own commands. */
+/** The groups and every command the group screens can send. */
 export function useGroupChatController(): GroupChatController {
   const gt = useGT();
   const m = useMessages();
@@ -99,6 +115,9 @@ export function useGroupChatController(): GroupChatController {
   });
   const startTurn = useOrchestrationCommand(threadEnvironment.startTurn, { reportFailure: false });
   const interruptTurn = useOrchestrationCommand(threadEnvironment.interruptTurn, {
+    reportFailure: false,
+  });
+  const cancelQueuedRun = useOrchestrationCommand(threadEnvironment.cancelQueuedRun, {
     reportFailure: false,
   });
   const resumeQueue = useOrchestrationCommand(threadEnvironment.resumeThreadQueue, {
@@ -175,11 +194,70 @@ export function useGroupChatController(): GroupChatController {
     return added;
   };
 
+  /** Sends every copy that is on its way and records how each one ended. */
+  const deliver = async (id: string, members: ReadonlyArray<GroupChatMember>) => {
+    const message = readOutgoing(id);
+    if (message === undefined) return;
+    const byKey = new Map(members.map((member) => [member.key, member]));
+    const failures = await Promise.all(
+      message.deliveries.map(async (delivery): Promise<string | null> => {
+        if (delivery.state !== "sending") return null;
+        const member = byKey.get(delivery.memberKey);
+        if (member === undefined) {
+          changeOutgoing(id, (current) => settleDelivery(current, delivery.index, "refused"));
+          return null;
+        }
+        const { threadRef, thread } = member;
+        const result = await startTurn({
+          environmentId: threadRef.environmentId,
+          input: {
+            commandId: CommandId.make(outgoingCommandId(message, delivery)),
+            threadId: threadRef.threadId,
+            message: {
+              messageId: groupMessageId(message.id, delivery.index),
+              role: "user",
+              text: message.text,
+              attachments: message.images,
+            },
+            runtimeMode: thread.runtimeMode,
+            interactionMode: thread.interactionMode,
+            createdAt: message.createdAt,
+          },
+        });
+        if (result._tag === "Success") {
+          changeOutgoing(id, (current) => settleDelivery(current, delivery.index, "sent"));
+          return null;
+        }
+        const error = squashAtomCommandFailure(result);
+        const reason = thrownErrorMessage(error, m) ?? null;
+        changeOutgoing(id, (current) =>
+          settleDelivery(
+            current,
+            delivery.index,
+            isDispatchRefusal(error) ? "refused" : "lost",
+            reason,
+          ),
+        );
+        return member.name;
+      }),
+    );
+    const names = failures.filter((name) => name !== null).join(", ");
+    if (names !== "") {
+      toastManager.add({
+        type: "error",
+        title: gt`Not delivered to ${{ names }}`,
+        description: gt`The message is kept in the chat. Send it again from there.`,
+      });
+    }
+    if (readOutgoing(id)?.deliveries.every((delivery) => delivery.state === "sent") === true) {
+      setTimeout(() => dropOutgoing(id), SENT_COPY_LINGER_MS);
+    }
+  };
+
   return {
     groups,
     groupEnvironmentIds,
     loading,
-    unavailable: UNAVAILABLE,
 
     createGroup: async (rawName: string, invites: ReadonlyArray<GroupInvite>) => {
       const name = threadGroupName(rawName);
@@ -221,32 +299,43 @@ export function useGroupChatController(): GroupChatController {
       return succeeded(gt`Could not update ${{ name: member.name }}`, results);
     },
 
-    send: async ({ text, images, recipients }: GroupMessageDraft) => {
-      const groupMessage = randomUUID();
-      const createdAt = new Date().toISOString();
-      const results = await Promise.all(
-        recipients.map(({ threadRef, thread }, index) =>
-          startTurn({
-            environmentId: threadRef.environmentId,
-            input: {
-              threadId: threadRef.threadId,
-              message: {
-                messageId: groupMessageId(groupMessage, index),
-                role: "user",
-                text,
-                attachments: images,
-              },
-              runtimeMode: thread.runtimeMode,
-              interactionMode: thread.interactionMode,
-              createdAt,
-            },
-          }),
-        ),
+    send: ({ groupId, text, images, recipients }: GroupMessageDraft) => {
+      const message = outgoingMessage({
+        id: randomUUID(),
+        groupId,
+        text,
+        images,
+        createdAt: new Date().toISOString(),
+        recipients: recipients.map((member) => member.key),
+      });
+      putOutgoing(message);
+      void deliver(message.id, recipients);
+    },
+
+    retry: (group: GroupChat, messageId: string) => {
+      if (readOutgoing(messageId)?.deliveries.some(isUndelivered) !== true) return;
+      changeOutgoing(messageId, retryUndelivered);
+      void deliver(messageId, group.members);
+    },
+
+    recall: async (group: GroupChat, deliveries: ReadonlyArray<GroupMessageDelivery>) => {
+      const outcomes = await Promise.all(
+        deliveries.map(async ({ memberKey, queuedRunId }) => {
+          const member = group.members.find((candidate) => candidate.key === memberKey);
+          if (member === undefined) return null;
+          if (queuedRunId === null) return { member, recalled: false };
+          const result = await cancelQueuedRun({
+            environmentId: member.threadRef.environmentId,
+            input: { threadId: member.threadRef.threadId, runId: queuedRunId },
+          });
+          return { member, recalled: result._tag === "Success" };
+        }),
       );
-      const missed = recipients.filter((_, index) => results[index]?._tag === "Failure");
-      const names = missed.map((member) => member.name).join(", ");
-      succeeded(gt`Not delivered to ${{ names }}`, results);
-      return missed.length < recipients.length;
+      const known = outcomes.filter((outcome) => outcome !== null);
+      return {
+        recalled: known.filter(({ recalled }) => recalled).map(({ member }) => member),
+        tooLate: known.filter(({ recalled }) => !recalled).map(({ member }) => member),
+      };
     },
 
     stop: async (members: ReadonlyArray<GroupChatMember>) =>
@@ -378,7 +467,11 @@ export function useGroupTimeline(group: GroupChat) {
   const feeds = useAtomValue(
     memberFeedsAtom(JSON.stringify(group.members.map(({ threadRef }) => threadKey(threadRef)))),
   );
+  const outgoing = useChatStore((state) => state.outgoing);
+  const recalled = useChatStore((state) => state.recalled[group.id] ?? NOTHING);
+  const hidden = useChatStore((state) => state.hidden[group.id] ?? NOTHING);
   const feedByKey = new Map(feeds.map((feed) => [feed.key, feed]));
+  const hiddenIds = new Set(hidden);
   const items = mergeGroupTimeline(
     group.members.map((member) => {
       const feed = feedByKey.get(member.key);
@@ -392,6 +485,7 @@ export function useGroupTimeline(group: GroupChat) {
         }),
         queued: (feed?.queue?.queuedRuns ?? []).map((queued) => ({
           messageId: queued.messageId,
+          runId: queued.run.id,
           createdAt: DateTime.formatIso(queued.run.requestedAt),
           text: queued.text,
           attachments: queued.attachments,
@@ -399,7 +493,8 @@ export function useGroupTimeline(group: GroupChat) {
         })),
       };
     }),
-  );
+    { outgoing: outgoing.filter(({ groupId }) => groupId === group.id), recalled },
+  ).filter((item) => !hiddenIds.has(item.id));
   const membersWith = (matches: (feed: (typeof feeds)[number]) => boolean) =>
     group.members.filter((member) => {
       const feed = feedByKey.get(member.key);
@@ -407,6 +502,7 @@ export function useGroupTimeline(group: GroupChat) {
     });
   return {
     items,
+    hiddenCount: hidden.length,
     loading: membersWith((feed) => !feed.loaded && !feed.failed).some(
       (member) => member.status !== "offline",
     ),
@@ -414,4 +510,31 @@ export function useGroupTimeline(group: GroupChat) {
     earlierMembers: membersWith((feed) => feed.hasEarlier),
     heldMembers: membersWith((feed) => feed.queue?.isHeld === true),
   };
+}
+
+/** Marks the open group's replies as read while its window is in front. */
+export function useReadGroup(group: GroupChat) {
+  const markVisited = useMarkThreadVisited();
+  const unread = group.members.filter(({ thread }) => hasUnseenCompletion(thread));
+  const unreadKey = unread
+    .map(({ key, thread }) => `${key}@${thread.latestRun?.completedAt}`)
+    .join("|");
+  const markRead = useEffectEvent(() => {
+    if (!document.hasFocus()) return;
+    for (const { threadRef, thread } of unread) {
+      const completedAt = thread.latestRun?.completedAt ?? thread.updatedAt;
+      markVisited(
+        threadRef,
+        Date.parse(thread.updatedAt) > Date.parse(completedAt) ? thread.updatedAt : completedAt,
+      );
+    }
+  });
+  // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- tells the server what the user has seen, now and when the window is next focused
+  useEffect(() => {
+    if (unreadKey === "") return;
+    const onFocus = () => markRead();
+    onFocus();
+    window.addEventListener("focus", onFocus);
+    return () => window.removeEventListener("focus", onFocus);
+  }, [unreadKey]);
 }

@@ -16,48 +16,55 @@ import {
 import { type ReactNode, useState } from "react";
 
 import { isElectron } from "~/env";
-import { openCommandPalette } from "../../commandPaletteBus";
-import { useComposerDraftStore } from "../../composerDraftStore";
-import { useNewThreadHandler } from "../../hooks/useHandleNewThread";
-import { useNowMinute } from "../../hooks/useNowMinute";
-import { useShownThreadRouteTarget } from "../../hooks/useShownThreadRouteTarget";
-import { cn, isMacPlatform } from "../../lib/utils";
-import { useDelegatedUnderParent, useProjects, useQuietThreadShells } from "../../state/entities";
-import { useConnectedEnvironmentIds } from "../../state/environments";
-import { textDirection } from "../../textDirection";
-import { buildThreadRouteParams, resolveActiveThreadRouteRef } from "../../threadRoutes";
-import { formatRelativeTimeLabel } from "../../timestampFormat";
-import { markdownPlainText } from "../chat/timelineMinimapItems";
-import { deriveConversations, filterConversations } from "../groupChat/groupChat.logic";
-import type { GroupChat, GroupChatMember, GroupMessagePreview } from "../groupChat/groupChat.types";
+import { openCommandPalette } from "~/commandPaletteBus";
+import { useComposerDraftStore } from "~/composerDraftStore";
+import { useNewThreadHandler } from "~/hooks/useHandleNewThread";
+import { useNowMinute } from "~/hooks/useNowMinute";
+import { useShownThreadRouteTarget } from "~/hooks/useShownThreadRouteTarget";
+import { cn, isMacPlatform } from "~/lib/utils";
+import { useDelegatedUnderParent, useProjects, useQuietThreadShells } from "~/state/entities";
+import { useConnectedEnvironmentIds } from "~/state/environments";
+import { textDirection } from "~/textDirection";
+import { buildThreadRouteParams, resolveActiveThreadRouteRef } from "~/threadRoutes";
+import { formatRelativeTimeLabel } from "~/timestampFormat";
+import { markdownPlainText } from "~/components/chat/timelineMinimapItems";
+import { hasUnseenCompletion } from "~/kupa/gateway/upstream";
+import { splitQuote } from "~/kupa/model/quote";
+import { deriveConversations, filterConversations } from "~/kupa/model/rooms";
+import type { GroupChat, GroupChatMember, GroupMessagePreview } from "~/kupa/model/types";
 import {
   GroupChatAvatar,
   GroupMemberAvatar,
   GroupMemberStatusLabel,
   useMemberProvider,
-} from "../groupChat/GroupMemberAvatar";
-import { useGroupChats, useGroupLatestMessage } from "../groupChat/useGroupChatController";
-import { useDraftTerminalLabels, useSidebarDrafts } from "../sidebar/SidebarDraftBlock";
-import { SidebarHostPressureWarning } from "../sidebar/SidebarHostPressureWarning";
-import { SidebarProviderUpdatePill } from "../sidebar/SidebarProviderUpdatePill";
-import { SidebarThreadUndoNotice } from "../sidebar/SidebarThreadUndoNotice";
-import { SidebarUpdateArchitectureWarning, SidebarUpdatePill } from "../sidebar/SidebarUpdatePill";
-import { Badge } from "../ui/badge";
-import { Button } from "../ui/button";
-import { Input } from "../ui/input";
-import { Menu, MenuItem, MenuPopup, MenuTrigger } from "../ui/menu";
-import { SidebarMenu, useSidebarMobile } from "../ui/sidebar";
-import { setCreatingGroup, showWorkbenchView } from "./workbenchStore";
+} from "~/kupa/design/Avatar";
+import { useGroupChats, useGroupLatestMessage } from "~/kupa/gateway/useRooms";
+import { useDraftTerminalLabels, useSidebarDrafts } from "~/components/sidebar/SidebarDraftBlock";
+import { SidebarHostPressureWarning } from "~/components/sidebar/SidebarHostPressureWarning";
+import { SidebarProviderUpdatePill } from "~/components/sidebar/SidebarProviderUpdatePill";
+import { SidebarThreadUndoNotice } from "~/components/sidebar/SidebarThreadUndoNotice";
+import {
+  SidebarUpdateArchitectureWarning,
+  SidebarUpdatePill,
+} from "~/components/sidebar/SidebarUpdatePill";
+import { Badge } from "~/components/ui/badge";
+import { Button } from "~/components/ui/button";
+import { Input } from "~/components/ui/input";
+import { Menu, MenuItem, MenuPopup, MenuTrigger } from "~/components/ui/menu";
+import { SidebarMenu, useSidebarMobile } from "~/components/ui/sidebar";
+import { setCreatingGroup, showWorkbenchView } from "~/kupa/shell/workbenchStore";
 
 /** Each preview follows one thread for as long as the list shows, so only the top groups have one. */
 const PREVIEWED_GROUPS = 6;
-const PREVIEW_CHARS = 300;
+const PREVIEW_CHARS = 120;
+const PREVIEW_SOURCE_CHARS = 2_000;
 const PAGE_SIZE = 60;
 
 function previewText(group: GroupChat, preview: GroupMessagePreview): string {
   const { sender } = preview;
-  const start = preview.text.slice(0, PREVIEW_CHARS);
-  const text = preview.markdown ? markdownPlainText(start) : start;
+  // Cut after the Markdown is read: a link cut in half would show as its raw source.
+  const start = splitQuote(preview.text.slice(0, PREVIEW_SOURCE_CHARS)).text;
+  const text = (preview.markdown ? markdownPlainText(start) : start).slice(0, PREVIEW_CHARS);
   const name =
     sender.kind === "member"
       ? group.members.find((member) => member.key === sender.memberKey)?.name
@@ -93,7 +100,7 @@ function ConversationRow({
       aria-current={selected ? "page" : undefined}
       onClick={onSelect}
       className={cn(
-        "flex w-full cursor-pointer items-center gap-2.5 pe-3 text-start outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring",
+        "flex w-full cursor-pointer items-center gap-2.5 pe-3 text-start outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-inset",
         nested ? "h-13 ps-8" : "h-16 ps-3",
         selected ? "bg-sidebar-row-active" : "hover:bg-sidebar-row-hover",
       )}
@@ -121,6 +128,25 @@ function ConversationRow({
   );
 }
 
+/** Finished replies the user has not seen. Red is kept for what waits on them. */
+function UnreadBadge({ count }: { count: number }) {
+  const gt = useGT();
+  return (
+    <Badge
+      size="sm"
+      aria-label={gt`${plural(
+        { count },
+        {
+          one: part`${{ count }} unread reply`,
+          other: part`${{ count }} unread replies`,
+        },
+      )}`}
+    >
+      {count}
+    </Badge>
+  );
+}
+
 function GroupRow({
   group,
   selected,
@@ -134,7 +160,7 @@ function GroupRow({
 }) {
   const gt = useGT();
   const preview = useGroupLatestMessage(group, previewed);
-  const { attentionCount, workingCount } = group;
+  const { attentionCount, unreadCount, workingCount } = group;
   return (
     <ConversationRow
       avatar={<GroupChatAvatar group={group} />}
@@ -170,6 +196,8 @@ function GroupRow({
           >
             {attentionCount}
           </Badge>
+        ) : unreadCount > 0 && !selected ? (
+          <UnreadBadge count={unreadCount} />
         ) : null
       }
     />
@@ -209,6 +237,7 @@ function DirectRow({
           <GroupMemberStatusLabel status={chat.status} />
         )
       }
+      badge={!selected && hasUnseenCompletion(chat.thread) ? <UnreadBadge count={1} /> : null}
     />
   );
 }

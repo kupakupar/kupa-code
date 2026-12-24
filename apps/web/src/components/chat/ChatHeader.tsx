@@ -54,7 +54,7 @@ import { textDirection } from "~/textDirection";
 import { useClientSettings } from "../../hooks/useSettings";
 import { GuestShareIndicator } from "./GuestShareControls";
 import { SharedTooltipTrigger } from "../ui/shared-tooltip";
-import { BackToGroup } from "../workbench/ChatIdentity";
+import { BackToGroup } from "~/kupa/shell/ChatIdentity";
 
 interface ChatHeaderProps {
   activeThreadEnvironmentId: EnvironmentId;

@@ -1,23 +1,11 @@
-import { useAtomValue } from "@effect/atom-react";
-import { threadKey } from "@t3tools/client-runtime/state/entities";
-import { AuthOrchestrationOperateScope, type ScopedThreadRef } from "@t3tools/contracts";
+import type { ScopedThreadRef } from "@t3tools/contracts";
 import { Link, useNavigate, useSearch } from "@tanstack/react-router";
 import { T, useGT } from "gt-react";
-import { ArrowLeftIcon, EllipsisIcon, MessagesSquareIcon } from "lucide-react";
-import { type ReactNode, useState } from "react";
-import { create } from "zustand";
+import { ArrowLeftIcon, EllipsisIcon, MessagesSquareIcon, SearchIcon } from "lucide-react";
+import { type ReactNode, useRef, useState } from "react";
 
-import { isElectron } from "~/env";
-import { cn } from "../../lib/utils";
-import { workspaceAreaProps } from "../../lib/workspaceFocus";
-import { useChildThreadInputs } from "../../state/entities";
-import { useConnectedEnvironmentIds } from "../../state/environments";
-import { useEnvironmentScope } from "../../state/session";
-import { childThreadApprovalsAtom, environmentThreadDetails } from "../../state/threads";
-import { buildThreadRouteParams } from "../../threadRoutes";
-import { COLLAPSED_SIDEBAR_TITLEBAR_INSET_CLASS } from "../../workspaceTitlebar";
-import { ChildApproval } from "../chat/ChildThreadApprovals";
-import { Button } from "../ui/button";
+import { ChildApproval } from "~/components/chat/ChildThreadApprovals";
+import { Button } from "~/components/ui/button";
 import {
   Empty,
   EmptyContent,
@@ -25,22 +13,48 @@ import {
   EmptyHeader,
   EmptyMedia,
   EmptyTitle,
-} from "../ui/empty";
-import { SharedTooltipTrigger } from "../ui/shared-tooltip";
-import { SidebarInset, useSidebarMobile } from "../ui/sidebar";
-import { ConversationPanel } from "../workbench/ConversationPanel";
-import { setCreatingGroup } from "../workbench/workbenchStore";
+} from "~/components/ui/empty";
+import { SharedTooltipTrigger } from "~/components/ui/shared-tooltip";
+import { SidebarInset, useSidebarMobile } from "~/components/ui/sidebar";
+import { toastManager } from "~/components/ui/toast";
+import { isElectron } from "~/env";
+import { useCopyToClipboard } from "~/hooks/useCopyToClipboard";
+import { cn } from "~/lib/utils";
+import { workspaceAreaProps } from "~/lib/workspaceFocus";
+import { buildThreadRouteParams } from "~/threadRoutes";
+import { isFileAttachment } from "~/types";
+import { COLLAPSED_SIDEBAR_TITLEBAR_INSET_CLASS } from "~/workspaceTitlebar";
+import {
+  EMPTY_DRAFT,
+  dropOutgoing,
+  hideItem,
+  noteRecalled,
+  showHiddenItems,
+  updateDraft,
+  useChatStore,
+} from "../gateway/chatStore";
+import { useMemberPanel } from "../gateway/useMemberPanel";
+import { useMemberRequests } from "../gateway/useMemberRequests";
+import { openMemberAttachment, useCanOperate, useConnectedIds } from "../gateway/useRoomAccess";
+import { useGroupChatController, useGroupTimeline, useReadGroup } from "../gateway/useRooms";
+import { splitPeerReviewDisplay } from "../model/peerReview";
+import { splitQuote } from "../model/quote";
 import type {
   GroupChat,
   GroupChatController,
   GroupChatMember,
   GroupMemberKey,
-} from "./groupChat.types";
-import { EMPTY_GROUP_DRAFT, GroupComposer, type GroupComposerDraft } from "./GroupComposer";
+} from "../model/types";
+import { MemberPreviewPanel } from "../preview/MemberPreviewPanel";
+import { ConversationPanel } from "../shell/ConversationPanel";
+import { setCreatingGroup } from "../shell/workbenchStore";
+import { type ComposerHandle, GroupComposer } from "./GroupComposer";
 import { GroupInviteDialog } from "./GroupInviteDialog";
 import { GroupMembersPanel } from "./GroupMembersPanel";
-import { GroupTimeline } from "./GroupTimeline";
-import { useGroupChatController, useGroupTimeline } from "./useGroupChatController";
+import { GroupSearch } from "./GroupSearch";
+import { GroupTimeline, type TimelineHandle } from "./GroupTimeline";
+import type { MessageCommands } from "./useMessageActions";
+import { WorkingMembers } from "./WorkingMembers";
 
 export interface GroupChatSearch {
   readonly group?: string;
@@ -48,9 +62,6 @@ export interface GroupChatSearch {
 
 /** The side panel: closed, on the group itself, or on one member's card. */
 type PanelState = "closed" | "group" | { readonly member: GroupMemberKey };
-
-// Outside the page, so what was typed survives a visit to Settings or a thread.
-const useGroupDrafts = create<Readonly<Record<string, GroupComposerDraft>>>()(() => ({}));
 
 function Notice({
   title,
@@ -87,7 +98,7 @@ function RequestLink({
 }) {
   const gt = useGT();
   return (
-    <div className="flex items-center gap-3 rounded-lg border bg-card p-3 text-xs">
+    <div className="kupa-label flex items-center gap-3 rounded-lg border bg-card p-3">
       <span className="min-w-0 flex-1">
         {kind === "question"
           ? gt`${{ name }} has a question for you.`
@@ -104,57 +115,15 @@ function RequestLink({
   );
 }
 
-/**
- * Everything the member and its subagents wait on. Approvals are answered here; a question, or an
- * approval whose details have not loaded, links to the thread that asked.
- */
 function MemberRequests({ member }: { member: GroupChatMember }) {
-  const { threadRef, name, thread, status } = member;
-  const requests = useAtomValue(environmentThreadDetails.pendingRequestsAtom(threadRef));
-  const childApprovals = useAtomValue(childThreadApprovalsAtom(threadRef));
-  const children = useChildThreadInputs(threadRef);
-  const approvals = requests?.approvals ?? [];
-  const hasQuestion = thread.hasPendingUserInput || (requests?.userInputs.length ?? 0) > 0;
-  const hasUnloadedApproval = thread.hasPendingApprovals && approvals.length === 0;
-  const childName = (title: string) => `${name} · ${title}`;
-  const loadedChildren = new Set(childApprovals.map((entry) => threadKey(entry.thread)));
-  const linkedChildren = children.flatMap((child) => {
-    const ref = { environmentId: child.environmentId, threadId: child.id };
-    const key = threadKey(ref);
-    return loadedChildren.has(key) ? [] : [{ key, ref, child }];
-  });
-  // The status can arrive before the request behind it.
-  const hasNothingElse =
-    approvals.length + childApprovals.length + linkedChildren.length === 0 &&
-    !hasQuestion &&
-    !hasUnloadedApproval;
+  const { approvals, links } = useMemberRequests(member);
   return (
     <>
-      {approvals.map((approval) => (
-        <ChildApproval
-          key={approval.requestId}
-          entry={{ thread: threadRef, title: name, approval }}
-        />
+      {approvals.map((entry) => (
+        <ChildApproval key={entry.approval.requestId} entry={entry} />
       ))}
-      {childApprovals.map((entry) => (
-        <ChildApproval
-          key={`${threadKey(entry.thread)}:${entry.approval.requestId}`}
-          entry={{ ...entry, title: childName(entry.title) }}
-        />
-      ))}
-      {hasUnloadedApproval || (hasNothingElse && status === "needs-approval") ? (
-        <RequestLink threadRef={threadRef} name={name} kind="approval" />
-      ) : null}
-      {hasQuestion || (hasNothingElse && status === "needs-input") ? (
-        <RequestLink threadRef={threadRef} name={name} kind="question" />
-      ) : null}
-      {linkedChildren.map(({ key, ref, child }) => (
-        <RequestLink
-          key={key}
-          threadRef={ref}
-          name={childName(child.title)}
-          kind={child.hasPendingApprovals ? "approval" : "question"}
-        />
+      {links.map(({ key, ...request }) => (
+        <RequestLink key={key} {...request} />
       ))}
     </>
   );
@@ -163,10 +132,15 @@ function MemberRequests({ member }: { member: GroupChatMember }) {
 function PageHeader({
   title,
   showBack,
+  clearsWindowButtons,
+  search,
   panel,
 }: {
   title: ReactNode;
   showBack: boolean;
+  /** No column is open on the right, so this header runs under the window's own buttons. */
+  clearsWindowButtons: boolean;
+  search?: { readonly open: boolean; readonly onToggle: () => void };
   /** The open group's side panel; absent when no group is open. */
   panel?: { readonly open: boolean; readonly onToggle: () => void };
 }) {
@@ -177,8 +151,7 @@ function PageHeader({
       className={cn(
         "flex h-(--workspace-topbar-height) shrink-0 items-center gap-2 border-b px-3 sm:px-5",
         isElectron && "drag-region",
-        // An open panel is the rightmost column, so its own header clears the window buttons.
-        panel?.open !== true && "wco:pr-(--workspace-native-controls-inset)",
+        clearsWindowButtons && "wco:pr-(--workspace-native-controls-inset)",
         COLLAPSED_SIDEBAR_TITLEBAR_INSET_CLASS,
       )}
     >
@@ -194,7 +167,24 @@ function PageHeader({
           </Button>
         </span>
       ) : null}
-      <h1 className="min-w-0 flex-1 truncate text-base font-medium">{title}</h1>
+      <h1 className="kupa-title min-w-0 flex-1 truncate">{title}</h1>
+      {search === undefined ? null : (
+        <SharedTooltipTrigger
+          render={
+            <Button
+              size="icon-sm"
+              variant="ghost"
+              aria-label={gt`Search this group`}
+              aria-expanded={search.open}
+              onClick={search.onToggle}
+            />
+          }
+          label={gt`Search this group`}
+          side="bottom"
+        >
+          <SearchIcon />
+        </SharedTooltipTrigger>
+      )}
       {panel === undefined ? null : (
         <SharedTooltipTrigger
           render={
@@ -229,37 +219,117 @@ function GroupConversation({
   /** The user started working in this group. */
   onEngage: () => void;
 }) {
+  const gt = useGT();
+  const navigate = useNavigate();
   const [panel, setPanel] = useState<PanelState>("closed");
+  const [searching, setSearching] = useState(false);
   const [inviting, setInviting] = useState(false);
+  const timelineRef = useRef<TimelineHandle>(null);
+  const composerRef = useRef<ComposerHandle>(null);
+  const draft = useChatStore((state) => state.drafts[group.id] ?? EMPTY_DRAFT);
+  const timeline = useGroupTimeline(group);
+  const preview = useMemberPanel(group.members);
+  const canOperate = useCanOperate(group);
+  const { copyToClipboard } = useCopyToClipboard<void>({
+    onCopy: () => toastManager.add({ type: "success", title: gt`Copied` }),
+    onError: () => toastManager.add({ type: "error", title: gt`Could not copy` }),
+  });
+  useReadGroup(group);
+
+  // One column fits beside the chat, so opening either side panel puts the other away.
   const openPanel = (next: PanelState) => {
-    if (next !== "closed") onEngage();
+    if (next !== "closed") {
+      onEngage();
+      preview?.close();
+    }
     setPanel(next);
   };
-  const draft = useGroupDrafts((drafts) => drafts[group.id] ?? EMPTY_GROUP_DRAFT);
-  const timeline = useGroupTimeline(group);
-  const canOperate = useEnvironmentScope(
-    group.members[0]?.threadRef.environmentId ?? null,
-    AuthOrchestrationOperateScope,
-  );
+  const panelOpen = panel !== "closed" && preview === null;
   const waiting = group.members.filter(
     ({ status }) => status === "needs-approval" || status === "needs-input",
   );
+
+  const commands: MessageCommands = {
+    canOperate,
+    copy: (text) => copyToClipboard(text),
+    quote: (quote, author) => {
+      updateDraft(group.id, (current) => ({ ...current, quote }));
+      // Answering one member is usually meant for them; the mention shows that and can be removed.
+      if (author !== null && draft.text.trim() === "") composerRef.current?.mention(author.name);
+      else composerRef.current?.focus();
+    },
+    mention: (member) => composerRef.current?.mention(member.name),
+    recall: async (item) => {
+      const { recalled, tooLate } = await controller.recall(group, item.deliveries);
+      if (recalled.length > 0) {
+        dropOutgoing(item.id);
+        const { quote, text } = splitQuote(item.text);
+        noteRecalled(group.id, {
+          id: item.id,
+          createdAt: item.createdAt,
+          text: splitPeerReviewDisplay(text)?.task ?? text,
+          quote,
+        });
+      }
+      if (tooLate.length > 0) {
+        const names = tooLate.map((member) => member.name).join(", ");
+        toastManager.add({
+          type: "warning",
+          title:
+            recalled.length === 0 ? gt`Too late to recall` : gt`Recalled, except from ${{ names }}`,
+          description: gt`${{ names }} had already read the message. Use Stop to end that work.`,
+        });
+      }
+    },
+    retry: (id) => controller.retry(group, id),
+    discard: dropOutgoing,
+    hide: (id) => hideItem(group.id, id),
+    openChat: ({ threadRef }) =>
+      void navigate({ to: "/$environmentId/$threadId", params: buildThreadRouteParams(threadRef) }),
+  };
+
   return (
     <>
       <div className="flex min-h-0 min-w-0 flex-1 flex-col" onFocus={onEngage}>
         <PageHeader
           title={`${group.name} (${group.members.length})`}
           showBack={showBack}
+          clearsWindowButtons={!panelOpen && preview === null}
+          search={{ open: searching, onToggle: () => setSearching(!searching) }}
           panel={{
-            open: panel !== "closed",
-            onToggle: () => openPanel(panel === "closed" ? "group" : "closed"),
+            open: panelOpen,
+            onToggle: () => openPanel(panelOpen ? "closed" : "group"),
           }}
         />
+        {searching ? (
+          <GroupSearch
+            group={group}
+            items={timeline.items}
+            hasEarlier={timeline.earlierMembers.length > 0}
+            onLoadEarlier={() => void controller.loadEarlier(timeline.earlierMembers)}
+            onReveal={(id) => timelineRef.current?.reveal(id)}
+            onClose={() => setSearching(false)}
+          />
+        ) : null}
         <GroupTimeline
+          ref={timelineRef}
           group={group}
           timeline={timeline}
+          commands={commands}
           onLoadEarlier={() => void controller.loadEarlier(timeline.earlierMembers)}
           onOpenMember={(member) => openPanel({ member })}
+          onOpenAttachment={(member, attachment) => {
+            if (isFileAttachment(attachment)) openMemberAttachment(member, attachment);
+          }}
+          onRetry={commands.retry}
+          onReedit={({ text, quote }) => {
+            updateDraft(group.id, (current) => ({
+              ...current,
+              quote: current.quote ?? quote,
+              text: current.text.trim() === "" ? text : `${current.text}\n${text}`,
+            }));
+            composerRef.current?.focus();
+          }}
         />
         {waiting.length > 0 ? (
           <div className="flex max-h-80 shrink-0 flex-col gap-2 overflow-y-auto px-3 pb-3 sm:px-4">
@@ -268,26 +338,37 @@ function GroupConversation({
             ))}
           </div>
         ) : null}
+        <WorkingMembers
+          members={group.members}
+          heldMembers={timeline.heldMembers}
+          canOperate={canOperate}
+          onStop={(members) => void controller.stop(members)}
+          onResume={(members) => void controller.resumeQueues(members)}
+        />
         <GroupComposer
+          ref={composerRef}
           members={group.members}
           draft={draft}
           canOperate={canOperate}
-          onDraftChange={(update) =>
-            useGroupDrafts.setState((drafts) => ({
-              [group.id]: update(drafts[group.id] ?? EMPTY_GROUP_DRAFT),
-            }))
-          }
-          onSend={controller.send}
+          onDraftChange={(change) => updateDraft(group.id, change)}
+          onSend={(message) => {
+            controller.send({ groupId: group.id, ...message });
+            timelineRef.current?.toLatest();
+          }}
           onStop={(members) => void controller.stop(members)}
         />
       </div>
-      {panel === "closed" ? null : (
+      {preview !== null ? (
+        <MemberPreviewPanel panel={preview} />
+      ) : panel === "closed" ? null : (
         <GroupMembersPanel
           group={group}
           openMemberKey={panel === "group" ? null : panel.member}
           heldMembers={timeline.heldMembers}
+          hiddenCount={timeline.hiddenCount}
           controller={controller}
           canOperate={canOperate}
+          onShowHidden={() => showHiddenItems(group.id)}
           onInvite={() => setInviting(true)}
           onOpenMember={(member) => openPanel(member === null ? "group" : { member })}
           onClose={() => openPanel("closed")}
@@ -309,7 +390,7 @@ export function GroupChatPage() {
   const search = useSearch({ from: "/_chat/groups" });
   const navigate = useNavigate();
   const gt = useGT();
-  const connectedIds = useConnectedEnvironmentIds();
+  const connectedIds = useConnectedIds();
   const controller = useGroupChatController();
   const { isMobile } = useSidebarMobile();
 
@@ -381,7 +462,11 @@ export function GroupChatPage() {
         <div className="relative flex min-h-0 min-w-0 flex-1">
           {group === undefined ? (
             <div className="flex min-h-0 min-w-0 flex-1 flex-col">
-              <PageHeader title={<T>Group chats</T>} showBack={asked !== undefined} />
+              <PageHeader
+                title={<T>Group chats</T>}
+                showBack={asked !== undefined}
+                clearsWindowButtons
+              />
               <div className="flex min-h-0 flex-1 flex-col">{notice}</div>
             </div>
           ) : (

@@ -3,42 +3,47 @@ import {
   PROVIDER_SEND_TURN_MAX_IMAGE_BYTES,
   PROVIDER_SEND_TURN_MAX_INPUT_CHARS,
   PROVIDER_SEND_TURN_SUPPORTED_IMAGE_MIME_TYPES,
-  type UploadChatImageAttachment,
 } from "@t3tools/contracts";
 import { T, useGT } from "gt-react";
 import { AtSignIcon, ImageIcon, SendHorizontalIcon, SquareIcon, XIcon } from "lucide-react";
-import { type ClipboardEvent, type KeyboardEvent, useRef, useState } from "react";
+import {
+  type ClipboardEvent,
+  type KeyboardEvent,
+  type Ref,
+  useImperativeHandle,
+  useRef,
+  useState,
+} from "react";
 
-import { readFileAsDataUrl } from "../../lib/imageCompression";
-import { cn, randomUUID } from "../../lib/utils";
-import { textDirection } from "../../textDirection";
-import { Button } from "../ui/button";
-import { Menu, MenuItem, MenuPopup, MenuTrigger } from "../ui/menu";
-import { SharedTooltipTrigger } from "../ui/shared-tooltip";
-import { Textarea } from "../ui/textarea";
-import { toastManager } from "../ui/toast";
+import { readFileAsDataUrl } from "~/lib/imageCompression";
+import { cn, randomUUID } from "~/lib/utils";
+import { textDirection } from "~/textDirection";
+import { markdownPlainText } from "~/components/chat/timelineMinimapItems";
+import { Button } from "~/components/ui/button";
+import { Menu, MenuItem, MenuPopup, MenuTrigger } from "~/components/ui/menu";
+import { SharedTooltipTrigger } from "~/components/ui/shared-tooltip";
+import { Textarea } from "~/components/ui/textarea";
+import { toastManager } from "~/components/ui/toast";
+import { GroupMemberAvatar } from "../design/Avatar";
+import { type ComposerDraft, EMPTY_DRAFT } from "../gateway/chatStore";
+import { buildPeerReviewPrompt, canPeerReview } from "../model/peerReview";
+import { withQuote } from "../model/quote";
 import {
   activeMentionQuery,
   EVERYONE_MENTION,
   insertMention,
   resolveRecipients,
-} from "./groupChat.logic";
-import type { GroupChatController, GroupChatMember } from "./groupChat.types";
-import { GroupMemberAvatar } from "./GroupMemberAvatar";
-import { buildPeerReviewPrompt, canPeerReview } from "./groupPeerReview";
+} from "../model/rooms";
+import type { GroupChatMember, GroupMessageDraft } from "../model/types";
 
-export interface GroupComposerDraft {
-  readonly text: string;
-  readonly peerReview?: boolean;
-  readonly images: ReadonlyArray<{
-    readonly key: string;
-    readonly file: UploadChatImageAttachment;
-  }>;
+export interface ComposerHandle {
+  readonly focus: () => void;
+  /** Adds an @mention at the end of the text. */
+  readonly mention: (name: string) => void;
 }
 
-export const EMPTY_GROUP_DRAFT: GroupComposerDraft = { text: "", images: [] };
-
 export function GroupComposer({
+  ref,
   members,
   draft,
   canOperate,
@@ -46,11 +51,12 @@ export function GroupComposer({
   onSend,
   onStop,
 }: {
+  ref: Ref<ComposerHandle>;
   members: ReadonlyArray<GroupChatMember>;
-  draft: GroupComposerDraft;
+  draft: ComposerDraft;
   canOperate: boolean;
-  onDraftChange: (update: (draft: GroupComposerDraft) => GroupComposerDraft) => void;
-  onSend: GroupChatController["send"];
+  onDraftChange: (update: (draft: ComposerDraft) => ComposerDraft) => void;
+  onSend: (message: Omit<GroupMessageDraft, "groupId">) => void;
   onStop: (members: ReadonlyArray<GroupChatMember>) => void;
 }) {
   const gt = useGT();
@@ -60,8 +66,8 @@ export function GroupComposer({
   const [picked, setPicked] = useState(0);
   // The "@" whose suggestions Escape closed, until another mention starts.
   const [dismissedAt, setDismissedAt] = useState<number | null>(null);
-  const [sending, setSending] = useState(false);
-  const { text, images } = draft;
+  const [dropping, setDropping] = useState(false);
+  const { text, images, quote } = draft;
 
   const recipients = resolveRecipients(text, members);
   const reachable = recipients.members.filter((member) => member.status !== "offline");
@@ -70,12 +76,12 @@ export function GroupComposer({
   const working = members.filter(
     ({ status }) => status === "working" || status === "needs-approval" || status === "needs-input",
   );
+  const tooLong = withQuote(quote, text).length > PROVIDER_SEND_TURN_MAX_INPUT_CHARS;
   const canSend =
     canOperate &&
-    !sending &&
     reachable.length > 0 &&
     (text.trim() !== "" || images.length > 0) &&
-    text.length <= PROVIDER_SEND_TURN_MAX_INPUT_CHARS &&
+    !tooLong &&
     (!draft.peerReview || (peerReviewReady && text.trim() !== ""));
 
   const mention = activeMentionQuery(text, caret);
@@ -145,11 +151,15 @@ export function GroupComposer({
     onDraftChange((current) => ({ ...current, images: [...current.images, ...added] }));
   };
 
-  const send = async () => {
+  useImperativeHandle(ref, () => ({
+    focus: () => textareaRef.current?.focus(),
+    mention: (name) => placeMention(name, text.length, text.length),
+  }));
+
+  const send = () => {
     if (!canSend) return;
-    const outgoing = draft.peerReview
-      ? buildPeerReviewPrompt(text, reachable, randomUUID())
-      : text.trim();
+    const said = withQuote(quote, text.trim());
+    const outgoing = draft.peerReview ? buildPeerReviewPrompt(said, reachable, randomUUID()) : said;
     if (outgoing === null || outgoing.length > PROVIDER_SEND_TURN_MAX_INPUT_CHARS) {
       toastManager.add({
         type: "error",
@@ -157,14 +167,9 @@ export function GroupComposer({
       });
       return;
     }
-    setSending(true);
-    const sent = await onSend({
-      text: outgoing,
-      images: images.map((image) => image.file),
-      recipients: reachable,
-    });
-    setSending(false);
-    if (sent) onDraftChange(() => EMPTY_GROUP_DRAFT);
+    onSend({ text: outgoing, images: images.map((image) => image.file), recipients: reachable });
+    onDraftChange(() => EMPTY_DRAFT);
+    setCaret(0);
   };
 
   const onKeyDown = (event: KeyboardEvent<HTMLTextAreaElement>) => {
@@ -191,7 +196,7 @@ export function GroupComposer({
     }
     if (event.key === "Enter" && !event.shiftKey) {
       event.preventDefault();
-      void send();
+      send();
     }
   };
 
@@ -203,7 +208,27 @@ export function GroupComposer({
   };
 
   return (
-    <div className="relative mx-3 mb-3 flex shrink-0 flex-col rounded-xl border bg-card focus-within:border-input sm:mx-4 sm:mb-4">
+    <div
+      onDragOver={(event) => {
+        if (!canOperate || !event.dataTransfer.types.includes("Files")) return;
+        event.preventDefault();
+        setDropping(true);
+      }}
+      onDragLeave={(event) => {
+        if (!event.currentTarget.contains(event.relatedTarget as Node | null)) setDropping(false);
+      }}
+      onDrop={(event) => {
+        setDropping(false);
+        const files = [...event.dataTransfer.files];
+        if (!canOperate || files.length === 0) return;
+        event.preventDefault();
+        void addImages(files);
+      }}
+      className={cn(
+        "relative mx-3 mb-3 flex shrink-0 flex-col rounded-lg border bg-card focus-within:border-input sm:mx-4 sm:mb-4",
+        dropping && "border-primary bg-accent",
+      )}
+    >
       {suggestions.length > 0 ? (
         <ul
           role="listbox"
@@ -235,6 +260,21 @@ export function GroupComposer({
           ))}
         </ul>
       ) : null}
+      {quote === null ? null : (
+        <div className="kupa-label mx-3 mt-3 flex items-start gap-2 rounded-md bg-secondary px-2.5 py-1.5 text-muted-foreground">
+          <span className="line-clamp-2 min-w-0 flex-1 wrap-anywhere" dir="auto">
+            {quote.author}: {markdownPlainText(quote.text)}
+          </span>
+          <Button
+            size="icon-micro"
+            variant="ghost-muted"
+            aria-label={gt`Remove quote`}
+            onClick={() => onDraftChange((current) => ({ ...current, quote: null }))}
+          >
+            <XIcon />
+          </Button>
+        </div>
+      )}
       {images.length > 0 ? (
         <ul className="flex max-h-40 flex-wrap gap-2 overflow-y-auto px-3 pt-3">
           {images.map(({ key, file }) => (
@@ -263,12 +303,11 @@ export function GroupComposer({
           ))}
         </ul>
       ) : null}
-      {/* Holds six lines and then scrolls, so a long message does not push the conversation away. */}
-      <div className="pt-1 text-base sm:text-sm [&_textarea]:max-h-34">
+      {/* Grows with the text and then scrolls, so a long message does not push the chat away. */}
+      <div className="pt-1 text-base sm:text-sm [&_textarea]:field-sizing-content [&_textarea]:max-h-52 [&_textarea]:min-h-20 [&_textarea]:resize-none [&_textarea]:leading-6">
         <Textarea
           ref={textareaRef}
           unstyled
-          rows={6}
           dir={textDirection(text)}
           aria-label={gt`Message the group`}
           placeholder={
@@ -278,7 +317,6 @@ export function GroupComposer({
           }
           value={text}
           disabled={!canOperate}
-          readOnly={sending}
           onChange={(event) => {
             const { value, selectionStart } = event.target;
             onDraftChange((current) => ({ ...current, text: value }));
@@ -294,21 +332,21 @@ export function GroupComposer({
         />
       </div>
       {draft.peerReview ? (
-        <p className="px-3 pt-1 text-xs text-muted-foreground">
+        <p className="kupa-label px-3 pt-1 text-muted-foreground">
           {peerReviewReady
             ? gt`Peer review: each member works independently, sends one native review request to the next member, and keeps approvals enabled.`
             : gt`Select at least two idle members in the same project, and make sure every selected member is online.`}
         </p>
       ) : null}
       {offline.length > 0 ? (
-        <p className="px-3 pt-1 text-xs text-warning-foreground">
+        <p className="kupa-label px-3 pt-1 text-warning-foreground">
           {gt`Offline, will not get this message: ${{
             names: offline.map((member) => member.name).join(", "),
           }}`}
         </p>
       ) : null}
-      {text.length > PROVIDER_SEND_TURN_MAX_INPUT_CHARS ? (
-        <p role="alert" className="px-3 pt-1 text-xs text-destructive-foreground">
+      {tooLong ? (
+        <p role="alert" className="kupa-label px-3 pt-1 text-destructive-foreground">
           <T>This message is too long to send.</T>
         </p>
       ) : null}
@@ -373,7 +411,7 @@ export function GroupComposer({
             size="xs"
             variant={draft.peerReview ? "default" : "outline"}
             aria-pressed={draft.peerReview === true}
-            disabled={!canOperate || sending || (!peerReviewReady && !draft.peerReview)}
+            disabled={!canOperate || (!peerReviewReady && !draft.peerReview)}
             onClick={() =>
               onDraftChange((current) => ({ ...current, peerReview: !current.peerReview }))
             }
@@ -381,7 +419,7 @@ export function GroupComposer({
             <T>Peer review</T>
           </Button>
         </SharedTooltipTrigger>
-        <p className="min-w-0 flex-1 truncate px-1 text-end text-xs text-muted-foreground">
+        <p className="kupa-label min-w-0 flex-1 truncate px-1 text-end text-muted-foreground">
           {recipients.everyone
             ? gt`To everyone`
             : gt`To ${{ names: recipients.members.map((member) => member.name).join(", ") }}`}
@@ -397,7 +435,7 @@ export function GroupComposer({
             <T context="stops every group member's current run">Stop all</T>
           </Button>
         ) : null}
-        <Button size="sm" disabled={!canSend} onClick={() => void send()}>
+        <Button size="sm" disabled={!canSend} onClick={send}>
           <SendHorizontalIcon />
           <T context="sends the typed message">Send</T>
         </Button>

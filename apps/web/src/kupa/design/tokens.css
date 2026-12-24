@@ -1,0 +1,44 @@
+/*
+ * Kupa's type scale. Chinese needs more line height than Latin text at the same size, so every
+ * step sets both, and components use a step instead of picking a size and a height themselves.
+ *
+ *   title  16/24  page and panel headings
+ *   body   14/23  messages and anything read at length
+ *   label  12/18  names, fields, secondary lines
+ *   meta   11/16  times and counters
+ */
+@utility kupa-title {
+  font-size: 1rem;
+  line-height: 1.5rem;
+  font-weight: 500;
+}
+
+@utility kupa-body {
+  font-size: 0.875rem;
+  line-height: 1.4375rem;
+}
+
+@utility kupa-label {
+  font-size: 0.75rem;
+  line-height: 1.125rem;
+}
+
+@utility kupa-meta {
+  font-size: 0.6875rem;
+  line-height: 1rem;
+}
+
+/* Marks the message a quote or a search result led to. It plays once. */
+@utility kupa-flash {
+  animation: kupa-flash 1.6s ease-out 1;
+}
+
+@keyframes kupa-flash {
+  from {
+    background-color: color-mix(in srgb, var(--primary) 28%, transparent);
+  }
+
+  to {
+    background-color: transparent;
+  }
+}

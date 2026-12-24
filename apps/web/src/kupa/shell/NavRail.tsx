@@ -1,4 +1,4 @@
-import { APP_BASE_NAME } from "../../branding";
+import { APP_BASE_NAME } from "~/branding";
 import { useAtomValue } from "@effect/atom-react";
 import {
   nativeLanguageName,
@@ -17,15 +17,15 @@ import {
 import type { ReactElement, ReactNode } from "react";
 
 import { isElectron } from "~/env";
-import { useHiddenNavigationEntries } from "../../hooks/useHiddenNavigationEntries";
-import { useClientSettingsHydrated } from "../../hooks/useSettings";
-import { useTheme } from "../../hooks/useTheme";
-import { DEFAULT_LANGUAGE, DEFAULT_LOCALE, SUPPORTED_LOCALES } from "../../i18n/locales";
-import { useLanguageChoice } from "../../i18n/useLanguageChoice";
-import { cn } from "../../lib/utils";
-import { hasMcpFailuresAtom } from "../../state/presentation";
-import { isAppModalPage, isSidebarUtilityPage } from "../sidebar/mainAppLocation";
-import { Button } from "../ui/button";
+import { useHiddenNavigationEntries } from "~/hooks/useHiddenNavigationEntries";
+import { useClientSettingsHydrated } from "~/hooks/useSettings";
+import { useTheme } from "~/hooks/useTheme";
+import { DEFAULT_LANGUAGE, DEFAULT_LOCALE, SUPPORTED_LOCALES } from "~/i18n/locales";
+import { useLanguageChoice } from "~/i18n/useLanguageChoice";
+import { cn } from "~/lib/utils";
+import { hasMcpFailuresAtom } from "~/state/presentation";
+import { isAppModalPage, isSidebarUtilityPage } from "~/components/sidebar/mainAppLocation";
+import { Button } from "~/components/ui/button";
 import {
   Menu,
   MenuGroup,
@@ -35,17 +35,17 @@ import {
   MenuRadioItem,
   MenuSeparator,
   MenuTrigger,
-} from "../ui/menu";
-import { SharedTooltipTrigger } from "../ui/shared-tooltip";
-import { useSidebar } from "../ui/sidebar";
+} from "~/components/ui/menu";
+import { SharedTooltipTrigger } from "~/components/ui/shared-tooltip";
+import { useSidebar } from "~/components/ui/sidebar";
 import {
   showWorkbenchView,
   useWorkbenchStore,
   type WorkbenchView,
-} from "../workbench/workbenchStore";
+} from "~/kupa/shell/workbenchStore";
 
 const ITEM =
-  "relative flex size-10 cursor-pointer items-center justify-center rounded-lg outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring";
+  "relative flex size-10 cursor-pointer items-center justify-center rounded-lg outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-inset";
 const IDLE_ITEM = "text-muted-foreground hover:bg-accent hover:text-foreground";
 const ACTIVE_ITEM = "bg-accent text-(--group-nav-active)";
 

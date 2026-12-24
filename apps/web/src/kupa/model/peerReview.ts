@@ -1,4 +1,4 @@
-import type { GroupChatMember } from "./groupChat.types";
+import type { GroupChatMember } from "~/kupa/model/types";
 
 /** Native peer review is available only to a concrete, local, same-project roster.
  * No automatic tool execution or privilege grant happens in this client. */

@@ -1,0 +1,893 @@
+import { type EnvironmentId } from "@t3tools/contracts";
+import { Link } from "@tanstack/react-router";
+import { msg, part, plural, T, useGT, useMessages, Var } from "gt-react";
+import {
+  ArrowDownIcon,
+  BotIcon,
+  ChevronRightIcon,
+  CircleAlertIcon,
+  CircleStopIcon,
+  EllipsisIcon,
+  FileIcon,
+  FoldVerticalIcon,
+  ListChecksIcon,
+  RotateCwIcon,
+} from "lucide-react";
+import {
+  createContext,
+  type ReactNode,
+  type Ref,
+  use,
+  useImperativeHandle,
+  useRef,
+  useState,
+} from "react";
+import { flushSync } from "react-dom";
+
+import { useAssetUrls } from "~/assets/assetUrls";
+import ChatMarkdown from "~/components/ChatMarkdown";
+import { ExpandedImageDialog } from "~/components/chat/ExpandedImageDialog";
+import type { ExpandedImagePreview } from "~/components/chat/ExpandedImagePreview";
+import { HtmlRenderFrame } from "~/components/chat/HtmlRenderFrame";
+import { markdownPlainText } from "~/components/chat/timelineMinimapItems";
+import { Button } from "~/components/ui/button";
+import { Collapsible, CollapsiblePanel, CollapsibleTrigger } from "~/components/ui/collapsible";
+import { SharedTooltipTrigger } from "~/components/ui/shared-tooltip";
+import { Spinner } from "~/components/ui/spinner";
+import { toastManager } from "~/components/ui/toast";
+import { useNowMinute } from "~/hooks/useNowMinute";
+import { usePrimarySettings } from "~/hooks/useSettings";
+import { useFormattingLocale } from "~/i18n/I18nProvider";
+import { cn } from "~/lib/utils";
+import { textDirection } from "~/textDirection";
+import { buildThreadRouteParams } from "~/threadRoutes";
+import { formatDateTimeTimestamp, formatShortTimestamp } from "~/timestampFormat";
+import { type ChatAttachment, isFileAttachment, isImageAttachment } from "~/types";
+import { GroupMemberAvatar, OwnAvatar } from "../design/Avatar";
+import { ChatBubble } from "../design/Bubble";
+import { ContextMenuRegion } from "../design/ContextMenu";
+import { Foldable } from "../design/Foldable";
+import { useStreamedReply } from "../gateway/useStreamedReply";
+import type { useGroupTimeline } from "../gateway/useRooms";
+import { useMemberFolders } from "../gateway/useMemberFolders";
+import { isUndelivered } from "../model/outbox";
+import { splitPeerReviewDisplay } from "../model/peerReview";
+import { type Quote, splitQuote } from "../model/quote";
+import { isMessageLike } from "../model/rooms";
+import type {
+  GroupChat,
+  GroupChatMember,
+  GroupMemberKey,
+  GroupTimelineItem,
+  SessionNotice,
+} from "../model/types";
+import { type MessageCommands, useMessageActions } from "./useMessageActions";
+
+type ItemOf<Kind extends GroupTimelineItem["kind"]> = Extract<GroupTimelineItem, { kind: Kind }>;
+type Members = ReadonlyMap<GroupMemberKey, GroupChatMember>;
+
+const TIME_GAP_MS = 5 * 60 * 1_000;
+/** Rows drawn at once. A day of three agents working is thousands of rows, mostly tool calls. */
+const PAGE = 80;
+const NEAR_EDGE_PX = 120;
+
+const NATIVE_LABEL: Record<ItemOf<"native">["entryKind"], string> = {
+  "home-widget": msg("Updated a home widget"),
+  "sent-message": msg("Sent a message to another thread"),
+  "mcp-app": msg("Opened an interactive app"),
+  event: msg("Recorded a thread event"),
+};
+
+export interface TimelineHandle {
+  readonly toLatest: () => void;
+  /** Brings an item into view and marks it for a moment. */
+  readonly reveal: (itemId: string) => void;
+}
+
+interface TimelineCommands {
+  readonly openMember: (key: GroupMemberKey) => void;
+  readonly reveal: (itemId: string) => void;
+  readonly expandImages: (preview: ExpandedImagePreview) => void;
+  readonly retry: (messageId: string) => void;
+  readonly reedit: (item: ItemOf<"recalled">) => void;
+  readonly openAttachment: (member: GroupChatMember, attachment: ChatAttachment) => void;
+}
+
+const CommandsContext = createContext<TimelineCommands | null>(null);
+const useCommands = () => use(CommandsContext)!;
+
+function TimeLabel({ at }: { at: string }) {
+  const now = useNowMinute();
+  const locale = useFormattingLocale();
+  const timestampFormat = usePrimarySettings((settings) => settings.timestampFormat);
+  const today = new Date(`${now}Z`).toDateString() === new Date(at).toDateString();
+  return (
+    <time dateTime={at} className="kupa-meta self-center text-muted-foreground">
+      {today
+        ? formatShortTimestamp(at, timestampFormat, locale)
+        : formatDateTimeTimestamp(at, timestampFormat)}
+    </time>
+  );
+}
+
+function Attachments({
+  member,
+  attachments,
+}: {
+  member: GroupChatMember;
+  attachments: ReadonlyArray<ChatAttachment>;
+}) {
+  const gt = useGT();
+  const { expandImages, openAttachment } = useCommands();
+  const environmentId: EnvironmentId = member.threadRef.environmentId;
+  const images = attachments.filter(isImageAttachment);
+  const files = attachments.filter((attachment) => !isImageAttachment(attachment));
+  const urls = useAssetUrls(
+    environmentId,
+    images.map((image) => ({
+      _tag: "attachment" as const,
+      attachmentId: image.id,
+      fileName: image.name,
+      mimeType: image.mimeType,
+      disposition: "inline" as const,
+    })),
+  );
+  if (attachments.length === 0) return null;
+  const expand = (index: number) =>
+    expandImages({
+      images: images.map((image, at) => ({
+        src: urls[at] ?? null,
+        name: image.name,
+        mimeType: image.mimeType,
+      })),
+      index,
+    });
+  return (
+    <div className="flex max-w-full flex-wrap gap-2">
+      {images.map((image, index) => {
+        const url = urls[index];
+        return url ? (
+          <button
+            key={image.id}
+            type="button"
+            aria-label={gt`Enlarge ${{ name: image.name }}`}
+            onClick={() => expand(index)}
+            className="cursor-zoom-in overflow-hidden rounded-md outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-inset"
+          >
+            <img src={url} alt={image.name} className="max-h-60 max-w-full object-contain" />
+          </button>
+        ) : (
+          <FileChip key={image.id} name={image.name} />
+        );
+      })}
+      {files.map((file) => (
+        <FileChip
+          key={file.id}
+          name={file.name}
+          onOpen={isFileAttachment(file) ? () => openAttachment(member, file) : undefined}
+        />
+      ))}
+    </div>
+  );
+}
+
+function FileChip({ name, onOpen }: { name: string; onOpen?: (() => void) | undefined }) {
+  const content = (
+    <>
+      <FileIcon aria-hidden className="size-4 shrink-0 text-muted-foreground" />
+      <span className="truncate">{name}</span>
+    </>
+  );
+  const className =
+    "kupa-label inline-flex max-w-full items-center gap-2 rounded-md border bg-card px-3 py-2 text-card-foreground";
+  return onOpen === undefined ? (
+    <span className={className}>{content}</span>
+  ) : (
+    <button
+      type="button"
+      onClick={onOpen}
+      className={cn(
+        className,
+        "cursor-pointer outline-none hover:bg-accent focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-inset",
+      )}
+    >
+      {content}
+    </button>
+  );
+}
+
+/** Opens the same menu as a right click, for keyboards, touch, and people who do not right-click. */
+function MoreButton() {
+  const gt = useGT();
+  return (
+    <span className="shrink-0 self-start opacity-0 transition-opacity group-hover/message:opacity-100 focus-within:opacity-100 pointer-coarse:opacity-100">
+      <Button
+        size="icon-xs"
+        variant="ghost-muted"
+        aria-label={gt`Message actions`}
+        aria-haspopup="menu"
+        onClick={(event) => {
+          const { left, bottom } = event.currentTarget.getBoundingClientRect();
+          event.currentTarget.dispatchEvent(
+            new MouseEvent("contextmenu", {
+              bubbles: true,
+              cancelable: true,
+              clientX: left,
+              clientY: bottom,
+            }),
+          );
+        }}
+      >
+        <EllipsisIcon />
+      </Button>
+    </span>
+  );
+}
+
+/** A row on the left: who it is from, over what they said or did. */
+function SenderRow({
+  avatar,
+  name,
+  children,
+}: {
+  avatar: ReactNode;
+  name: ReactNode;
+  children: ReactNode;
+}) {
+  return (
+    <div className="group/message flex items-start gap-3 pe-4 sm:pe-6">
+      {avatar}
+      <div className="flex min-w-0 flex-1 flex-col items-start gap-1">
+        <span className="kupa-label max-w-full truncate text-muted-foreground">{name}</span>
+        <div className="flex w-full min-w-0 items-start gap-1">
+          <div className="flex min-w-0 flex-1 flex-col items-start gap-1.5">{children}</div>
+          <MoreButton />
+        </div>
+      </div>
+    </div>
+  );
+}
+
+function MemberRow({ member, children }: { member: GroupChatMember; children: ReactNode }) {
+  const { openMember } = useCommands();
+  const open = () => openMember(member.key);
+  return (
+    <SenderRow
+      avatar={
+        // The name beside it is the same control, so the picture is left out of the tab order.
+        <button
+          type="button"
+          aria-hidden
+          tabIndex={-1}
+          onClick={open}
+          className="shrink-0 cursor-pointer rounded-md"
+        >
+          <GroupMemberAvatar member={member} />
+        </button>
+      }
+      name={
+        <button
+          type="button"
+          onClick={open}
+          className="cursor-pointer rounded-sm outline-none hover:text-foreground hover:underline focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-inset"
+        >
+          {member.name}
+        </button>
+      }
+    >
+      {children}
+    </SenderRow>
+  );
+}
+
+function MemberMarkdown({
+  member,
+  text,
+  streamingId,
+  isStreaming = false,
+}: {
+  member: GroupChatMember;
+  text: string;
+  streamingId?: string;
+  isStreaming?: boolean;
+}) {
+  const { expandImages } = useCommands();
+  const folder = useMemberFolders()(member);
+  return (
+    <ChatMarkdown
+      text={text}
+      cwd={folder}
+      threadRef={member.threadRef}
+      environmentId={member.threadRef.environmentId}
+      isStreaming={isStreaming}
+      streamingId={streamingId}
+      onImageExpand={expandImages}
+    />
+  );
+}
+
+function Reply({
+  item,
+  member,
+  newest,
+}: {
+  item: ItemOf<"reply">;
+  member: GroupChatMember;
+  newest: boolean;
+}) {
+  const live = useStreamedReply(item.streaming ? member.threadRef : null, item.itemId);
+  const text = live ?? item.text;
+  return (
+    <MemberRow member={member}>
+      {text === "" ? null : (
+        <ChatBubble>
+          <Foldable startOpen={newest || item.streaming}>
+            <MemberMarkdown
+              member={member}
+              text={text}
+              isStreaming={item.streaming}
+              streamingId={item.id}
+            />
+          </Foldable>
+        </ChatBubble>
+      )}
+      <Attachments member={member} attachments={item.attachments} />
+    </MemberRow>
+  );
+}
+
+function Plan({
+  item,
+  member,
+  newest,
+}: {
+  item: ItemOf<"plan">;
+  member: GroupChatMember;
+  newest: boolean;
+}) {
+  return (
+    <MemberRow member={member}>
+      <ChatBubble>
+        <p className="kupa-label mb-1 flex items-center gap-1.5 text-muted-foreground">
+          <ListChecksIcon aria-hidden className="size-3.5" />
+          <T>Proposed plan</T>
+        </p>
+        <Foldable startOpen={newest}>
+          <MemberMarkdown member={member} text={item.markdown} />
+        </Foldable>
+      </ChatBubble>
+      <OpenThread member={member}>
+        <T>Answer the plan in this member's chat</T>
+      </OpenThread>
+    </MemberRow>
+  );
+}
+
+function Page({ item, member }: { item: ItemOf<"page">; member: GroupChatMember }) {
+  return (
+    <MemberRow member={member}>
+      <ChatBubble wide>
+        <HtmlRenderFrame
+          environmentId={member.threadRef.environmentId}
+          htmlRender={item.page}
+          threadRef={member.threadRef}
+        />
+      </ChatBubble>
+    </MemberRow>
+  );
+}
+
+function Activity({ item, member }: { item: ItemOf<"activity">; member: GroupChatMember }) {
+  const gt = useGT();
+  const { entries } = item;
+  const latest = entries.at(-1);
+  const failed = entries.filter((entry) => entry.tone === "error").length;
+  return (
+    <Collapsible className="ms-12 me-4 min-w-0 sm:me-12">
+      <CollapsibleTrigger className="group flex max-w-full cursor-pointer items-center gap-1.5 text-start text-xs text-muted-foreground hover:text-foreground">
+        <ChevronRightIcon
+          aria-hidden
+          className="size-3.5 shrink-0 group-data-panel-open:rotate-90"
+        />
+        <span className="shrink-0">
+          {gt`${plural(
+            { count: entries.length },
+            {
+              one: part`${{ name: member.name }}: ${{ count: entries.length }} step`,
+              other: part`${{ name: member.name }}: ${{ count: entries.length }} steps`,
+            },
+          )}`}
+        </span>
+        <span className="min-w-0 truncate">{latest?.toolTitle ?? latest?.label}</span>
+        {failed > 0 ? (
+          <span className="shrink-0 text-destructive">{gt`${{ count: failed }} failed`}</span>
+        ) : null}
+      </CollapsibleTrigger>
+      <CollapsiblePanel>
+        <ol className="kupa-label mt-1.5 flex max-h-72 max-w-[min(100%,46rem)] flex-col gap-2 overflow-y-auto rounded-md bg-card p-3">
+          {entries.map((entry) => {
+            const detail = entry.command ?? entry.detail;
+            return (
+              <li key={entry.id} className="min-w-0">
+                <p className={cn("wrap-anywhere", entry.tone === "error" && "text-destructive")}>
+                  {entry.toolTitle ?? entry.label}
+                </p>
+                {detail ? (
+                  <pre className="mt-0.5 overflow-x-auto font-mono whitespace-pre text-muted-foreground">
+                    {detail}
+                  </pre>
+                ) : null}
+              </li>
+            );
+          })}
+        </ol>
+        <OpenThread member={member}>
+          <T>See full output in this member's chat</T>
+        </OpenThread>
+      </CollapsiblePanel>
+    </Collapsible>
+  );
+}
+
+function OpenThread({ member, children }: { member: GroupChatMember; children: ReactNode }) {
+  return (
+    <Button
+      size="xs"
+      variant="link"
+      render={
+        <Link to="/$environmentId/$threadId" params={buildThreadRouteParams(member.threadRef)} />
+      }
+    >
+      {children}
+    </Button>
+  );
+}
+
+/** What a message answers, small and under it. It goes back to the original when that is loaded. */
+function QuotedMessage({ quote }: { quote: Quote }) {
+  const { reveal } = useCommands();
+  return (
+    <button
+      type="button"
+      onClick={() => reveal(quote.itemId)}
+      className="kupa-label max-w-[min(100%,46rem)] cursor-pointer rounded-md bg-secondary px-2.5 py-1.5 text-start text-muted-foreground outline-none hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-inset"
+    >
+      <span className="line-clamp-2 wrap-anywhere" dir="auto">
+        {quote.author}: {markdownPlainText(quote.text)}
+      </span>
+    </button>
+  );
+}
+
+function DeliveryStatus({ item, members }: { item: ItemOf<"message">; members: Members }) {
+  const gt = useGT();
+  const { retry } = useCommands();
+  const nameOf = (key: GroupMemberKey) => members.get(key)?.name ?? gt`a former member`;
+  const names = (keys: ReadonlyArray<GroupMemberKey>) => keys.map(nameOf).join(", ");
+  const queued = item.deliveries.filter(({ state }) => state === "queued");
+  const failed = item.outgoing.filter(isUndelivered);
+  const reason = failed.find(({ error }) => error !== null)?.error ?? undefined;
+  const sending = item.outgoing.some(({ state }) => state === "sending");
+  const reached = [...item.deliveries, ...item.outgoing].map(({ memberKey }) => memberKey);
+  return (
+    <>
+      {reached.length > 0 && reached.length < members.size ? (
+        <span className="kupa-meta text-muted-foreground">{gt`To ${{ names: names(reached) }}`}</span>
+      ) : null}
+      {queued.length > 0 ? (
+        <span className="kupa-meta text-muted-foreground">
+          {gt`Queued for ${{ names: names(queued.map(({ memberKey }) => memberKey)) }}`}
+        </span>
+      ) : null}
+      {sending ? (
+        <span
+          role="status"
+          className="kupa-meta inline-flex items-center gap-1 text-muted-foreground"
+        >
+          <Spinner size="sm" />
+          <T>Sending…</T>
+        </span>
+      ) : null}
+      {failed.length > 0 ? (
+        <div className="kupa-label flex max-w-full flex-wrap items-center justify-end gap-x-2 text-destructive-foreground">
+          <CircleAlertIcon aria-hidden className="size-3.5 shrink-0" />
+          <span className="min-w-0 wrap-anywhere">
+            {gt`Not delivered to ${{ names: names(failed.map(({ memberKey }) => memberKey)) }}`}
+            {reason === undefined ? null : ` (${reason})`}
+          </span>
+          <Button size="xs" variant="outline" onClick={() => retry(item.id)}>
+            <RotateCwIcon />
+            <T>Send again</T>
+          </Button>
+        </div>
+      ) : null}
+    </>
+  );
+}
+
+function Message({
+  item,
+  members,
+  newest,
+}: {
+  item: ItemOf<"message">;
+  members: Members;
+  newest: boolean;
+}) {
+  const { quote, text } = splitQuote(item.text);
+  const recipient = members.get(item.deliveries[0]?.memberKey ?? "");
+  const own = item.sender.kind === "you";
+  const review = own ? splitPeerReviewDisplay(text) : null;
+  const shown = review?.task ?? text;
+  const content = (
+    <>
+      {shown === "" ? null : (
+        <ChatBubble own={own}>
+          <Foldable startOpen={newest}>
+            <p className="whitespace-pre-wrap" dir={textDirection(shown)}>
+              {shown}
+            </p>
+          </Foldable>
+          {review === null ? null : (
+            <details className="kupa-label mt-2 opacity-90">
+              <summary className="cursor-pointer font-medium">
+                <T>Peer review</T>
+              </summary>
+              <p className="mt-1 whitespace-pre-wrap" dir={textDirection(review.instructions)}>
+                {review.instructions}
+              </p>
+            </details>
+          )}
+        </ChatBubble>
+      )}
+      {quote === null ? null : <QuotedMessage quote={quote} />}
+      {recipient === undefined ? null : (
+        <Attachments member={recipient} attachments={item.attachments} />
+      )}
+      {item.localImages.length === 0 ? null : (
+        <div className="flex max-w-full flex-wrap justify-end gap-2 opacity-70">
+          {item.localImages.map((image) => (
+            <img
+              key={image.dataUrl}
+              src={image.dataUrl}
+              alt={image.name}
+              className="max-h-60 max-w-full rounded-md object-contain"
+            />
+          ))}
+        </div>
+      )}
+      {own ? <DeliveryStatus item={item} members={members} /> : null}
+    </>
+  );
+  if (own) {
+    return (
+      <div className="group/message flex items-start justify-end gap-3 ps-4 sm:ps-12">
+        <div className="flex min-w-0 flex-1 items-start justify-end gap-1">
+          <MoreButton />
+          <div className="flex min-w-0 flex-col items-end gap-1.5">{content}</div>
+        </div>
+        <OwnAvatar />
+      </div>
+    );
+  }
+  const sender = item.sender.kind === "member" ? members.get(item.sender.memberKey) : undefined;
+  if (sender !== undefined) return <MemberRow member={sender}>{content}</MemberRow>;
+  return (
+    <SenderRow
+      avatar={
+        <span
+          aria-hidden
+          className="flex size-9 shrink-0 items-center justify-center rounded-md bg-(--group-avatar)"
+        >
+          <BotIcon className="size-5 text-muted-foreground" />
+        </span>
+      }
+      name={<T context="sender of a message no person wrote">Automation</T>}
+    >
+      {content}
+    </SenderRow>
+  );
+}
+
+function CompactionNotice({
+  notice,
+  name,
+}: {
+  notice: Extract<SessionNotice, { type: "compaction" }>;
+  name: string;
+}) {
+  const gt = useGT();
+  const locale = useFormattingLocale();
+  const { running, summary, tokensBefore, tokensAfter } = notice;
+  const count = (tokens: number) =>
+    new Intl.NumberFormat(locale, { notation: "compact" }).format(tokens);
+  const label = running
+    ? gt`${{ name }} is compacting its context…`
+    : tokensBefore !== null && tokensAfter !== null
+      ? gt`${{ name }} compacted its context: ${{ before: count(tokensBefore) }} → ${{ after: count(tokensAfter) }} tokens`
+      : gt`${{ name }} compacted its context`;
+  const line = (
+    <span className="inline-flex min-w-0 items-center gap-1.5">
+      <FoldVerticalIcon aria-hidden className="size-3.5 shrink-0" />
+      <span className="min-w-0 wrap-anywhere">{label}</span>
+    </span>
+  );
+  if (summary === null) return line;
+  return (
+    <details className="min-w-0 max-w-[min(100%,46rem)]">
+      <summary className="cursor-pointer list-none text-center hover:text-foreground">
+        {line}
+      </summary>
+      <p className="mt-2 max-h-72 overflow-y-auto rounded-md bg-card p-3 text-start whitespace-pre-wrap wrap-anywhere text-card-foreground">
+        {summary}
+      </p>
+    </details>
+  );
+}
+
+function Notice({ item, member }: { item: ItemOf<"notice">; member: GroupChatMember }) {
+  const { notice } = item;
+  const gt = useGT();
+  if (notice.type === "error") {
+    return (
+      <div
+        role="alert"
+        className="kupa-label ms-12 me-4 flex max-w-[46rem] items-start gap-2 rounded-md bg-(--error-surface) px-3 py-2 text-destructive-foreground sm:me-12"
+      >
+        <CircleAlertIcon aria-hidden className="mt-0.5 size-3.5 shrink-0" />
+        <span className="min-w-0 wrap-anywhere">
+          {member.name}: {notice.message}
+        </span>
+      </div>
+    );
+  }
+  return (
+    <div className="kupa-label flex max-w-full justify-center self-center px-4 text-muted-foreground">
+      {notice.type === "compaction" ? (
+        <CompactionNotice notice={notice} name={member.name} />
+      ) : (
+        <span className="inline-flex min-w-0 items-center gap-1.5">
+          <CircleStopIcon aria-hidden className="size-3.5 shrink-0" />
+          <span className="min-w-0 wrap-anywhere">{gt`${{ name: member.name }} was stopped`}</span>
+        </span>
+      )}
+    </div>
+  );
+}
+
+function Recalled({ item }: { item: ItemOf<"recalled"> }) {
+  const { reedit } = useCommands();
+  return (
+    <p className="kupa-label flex items-center gap-1 self-center text-muted-foreground">
+      <T>You recalled a message</T>
+      <Button size="xs" variant="link" onClick={() => reedit(item)}>
+        <T>Edit again</T>
+      </Button>
+    </p>
+  );
+}
+
+function NativeEntry({ item, member }: { item: ItemOf<"native">; member: GroupChatMember }) {
+  const m = useMessages();
+  return (
+    <div className="kupa-label ms-12 flex min-w-0 flex-wrap items-center gap-x-2 text-muted-foreground">
+      <span className="min-w-0 truncate">
+        {member.name}: {m(NATIVE_LABEL[item.entryKind])}
+      </span>
+      <OpenThread member={member}>
+        <T>Open chat</T>
+      </OpenThread>
+    </div>
+  );
+}
+
+function Row({
+  item,
+  members,
+  newest,
+}: {
+  item: GroupTimelineItem;
+  members: Members;
+  newest: boolean;
+}) {
+  if (item.kind === "message") return <Message item={item} members={members} newest={newest} />;
+  if (item.kind === "recalled") return <Recalled item={item} />;
+  const member = members.get(item.memberKey);
+  if (member === undefined) return null;
+  switch (item.kind) {
+    case "reply":
+      return <Reply item={item} member={member} newest={newest} />;
+    case "plan":
+      return <Plan item={item} member={member} newest={newest} />;
+    case "page":
+      return <Page item={item} member={member} />;
+    case "activity":
+      return <Activity item={item} member={member} />;
+    case "notice":
+      return <Notice item={item} member={member} />;
+    case "native":
+      return <NativeEntry item={item} member={member} />;
+  }
+}
+
+export function GroupTimeline({
+  ref,
+  group,
+  timeline,
+  commands,
+  onLoadEarlier,
+  onOpenMember,
+  onOpenAttachment,
+  onRetry,
+  onReedit,
+}: {
+  ref: Ref<TimelineHandle>;
+  group: GroupChat;
+  timeline: ReturnType<typeof useGroupTimeline>;
+  commands: MessageCommands;
+  onLoadEarlier: () => void;
+  onOpenMember: (key: GroupMemberKey) => void;
+  onOpenAttachment: (member: GroupChatMember, attachment: ChatAttachment) => void;
+  onRetry: (messageId: string) => void;
+  onReedit: (item: ItemOf<"recalled">) => void;
+}) {
+  const gt = useGT();
+  const scrollerRef = useRef<HTMLDivElement>(null);
+  const [limit, setLimit] = useState(PAGE);
+  const [flashing, setFlashing] = useState<string | null>(null);
+  // The last item seen before the user scrolled away from the end; null while they are there.
+  const [leftAt, setLeftAt] = useState<string | null>(null);
+  const [expanded, setExpanded] = useState<ExpandedImagePreview | null>(null);
+  const members = new Map(group.members.map((member) => [member.key, member]));
+  const { items, loading, earlierMembers, unavailableMembers } = timeline;
+  const shown = items.slice(-limit);
+  const lastId = items.at(-1)?.id ?? null;
+  const newestReplyId = items.findLast(isMessageLike)?.id;
+  const leftIndex = leftAt === null ? -1 : items.findIndex((item) => item.id === leftAt);
+  const missed = leftIndex < 0 ? 0 : items.slice(leftIndex + 1).filter(isMessageLike).length;
+  const menu = useMessageActions({ items, members, commands });
+
+  const toLatest = () => {
+    scrollerRef.current?.scrollTo({ top: 0 });
+    setLeftAt(null);
+  };
+  const reveal = (itemId: string) => {
+    const index = items.findIndex((item) => item.id === itemId);
+    if (index < 0) {
+      toastManager.add({
+        type: "info",
+        title: gt`The original message is not here`,
+        description: gt`It may be further back than what is loaded, hidden, or recalled.`,
+      });
+      return;
+    }
+    // The row may be further back than what is drawn, and it can only be scrolled to once it is.
+    flushSync(() => {
+      setLimit(Math.max(limit, items.length - index + 10));
+      setFlashing(itemId);
+      setLeftAt(lastId);
+    });
+    scrollerRef.current
+      ?.querySelector(`[data-item-id="${CSS.escape(itemId)}"]`)
+      ?.scrollIntoView({ block: "center" });
+  };
+  useImperativeHandle(ref, () => ({ toLatest, reveal }));
+
+  return (
+    <CommandsContext
+      value={{
+        openMember: onOpenMember,
+        reveal,
+        expandImages: setExpanded,
+        retry: onRetry,
+        reedit: onReedit,
+        openAttachment: onOpenAttachment,
+      }}
+    >
+      <div className="relative flex min-h-0 flex-1 flex-col">
+        <ContextMenuRegion actions={menu.actions} onTarget={menu.target}>
+          {/* Reversed, so the browser itself keeps the newest message in view as replies grow. */}
+          <div
+            ref={scrollerRef}
+            onScroll={(event) => {
+              const { scrollTop, scrollHeight, clientHeight } = event.currentTarget;
+              const fromEnd = -scrollTop;
+              if (fromEnd < NEAR_EDGE_PX) setLeftAt(null);
+              else if (leftAt === null) setLeftAt(lastId);
+              if (scrollHeight - clientHeight - fromEnd < NEAR_EDGE_PX && limit < items.length) {
+                setLimit(limit + PAGE);
+              }
+            }}
+            className="flex min-h-0 flex-1 flex-col-reverse overflow-x-hidden overflow-y-auto scrollbar-gutter-stable"
+          >
+            <div
+              role="log"
+              aria-label={gt`Group messages`}
+              className="mb-auto flex w-full min-w-0 flex-col gap-4 px-3 py-4 sm:px-5"
+            >
+              {limit >= items.length && earlierMembers.length > 0 ? (
+                <div className="self-center">
+                  <Button size="xs" variant="ghost-muted" onClick={onLoadEarlier}>
+                    <T>Load earlier messages</T>
+                  </Button>
+                </div>
+              ) : null}
+              {unavailableMembers.length > 0 ? (
+                <p role="alert" className="kupa-label self-center text-warning-foreground">
+                  <T>
+                    Could not load messages from{" "}
+                    <Var>{unavailableMembers.map((member) => member.name).join(", ")}</Var>
+                  </T>
+                </p>
+              ) : null}
+              {loading ? (
+                <p
+                  role="status"
+                  className="kupa-label flex items-center gap-2 self-center text-muted-foreground"
+                >
+                  <Spinner size="sm" />
+                  <T>Loading messages…</T>
+                </p>
+              ) : null}
+              {items.length === 0 && !loading ? (
+                <p className="kupa-body self-center py-12 text-muted-foreground">
+                  <T>Say something to start the group.</T>
+                </p>
+              ) : null}
+              {shown.map((item, index) => {
+                const previous = shown[index - 1];
+                const showTime =
+                  previous === undefined ||
+                  Date.parse(item.createdAt) - Date.parse(previous.createdAt) > TIME_GAP_MS;
+                return (
+                  <div
+                    key={item.id}
+                    data-item-id={item.id}
+                    onAnimationEnd={() => setFlashing(null)}
+                    className={cn(
+                      "flex min-w-0 flex-col gap-4 rounded-lg",
+                      flashing === item.id && "kupa-flash",
+                    )}
+                  >
+                    {showTime ? <TimeLabel at={item.createdAt} /> : null}
+                    <Row item={item} members={members} newest={item.id === newestReplyId} />
+                  </div>
+                );
+              })}
+            </div>
+          </div>
+        </ContextMenuRegion>
+        {leftAt === null ? null : (
+          <div className="absolute end-5 bottom-3 z-10">
+            <SharedTooltipTrigger
+              render={
+                <Button
+                  size={missed > 0 ? "sm-pill" : "icon-sm-pill"}
+                  variant="outline"
+                  aria-label={gt`Go to the latest message`}
+                  onClick={toLatest}
+                />
+              }
+              label={gt`Go to the latest message`}
+              side="left"
+            >
+              <ArrowDownIcon />
+              {missed > 0
+                ? gt`${plural(
+                    { count: missed },
+                    {
+                      one: part`${{ count: missed }} new message`,
+                      other: part`${{ count: missed }} new messages`,
+                    },
+                  )}`
+                : null}
+            </SharedTooltipTrigger>
+          </div>
+        )}
+      </div>
+      {expanded === null ? null : (
+        <ExpandedImageDialog preview={expanded} onClose={() => setExpanded(null)} />
+      )}
+    </CommandsContext>
+  );
+}

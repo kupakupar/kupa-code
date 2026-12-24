@@ -39,6 +39,10 @@ import {
   useRef,
   useState,
 } from "react";
+import { T } from "gt-react";
+import { PlayIcon } from "lucide-react";
+
+import { Button } from "~/components/ui/button";
 import { isElectron } from "~/env";
 import { FileSurfaceLoading } from "./fileSurfaceChrome";
 import { createPositionMemory, PreviewPositionKey } from "./previewPosition";
@@ -157,8 +161,9 @@ function PdfDocumentRevision(props: {
 }
 
 /**
- * HTML runs in a sandboxed frame with an opaque origin, so a page cannot reach
- * the app's session or storage. PDFs use a native viewer or the lazy PDF.js fallback.
+ * HTML shows in a sandboxed frame with an opaque origin, so a page cannot reach
+ * the app's session or storage, and its scripts wait until the user runs them.
+ * PDFs use a native viewer or the lazy PDF.js fallback.
  */
 export function BrowserDocumentFrame(props: {
   readonly src: string;
@@ -194,12 +199,55 @@ export function BrowserDocumentFrame(props: {
       className="min-h-0 flex-1"
     />
   ) : (
-    <FileDocument
+    <HtmlFileDocument
       key={props.documentId ?? key}
+      documentId={props.documentId ?? key}
       documentKey={key}
       src={props.src}
       title={props.title}
     />
+  );
+}
+
+// Per app session, so a page someone ran once does not run by itself days later.
+const pagesRunByUser = new Set<string>();
+
+/** A file is shown before it is trusted: markup and styles first, scripts when the user asks. */
+function HtmlFileDocument({
+  documentId,
+  ...page
+}: {
+  readonly documentId: string;
+  readonly documentKey: string;
+  readonly src: string;
+  readonly title: string;
+}) {
+  const [running, setRunning] = useState(() => pagesRunByUser.has(documentId));
+  return (
+    <div className="flex min-h-0 flex-1 flex-col">
+      {running ? null : (
+        <div
+          role="status"
+          className="flex shrink-0 flex-wrap items-center gap-x-3 gap-y-1 border-b bg-(--warning-surface) px-3 py-1.5 text-xs text-warning-foreground"
+        >
+          <span className="min-w-0 flex-1">
+            <T>Scripts on this page are off. Running them keeps the page isolated from the app.</T>
+          </span>
+          <Button
+            size="xs"
+            variant="outline"
+            onClick={() => {
+              pagesRunByUser.add(documentId);
+              setRunning(true);
+            }}
+          >
+            <PlayIcon />
+            <T>Run scripts</T>
+          </Button>
+        </div>
+      )}
+      <FileDocument key={running ? "running" : "still"} scripts={running} {...page} />
+    </div>
   );
 }
 
@@ -253,6 +301,7 @@ function postMessageFrom(view: Window, target: Window, message: unknown) {
 // revision loads beneath the page on screen, takes its scroll position and replaces it once
 // painted, so no blank frame shows and the reader keeps their place.
 function FileDocument(props: {
+  readonly scripts: boolean;
   readonly documentKey: string;
   readonly src: string;
   readonly title: string;
@@ -323,7 +372,7 @@ function FileDocument(props: {
             title={props.title}
             className="absolute inset-0 size-full border-0"
             style={{ backgroundColor: "Canvas" }}
-            sandbox="allow-scripts allow-forms allow-popups allow-downloads"
+            sandbox={props.scripts ? "allow-scripts allow-forms allow-popups allow-downloads" : ""}
             inert={revision === next}
             aria-hidden={revision === next ? true : undefined}
             onLoad={(event) => {

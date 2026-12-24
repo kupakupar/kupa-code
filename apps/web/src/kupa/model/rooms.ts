@@ -1,11 +1,22 @@
-import { threadKey } from "@t3tools/client-runtime/state/entities";
-import type { EnvironmentThreadShell } from "@t3tools/client-runtime/state/models";
-import { threadGroups } from "@t3tools/client-runtime/state/thread-groups";
-import { effectiveSnoozed } from "@t3tools/client-runtime/state/thread-settled";
-import { type EnvironmentId, isListedThreadLineage, MessageId } from "@t3tools/contracts";
+import {
+  type EnvironmentId,
+  isListedThreadLineage,
+  MessageId,
+  type RunId,
+} from "@t3tools/contracts";
 
-import type { TimelineEntry, WorkLogEntry } from "../../session-logic";
-import type { ChatAttachment, ChatMessage } from "../../types";
+import type { ChatAttachment, ChatMessage } from "~/types";
+import {
+  effectiveSnoozed,
+  type EnvironmentThreadShell,
+  hasUnseenCompletion,
+  threadGroups,
+  threadKey,
+  type TimelineEntry,
+  type WorkLogEntry,
+} from "../gateway/upstream";
+import { isUndelivered, type OutgoingMessage } from "./outbox";
+import type { Quote } from "./quote";
 import type {
   GroupChat,
   GroupChatMember,
@@ -15,7 +26,8 @@ import type {
   GroupMessagePreview,
   GroupMessageSender,
   GroupTimelineItem,
-} from "./groupChat.types";
+  SessionNotice,
+} from "./types";
 
 export const GROUP_MEMBER_TONE_COUNT = 8;
 
@@ -128,6 +140,7 @@ export function deriveGroupChats(
         attentionCount: members.filter(
           ({ status }) => status === "needs-approval" || status === "needs-input",
         ).length,
+        unreadCount: grouped.filter(hasUnseenCompletion).length,
         lastActivityAt: grouped.map(lastActivityAt).reduce((a, b) => (a > b ? a : b)),
       };
     })
@@ -295,6 +308,7 @@ type MessageAttribution = {
 
 export interface GroupQueuedMessage {
   readonly messageId: MessageId;
+  readonly runId: RunId;
   readonly createdAt: string;
   readonly text: string;
   readonly attachments: ReadonlyArray<ChatAttachment>;
@@ -314,12 +328,45 @@ interface PlacedItem {
   readonly item: GroupTimelineItem;
 }
 
+/** A message the user took back. It exists only on this device: no server keeps a trace of it. */
+export interface RecalledMessage {
+  readonly id: string;
+  readonly createdAt: string;
+  readonly text: string;
+  readonly quote: Quote | null;
+}
+
+function sessionNotice(
+  item: Extract<TimelineEntry, { kind: "event" }>["projectedItem"]["item"],
+): SessionNotice | null {
+  switch (item.type) {
+    case "compaction":
+      return {
+        type: "compaction",
+        running: item.status === "running" || item.status === "pending",
+        summary: item.summary?.trim() || null,
+        tokensBefore: item.beforeTokenCount ?? null,
+        tokensAfter: item.afterTokenCount ?? null,
+      };
+    case "run_interrupt_result":
+      return { type: "stopped" };
+    case "error":
+      return { type: "error", message: item.failure.message };
+    default:
+      return null;
+  }
+}
+
 /**
  * The members' own timelines as one, in time order. Copies of one group message become a single
  * bubble, and a member's consecutive tool calls a single row.
  */
 export function mergeGroupTimeline(
   timelines: ReadonlyArray<GroupMemberTimeline>,
+  local: {
+    readonly outgoing: ReadonlyArray<OutgoingMessage>;
+    readonly recalled: ReadonlyArray<RecalledMessage>;
+  } = { outgoing: [], recalled: [] },
 ): GroupTimelineItem[] {
   const memberKeys = new Set(timelines.map(({ member }) => member.key));
   const placed: PlacedItem[] = [];
@@ -367,6 +414,8 @@ export function mergeGroupTimeline(
         text: message.text,
         attachments: message.attachments ?? [],
         deliveries: [delivery],
+        outgoing: [],
+        localImages: [],
       },
     });
   };
@@ -379,6 +428,21 @@ export function mergeGroupTimeline(
       if (entry.createdAt > sortAt) sortAt = entry.createdAt;
       const { createdAt } = entry;
       const id = `${memberKey}:${entry.id}`;
+      // A failed turn is the one step nobody should have to unfold to find.
+      if (entry.kind === "work" && entry.entry.sourceActivityKind === "runtime.error") {
+        work = null;
+        placed.push({
+          sortAt,
+          item: {
+            kind: "notice",
+            id,
+            createdAt,
+            memberKey,
+            notice: { type: "error", message: entry.entry.detail ?? entry.entry.label },
+          },
+        });
+        continue;
+      }
       if (entry.kind === "work") {
         if (work !== null) {
           work.push(entry.entry);
@@ -393,9 +457,18 @@ export function mergeGroupTimeline(
       }
       work = null;
       if (entry.kind !== "message") {
+        const common = { id, createdAt, memberKey };
+        const notice = entry.kind === "event" ? sessionNotice(entry.projectedItem.item) : null;
         placed.push({
           sortAt,
-          item: { kind: "native", id, createdAt, memberKey, entryKind: entry.kind },
+          item:
+            entry.kind === "html-render"
+              ? { kind: "page", ...common, page: entry.htmlRender }
+              : entry.kind === "proposed-plan"
+                ? { kind: "plan", ...common, markdown: entry.proposedPlan.planMarkdown }
+                : notice !== null
+                  ? { kind: "notice", ...common, notice }
+                  : { kind: "native", ...common, entryKind: entry.kind },
         });
         continue;
       }
@@ -405,6 +478,7 @@ export function mergeGroupTimeline(
           memberKey,
           messageId: message.id,
           runId: message.runId,
+          queuedRunId: null,
           state: "delivered",
         });
         continue;
@@ -428,9 +502,43 @@ export function mergeGroupTimeline(
         memberKey,
         messageId: message.messageId,
         runId: null,
+        queuedRunId: message.runId,
         state: "queued",
       });
     }
+  }
+  for (const message of local.outgoing) {
+    const index = messageIndex.get(message.id);
+    const arrived = index === undefined ? undefined : placed[index];
+    if (index !== undefined && arrived?.item.kind === "message") {
+      const reached = new Set(arrived.item.deliveries.map(({ memberKey }) => memberKey));
+      // A copy whose answer was lost but whose message is here did arrive after all.
+      const outgoing = message.deliveries.filter(
+        (delivery) => delivery.state !== "sent" && !reached.has(delivery.memberKey),
+      );
+      placed[index] = { ...arrived, item: { ...arrived.item, outgoing } };
+      continue;
+    }
+    placed.push({
+      sortAt: message.createdAt,
+      item: {
+        kind: "message",
+        id: message.id,
+        createdAt: message.createdAt,
+        sender: { kind: "you" },
+        text: message.text,
+        attachments: [],
+        deliveries: [],
+        outgoing: message.deliveries,
+        localImages: message.images,
+      },
+    });
+  }
+  for (const { id, createdAt, text, quote } of local.recalled) {
+    placed.push({
+      sortAt: createdAt,
+      item: { kind: "recalled", id: `recalled:${id}`, createdAt, text, quote },
+    });
   }
   return placed
     .toSorted((a, b) => (a.sortAt < b.sortAt ? -1 : a.sortAt > b.sortAt ? 1 : 0))
@@ -452,4 +560,37 @@ export function latestGroupMessage(
     text: item.text.trim() || item.attachments.map((attachment) => attachment.name).join(", "),
     markdown: item.kind === "reply" && item.text.trim() !== "",
   };
+}
+
+/** What an item says, for copying and quoting; null when it is not a message. */
+export function itemText(item: GroupTimelineItem): string | null {
+  switch (item.kind) {
+    case "message":
+    case "reply":
+      return item.text;
+    case "plan":
+      return item.markdown;
+    default:
+      return null;
+  }
+}
+
+/** The items the user would call messages, which is what "3 new messages" counts. */
+export function isMessageLike(item: GroupTimelineItem): boolean {
+  return item.kind === "reply" || item.kind === "message" || item.kind === "page";
+}
+
+export const hasUndelivered = (item: GroupTimelineItem) =>
+  item.kind === "message" && item.outgoing.some(isUndelivered);
+
+/** Items whose text contains `query`, newest first. */
+export function searchTimeline(
+  items: ReadonlyArray<GroupTimelineItem>,
+  query: string,
+): ReadonlyArray<GroupTimelineItem> {
+  const needle = query.trim().toLowerCase();
+  if (needle === "") return [];
+  return items
+    .filter((item) => itemText(item)?.toLowerCase().includes(needle) === true)
+    .toReversed();
 }

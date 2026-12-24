@@ -3,15 +3,15 @@ import { threadGroupName } from "@t3tools/client-runtime/state/thread-groups";
 import type { ModelSelection, RuntimeMode } from "@t3tools/contracts";
 import { Link } from "@tanstack/react-router";
 import { T, useGT } from "gt-react";
-import { PlusIcon, Trash2Icon } from "lucide-react";
+import { PlusIcon, Trash2Icon, UsersIcon } from "lucide-react";
 import { useState } from "react";
 
-import { randomUUID } from "../../lib/utils";
-import { useProjects } from "../../state/entities";
-import { useEnvironments } from "../../state/environments";
-import { resolveCompatibleRuntimeMode } from "../chat/runtimeModeConfig";
-import { Button } from "../ui/button";
-import { Checkbox } from "../ui/checkbox";
+import { randomUUID } from "~/lib/utils";
+import { useProjects } from "~/state/entities";
+import { useEnvironments } from "~/state/environments";
+import { resolveCompatibleRuntimeMode } from "~/components/chat/runtimeModeConfig";
+import { Button } from "~/components/ui/button";
+import { Checkbox } from "~/components/ui/checkbox";
 import {
   Dialog,
   DialogDescription,
@@ -20,12 +20,22 @@ import {
   DialogPanel,
   DialogPopup,
   DialogTitle,
-} from "../ui/dialog";
-import { Input } from "../ui/input";
-import { Select, SelectItem, SelectPopup, SelectTrigger, SelectValue } from "../ui/select";
-import type { GroupChat, GroupChatController, GroupChatId, GroupInvite } from "./groupChat.types";
-import { GroupMemberFields, MemberField, useMemberModelOptions } from "./GroupMemberFields";
-import { useInvitableThreads } from "./useGroupChatController";
+} from "~/components/ui/dialog";
+import { Input } from "~/components/ui/input";
+import {
+  Select,
+  SelectItem,
+  SelectPopup,
+  SelectTrigger,
+  SelectValue,
+} from "~/components/ui/select";
+import type { GroupChat, GroupChatController, GroupChatId, GroupInvite } from "~/kupa/model/types";
+import {
+  GroupMemberFields,
+  MemberField,
+  useMemberModelOptions,
+} from "~/kupa/chat/GroupMemberFields";
+import { useInvitableThreads } from "~/kupa/gateway/useRooms";
 
 const MAX_SHOWN_THREADS = 50;
 
@@ -78,7 +88,7 @@ function InviteForm({
         candidate.id === groupThread?.projectId,
     ) ??
     projects[0];
-  const { entries, defaultSelection, defaultRuntimeMode } = useMemberModelOptions(
+  const { entries, defaultSelection, readySelections, defaultRuntimeMode } = useMemberModelOptions(
     project.environmentId,
     project,
   );
@@ -92,6 +102,11 @@ function InviteForm({
       : candidate.title;
   const providerName = (selection: ModelSelection | null) =>
     entries.find((entry) => entry.instanceId === selection?.instanceId)?.displayName ?? "";
+
+  const chosenAgents = new Set(
+    members.map((member) => (member.selection ?? defaultSelection)?.instanceId),
+  );
+  const missingAgents = readySelections.filter(({ instanceId }) => !chosenAgents.has(instanceId));
 
   const threadId = (thread: (typeof invitable)[number]) => `${thread.environmentId}:${thread.id}`;
   const needle = query.trim().toLowerCase();
@@ -264,7 +279,7 @@ function InviteForm({
               );
             })
           )}
-          <div>
+          <div className="flex flex-wrap gap-2">
             <Button
               size="sm"
               variant="outline"
@@ -274,6 +289,22 @@ function InviteForm({
               <PlusIcon />
               <T>Add a new member</T>
             </Button>
+            {missingAgents.length > 0 ? (
+              <Button
+                size="sm"
+                variant="outline"
+                disabled={busy}
+                onClick={() =>
+                  setMembers((current) => [
+                    ...current,
+                    ...missingAgents.map((selection) => ({ ...newMember(), selection })),
+                  ])
+                }
+              >
+                <UsersIcon />
+                <T>Add every ready agent</T>
+              </Button>
+            ) : null}
           </div>
           {invitable.length > 0 ? (
             <MemberField label={<T>Or bring in existing threads</T>}>

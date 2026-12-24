@@ -9,21 +9,21 @@ import { T, useGT, useMessages } from "gt-react";
 import { MessageSquareIcon, PlayIcon, SettingsIcon, SquareIcon, UserMinusIcon } from "lucide-react";
 import { useState } from "react";
 
-import { useFormattingLocale } from "../../i18n/I18nProvider";
-import { threadHasStarted } from "../../lib/chatThreadActions";
+import { useFormattingLocale } from "~/i18n/I18nProvider";
+import { threadHasStarted } from "~/lib/chatThreadActions";
 import {
   useProjects,
   useQuietThreadProjection,
   useQuietThreadVisibleTurnItems,
-} from "../../state/entities";
-import { useEnvironmentScope } from "../../state/session";
-import { buildThreadRouteParams } from "../../threadRoutes";
-import { formatContextWindowCompactionMessage } from "../chat/compaction.logic";
-import { ThreadDetailsContext } from "../chat/ThreadDetailsUsage";
-import { Button } from "../ui/button";
-import type { GroupChatController, GroupChatMember } from "./groupChat.types";
-import { CommitInput, GroupMemberFields, MemberField } from "./GroupMemberFields";
-import { GroupMemberAvatar, GroupMemberStatusLabel, useMemberProvider } from "./GroupMemberAvatar";
+} from "~/state/entities";
+import { useEnvironmentScope } from "~/state/session";
+import { buildThreadRouteParams } from "~/threadRoutes";
+import { formatContextWindowCompactionMessage } from "~/components/chat/compaction.logic";
+import { ThreadDetailsContext } from "~/components/chat/ThreadDetailsUsage";
+import { Button } from "~/components/ui/button";
+import type { GroupChatController, GroupChatMember } from "~/kupa/model/types";
+import { CommitInput, GroupMemberFields, MemberField } from "~/kupa/chat/GroupMemberFields";
+import { GroupMemberAvatar, GroupMemberStatusLabel, useMemberProvider } from "~/kupa/design/Avatar";
 
 function MemberContext({ threadRef }: { threadRef: ScopedThreadRef }) {
   const m = useMessages();

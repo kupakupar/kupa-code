@@ -1,4 +1,3 @@
-import type { EnvironmentThreadShell } from "@t3tools/client-runtime/state/models";
 import type {
   EnvironmentId,
   MessageId,
@@ -11,8 +10,12 @@ import type {
   UploadChatImageAttachment,
 } from "@t3tools/contracts";
 
-import type { TimelineEntry, WorkLogEntry } from "../../session-logic";
-import type { ChatAttachment } from "../../types";
+import type { HtmlRenderReference } from "@t3tools/shared/htmlRender";
+
+import type { ChatAttachment } from "~/types";
+import type { EnvironmentThreadShell, WorkLogEntry } from "../gateway/upstream";
+import type { OutgoingDelivery } from "./outbox";
+import type { Quote } from "./quote";
 
 /** Server-persisted id of a thread group. */
 export type GroupChatId = ThreadGroup["id"];
@@ -49,6 +52,8 @@ export interface GroupChat {
   readonly members: ReadonlyArray<GroupChatMember>;
   readonly workingCount: number;
   readonly attentionCount: number;
+  /** Members whose latest reply the user has not opened the group to see. */
+  readonly unreadCount: number;
   readonly lastActivityAt: string;
 }
 
@@ -60,6 +65,8 @@ export interface GroupMessageDelivery {
   readonly memberKey: GroupMemberKey;
   readonly messageId: MessageId;
   readonly runId: RunId | null;
+  /** Set while the message waits in the member's queue; cancelling this run takes it back. */
+  readonly queuedRunId: RunId | null;
   readonly state: "delivered" | "queued";
 }
 
@@ -85,6 +92,10 @@ export type GroupTimelineItem =
       readonly text: string;
       readonly attachments: ReadonlyArray<ChatAttachment>;
       readonly deliveries: ReadonlyArray<GroupMessageDelivery>;
+      /** Copies this app is still sending or could not deliver. */
+      readonly outgoing: ReadonlyArray<OutgoingDelivery>;
+      /** Images of a message no server holds yet. */
+      readonly localImages: ReadonlyArray<UploadChatImageAttachment>;
     }
   | {
       readonly kind: "reply";
@@ -104,14 +115,57 @@ export type GroupTimelineItem =
       readonly memberKey: GroupMemberKey;
       readonly entries: ReadonlyArray<WorkLogEntry>;
     }
-  /** Something only the original thread can show or act on, such as a plan or a widget. */
+  /** A page the member drew, shown in the conversation itself. */
+  | {
+      readonly kind: "page";
+      readonly id: string;
+      readonly createdAt: string;
+      readonly memberKey: GroupMemberKey;
+      readonly page: HtmlRenderReference;
+    }
+  | {
+      readonly kind: "plan";
+      readonly id: string;
+      readonly createdAt: string;
+      readonly memberKey: GroupMemberKey;
+      readonly markdown: string;
+    }
+  /** Something that happened to the member's session, drawn as a line between messages. */
+  | {
+      readonly kind: "notice";
+      readonly id: string;
+      readonly createdAt: string;
+      readonly memberKey: GroupMemberKey;
+      readonly notice: SessionNotice;
+    }
+  /** The user took a message back on this device. */
+  | {
+      readonly kind: "recalled";
+      readonly id: string;
+      readonly createdAt: string;
+      readonly text: string;
+      readonly quote: Quote | null;
+    }
+  /** Something only the original thread can show or act on, such as a widget. */
   | {
       readonly kind: "native";
       readonly id: string;
       readonly createdAt: string;
       readonly memberKey: GroupMemberKey;
-      readonly entryKind: Exclude<TimelineEntry["kind"], "message" | "work">;
+      readonly entryKind: "home-widget" | "sent-message" | "mcp-app" | "event";
     };
+
+export type SessionNotice =
+  /** The provider summarised its own context. Unlike a folded message, this cannot be undone. */
+  | {
+      readonly type: "compaction";
+      readonly running: boolean;
+      readonly summary: string | null;
+      readonly tokensBefore: number | null;
+      readonly tokensAfter: number | null;
+    }
+  | { readonly type: "stopped" }
+  | { readonly type: "error"; readonly message: string };
 
 export interface GroupMemberDraft {
   readonly environmentId: EnvironmentId;
@@ -132,25 +186,29 @@ export interface GroupMemberChange {
 }
 
 export interface GroupMessageDraft {
+  readonly groupId: GroupChatId;
   readonly text: string;
   readonly images: ReadonlyArray<UploadChatImageAttachment>;
   readonly recipients: ReadonlyArray<GroupChatMember>;
 }
 
-/** What a group controller would add. T3 Code has no command for any of these yet. */
-export type GroupUnavailableCapability = "sharedTranscript" | "pauseGroup" | "groupTasks";
+export interface RecallResult {
+  /** Members the message was taken back from before they read it. */
+  readonly recalled: ReadonlyArray<GroupChatMember>;
+  /** Members that had started on it by the time the recall arrived. */
+  readonly tooLate: ReadonlyArray<GroupChatMember>;
+}
 
 /**
- * The only boundary between the group UI and T3 Code. Every method sends real commands and
- * resolves false when any of them was refused, after telling the user.
+ * Everything the group screens can ask for. Each method sends real commands and resolves false
+ * when any of them was refused, after telling the user.
  */
 export interface GroupChatController {
   readonly groups: ReadonlyArray<GroupChat>;
-  /** Connected environments with Settings → Labs → Thread groups on. */
+  /** Connected environments where groups are switched on. */
   readonly groupEnvironmentIds: ReadonlyArray<EnvironmentId>;
   /** A connected environment has not reported its settings yet, so more may turn out to be on. */
   readonly loading: boolean;
-  readonly unavailable: ReadonlyArray<GroupUnavailableCapability>;
   /** A group exists only through its members, so it takes at least one invite. */
   readonly createGroup: (
     name: string,
@@ -161,8 +219,15 @@ export interface GroupChatController {
   /** Takes the thread out of the group; the thread itself stays. */
   readonly removeMember: (member: GroupChatMember) => Promise<boolean>;
   readonly updateMember: (member: GroupChatMember, change: GroupMemberChange) => Promise<boolean>;
-  /** Resolves false only when no recipient got the message. */
-  readonly send: (draft: GroupMessageDraft) => Promise<boolean>;
+  /** Returns at once; the outbox shows each member's delivery. */
+  readonly send: (draft: GroupMessageDraft) => void;
+  /** Sends an outgoing message again, to the members that did not get it. */
+  readonly retry: (group: GroupChat, messageId: string) => void;
+  /** Takes a message back from every member that has not started on it. */
+  readonly recall: (
+    group: GroupChat,
+    deliveries: ReadonlyArray<GroupMessageDelivery>,
+  ) => Promise<RecallResult>;
   /** Stops the members' current runs. */
   readonly stop: (members: ReadonlyArray<GroupChatMember>) => Promise<boolean>;
   /** Continues queues that a stop left on hold. */

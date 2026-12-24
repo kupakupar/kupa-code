@@ -2,13 +2,13 @@ import { useLocation } from "@tanstack/react-router";
 import { useGT } from "gt-react";
 import { ArrowLeftIcon } from "lucide-react";
 
-import { cn } from "../../lib/utils";
-import ThreadSidebar from "../Sidebar";
-import type { SidebarRouteReveal } from "../sidebar/routeReveal";
-import { Button } from "../ui/button";
-import { useSidebarMobile } from "../ui/sidebar";
-import { ConversationPanel } from "./ConversationPanel";
-import { showWorkbenchView, useWorkbenchStore } from "./workbenchStore";
+import { cn } from "~/lib/utils";
+import ThreadSidebar from "~/components/Sidebar";
+import type { SidebarRouteReveal } from "~/components/sidebar/routeReveal";
+import { Button } from "~/components/ui/button";
+import { useSidebarMobile } from "~/components/ui/sidebar";
+import { ConversationPanel } from "~/kupa/shell/ConversationPanel";
+import { showWorkbenchView, useWorkbenchStore } from "~/kupa/shell/workbenchStore";
 
 /** The column beside the rail: the conversation list, or the project view with every thread tool. */
 export function WorkbenchSidebar({ routeReveal }: { routeReveal: SidebarRouteReveal }) {
