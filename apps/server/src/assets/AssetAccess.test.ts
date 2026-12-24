@@ -1,3 +1,5 @@
+// oxlint-disable-next-line effecttsgo/node-builtin-import -- Effect's filesystem cannot create Windows directory junctions.
+import * as NodeFSP from "node:fs/promises";
 import * as NodeCrypto from "@effect/platform-node/NodeCrypto";
 import * as NodeServices from "@effect/platform-node/NodeServices";
 import * as NodeHttpPlatform from "@effect/platform-node/NodeHttpPlatform";
@@ -350,6 +352,17 @@ it.layer(layerOrchestrator, { excludeTestServices: true })("AssetAccess", (it) =
       const image = yield* issue("media-file", path.join(first, "page.png"));
       const open = (url: string, name: string) =>
         resolveAsset(url.slice(`${ASSET_ROUTE_PREFIX}/`.length).split("/")[0]!, name);
+      const linked = path.join(first, "linked");
+      yield* Effect.promise(() =>
+        NodeFSP.symlink(
+          second,
+          linked,
+          HostProcess.Platform.defaultValue() === "win32" ? "junction" : "dir",
+        ),
+      );
+      expect(yield* issue("workspace-file", "linked/page.html").pipe(Effect.flip)).toBeDefined();
+      expect(yield* issue("media-file", "linked/page.png").pipe(Effect.flip)).toBeDefined();
+      expect(yield* open(page.relativeUrl, "linked/page.css")).toBeNull();
       const checks = [
         [page.relativeUrl, "page.html"],
         [page.relativeUrl, "page.css"],
