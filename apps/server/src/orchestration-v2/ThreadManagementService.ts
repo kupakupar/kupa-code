@@ -173,6 +173,7 @@ export interface ThreadManagementSendInput {
   readonly commandId: CommandId;
   readonly threadId: ThreadId;
   readonly messageId: MessageId;
+  readonly legacyIdentity?: { readonly commandId: CommandId; readonly messageId: MessageId };
   readonly scheduledTaskId?: ScheduledTaskId;
   readonly senderThreadId?: ThreadId;
   readonly linkedSender?: OrchestrationV2LinkedSender;
@@ -977,7 +978,24 @@ const make = Effect.gen(function* () {
 
   const sendToThread: ThreadManagementServiceShape["sendToThread"] = Effect.fn(
     "ThreadManagementService.sendToThread",
-  )(function* (input) {
+  )(function* (request) {
+    // Older direct sends shared one receipt across recipients. Only its original target may replay it.
+    let input = request;
+    if (request.legacyIdentity) {
+      const previous = yield* receipts.getByCommandId(request.legacyIdentity.commandId).pipe(
+        Effect.mapError(
+          (cause) =>
+            new ThreadManagementProjectionLoadError({
+              projectId: request.projectId,
+              threadId: request.threadId,
+              cause,
+            }),
+        ),
+      );
+      if (Option.isSome(previous) && previous.value.threadId === request.threadId) {
+        input = { ...request, ...request.legacyIdentity };
+      }
+    }
     // A fresh send, or one that asks for a result, never joins a running turn.
     const startsNewTurn = input.freshContext === true || input.outputSchema !== undefined;
     const mode =

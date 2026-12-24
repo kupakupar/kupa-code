@@ -375,6 +375,50 @@ it.effect(
 );
 
 it.layer(makeTestLayer())("work a link starts", (it) => {
+  it.effect("scopes direct sends to each recipient and replays pre-upgrade receipts", () =>
+    Effect.gen(function* () {
+      const threads = yield* ThreadManagement.ThreadManagementService;
+      const first = yield* launch(laptop, "One");
+      const second = yield* launch(laptop, "Two");
+      const send = (threadId: ThreadId, clientRequestId: string) =>
+        call(laptop, "t3_thread_send", {
+          threadId,
+          message: "Check the change.",
+          mode: "queue",
+          clientRequestId,
+        }).pipe(
+          Effect.map((result) => {
+            assert.equal(result.isError, false, JSON.stringify(result.content));
+            return result.structuredContent as OrchestratorMcpThreadSendResult;
+          }),
+        );
+      const one = yield* send(first, "shared");
+      const two = yield* send(second, "shared");
+      assert.notEqual(one.messageId, two.messageId);
+      assert.equal((yield* send(second, "shared")).runId, two.runId);
+      const legacy = yield* threads.sendToThread({
+        projectId,
+        threadId: first,
+        commandId: CommandId.make("command:mcp:client%3Alaptop:thread-send:legacy"),
+        messageId: MessageId.make("message:mcp:client%3Alaptop:thread-send:legacy"),
+        text: "Check the change.",
+        attachments: [],
+        mode: "queue",
+        createdBy: "agent",
+        creationSource: "mcp",
+      });
+      assert.equal((yield* send(first, "legacy")).runId, legacy.run.id);
+      assert.notEqual((yield* send(second, "legacy")).messageId, legacy.message.id);
+      for (const id of [first, second]) {
+        const projection = yield* threads.getThreadProjection(id);
+        assert.equal(
+          projection.messages.filter((item) => item.text === "Check the change.").length,
+          2,
+        );
+      }
+    }),
+  );
+
   it.effect("finds only the caller's accepted launch without starting or replaying work", () =>
     Effect.gen(function* () {
       const events = yield* EventStore.EventStoreV2;

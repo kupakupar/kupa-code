@@ -4315,7 +4315,8 @@ const make = Effect.gen(function* () {
         yield* assertSendableThread(target.thread, parent?.thread.id);
 
         const key = yield* requestKey(input.clientRequestId);
-        const identity = { scope, requestKey: key, operation: "thread-send" };
+        const legacy = { scope, requestKey: key, operation: "thread-send" };
+        const identity = { ...legacy, operation: `thread-send:${target.thread.id}` };
         const send =
           expectedGroupId !== undefined && parent
             ? enqueueGroupMessage({
@@ -4329,6 +4330,14 @@ const make = Effect.gen(function* () {
             : threadManagement.sendToThread({
                 projectId: target.thread.projectId,
                 commandId: stableCommandId(identity),
+                ...(input.clientRequestId === undefined
+                  ? {}
+                  : {
+                      legacyIdentity: {
+                        commandId: stableCommandId(legacy),
+                        messageId: stableOperationMessageId(legacy),
+                      },
+                    }),
                 threadId: input.threadId,
                 ...(parent === undefined ? {} : { senderThreadId: parent.thread.id }),
                 // A linked environment's agent has no thread here; the link names it.
