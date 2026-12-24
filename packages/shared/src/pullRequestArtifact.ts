@@ -1,5 +1,6 @@
 const policy = [
   "default-src 'none'",
+  "script-src 'none'",
   "style-src 'unsafe-inline'",
   "img-src data: blob:",
   "font-src data:",
