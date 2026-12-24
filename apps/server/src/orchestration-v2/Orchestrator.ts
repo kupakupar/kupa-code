@@ -4251,6 +4251,7 @@ const makeOrchestrator = Effect.fn("orchestrationV2.Orchestrator.layer")(functio
           : { scheduledTaskId: message.scheduledTaskId }),
         ...(message.senderThreadId === undefined ? {} : { senderThreadId: message.senderThreadId }),
         ...(message.linkedSender === undefined ? {} : { linkedSender: message.linkedSender }),
+        ...(message.groupId === undefined ? {} : { groupId: message.groupId }),
       } as const;
       yield* dispatchWithReceiptEffect(followUp).pipe(
         // Older servers recorded planning failures permanently. Only a confirmed
@@ -7491,6 +7492,7 @@ const makeOrchestrator = Effect.fn("orchestrationV2.Orchestrator.layer")(functio
     readonly senderThreadId?: OrchestrationV2ConversationMessage["senderThreadId"];
     readonly linkedSender?: OrchestrationV2ConversationMessage["linkedSender"];
     readonly idleCompaction?: OrchestrationV2ConversationMessage["idleCompaction"];
+    readonly groupId?: OrchestrationV2ConversationMessage["groupId"];
     readonly delegatedCompletion?: OrchestrationV2ConversationMessage["delegatedCompletion"];
     readonly notification?: OrchestrationV2ConversationMessage["notification"];
     readonly forceRestart: boolean;
@@ -7647,6 +7649,7 @@ const makeOrchestrator = Effect.fn("orchestrationV2.Orchestrator.layer")(functio
           ...(input.linkedSender === undefined ? {} : { linkedSender: input.linkedSender }),
           ...(input.idleCompaction === undefined ? {} : { idleCompaction: input.idleCompaction }),
           id: input.messageId,
+          ...(input.groupId === undefined ? {} : { groupId: input.groupId }),
           threadId: input.command.threadId,
           runId: messageInput.runId,
           nodeId: messageInput.nodeId,
@@ -8334,7 +8337,11 @@ const makeOrchestrator = Effect.fn("orchestrationV2.Orchestrator.layer")(functio
     effects: Ref.Ref<Array<PendingOrchestrationEffectV2>>,
   ) {
     yield* ensureWithinTurnInputLimit(command, command.text);
-    if (command.groupId !== undefined || UserGroupDelivery.batchId(command.messageId)) {
+    // Requeuing a steer nobody read moves a message this thread already accepted; see below.
+    if (
+      command.steerFollowUpOfRunId === undefined &&
+      (command.groupId !== undefined || UserGroupDelivery.batchId(command.messageId))
+    ) {
       if (
         !command.groupId ||
         !UserGroupDelivery.batchId(command.messageId) ||
@@ -8384,7 +8391,12 @@ const makeOrchestrator = Effect.fn("orchestrationV2.Orchestrator.layer")(functio
         source === undefined ||
         command.dispatchMode.type !== "queue_after_active" ||
         !projection.messages.some(
-          (message) => message.id === command.messageId && message.runId === source.id,
+          (message) =>
+            message.id === command.messageId &&
+            message.runId === source.id &&
+            // Clients can send this field too, and it must not carry a quote past its check.
+            (message.groupId === undefined ||
+              (message.groupId === command.groupId && message.text === command.text)),
         ) ||
         projection.thread.archivedAt !== null ||
         projection.thread.deletedAt !== null ||
@@ -9180,6 +9192,7 @@ const makeOrchestrator = Effect.fn("orchestrationV2.Orchestrator.layer")(functio
         ...(command.senderThreadId === undefined ? {} : { senderThreadId: command.senderThreadId }),
         ...(command.linkedSender === undefined ? {} : { linkedSender: command.linkedSender }),
         ...(command.idleCompaction === undefined ? {} : { idleCompaction: command.idleCompaction }),
+        ...(command.groupId === undefined ? {} : { groupId: command.groupId }),
         forceRestart: dispatchMode.type === "restart_active",
       });
       return;
@@ -14071,6 +14084,7 @@ const makeOrchestrator = Effect.fn("orchestrationV2.Orchestrator.layer")(functio
       ...(queuedMessage.idleCompaction === undefined
         ? {}
         : { idleCompaction: queuedMessage.idleCompaction }),
+      ...(queuedMessage.groupId === undefined ? {} : { groupId: queuedMessage.groupId }),
       forceRestart: false,
     });
   });
@@ -19008,6 +19022,7 @@ const makeOrchestrator = Effect.fn("orchestrationV2.Orchestrator.layer")(functio
     );
     if (
       (command.type === "message.dispatch" &&
+        command.steerFollowUpOfRunId === undefined &&
         (command.groupId !== undefined ||
           UserGroupDelivery.batchId(command.messageId) !== undefined ||
           command.commandId.startsWith("gm_")) &&
@@ -19266,7 +19281,9 @@ const makeOrchestrator = Effect.fn("orchestrationV2.Orchestrator.layer")(functio
         commandId: command.commandId,
         threadId: commandThreadId(command),
         commandType: command.type,
-        ...(command.type === "message.dispatch" && command.groupId !== undefined
+        ...(command.type === "message.dispatch" &&
+        command.groupId !== undefined &&
+        command.steerFollowUpOfRunId === undefined
           ? { groupMessageId: command.messageId }
           : {}),
         acceptedAt,
