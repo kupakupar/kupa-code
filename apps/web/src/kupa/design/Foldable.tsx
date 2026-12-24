@@ -1,6 +1,7 @@
 import { T } from "gt-react";
 import { ChevronDownIcon, ChevronUpIcon } from "lucide-react";
 import { type ReactNode, useLayoutEffect, useRef, useState } from "react";
+import { flushSync } from "react-dom";
 
 import { Button } from "~/components/ui/button";
 import { observeResize } from "~/lib/observeResize";
@@ -9,6 +10,14 @@ import { cn } from "~/lib/utils";
 const FOLDED_PX = 380;
 /** Folding a message that is barely taller would cost a click and save nothing. */
 const FOLD_FROM_PX = 640;
+
+function scrollerOf(element: HTMLElement) {
+  let parent = element.parentElement;
+  while (parent !== null && !/auto|scroll/.test(getComputedStyle(parent).overflowY)) {
+    parent = parent.parentElement;
+  }
+  return parent;
+}
 
 /**
  * Folds long content on screen only: nothing is removed and one click brings it back. The agent
@@ -22,6 +31,7 @@ export function Foldable({
   startOpen: boolean;
   children: ReactNode;
 }) {
+  const rootRef = useRef<HTMLDivElement>(null);
   const contentRef = useRef<HTMLDivElement>(null);
   const [tall, setTall] = useState(false);
   const [open, setOpen] = useState(startOpen);
@@ -32,8 +42,20 @@ export function Foldable({
     return observeResize(content, () => setTall(content.offsetHeight > FOLD_FROM_PX));
   }, []);
   const folded = tall && !open;
+  /** Holds the start still when opening, to read on from there, and the button when folding. */
+  const toggle = () => {
+    const root = rootRef.current;
+    if (root === null) return;
+    const edge = open ? "bottom" : "top";
+    const before = root.getBoundingClientRect()[edge];
+    flushSync(() => setOpen(!open));
+    scrollerOf(root)?.scrollBy({
+      top: root.getBoundingClientRect()[edge] - before,
+      behavior: "instant",
+    });
+  };
   return (
-    <div className="min-w-0">
+    <div ref={rootRef} className="min-w-0">
       <div
         style={folded ? { maxHeight: FOLDED_PX } : undefined}
         className={cn(
@@ -48,7 +70,7 @@ export function Foldable({
       </div>
       {tall ? (
         <div className="pt-1">
-          <Button size="xs" variant="ghost" aria-expanded={open} onClick={() => setOpen(!open)}>
+          <Button size="xs" variant="ghost" aria-expanded={open} onClick={toggle}>
             {open ? <ChevronUpIcon /> : <ChevronDownIcon />}
             {open ? <T>Fold</T> : <T>Show all</T>}
           </Button>
