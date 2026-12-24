@@ -39,4 +39,11 @@ describe("module boundaries", () => {
       );
     expect(impure.map(([path]) => path)).toEqual([]);
   });
+
+  it("find rows by comparing ids, because a selector never matches the NUL inside them", () => {
+    const selecting = Object.entries(sources)
+      .filter(([path]) => !path.includes(".test."))
+      .filter(([, source]) => source.includes("CSS.escape("));
+    expect(selecting.map(([path]) => path)).toEqual([]);
+  });
 });
