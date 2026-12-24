@@ -1,7 +1,7 @@
 import type { DesktopBridge, DesktopUpdateState } from "@t3tools/contracts";
 
-const FALLBACK_TRIAGE_COMMAND = "npx t3 triage";
-const ISSUE_URL = "https://github.com/pingdotgg/t3code/issues/new";
+import { NEW_ISSUE_URL } from "../branding";
+
 const LAST_FAILURE_KEY = "t3code:boot-failed-at";
 const REPEAT_FAILURE_MS = 5 * 60_000;
 const MAX_CAUSES = 3;
@@ -23,7 +23,7 @@ function launcherCommand(launcherPath: string) {
     : `'${launcherPath.replaceAll("'", `'"'"'`)}'`;
 }
 
-/** Desktop can run its bundled launcher without Node; everything else falls back to npx. */
+/** The bundled command that lets an agent look into a failed start; null where the app has none. */
 export async function resolveTriageCommand(bridge: DesktopBridge | undefined) {
   try {
     const state = await bridge?.cliCommand.getState();
@@ -37,7 +37,7 @@ export async function resolveTriageCommand(bridge: DesktopBridge | undefined) {
   } catch (error) {
     console.warn("Could not read the desktop CLI state.", error);
   }
-  return FALLBACK_TRIAGE_COMMAND;
+  return null;
 }
 
 /** The update button only appears when the desktop updater has a newer build to offer. */
@@ -195,9 +195,7 @@ function copyText(target: HTMLElement, onCopied: () => void, onBlocked: (hint: s
   const fallback = () => {
     selectContents(target);
     if (copySelection()) return onCopied();
-    onBlocked(
-      /Mac|iPhone|iPad/.test(navigator.platform) ? "按 ⌘C 复制" : "按 Ctrl+C 复制",
-    );
+    onBlocked(/Mac|iPhone|iPad/.test(navigator.platform) ? "按 ⌘C 复制" : "按 Ctrl+C 复制");
   };
   const clipboard = window.isSecureContext ? navigator.clipboard : undefined;
   if (typeof clipboard?.writeText !== "function") return fallback();
@@ -240,7 +238,7 @@ function mountUpdateButton(
           : undefined;
     run?.then(
       (result) => render(result.state),
-      (error: unknown) => console.warn("Could not update T3 Code.", error),
+      (error: unknown) => console.warn("Could not update Kupa Code.", error),
     );
   });
   // A pushed state is newer than the initial read, so the read must not overwrite it.
@@ -260,7 +258,7 @@ function mountUpdateButton(
 }
 
 export function showBootError(error: unknown) {
-  console.error("T3 Code failed to start.", error);
+  console.error("Kupa Code failed to start.", error);
   const bootShell = document.getElementById("boot-shell");
   if (!bootShell) return;
 
@@ -298,7 +296,7 @@ export function showBootError(error: unknown) {
   const updateNote = element("p", { id: "boot-error-update-note", hidden: true });
   if (bridge) mountUpdateButton(bridge, update, updateNote, announce);
 
-  const command = element("code", { textContent: FALLBACK_TRIAGE_COMMAND });
+  const command = element("code");
   const copyCommand = element("button", {
     className: "boot-error-icon",
     type: "button",
@@ -327,7 +325,18 @@ export function showBootError(error: unknown) {
       },
     ),
   );
-  void resolveTriageCommand(bridge).then((value) => (command.textContent = value));
+  const commandHelp = element("div", { hidden: true }, [
+    element("p", {
+      textContent:
+        "请在运行 Kupa Code 的电脑上执行此命令。智能体可以检查本地日志，并协助你提交问题报告。",
+    }),
+    element("div", { id: "boot-error-command" }, [command, copyCommand]),
+  ]);
+  void resolveTriageCommand(bridge).then((value) => {
+    if (value === null) return;
+    command.textContent = value;
+    commandHelp.hidden = false;
+  });
 
   let report = "(no error message)";
   try {
@@ -352,33 +361,24 @@ export function showBootError(error: unknown) {
     ),
   );
 
-  const issue = new URL(ISSUE_URL);
-  issue.searchParams.set("template", "bug_report.yml");
-  issue.searchParams.set("title", "T3 Code failed to start");
-  issue.searchParams.set("area", "apps/web");
-  issue.searchParams.set("version", `${environment.version} (${environment.channel})`);
-  issue.searchParams.set("environment", `${environment.surface}, ${environment.platform}`);
+  const issue = new URL(NEW_ISSUE_URL);
+  issue.searchParams.set("title", "Kupa Code failed to start");
+  issue.searchParams.set(
+    "body",
+    `Version: ${environment.version} (${environment.channel})\nEnvironment: ${environment.surface}, ${environment.platform}`,
+  );
   const link = (href: string, textContent: string) =>
     element("a", { href, textContent, target: "_blank", rel: "noreferrer" });
 
   const more = element("details", { open: isRepeatFailure(Date.now()) }, [
     element("summary", { textContent: "如果仍然失败，查看更多选项" }),
-    element("div", {}, [
-      element("p", {
-        textContent:
-          "请在运行 Kupa Code 的电脑上执行此命令。智能体可以检查本地日志，并协助你提交问题报告。",
-      }),
-      element("div", { id: "boot-error-command" }, [command, copyCommand]),
-    ]),
+    commandHelp,
     element("div", {}, [
       details,
       element("p", {
         textContent: "详情可能包含本地文件路径和名称，分享前请先检查。",
       }),
-      element("div", { id: "boot-error-report" }, [
-        copyDetails,
-        link(issue.href, "向上游 T3 Code 项目提交问题"),
-      ]),
+      element("div", { id: "boot-error-report" }, [copyDetails, link(issue.href, "提交问题")]),
     ]),
   ]);
 

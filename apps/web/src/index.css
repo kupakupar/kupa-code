@@ -1417,7 +1417,11 @@ html[data-mobile-composer-route-transition="true"]::view-transition-old(t3-mobil
 /* The non-empty marker adds enough specificity to outrank the generated root
    dark variant without reintroducing raw `.dark` selectors. */
 html[data-theme-id]:not([data-theme-id=""]) {
-  --group-nav: color-mix(in srgb, var(--app-theme-sidebar) 95%, var(--app-theme-sidebar-foreground));
+  --group-nav: color-mix(
+    in srgb,
+    var(--app-theme-sidebar) 95%,
+    var(--app-theme-sidebar-foreground)
+  );
   --group-nav-active: var(--app-theme-focus);
   --group-list: var(--app-theme-sidebar);
   --group-avatar: var(--app-theme-secondary);

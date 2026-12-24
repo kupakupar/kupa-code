@@ -412,10 +412,7 @@ function SidebarControl({
           render={
             <SidebarTrigger
               variant={onBackdrop ? "media-navigation" : "ghost"}
-              className={cn(
-                "pointer-events-auto",
-                onBackdrop && "relative top-auto translate-y-0",
-              )}
+              className={cn("pointer-events-auto", onBackdrop && "relative top-auto translate-y-0")}
               aria-label={gt`Toggle main sidebar`}
             />
           }

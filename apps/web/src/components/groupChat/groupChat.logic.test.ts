@@ -254,12 +254,18 @@ describe("native peer review scope", () => {
     expect(prompt).toContain('"threadId":"thread-0","reviewTarget":"thread-1"');
     expect(prompt).toContain('"threadId":"thread-2","reviewTarget":"thread-0"');
     expect(prompt).toContain("t3_group_peers({groupId})");
-    expect(prompt).toContain("t3_group_send({groupId,threadId:reviewTarget,message,clientRequestId})");
+    expect(prompt).toContain(
+      "t3_group_send({groupId,threadId:reviewTarget,message,clientRequestId})",
+    );
     expect(prompt).not.toContain("t3_thread_send");
   });
   it("collapses only generated review metadata and preserves the full original prompt", () => {
     const { members } = groupOf("Claude", "Codex");
-    const original = buildPeerReviewPrompt("Review the queue", members, "7841bdad-21d1-49e9-a40c-8224ad5932a4")!;
+    const original = buildPeerReviewPrompt(
+      "Review the queue",
+      members,
+      "7841bdad-21d1-49e9-a40c-8224ad5932a4",
+    )!;
     const shown = splitPeerReviewDisplay(original)!;
     expect(shown.task).toBe("Review the queue");
     expect(`${shown.task}\n\n${shown.instructions}`).toBe(original);

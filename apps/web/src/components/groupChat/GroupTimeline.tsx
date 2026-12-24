@@ -281,8 +281,13 @@ function Message({
           </p>
           {reviewInstructions ? (
             <details className="mt-2 text-xs opacity-90">
-              <summary className="cursor-pointer font-medium"><T>Peer review</T></summary>
-              <p className="mt-1 whitespace-pre-wrap wrap-anywhere" dir={textDirection(reviewInstructions)}>
+              <summary className="cursor-pointer font-medium">
+                <T>Peer review</T>
+              </summary>
+              <p
+                className="mt-1 whitespace-pre-wrap wrap-anywhere"
+                dir={textDirection(reviewInstructions)}
+              >
                 {reviewInstructions}
               </p>
             </details>

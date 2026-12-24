@@ -59,7 +59,10 @@ export const ComposerPendingApprovalActions = memo(function ComposerPendingAppro
   const canRememberApproval = useEnvironmentScope(environmentId, AuthSettingsWriteScope);
   // Localize only exact, standard provider choices. Custom labels, warnings, scopes and
   // decision identifiers remain unchanged so no permission semantics are obscured.
-  const defaults = DEFAULT_APPROVAL_OPTIONS.map((option) => ({ ...option, label: m(option.label) }));
+  const defaults = DEFAULT_APPROVAL_OPTIONS.map((option) => ({
+    ...option,
+    label: m(option.label),
+  }));
   const standardEnglishLabels = {
     cancel: "Cancel",
     decline: "Decline",
@@ -69,8 +72,11 @@ export const ComposerPendingApprovalActions = memo(function ComposerPendingAppro
   const options: ReadonlyArray<ProviderApprovalOption> = providerOptions
     ? providerOptions.map((option) => {
         const translated = defaults.find((item) => item.decision === option.decision);
-        const english = standardEnglishLabels[option.decision as keyof typeof standardEnglishLabels];
-        return translated && option.label === english ? { ...option, label: translated.label } : option;
+        const english =
+          standardEnglishLabels[option.decision as keyof typeof standardEnglishLabels];
+        return translated && option.label === english
+          ? { ...option, label: translated.label }
+          : option;
       })
     : defaults;
   const primaryOptions = options.filter(

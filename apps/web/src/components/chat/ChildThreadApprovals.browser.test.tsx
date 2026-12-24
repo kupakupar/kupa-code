@@ -71,7 +71,9 @@ it("localizes exact provider approval labels without changing custom semantics",
     />,
     { locale: "zh" },
   );
-  await expect.element(screen.getByRole("button", { name: "Reject this special provider request" })).toBeInTheDocument();
+  await expect
+    .element(screen.getByRole("button", { name: "Reject this special provider request" }))
+    .toBeInTheDocument();
   await screen.getByRole("button", { name: "批准", exact: true }).click();
   expect(respond).toHaveBeenCalledWith(RuntimeRequestId.make("approval"), "accept");
 });

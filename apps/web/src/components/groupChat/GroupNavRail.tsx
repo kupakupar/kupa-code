@@ -38,7 +38,11 @@ import {
 } from "../ui/menu";
 import { SharedTooltipTrigger } from "../ui/shared-tooltip";
 import { useSidebar } from "../ui/sidebar";
-import { showWorkbenchView, useWorkbenchStore, type WorkbenchView } from "../workbench/workbenchStore";
+import {
+  showWorkbenchView,
+  useWorkbenchStore,
+  type WorkbenchView,
+} from "../workbench/workbenchStore";
 
 const ITEM =
   "relative flex size-10 cursor-pointer items-center justify-center rounded-lg outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring";
@@ -69,11 +73,7 @@ function LanguageAndAppearanceMenu() {
   const systemLabel = gt`System`;
   return (
     <Menu>
-      <MenuTrigger
-        aria-label={languageLabel}
-        title={languageLabel}
-        variant="navRail"
-      >
+      <MenuTrigger aria-label={languageLabel} title={languageLabel} variant="navRail">
         <LanguagesIcon className="size-5.5" />
       </MenuTrigger>
       <MenuPopup side="right" align="end">

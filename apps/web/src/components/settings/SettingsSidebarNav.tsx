@@ -528,75 +528,75 @@ export function SettingsSidebarNav({ pathname }: { pathname: string }) {
                     const canFold = group.folds === true && !isNarrow;
                     const unfolded = !canFold || openGroups[group.heading] === true;
                     return (
-                    <div
-                      key={group.heading}
-                      className="flex flex-col gap-1 max-md:border-t max-md:border-sidebar-border max-md:pt-4 max-md:first:border-t-0 max-md:first:pt-0"
-                    >
-                      <h3
-                        id={`settings-nav-group-${index}`}
-                        className={cn(
-                          "px-2 text-xs font-medium text-sidebar-muted-foreground/80",
-                          !compactSearchOpen && "max-md:sr-only",
-                        )}
-                      >
-                        {canFold ? (
-                          <button
-                            type="button"
-                            aria-expanded={unfolded}
-                            onClick={() =>
-                              setOpenGroups((current) => ({
-                                ...current,
-                                [group.heading]: !unfolded,
-                              }))
-                            }
-                            className="flex w-full cursor-pointer items-center gap-1 rounded-sm outline-none hover:text-sidebar-foreground focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring"
-                          >
-                            {m(group.heading)}
-                            <ChevronRightIcon
-                              aria-hidden
-                              className={cn("size-3.5", unfolded && "rotate-90")}
-                            />
-                          </button>
-                        ) : (
-                          m(group.heading)
-                        )}
-                      </h3>
-                      {/* The heading stays outside the group it names so NVDA does not read the name twice. */}
                       <div
-                        role="group"
-                        aria-labelledby={`settings-nav-group-${index}`}
-                        hidden={!unfolded}
+                        key={group.heading}
+                        className="flex flex-col gap-1 max-md:border-t max-md:border-sidebar-border max-md:pt-4 max-md:first:border-t-0 max-md:first:pt-0"
                       >
-                        <SidebarMenu>
-                          {(unfolded ? group.paths : []).map((to) => {
-                            const Icon = SETTINGS_SECTION_ICONS[to];
-                            const isActive = isActivePath(to);
-                            return (
-                              <SidebarMenuItem key={to}>
-                                <SidebarMenuButton
-                                  data-settings-section={to}
-                                  aria-current={isActive ? "page" : undefined}
-                                  isActive={isActive}
-                                  onPointerEnter={() => preloadSection(to)}
-                                  onFocus={() => preloadSection(to)}
-                                  onClick={() => handleSectionClick(to)}
-                                >
-                                  <Icon />
-                                  <span
-                                    className={cn(
-                                      "truncate",
-                                      !compactSearchOpen && "max-md:sr-only",
-                                    )}
+                        <h3
+                          id={`settings-nav-group-${index}`}
+                          className={cn(
+                            "px-2 text-xs font-medium text-sidebar-muted-foreground/80",
+                            !compactSearchOpen && "max-md:sr-only",
+                          )}
+                        >
+                          {canFold ? (
+                            <button
+                              type="button"
+                              aria-expanded={unfolded}
+                              onClick={() =>
+                                setOpenGroups((current) => ({
+                                  ...current,
+                                  [group.heading]: !unfolded,
+                                }))
+                              }
+                              className="flex w-full cursor-pointer items-center gap-1 rounded-sm outline-none hover:text-sidebar-foreground focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring"
+                            >
+                              {m(group.heading)}
+                              <ChevronRightIcon
+                                aria-hidden
+                                className={cn("size-3.5", unfolded && "rotate-90")}
+                              />
+                            </button>
+                          ) : (
+                            m(group.heading)
+                          )}
+                        </h3>
+                        {/* The heading stays outside the group it names so NVDA does not read the name twice. */}
+                        <div
+                          role="group"
+                          aria-labelledby={`settings-nav-group-${index}`}
+                          hidden={!unfolded}
+                        >
+                          <SidebarMenu>
+                            {(unfolded ? group.paths : []).map((to) => {
+                              const Icon = SETTINGS_SECTION_ICONS[to];
+                              const isActive = isActivePath(to);
+                              return (
+                                <SidebarMenuItem key={to}>
+                                  <SidebarMenuButton
+                                    data-settings-section={to}
+                                    aria-current={isActive ? "page" : undefined}
+                                    isActive={isActive}
+                                    onPointerEnter={() => preloadSection(to)}
+                                    onFocus={() => preloadSection(to)}
+                                    onClick={() => handleSectionClick(to)}
                                   >
-                                    {m(SETTINGS_NAV_LABELS[to])}
-                                  </span>
-                                </SidebarMenuButton>
-                              </SidebarMenuItem>
-                            );
-                          })}
-                        </SidebarMenu>
+                                    <Icon />
+                                    <span
+                                      className={cn(
+                                        "truncate",
+                                        !compactSearchOpen && "max-md:sr-only",
+                                      )}
+                                    >
+                                      {m(SETTINGS_NAV_LABELS[to])}
+                                    </span>
+                                  </SidebarMenuButton>
+                                </SidebarMenuItem>
+                              );
+                            })}
+                          </SidebarMenu>
+                        </div>
                       </div>
-                    </div>
                     );
                   })}
                 </div>

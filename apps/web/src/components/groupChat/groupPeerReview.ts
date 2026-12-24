@@ -21,8 +21,12 @@ export function canPeerReview(members: ReadonlyArray<GroupChatMember>): boolean 
 }
 
 /** Present only the user's task by default, without altering the persisted prompt. */
-export function splitPeerReviewDisplay(text: string): { task: string; instructions: string } | null {
-  const marker = /\n\n---\n【(?:T3|Kupa Code) 群内独立互审｜[0-9a-f-]{36}】\n请保留原生 Agent/.exec(text);
+export function splitPeerReviewDisplay(
+  text: string,
+): { task: string; instructions: string } | null {
+  const marker = /\n\n---\n【(?:T3|Kupa Code) 群内独立互审｜[0-9a-f-]{36}】\n请保留原生 Agent/.exec(
+    text,
+  );
   if (!marker || marker.index === 0) return null;
   return { task: text.slice(0, marker.index), instructions: text.slice(marker.index + 2) };
 }

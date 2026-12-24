@@ -30,11 +30,7 @@ export function BackToGroup({ threadRef }: { threadRef: ScopedThreadRef }) {
   const group = useQuietThreadShell(threadRef)?.group;
   if (group == null) return null;
   return (
-    <Button
-      size="sm"
-      variant="ghost"
-      render={<Link to="/groups" search={{ group: group.id }} />}
-    >
+    <Button size="sm" variant="ghost" render={<Link to="/groups" search={{ group: group.id }} />}>
       <ChevronLeftIcon />
       <span className="max-w-40 truncate">
         <T>

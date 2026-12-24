@@ -19,7 +19,9 @@ import { GroupMemberAvatar, GroupMemberStatusLabel, useMemberProvider } from "./
 const UNAVAILABLE: Record<GroupUnavailableCapability, { title: string; description: string }> = {
   sharedTranscript: {
     title: msg("Shared history"),
-    description: msg("Members do not automatically share the full conversation. Use native peer review to send specific review messages; each member keeps its own thread."),
+    description: msg(
+      "Members do not automatically share the full conversation. Use native peer review to send specific review messages; each member keeps its own thread.",
+    ),
   },
   pauseGroup: {
     title: msg("Pause the group"),

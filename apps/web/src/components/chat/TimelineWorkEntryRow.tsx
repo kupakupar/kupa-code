@@ -459,7 +459,8 @@ function WorkEntryLogRow(props: WorkEntryRowProps) {
   const previewText =
     rawPreviewText === "Cancelled because the server restarted before the provider work completed."
       ? gt`The server restarted before this agent finished. This run was cancelled; its conversation and queued messages have been retained.`
-      : rawPreviewText === "Cancelled because the server shut down before the provider work completed."
+      : rawPreviewText ===
+          "Cancelled because the server shut down before the provider work completed."
         ? gt`The server shut down before this agent finished. This run was cancelled; its conversation and queued messages have been retained.`
         : rawPreviewText;
   const item = workEntry.projectedItem?.item;
