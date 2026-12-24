@@ -1349,7 +1349,7 @@ it.effect("reconciles SSH host settings without publishing no-op changes", () =>
   ),
 );
 
-it.effect.each(["exit"] as const)("a failed tool update reports a safe %s failure", (failure) =>
+it.effect.each(["exit", "missing"] as const)("tool updates report a safe %s error", (failure) =>
   Effect.gen(function* () {
     const host: DeviceHost.DeviceHost["Service"] = {
       id: LOCAL_DEVICE_HOST_ID,
