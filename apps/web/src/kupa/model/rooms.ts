@@ -1,7 +1,9 @@
 import {
   type EnvironmentId,
+  isCompactionCommandMessage,
   isListedThreadLineage,
   MessageId,
+  type OrchestrationV2TurnItem,
   type RunId,
 } from "@t3tools/contracts";
 
@@ -352,11 +354,12 @@ export interface RecalledMessage {
   readonly from?: ReadonlyArray<GroupMemberKey>;
 }
 
-function sessionNotice(
-  item: Extract<TimelineEntry, { kind: "event" }>["projectedItem"]["item"],
-): SessionNotice | null {
+function sessionNotice(item: OrchestrationV2TurnItem): SessionNotice | null {
   switch (item.type) {
     case "compaction":
+      // One that did not finish stays a step, which already says so.
+      if (item.status === "failed" || item.status === "interrupted" || item.status === "cancelled")
+        return null;
       return {
         type: "compaction",
         running: item.status === "running" || item.status === "pending",
@@ -461,6 +464,18 @@ export function mergeGroupTimeline(
         });
         continue;
       }
+      const compaction =
+        entry.kind === "work" && entry.entry.structuredPayload?.type === "compaction"
+          ? sessionNotice(entry.entry.structuredPayload)
+          : null;
+      if (compaction !== null) {
+        work = null;
+        placed.push({
+          sortAt,
+          item: { kind: "notice", id, createdAt, memberKey, notice: compaction },
+        });
+        continue;
+      }
       if (entry.kind === "work") {
         if (work !== null) {
           work.push(entry.entry);
@@ -491,6 +506,8 @@ export function mergeGroupTimeline(
         continue;
       }
       const { message } = entry;
+      // Typed in the member's own chat, it is a command. The divider it leads to says enough.
+      if (isCompactionCommandMessage(message) && sharedGroupMessage(message.id) === null) continue;
       if (message.role === "user") {
         placeMessage(sortAt, senderOf(member, message), message, {
           memberKey,

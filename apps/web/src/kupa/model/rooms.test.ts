@@ -1,8 +1,8 @@
 import { EnvironmentId, MessageId, RunId, ThreadId } from "@t3tools/contracts";
 import { describe, expect, it } from "vite-plus/test";
 
-import type { TimelineEntry } from "~/session-logic";
-import { makeThreadFixture } from "~/test-fixtures";
+import { deriveTimelineEntriesFromVisibleTurnItems, type TimelineEntry } from "~/session-logic";
+import { makeStreamingTimelineFixture, makeThreadFixture } from "~/test-fixtures";
 import type { ChatMessage } from "~/types";
 import {
   buildPeerReviewPrompt,
@@ -268,6 +268,42 @@ describe("messages only this app knows about", () => {
     expect(mergeGroupTimeline([], { outgoing: [], recalled })).toMatchObject([
       { kind: "recalled", id: `recalled:${shared}` },
     ]);
+  });
+
+  it("shows a finished compaction as a divider without its command, and a failed one as a step", () => {
+    const member = groupOf("Claude").members[0]!;
+    const row = makeStreamingTimelineFixture().visibleTurnItems.at(-1)!;
+    if (row.item.type !== "assistant_message") throw new Error("Expected assistant fixture");
+    const { item } = row;
+    const itemsAfter = (status: "completed" | "failed") =>
+      mergeGroupTimeline([
+        {
+          member,
+          entries: [
+            message("command", 1, { text: "/compact" }),
+            ...deriveTimelineEntriesFromVisibleTurnItems({
+              visibleTurnItems: [
+                {
+                  ...row,
+                  item: {
+                    ...item,
+                    type: "compaction",
+                    status,
+                    driver: null,
+                    beforeTokenCount: 900,
+                  },
+                },
+              ],
+              optimisticMessages: [],
+            }),
+          ],
+          queued: [],
+        },
+      ]);
+    expect(itemsAfter("completed")).toMatchObject([
+      { kind: "notice", notice: { type: "compaction", running: false, tokensBefore: 900 } },
+    ]);
+    expect(itemsAfter("failed")).toMatchObject([{ kind: "activity" }]);
   });
 });
 
