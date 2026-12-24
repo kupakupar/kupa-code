@@ -191,6 +191,9 @@ export interface GroupMemberChange {
   readonly runtimeMode?: RuntimeMode;
 }
 
+/** What a member in the middle of a task does with a message: read it at once, or when done. */
+export type WhileWorking = "steer" | "queue";
+
 export interface GroupMessageDraft {
   readonly groupId: GroupChatId;
   readonly text: string;
@@ -198,6 +201,7 @@ export interface GroupMessageDraft {
   readonly recipients: ReadonlyArray<GroupChatMember>;
   /** Recipients whose server does not hold the quoted message. */
   readonly uncheckedQuoteFor: ReadonlyArray<GroupMemberKey>;
+  readonly whileWorking: WhileWorking;
 }
 
 export interface RecallResult {
