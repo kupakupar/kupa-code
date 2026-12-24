@@ -144,6 +144,18 @@ export const dispatchCommand = Effect.fn("ThreadMessageIntake.dispatchCommand")(
   incoming: OrchestrationV2Command,
   sender: { readonly managesProviders: boolean },
 ) {
+  // Only the worker and restart recovery can move an unread steer. Both dispatch internally.
+  if (
+    incoming.type === "message.dispatch" &&
+    (incoming.steerFollowUpOfRunId !== undefined ||
+      incoming.steerFollowUpAfterRunOrdinal !== undefined)
+  ) {
+    return yield* new Orchestrator.OrchestratorDispatchError({
+      commandId: incoming.commandId,
+      commandType: incoming.type,
+      cause: "Only the server can requeue an unread message.",
+    });
+  }
   const command =
     incoming.type === "message.dispatch"
       ? yield* withGuestAttachments(incoming)
