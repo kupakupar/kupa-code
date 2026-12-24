@@ -26,6 +26,7 @@ import * as FileSystem from "effect/FileSystem";
 import * as Fiber from "effect/Fiber";
 import * as FetchHttpClient from "effect/http/FetchHttpClient";
 import * as Layer from "effect/Layer";
+import * as Path from "effect/Path";
 import * as Queue from "effect/Queue";
 import * as Ref from "effect/Ref";
 import * as Stream from "effect/Stream";
@@ -1208,12 +1209,14 @@ it.effect("serves an image on the host only when an agent reply the guest sees s
     const fileSystem = yield* FileSystem.FileSystem;
     const directory = yield* fileSystem.makeTempDirectoryScoped();
     const shot = `${directory}/my shot.png`;
-    const fileUrl = `${directory}/file-url.png`;
+    const urlImage = `${directory.replaceAll("\\", "/")}/file url.png`;
+    const pathService = yield* Path.Path;
+    const fileUrl = yield* pathService.toFileUrl(urlImage);
     const page = `${directory}/page.png`;
     const fromUser = `${directory}/from-user.png`;
     const unnamed = `${directory}/unnamed.png`;
     const later = `${directory}/later.png`;
-    for (const path of [shot, fileUrl, fromUser, unnamed, later]) {
+    for (const path of [shot, urlImage, fromUser, unnamed, later]) {
       yield* fileSystem.writeFile(path, PNG);
     }
     yield* fileSystem.writeFileString(page, "<script>alert(1)</script>");
@@ -1265,7 +1268,7 @@ it.effect("serves an image on the host only when an agent reply the guest sees s
       events: [
         item("item:agent-images", 1, {
           type: "assistant_message",
-          text: `Done: ![Shot](<${shot}>) ![Other](file://${encodeURI(fileUrl)}) ![Page](${page})`,
+          text: `Done: ![Shot](<${shot}>) ![Other](${fileUrl.href}) ![Page](${page})`,
         }),
         // A guest's sent message is a user message; it must not open files on the host.
         item("item:guest-image", 2, { type: "user_message", text: `![Mine](${fromUser})` }),
@@ -1352,7 +1355,7 @@ it.effect("serves an image on the host only when an agent reply the guest sees s
     yield* sentItem("item:later-image");
 
     // The page still shows every reply it was sent, so each image loads.
-    for (const path of [shot, fileUrl, later]) {
+    for (const path of [shot, urlImage, later]) {
       assert.deepStrictEqual(yield* guestShares.media(session, path), {
         path,
         mimeType: "image/png",

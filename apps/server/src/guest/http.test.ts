@@ -5,6 +5,7 @@ import {
   CommandId,
   EventId,
   GUEST_HISTORY_ROUTE,
+  GUEST_RENDER_ROUTE,
   GUEST_ROUTE_PREFIX,
   GUEST_SHARE_PARAM,
   GuestStreamEvent,
@@ -19,16 +20,24 @@ import {
   guestSessionCookieName,
 } from "@t3tools/contracts";
 import type * as ProviderAdapter from "@t3tools/provider-core/server/ProviderAdapter";
+import {
+  HTML_RENDER_BOOTSTRAP_SCRIPT,
+  injectHtmlRenderBootstrap,
+} from "@t3tools/shared/htmlRender";
 import * as RelayClient from "@t3tools/shared/relayClient";
 import { assert, it } from "@effect/vitest";
+import * as Digest from "effect/crypto/Digest";
 import * as DateTime from "effect/DateTime";
 import * as Effect from "effect/Effect";
+import * as FileSystem from "effect/FileSystem";
 import * as FetchHttpClient from "effect/http/FetchHttpClient";
 import * as Layer from "effect/Layer";
+import * as Path from "effect/Path";
 import * as Schema from "effect/Schema";
 import { HttpRouter } from "effect/http";
 
 import * as ProviderReplayHarness from "../../testkit/ProviderReplayHarness.ts";
+import { createAttachmentId } from "../attachmentStore.ts";
 import * as ServerSecretStore from "../auth/ServerSecretStore.ts";
 import * as ManagedEndpointRuntime from "../cloud/ManagedEndpointRuntime.ts";
 import * as RelayClientLedger from "../cloud/RelayClientLedger.ts";
@@ -168,7 +177,7 @@ async function readFirstThreadSseEventJson(response: Response): Promise<string> 
   return assert.fail("Expected a thread SSE event.");
 }
 
-it.live("negotiates compact guest SSE snapshots and history pages on the wire", () =>
+it.live("serves compact guest SSE, history and sandboxed renders until closure", () =>
   Effect.scoped(
     Effect.gen(function* () {
       const threadId = ThreadId.make("thread:guest-compact");
@@ -387,6 +396,70 @@ it.live("negotiates compact guest SSE snapshots and history pages on the wire", 
       assert.isArray(rawHistory.ids);
       const decodedHistory = decodeHistoryPage(rawHistory);
       assert.isTrue(decodedHistory.items.some((row) => row.item.id === olderItemId));
+
+      const renderId = TurnItemId.make("item:guest-render");
+      const attachmentId = createAttachmentId(threadId, "html")!;
+      const { attachmentsDir } = yield* ServerConfig.ServerConfig;
+      const fs = yield* FileSystem.FileSystem;
+      const page = (yield* Path.Path).join(attachmentsDir, `${attachmentId}.html`);
+      const html = injectHtmlRenderBootstrap(
+        "<p>Chart</p><script>window.untrusted = true</script>",
+      );
+      yield* fs.makeDirectory(attachmentsDir, { recursive: true });
+      yield* fs.writeFileString(page, html);
+      yield* eventSink.write({
+        events: [
+          turnItem(renderId, 27, {
+            type: "dynamic_tool",
+            toolName: "mcp__t3-code__html_render",
+            input: {},
+            output: [
+              {
+                type: "text",
+                text: JSON.stringify({
+                  htmlRender: { attachmentId, title: "Chart", height: 300 },
+                }),
+              },
+            ],
+          }),
+        ],
+      });
+      const renderUrl = new URL(GUEST_RENDER_ROUTE, "http://localhost");
+      renderUrl.searchParams.set(GUEST_SHARE_PARAM, shareId);
+      renderUrl.searchParams.set("item", renderId);
+      const readRender = (dest: string) =>
+        Effect.promise(() =>
+          handler(
+            new Request(renderUrl, {
+              headers: { cookie, "sec-fetch-mode": "navigate", "sec-fetch-dest": dest },
+            }),
+          ),
+        );
+      const frame = yield* readRender("iframe");
+      assert.strictEqual(frame.status, 200);
+      assert.strictEqual(frame.headers.get("cache-control"), "no-store");
+      const directives = frame.headers.get("content-security-policy")?.split("; ") ?? [];
+      const bootstrap = HTML_RENDER_BOOTSTRAP_SCRIPT.slice("<script>".length, -"</script>".length);
+      const digest = yield* Digest.Digest;
+      const hash = yield* digest.digest(Digest.sha256, new TextEncoder().encode(bootstrap));
+      assert.deepEqual(
+        directives.filter((value) => value.startsWith("script-src ")),
+        [`script-src 'sha256-${Buffer.from(hash).toString("base64")}'`],
+      );
+      assert.include(directives, "sandbox allow-scripts");
+      assert.include(directives, "script-src-attr 'none'");
+      assert.strictEqual(yield* Effect.promise(() => frame.text()), html);
+      const direct = yield* readRender("document");
+      assert.include(direct.headers.get("content-security-policy"), "script-src 'none'");
+      assert.strictEqual(yield* Effect.promise(() => direct.text()), html);
+      yield* orchestrator.dispatch({
+        type: "thread.guest-share.close",
+        commandId: CommandId.make("close:guest-compact"),
+        threadId,
+      });
+      const closed = yield* readRender("iframe");
+      assert.strictEqual(closed.status, 403);
+      assert.strictEqual(closed.headers.get("cache-control"), "no-store");
     }),
   ).pipe(Effect.provide(makeLayerGuest())),
 );

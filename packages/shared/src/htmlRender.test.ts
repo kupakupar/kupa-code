@@ -6,9 +6,20 @@ import {
   readHtmlRenderImageRequest,
   readHtmlRenderLinkRequest,
 } from "./htmlRender.ts";
+import { pullRequestArtifactDocument } from "./pullRequestArtifact.ts";
 import { htmlRenderFromToolItem } from "./toolOutput.ts";
 
 const reference = { attachmentId: "thread-abc-123.html", title: "Chart", height: 420 };
+
+it("keeps pull request HTML isolated even when the user selects preview", () => {
+  const html = '"><script>window.parent.postMessage("ran", "*")</script>';
+  const preview = pullRequestArtifactDocument(html, true);
+  expect(preview).toContain("script-src 'none';");
+  expect(preview).toContain('sandbox=""');
+  expect(preview).toContain('srcdoc="&quot;>&lt;script>');
+  expect(preview).not.toContain("<script>");
+  expect(pullRequestArtifactDocument(html, false)).not.toMatch(/<(iframe|script)\b/);
+});
 
 describe("htmlRenderFrameHeight", () => {
   const responsive = {
