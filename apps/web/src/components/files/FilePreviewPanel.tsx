@@ -105,6 +105,7 @@ import { hostEnvironmentIdAtom } from "~/state/primaryEnvironment";
 import { previewEnvironment } from "~/state/preview";
 import { serverEnvironment } from "~/state/server";
 import { useEnvironmentScope } from "~/state/session";
+import { shellEnvironment } from "~/state/shell";
 import { useAtomCommand } from "~/state/use-atom-command";
 import { useAtomQueryRunner } from "~/state/use-atom-query-runner";
 
@@ -331,6 +332,7 @@ export function WorkspaceBrowserPreview(props: {
 }) {
   const messages = useMessages();
   const isLocalFile = useAtomValue(clientHostEnvironmentAtom(props.environmentId));
+  const openOutside = useAtomCommand(shellEnvironment.openInEditor, "open page in browser");
   const pdf = isPdfPreviewFile(props.absolutePath);
   const resource = workspaceAssetResource({
     kind: pdf ? "media-file" : "workspace-file",
@@ -411,6 +413,16 @@ export function WorkspaceBrowserPreview(props: {
       pdf={pdf}
       isLocalFile={isLocalFile}
       threadRef={props.threadRef}
+      onOpenInBrowser={
+        // The system opens a page in the default browser, which is only useful on this computer.
+        isLocalFile
+          ? () =>
+              void openOutside({
+                environmentId: props.environmentId,
+                input: { cwd: props.absolutePath, editor: "file-manager" },
+              })
+          : undefined
+      }
       pdfActions={
         <WorkspacePdfSaveAction
           environmentId={props.environmentId}

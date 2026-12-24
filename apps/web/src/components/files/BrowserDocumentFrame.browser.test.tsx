@@ -1,9 +1,4 @@
-import {
-  FILE_PREVIEW_SCROLL_SCRIPT,
-  HTML_RENDER_ESCAPE_SCRIPT,
-  injectHtmlRenderBootstrap,
-  readFilePreviewScroll,
-} from "@t3tools/shared/htmlRender";
+import { HTML_RENDER_ESCAPE_SCRIPT, injectHtmlRenderBootstrap } from "@t3tools/shared/htmlRender";
 import { EnvironmentId, ThreadId } from "@t3tools/contracts";
 import { scopeThreadRef } from "@t3tools/client-runtime/environment";
 import { createPortal } from "react-dom";
@@ -16,7 +11,6 @@ import { render } from "../../../test/render";
 
 import { HtmlRenderDialog } from "../chat/HtmlRenderDialog";
 import { BrowserDocumentFrame, HtmlRenderDocument } from "./BrowserDocumentFrame";
-import { PreviewPositionKey } from "./previewPosition";
 
 const links = vi.hoisted(() => ({
   openLink: vi.fn(async () => undefined),
@@ -420,184 +414,41 @@ it.each([{ name: "a fitted inline frame", containScroll: true, fitted: true }])(
   },
 );
 
-const runScripts = (screen: { getByRole: typeof page.getByRole }) =>
-  screen.getByRole("button", { name: "Run scripts" }).click();
-
 describe("BrowserDocumentFrame", () => {
-  it("shows a file without running its scripts until the user asks", async () => {
-    const src = URL.createObjectURL(
-      new Blob(["<p>hi</p><script>parent.postMessage('ran', '*')</script>"], { type: "text/html" }),
-    );
+  it("never runs a file's scripts, and offers the browser instead", async () => {
+    const src = URL.createObjectURL(new Blob(["<p>hi</p>"], { type: "text/html" }));
     using _url = { [Symbol.dispose]: () => URL.revokeObjectURL(src) };
-    const ran = vi.fn();
-    const messages = new AbortController();
-    using _messages = { [Symbol.dispose]: () => messages.abort() };
-    window.addEventListener("message", ({ data }) => data === "ran" && ran(), {
-      signal: messages.signal,
-    });
+    const open = vi.fn();
     await using screen = await render(
-      <BrowserDocumentFrame src={src} title="Unknown page" pdf={false} />,
+      <BrowserDocumentFrame src={src} title="Unknown page" pdf={false} onOpenInBrowser={open} />,
     );
-    const frame = () => screen.getByTitle("Unknown page").element() as HTMLIFrameElement;
-    expect(frame().getAttribute("sandbox")).toBe("");
-    expect(ran).not.toHaveBeenCalled();
-
-    await runScripts(screen);
-    await vi.waitFor(() => expect(ran).toHaveBeenCalled());
-    expect(frame().getAttribute("sandbox")).not.toContain("allow-same-origin");
+    expect(screen.getByTitle("Unknown page").element().getAttribute("sandbox")).toBe("");
+    await screen.getByRole("button", { name: "Open in browser" }).click();
+    expect(open).toHaveBeenCalledOnce();
   });
 
-  it("opens the next revision where the reader left the page", async () => {
-    // The first page scrolls itself, as a reader would; the second is served without scrolling.
-    const tall = '<div style="height:5000px">report</div>';
+  it("covers a page with its next revision only once that has loaded", async () => {
     using pages = (() => {
-      const urls = [
-        `${tall}<script>addEventListener("load",()=>scrollTo(0,1200))</script>`,
-        tall,
-      ].map((body) =>
-        URL.createObjectURL(new Blob([body + FILE_PREVIEW_SCROLL_SCRIPT], { type: "text/html" })),
+      const urls = ["first", "second"].map((body) =>
+        URL.createObjectURL(new Blob([body], { type: "text/html" })),
       );
       return { urls, [Symbol.dispose]: () => urls.forEach((url) => URL.revokeObjectURL(url)) };
     })();
     const [first, second] = pages.urls as [string, string];
-    const reports: Array<{ source: MessageEventSource | null; y: number }> = [];
-    const onMessage = (event: MessageEvent) => {
-      const scroll = readFilePreviewScroll(event.data);
-      if (scroll !== undefined) reports.push({ source: event.source, y: scroll.y });
-    };
-    window.addEventListener("message", onMessage);
-    using _listener = { [Symbol.dispose]: () => window.removeEventListener("message", onMessage) };
     const frame = (revision: string, src: string) => (
-      <div className="flex h-75 w-100 flex-col">
-        <BrowserDocumentFrame
-          src={src}
-          title="Report"
-          pdf={false}
-          documentKey={`report:${revision}`}
-          documentId="report"
-        />
-      </div>
+      <BrowserDocumentFrame
+        src={src}
+        title="Report"
+        pdf={false}
+        documentKey={`report:${revision}`}
+        documentId="report"
+      />
     );
     await using screen = await render(frame("1", first));
-    await runScripts(screen);
-    const iframes = () => Array.from(screen.container.querySelectorAll("iframe"));
-    await vi.waitFor(() => expect(reports.map((report) => report.y)).toContain(1200));
-
+    const sources = () =>
+      Array.from(screen.container.querySelectorAll("iframe"), (element) => element.src);
     await screen.rerender(frame("2", second));
-    await vi.waitFor(() => expect(iframes().map((element) => element.src)).toEqual([second]));
-    const shown = iframes()[0]!.contentWindow;
-    expect(
-      reports.filter((report) => report.source === shown).map((report) => report.y),
-      "the next revision was uncovered before it took the reader's position",
-    ).toContain(1200);
-  });
-
-  it("reopens a page where the reader left it after switching threads", async () => {
-    const tall = '<div style="height:5000px">report</div>';
-    using pages = (() => {
-      const urls = [
-        `${tall}<script>addEventListener("load",()=>scrollTo(0,1200))</script>`,
-        tall,
-        tall,
-      ].map((body) =>
-        URL.createObjectURL(new Blob([body + FILE_PREVIEW_SCROLL_SCRIPT], { type: "text/html" })),
-      );
-      return { urls, [Symbol.dispose]: () => urls.forEach((url) => URL.revokeObjectURL(url)) };
-    })();
-    const [first, second, other] = pages.urls as [string, string, string];
-    const reports: Array<{ source: MessageEventSource | null; y: number }> = [];
-    const onMessage = (event: MessageEvent) => {
-      const scroll = readFilePreviewScroll(event.data);
-      if (scroll !== undefined) reports.push({ source: event.source, y: scroll.y });
-    };
-    window.addEventListener("message", onMessage);
-    using _listener = { [Symbol.dispose]: () => window.removeEventListener("message", onMessage) };
-    // Each visit mints a new URL, so only the preview's position key identifies the file.
-    const frame = (positionKey: string, src: string) => (
-      <PreviewPositionKey key={src} value={positionKey}>
-        <div className="flex h-75 w-100 flex-col">
-          <BrowserDocumentFrame
-            src={src}
-            title="Report"
-            pdf={false}
-            documentKey={`${src}:1`}
-            documentId={src}
-          />
-        </div>
-      </PreviewPositionKey>
-    );
-    await using screen = await render(frame("thread-a:report.html", first));
-    await runScripts(screen);
-    await vi.waitFor(() => expect(reports.map((report) => report.y)).toContain(1200));
-
-    await screen.rerender(frame("thread-b:report.html", other));
-    const iframe = () => screen.container.querySelector("iframe")!;
-    await vi.waitFor(() => expect(iframe().src).toBe(other));
-    await screen.rerender(frame("thread-a:report.html", second));
-    await vi.waitFor(() => expect(iframe().src).toBe(second));
-    await runScripts(screen);
-    const shown = iframe().contentWindow;
-    await vi.waitFor(() =>
-      expect(
-        reports.filter((report) => report.source === shown).map((report) => report.y),
-        "the reopened page started from the top",
-      ).toContain(1200),
-    );
-  });
-
-  it("opens the next revision where the reader left the page in a thread pop-out", async () => {
-    const tall = '<div style="height:5000px">report</div>';
-    using pages = (() => {
-      const urls = [
-        `${tall}<script>addEventListener("load",()=>scrollTo(0,1200))</script>`,
-        tall,
-      ].map((body) =>
-        URL.createObjectURL(new Blob([body + FILE_PREVIEW_SCROLL_SCRIPT], { type: "text/html" })),
-      );
-      return { urls, [Symbol.dispose]: () => urls.forEach((url) => URL.revokeObjectURL(url)) };
-    })();
-    const [first, second] = pages.urls as [string, string];
-    const popoutWindow = window.open("about:blank", "", "popup,width=400,height=300");
-    if (popoutWindow === null) throw new Error("expected pop-out window to open");
-    using _popout = { [Symbol.dispose]: () => popoutWindow.close() };
-    const reports: Array<{ source: MessageEventSource | null; y: number }> = [];
-    const onMessage = (event: MessageEvent) => {
-      const scroll = readFilePreviewScroll(event.data);
-      if (scroll !== undefined) reports.push({ source: event.source, y: scroll.y });
-    };
-    popoutWindow.addEventListener("message", onMessage);
-    using _listener = {
-      [Symbol.dispose]: () => popoutWindow.removeEventListener("message", onMessage),
-    };
-    const frame = (revision: string, src: string) =>
-      createPortal(
-        <OwnerWindowContext value={popoutWindow}>
-          <div
-            style={{ display: "flex", flexDirection: "column", height: "300px", width: "400px" }}
-          >
-            <BrowserDocumentFrame
-              src={src}
-              title="Report"
-              pdf={false}
-              documentKey={`report:${revision}`}
-              documentId="report"
-            />
-          </div>
-        </OwnerWindowContext>,
-        popoutWindow.document.body,
-      );
-    await using screen = await render(frame("1", first));
-    // The page asks once per file, and an earlier test may already have answered for this one.
-    popoutWindow.document.querySelector("button")?.click();
-    const iframes = () => Array.from(popoutWindow.document.querySelectorAll("iframe"));
-    await vi.waitFor(() => expect(reports.map((report) => report.y)).toContain(1200));
-
-    await screen.rerender(frame("2", second));
-    await vi.waitFor(() => expect(iframes().map((element) => element.src)).toEqual([second]));
-    const shown = iframes()[0]!.contentWindow;
-    expect(
-      reports.filter((report) => report.source === shown).map((report) => report.y),
-      "the next revision was uncovered before it took the reader's position",
-    ).toContain(1200);
+    expect(sources()).toEqual([second, first]);
+    await vi.waitFor(() => expect(sources()).toEqual([second]));
   });
 });

@@ -7,10 +7,6 @@ import {
   THREAD_JUMP_KEYBINDING_COMMANDS,
 } from "@t3tools/contracts";
 import {
-  type FilePreviewScroll,
-  filePreviewRestoreScrollMessage,
-  isFilePreviewScrollRestored,
-  readFilePreviewScroll,
   type HtmlRenderShortcut,
   htmlRenderShortcutsMessage,
   HTML_RENDER_CONTAIN_SCROLL_FRAGMENT,
@@ -32,7 +28,6 @@ import {
   lazy,
   type ReactNode,
   Suspense,
-  useContext,
   useEffect,
   useEffectEvent,
   useLayoutEffect,
@@ -40,12 +35,11 @@ import {
   useState,
 } from "react";
 import { T } from "gt-react";
-import { PlayIcon } from "lucide-react";
+import { ExternalLinkIcon } from "lucide-react";
 
 import { Button } from "~/components/ui/button";
 import { isElectron } from "~/env";
 import { FileSurfaceLoading } from "./fileSurfaceChrome";
-import { createPositionMemory, PreviewPositionKey } from "./previewPosition";
 import type { PdfViewState } from "./PdfViewer";
 
 import { useOpenLink } from "~/browser/useOpenLink";
@@ -161,8 +155,8 @@ function PdfDocumentRevision(props: {
 }
 
 /**
- * HTML shows in a sandboxed frame with an opaque origin, so a page cannot reach
- * the app's session or storage, and its scripts wait until the user runs them.
+ * HTML shows in a sandboxed frame with an opaque origin and never runs its scripts here, so a page
+ * cannot reach the app's session or storage. The server's content policy says the same.
  * PDFs use a native viewer or the lazy PDF.js fallback.
  */
 export function BrowserDocumentFrame(props: {
@@ -178,6 +172,8 @@ export function BrowserDocumentFrame(props: {
   readonly documentId?: string | undefined;
   /** Toolbar actions for the in-app PDF viewer; Chromium's own viewer brings its own. */
   readonly pdfActions?: ReactNode;
+  /** Opens an HTML file in the user's own browser; absent where the file is on another computer. */
+  readonly onOpenInBrowser?: (() => void) | undefined;
 }) {
   const key = props.documentKey ?? props.src;
   return props.pdf ? (
@@ -201,52 +197,38 @@ export function BrowserDocumentFrame(props: {
   ) : (
     <HtmlFileDocument
       key={props.documentId ?? key}
-      documentId={props.documentId ?? key}
       documentKey={key}
       src={props.src}
       title={props.title}
+      onOpenInBrowser={props.onOpenInBrowser}
     />
   );
 }
 
-// Per app session, so a page someone ran once does not run by itself days later.
-const pagesRunByUser = new Set<string>();
-
-/** A file is shown before it is trusted: markup and styles first, scripts when the user asks. */
+/** Says why a page can look unfinished, and where its scripts can run instead. */
 function HtmlFileDocument({
-  documentId,
+  onOpenInBrowser,
   ...page
 }: {
-  readonly documentId: string;
   readonly documentKey: string;
   readonly src: string;
   readonly title: string;
+  readonly onOpenInBrowser: (() => void) | undefined;
 }) {
-  const [running, setRunning] = useState(() => pagesRunByUser.has(documentId));
   return (
     <div className="flex min-h-0 flex-1 flex-col">
-      {running ? null : (
-        <div
-          role="status"
-          className="flex shrink-0 flex-wrap items-center gap-x-3 gap-y-1 border-b bg-(--warning-surface) px-3 py-1.5 text-xs text-warning-foreground"
-        >
-          <span className="min-w-0 flex-1">
-            <T>Scripts on this page are off. Running them keeps the page isolated from the app.</T>
-          </span>
-          <Button
-            size="xs"
-            variant="outline"
-            onClick={() => {
-              pagesRunByUser.add(documentId);
-              setRunning(true);
-            }}
-          >
-            <PlayIcon />
-            <T>Run scripts</T>
+      <div className="flex shrink-0 flex-wrap items-center gap-x-3 gap-y-1 border-b px-3 py-1.5 text-xs text-muted-foreground">
+        <span className="min-w-0 flex-1">
+          <T>Static preview: scripts are off, so animated or interactive parts do not work here.</T>
+        </span>
+        {onOpenInBrowser === undefined ? null : (
+          <Button size="xs" variant="outline" onClick={onOpenInBrowser}>
+            <ExternalLinkIcon />
+            <T>Open in browser</T>
           </Button>
-        </div>
-      )}
-      <FileDocument key={running ? "running" : "still"} scripts={running} {...page} />
+        )}
+      </div>
+      <FileDocument {...page} />
     </div>
   );
 }
@@ -270,15 +252,12 @@ const showRevision =
 // A page whose load never fires (a stalled subresource) must not pin the previous revision.
 const FILE_DOCUMENT_SWAP_TIMEOUT_MS = 5_000;
 
-const savedScrolls = createPositionMemory<FilePreviewScroll>();
-
 const popoutPosters = new WeakMap<Window, (target: Window, message: unknown) => void>();
 
 /**
- * Preview pages take scroll restores and HTML render shortcuts only from their parent (see
- * FILE_PREVIEW_SCROLL_SCRIPT, which older servers also inject, and the HTML render bootstrap), and a
- * message's source is the window whose code sent it. A pop-out runs no code of its own, so it gets a
- * one-line script that posts for this page.
+ * HTML render pages take shortcuts only from their parent, and a message's source is the window
+ * whose code sent it. A pop-out runs no code of its own, so it gets a one-line script that posts for
+ * this page.
  */
 function postMessageFrom(view: Window, target: Window, message: unknown) {
   let post = view === window ? undefined : popoutPosters.get(view);
@@ -297,11 +276,9 @@ function postMessageFrom(view: Window, target: Window, message: unknown) {
   else post(target, message);
 }
 
-// URL renewals keep a revision's first URL, so they do not discard form input or scroll. A new
-// revision loads beneath the page on screen, takes its scroll position and replaces it once
-// painted, so no blank frame shows and the reader keeps their place.
+// URL renewals keep a revision's first URL, so they do not discard scroll. A new revision loads
+// beneath the page on screen and replaces it once painted, so no blank frame shows.
 function FileDocument(props: {
-  readonly scripts: boolean;
   readonly documentKey: string;
   readonly src: string;
   readonly title: string;
@@ -319,41 +296,11 @@ function FileDocument(props: {
   }
   const view = useOwnerWindow();
   const { next } = frames;
-  const shownFrame = useRef<HTMLIFrameElement>(null);
-  const nextFrame = useRef<HTMLIFrameElement>(null);
-  const positionKey = useContext(PreviewPositionKey);
-  // The page reports its scroll position (see FILE_PREVIEW_SCROLL_SCRIPT); the next revision
-  // scrolls there before it is uncovered, and a remount scrolls there once its page loads.
-  const [saved] = useState(() => savedScrolls.get(positionKey) ?? null);
-  const scroll = useRef(saved);
-  const restoreOnLoad = useRef(saved);
   // Two frames let the browser paint the incoming page before it is uncovered.
   const reveal = (revision: FileDocumentRevision) =>
     view.requestAnimationFrame(() =>
       view.requestAnimationFrame(() => setFrames(showRevision(revision))),
     );
-  const onFrameMessage = useEffectEvent((event: MessageEvent) => {
-    const position = readFilePreviewScroll(event.data);
-    if (position !== undefined) {
-      if (event.source === shownFrame.current?.contentWindow) {
-        scroll.current = position;
-        restoreOnLoad.current = null;
-        savedScrolls.set(positionKey, position);
-      }
-    } else if (
-      next !== null &&
-      event.source === nextFrame.current?.contentWindow &&
-      isFilePreviewScrollRestored(event.data)
-    ) {
-      reveal(next);
-    }
-  });
-  // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- listens for the frames' scroll reports
-  useEffect(() => {
-    const onMessage = (event: MessageEvent) => onFrameMessage(event);
-    view.addEventListener("message", onMessage);
-    return () => view.removeEventListener("message", onMessage);
-  }, [view]);
   // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- swaps in a revision whose load event never arrives
   useEffect(() => {
     if (next === null) return;
@@ -367,25 +314,15 @@ function FileDocument(props: {
         revision === null ? null : (
           <iframe
             key={revision.key}
-            ref={revision === next ? nextFrame : shownFrame}
             src={revision.src}
             title={props.title}
             className="absolute inset-0 size-full border-0"
             style={{ backgroundColor: "Canvas" }}
-            sandbox={props.scripts ? "allow-scripts allow-forms allow-popups allow-downloads" : ""}
+            sandbox=""
             inert={revision === next}
             aria-hidden={revision === next ? true : undefined}
-            onLoad={(event) => {
-              const restore = revision === next ? scroll.current : restoreOnLoad.current;
-              restoreOnLoad.current = null;
-              if (restore === null) {
-                if (revision === next) reveal(revision);
-                return;
-              }
-              const page = event.currentTarget.contentWindow;
-              if (page !== null) {
-                postMessageFrom(view, page, filePreviewRestoreScrollMessage(restore));
-              }
+            onLoad={() => {
+              if (revision === next) reveal(revision);
             }}
           />
         ),
