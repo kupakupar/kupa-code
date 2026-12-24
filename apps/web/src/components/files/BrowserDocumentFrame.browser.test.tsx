@@ -41,7 +41,7 @@ const sizeChanged = (height: number) => ({
 });
 
 describe("HtmlRenderDocument", () => {
-  it("focuses the fullscreen document and closes on an unhandled Escape", async () => {
+  it("lets a focused page handle Escape before it closes the dialog", async () => {
     const reported = vi.fn();
     const listener = new AbortController();
     using _listener = { [Symbol.dispose]: () => listener.abort() };
@@ -71,11 +71,28 @@ describe("HtmlRenderDocument", () => {
 
     const frame = page.getByRole("dialog").getByTitle("Report");
     await vi.waitFor(() => expect(reported).toHaveBeenCalledWith("Preview loaded"));
+    await frame.click();
     await expect.element(frame).toHaveFocus();
     await userEvent.keyboard("{Escape}");
     await vi.waitFor(() => expect(reported).toHaveBeenCalledWith("Preview handled Escape"));
     expect(onClose).not.toHaveBeenCalled();
 
+    await userEvent.keyboard("{Escape}");
+    await vi.waitFor(() => expect(onClose).toHaveBeenCalledOnce());
+  });
+
+  it("closes with Escape when the page runs no script to forward it", async () => {
+    const src = URL.createObjectURL(new Blob(["<p>static</p>"], { type: "text/html" }));
+    using _url = { [Symbol.dispose]: () => URL.revokeObjectURL(src) };
+    const onClose = vi.fn();
+    await using _screen = await render(
+      <HtmlRenderDialog
+        src={src}
+        htmlRender={{ attachmentId: "static", title: "Static", height: 300 }}
+        onClose={onClose}
+      />,
+    );
+    await expect.element(page.getByRole("button", { name: "Close" })).toHaveFocus();
     await userEvent.keyboard("{Escape}");
     await vi.waitFor(() => expect(onClose).toHaveBeenCalledOnce());
   });

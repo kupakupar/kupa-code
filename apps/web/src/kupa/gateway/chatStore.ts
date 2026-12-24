@@ -2,7 +2,7 @@ import type { UploadChatImageAttachment } from "@t3tools/contracts";
 import { create } from "zustand";
 import { createJSONStorage, persist, type StateStorage } from "zustand/middleware";
 
-import { isUndelivered, type OutgoingMessage, restoreOutgoing } from "../model/outbox";
+import { type OutgoingMessage, restoreOutgoing } from "../model/outbox";
 import type { Quote } from "../model/quote";
 import type { RecalledMessage } from "../model/rooms";
 
@@ -112,9 +112,6 @@ export function dropOutgoing(id: string) {
 
 export const readOutgoing = (id: string) =>
   useChatStore.getState().outgoing.find((message) => message.id === id);
-
-export const hasUndeliveredCopies = (message: OutgoingMessage) =>
-  message.deliveries.some(isUndelivered);
 
 export function noteRecalled(groupId: string, message: RecalledMessage) {
   useChatStore.setState(({ recalled }) => ({

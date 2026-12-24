@@ -29,7 +29,7 @@ import type {
   SessionNotice,
 } from "./types";
 
-export const GROUP_MEMBER_TONE_COUNT = 8;
+const GROUP_MEMBER_TONE_COUNT = 8;
 
 const GROUP_MESSAGE_ID = /^gm_([0-9a-f-]{36})\.\d+$/;
 
@@ -45,7 +45,7 @@ function sharedGroupMessage(messageId: string): string | null {
   return GROUP_MESSAGE_ID.exec(messageId)?.[1] ?? null;
 }
 
-export function groupMemberStatus(
+function groupMemberStatus(
   thread: Pick<
     EnvironmentThreadShell,
     | "runtime"

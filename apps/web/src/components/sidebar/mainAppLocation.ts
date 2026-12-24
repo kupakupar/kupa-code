@@ -147,7 +147,6 @@ export function getAppModalReturnThreadTarget() {
 }
 
 /** The last thread or draft page, or null before one was opened. */
-export const getMainAppHref = () => mainAppHref;
 
 export function useNavigateToMainApp() {
   const navigate = useNavigate();
