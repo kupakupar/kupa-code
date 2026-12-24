@@ -261,6 +261,7 @@ import {
   ThreadForkServiceV2,
 } from "./ThreadForkService.ts";
 import { canShareGroup, newGroupFor } from "./threadGroups.ts";
+import * as UserGroupDelivery from "../collaboration/UserGroupDelivery.ts";
 import { planThreadDeletion } from "./ThreadDeletion.ts";
 import type * as ProviderAdapter from "@t3tools/provider-core/server/ProviderAdapter";
 import * as ServerSettings from "../serverSettings.ts";
@@ -8333,6 +8334,21 @@ const makeOrchestrator = Effect.fn("orchestrationV2.Orchestrator.layer")(functio
     effects: Ref.Ref<Array<PendingOrchestrationEffectV2>>,
   ) {
     yield* ensureWithinTurnInputLimit(command, command.text);
+    if (command.groupId !== undefined || UserGroupDelivery.batchId(command.messageId)) {
+      if (
+        !command.groupId ||
+        !UserGroupDelivery.batchId(command.messageId) ||
+        !command.commandId.startsWith(`${command.messageId}.`) ||
+        !/^\d+$/.test(command.commandId.slice(command.messageId.length + 1)) ||
+        !(yield* serverSettings.getSettings.pipe(Effect.orDie)).threadGroupsEnabled
+      ) {
+        return yield* new OrchestratorDispatchError({
+          commandId: command.commandId,
+          commandType: command.type,
+          cause: "Group delivery requires an enabled group and a matching recipient and attempt.",
+        });
+      }
+    }
     const keepRunIds = [
       command.manualContinuationOfRunId,
       command.restartContinuationOfRunId,
@@ -9501,6 +9517,7 @@ const makeOrchestrator = Effect.fn("orchestrationV2.Orchestrator.layer")(functio
         ...(command.idleCompaction === undefined ? {} : { idleCompaction: command.idleCompaction }),
         ...(followsThreadSelection ? { followsThreadSelection: true as const } : {}),
         id: command.messageId,
+        ...(command.groupId === undefined ? {} : { groupId: command.groupId }),
         threadId: command.threadId,
         runId,
         nodeId: rootNodeId,
@@ -9923,6 +9940,7 @@ const makeOrchestrator = Effect.fn("orchestrationV2.Orchestrator.layer")(functio
         ...(command.idleCompaction === undefined ? {} : { idleCompaction: command.idleCompaction }),
         ...(followsThreadSelection ? { followsThreadSelection: true as const } : {}),
         id: command.messageId,
+        ...(command.groupId === undefined ? {} : { groupId: command.groupId }),
         threadId: command.threadId,
         runId,
         nodeId: rootNodeId,
@@ -10790,6 +10808,7 @@ const makeOrchestrator = Effect.fn("orchestrationV2.Orchestrator.layer")(functio
       ...(command.linkedSender === undefined ? {} : { linkedSender: command.linkedSender }),
       ...(command.idleCompaction === undefined ? {} : { idleCompaction: command.idleCompaction }),
       id: command.messageId,
+      ...(command.groupId === undefined ? {} : { groupId: command.groupId }),
       threadId: command.threadId,
       runId,
       nodeId: rootNodeId,
@@ -14164,7 +14183,14 @@ const makeOrchestrator = Effect.fn("orchestrationV2.Orchestrator.layer")(functio
       return yield* new OrchestratorDispatchError({
         commandId: command.commandId,
         commandType: command.type,
-        cause: `Run ${command.runId} is not queued.`,
+        cause:
+          queuedRun === undefined
+            ? "The queued message was not found."
+            : cancelledBeforeStart(queuedRun)
+              ? "This queued message was already cancelled."
+              : isActiveRun(queuedRun) || queuedRun.startedAt !== null
+                ? "This message has already started and cannot be recalled."
+                : "This message is no longer queued and cannot be recalled.",
       });
     }
     const queuedMessage = projection.messages.find(
@@ -18980,6 +19006,28 @@ const makeOrchestrator = Effect.fn("orchestrationV2.Orchestrator.layer")(functio
           }),
       ),
     );
+    if (
+      (command.type === "message.dispatch" &&
+        (command.groupId !== undefined ||
+          UserGroupDelivery.batchId(command.messageId) !== undefined ||
+          command.commandId.startsWith("gm_")) &&
+        (receipt.commandType !== command.type ||
+          !UserGroupDelivery.allowsReplay(command, storedEvents))) ||
+      (command.type === "queued-run.cancel" &&
+        (receipt.commandType !== command.type ||
+          !storedEvents.some(
+            ({ event }) =>
+              event.type === "run.updated" &&
+              event.payload.id === command.runId &&
+              cancelledBeforeStart(event.payload),
+          )))
+    ) {
+      return yield* new OrchestratorDispatchError({
+        commandId: command.commandId,
+        commandType: command.type,
+        cause: "This command ID was already used for a different operation.",
+      });
+    }
     if (command.type === "queue.resume" || command.type === "queued-run.start") {
       yield* mapDispatchError(command)(
         startNextQueuedRun(command.threadId, {
@@ -19218,6 +19266,9 @@ const makeOrchestrator = Effect.fn("orchestrationV2.Orchestrator.layer")(functio
         commandId: command.commandId,
         threadId: commandThreadId(command),
         commandType: command.type,
+        ...(command.type === "message.dispatch" && command.groupId !== undefined
+          ? { groupMessageId: command.messageId }
+          : {}),
         acceptedAt,
         events:
           cancelledTask === undefined
@@ -19267,6 +19318,14 @@ const makeOrchestrator = Effect.fn("orchestrationV2.Orchestrator.layer")(functio
         receiptThreadId: committed.receipt.threadId,
         commandThreadId: commandThreadId(command),
       });
+    }
+    if (
+      !committed.committed &&
+      (command.type === "queued-run.cancel" ||
+        (command.type === "message.dispatch" &&
+          (command.groupId !== undefined || command.commandId.startsWith("gm_"))))
+    ) {
+      return yield* replayCommandReceipt(command, committed.receipt);
     }
     // No run update follows a Stop that reaches a failed restart continuation before its retry.
     if (command.type === "thread.stop" || command.type === "run.interrupt") {

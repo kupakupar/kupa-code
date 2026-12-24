@@ -317,6 +317,7 @@ describe("V2 environment commands", () => {
         yield* startThreadTurn({
           commandId: CommandId.make(`command-${mode}`),
           threadId: v2ThreadId,
+          groupId: "original-group",
           message: {
             messageId: MessageId.make(`message-${mode}`),
             role: "user",
@@ -331,6 +332,7 @@ describe("V2 environment commands", () => {
 
         expect(commands.at(-1)).toMatchObject({
           type: "message.dispatch",
+          groupId: "original-group",
           titleSeed: mode,
           dispatchMode: { type: expectedType },
           ...(mode === "queue" || mode === "start" ? {} : { deliveryIntent: mode }),

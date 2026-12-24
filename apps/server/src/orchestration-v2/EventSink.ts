@@ -47,6 +47,7 @@ import * as ProjectStore from "./ProjectStore.ts";
 import * as TurnItemPositionStore from "./TurnItemPositionStore.ts";
 import { exceededDispatchModeLimit } from "./DispatchModeLimit.ts";
 import { GroupSendGuard, isActiveGroupMember } from "./threadGroups.ts";
+import * as UserGroupDelivery from "../collaboration/UserGroupDelivery.ts";
 
 export class EventSinkWriteError extends Schema.TaggedError<EventSinkWriteError>()(
   "EventSinkWriteError",
@@ -227,6 +228,7 @@ export interface EventSinkV2Shape {
   >;
   readonly commitCommand: (input: {
     readonly commandId: CommandId;
+    readonly groupMessageId?: string;
     readonly threadId: ThreadId;
     readonly commandType: string;
     readonly acceptedAt: DateTime.Utc;
@@ -1125,6 +1127,28 @@ const layerBase: Layer.Layer<
           if (!reserved) {
             const existing = yield* existingCommandResult(input.commandId);
             return { ...existing, committed: false as const, cancelledEffectIds: [] };
+          }
+
+          if (input.groupMessageId !== undefined) {
+            const event = input.events.find(
+              (item) => item.type === "message.updated" && item.payload.id === input.groupMessageId,
+            );
+            if (
+              event?.type !== "message.updated" ||
+              event.payload.threadId !== input.threadId ||
+              !(yield* UserGroupDelivery.permitsDelivery(
+                sql,
+                projectionStore,
+                event.payload,
+                input.commandId,
+              ))
+            ) {
+              return yield* new EventSinkWriteError({
+                commandId: input.commandId,
+                eventCount: input.events.length,
+                cause: "The group, delivery or quoted message is no longer valid.",
+              });
+            }
           }
 
           // The sender can leave or lose permissions while waiting for the recipient's lock.
