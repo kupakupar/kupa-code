@@ -65,7 +65,8 @@ export function GroupMemberAvatar({
     <span
       aria-hidden
       className={cn(
-        "flex shrink-0 items-center justify-center overflow-hidden font-medium text-foreground",
+        // The icon has a high z-index of its own, which would put it above panels over the chat.
+        "isolate flex shrink-0 items-center justify-center overflow-hidden font-medium text-foreground",
         classes.box,
         classes.text,
         TONES[member.tone],
