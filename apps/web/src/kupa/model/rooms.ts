@@ -159,6 +159,9 @@ export function deriveGroupChats(
     );
 }
 
+/** The server stores this English title until a chat is named, whatever language the person reads. */
+export const isUntitled = (title: string) => title.trim() === "New thread";
+
 /** One thread as a chat of its own, in the shape a group gives its members. */
 export function directChat(
   thread: EnvironmentThreadShell,

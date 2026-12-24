@@ -48,6 +48,7 @@ import { GroupMemberAvatar, OwnAvatar } from "../design/Avatar";
 import { ChatBubble } from "../design/Bubble";
 import { ContextMenuRegion } from "../design/ContextMenu";
 import { Foldable } from "../design/Foldable";
+import { resolveWorkEntryToolPresentation, type WorkLogEntry } from "../gateway/upstream";
 import { useStreamedReply } from "../gateway/useStreamedReply";
 import type { useGroupTimeline } from "../gateway/useRooms";
 import { useMemberFolders } from "../gateway/useMemberFolders";
@@ -383,9 +384,14 @@ function Page({ item, member }: { item: ItemOf<"page">; member: GroupChatMember 
 
 function Activity({ item, member }: { item: ItemOf<"activity">; member: GroupChatMember }) {
   const gt = useGT();
+  const m = useMessages();
   const { entries } = item;
   const latest = entries.at(-1);
   const failed = entries.filter((entry) => entry.tone === "error").length;
+  const stepName = (entry: WorkLogEntry) =>
+    resolveWorkEntryToolPresentation(entry, "completed", m)?.displayName ??
+    entry.toolTitle ??
+    entry.label;
   return (
     <Collapsible className="ms-12 me-4 min-w-0 sm:me-12">
       <CollapsibleTrigger className="group flex max-w-full cursor-pointer items-center gap-1.5 text-start text-xs text-muted-foreground hover:text-foreground">
@@ -402,7 +408,7 @@ function Activity({ item, member }: { item: ItemOf<"activity">; member: GroupCha
             },
           )}`}
         </span>
-        <span className="min-w-0 truncate">{latest?.toolTitle ?? latest?.label}</span>
+        <span className="min-w-0 truncate">{latest ? stepName(latest) : null}</span>
         {failed > 0 ? (
           <span className="shrink-0 text-destructive">{gt`${{ count: failed }} failed`}</span>
         ) : null}
@@ -414,7 +420,7 @@ function Activity({ item, member }: { item: ItemOf<"activity">; member: GroupCha
             return (
               <li key={entry.id} className="min-w-0">
                 <p className={cn("wrap-anywhere", entry.tone === "error" && "text-destructive")}>
-                  {entry.toolTitle ?? entry.label}
+                  {stepName(entry)}
                 </p>
                 {detail ? (
                   <pre className="mt-0.5 overflow-x-auto font-mono whitespace-pre text-muted-foreground">
