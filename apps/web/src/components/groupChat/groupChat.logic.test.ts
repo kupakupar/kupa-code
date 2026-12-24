@@ -1,0 +1,280 @@
+import { EnvironmentId, MessageId, ThreadId } from "@t3tools/contracts";
+import { describe, expect, it } from "vite-plus/test";
+
+import type { TimelineEntry } from "../../session-logic";
+import { makeThreadFixture } from "../../test-fixtures";
+import type { ChatMessage } from "../../types";
+import { buildPeerReviewPrompt, canPeerReview, splitPeerReviewDisplay } from "./groupPeerReview";
+import {
+  deriveConversations,
+  deriveGroupChats,
+  filterConversations,
+  groupMessageId,
+  insertMention,
+  latestActiveMember,
+  latestGroupMessage,
+  mergeGroupTimeline,
+  resolveRecipients,
+} from "./groupChat.logic";
+
+const environmentId = EnvironmentId.make("local");
+
+function groupOf(...titles: string[]) {
+  const threads = titles.map((title, index) =>
+    makeThreadFixture({
+      environmentId,
+      id: ThreadId.make(`thread-${index}`),
+      title,
+      group: { id: "group-1", name: "Launch" },
+    }),
+  );
+  return deriveGroupChats(threads, [environmentId])[0]!;
+}
+
+function message(
+  id: string,
+  second: number,
+  overrides: Partial<ChatMessage> = {},
+): Extract<TimelineEntry, { kind: "message" }> {
+  const createdAt = `2026-01-01T00:00:${String(second).padStart(2, "0")}.000Z`;
+  return {
+    id,
+    kind: "message",
+    createdAt,
+    message: {
+      id: MessageId.make(id),
+      role: "user",
+      text: id,
+      runId: null,
+      streaming: false,
+      createdAt,
+      updatedAt: createdAt,
+      ...overrides,
+    },
+  };
+}
+
+describe("deriveGroupChats", () => {
+  it("keeps two sessions of one provider apart", () => {
+    const { members } = groupOf("Claude", "Claude");
+    expect(members.map((member) => member.name)).toEqual(["Claude", "Claude (2)"]);
+    expect(new Set(members.map((member) => member.key)).size).toBe(2);
+    expect(new Set(members.map((member) => member.tone)).size).toBe(2);
+  });
+
+  it("asks for attention when only a member's subagent is waiting", () => {
+    const threads = (["approval", "user_input"] as const).map((pendingSubagentRequest) => ({
+      ...makeThreadFixture({
+        environmentId,
+        id: ThreadId.make(pendingSubagentRequest),
+        group: { id: "group-1", name: "Launch" },
+      }),
+      pendingSubagentRequest,
+    }));
+    const group = deriveGroupChats(threads, [environmentId])[0]!;
+    expect(group.members.map((member) => member.status)).toEqual(["needs-approval", "needs-input"]);
+    expect(group.attentionCount).toBe(2);
+  });
+});
+
+describe("deriveConversations", () => {
+  it("lists a group's sessions under the group only, beside the sessions outside it", () => {
+    const group = groupOf("Claude", "Codex");
+    const alone = makeThreadFixture({ environmentId, id: ThreadId.make("alone"), title: "Alone" });
+    const conversations = deriveConversations(
+      [group],
+      [...group.members.map((member) => member.thread), alone],
+      {
+        connectedEnvironmentIds: [environmentId],
+        delegatedUnderParent: new Set(),
+        now: "2026-01-02T00:00:00.000Z",
+      },
+    );
+    const names = (listed: typeof conversations | ReturnType<typeof filterConversations>) =>
+      listed.map((item) => (item.kind === "group" ? item.group.name : item.chat.name)).toSorted();
+    expect(names(conversations)).toEqual(["Alone", "Launch"]);
+    expect(names(filterConversations(conversations, "codex"))).toEqual(["Launch"]);
+  });
+});
+
+describe("resolveRecipients", () => {
+  const { members } = groupOf("Claude", "Claude 2", "审查员");
+
+  it.each([
+    { text: "ship it", expected: ["Claude", "Claude 2", "审查员"] },
+    { text: "@claude 2 look", expected: ["Claude 2"] },
+    { text: "请@审查员看一下", expected: ["审查员"] },
+    { text: "@Claude and @审查员", expected: ["Claude", "审查员"] },
+    { text: "@Claude, then @all", expected: ["Claude", "Claude 2", "审查员"] },
+    { text: "mail me@claude", expected: ["Claude", "Claude 2", "审查员"] },
+  ])("sends $text to $expected", ({ text, expected }) => {
+    expect(resolveRecipients(text, members).members.map((member) => member.name)).toEqual(expected);
+  });
+
+  it("reaches a member picked from the menu right after a word", () => {
+    const { text, caret } = insertMention("hi", 2, 2, "Claude 2");
+    expect(caret).toBe(text.length);
+    expect(resolveRecipients(text, members).members.map((member) => member.name)).toEqual([
+      "Claude 2",
+    ]);
+  });
+});
+
+describe("mergeGroupTimeline", () => {
+  const shared = "0b7c1c9e-1111-4222-8333-444455556666";
+
+  it("shows one group message once, with who has it and who has it queued", () => {
+    const [first, second] = groupOf("Claude", "Codex").members;
+    const items = mergeGroupTimeline([
+      { member: first!, entries: [message(groupMessageId(shared, 0), 1)], queued: [] },
+      {
+        member: second!,
+        entries: [],
+        queued: [
+          {
+            messageId: groupMessageId(shared, 1),
+            createdAt: "2026-01-01T00:00:01.000Z",
+            text: "hi",
+            attachments: [],
+            sender: { createdBy: "user" },
+          },
+        ],
+      },
+    ]);
+    expect(items).toHaveLength(1);
+    expect(items[0]).toMatchObject({
+      kind: "message",
+      sender: { kind: "you" },
+      deliveries: [
+        { memberKey: first!.key, state: "delivered" },
+        { memberKey: second!.key, state: "queued" },
+      ],
+    });
+  });
+
+  it("orders members by time and never credits you with an agent's message", () => {
+    const [first, second] = groupOf("Claude", "Codex").members;
+    const items = mergeGroupTimeline([
+      {
+        member: first!,
+        entries: [message("ask", 1), message("answer", 4, { role: "assistant" })],
+        queued: [],
+      },
+      {
+        member: second!,
+        entries: [
+          message("from-member", 2, {
+            createdBy: "agent",
+            senderThreadId: first!.threadRef.threadId,
+          }),
+          message("from-elsewhere", 3, {
+            createdBy: "agent",
+            senderThreadId: ThreadId.make("outside"),
+          }),
+        ],
+        queued: [],
+      },
+    ]);
+    expect(
+      items.map((item) => (item.kind === "message" ? [item.text, item.sender] : item.kind)),
+    ).toEqual([
+      ["ask", { kind: "you" }],
+      ["from-member", { kind: "member", memberKey: first!.key }],
+      ["from-elsewhere", { kind: "automation" }],
+      "reply",
+    ]);
+  });
+});
+
+describe("latestGroupMessage", () => {
+  it("previews the newest message with its sender, skipping empty replies and tool steps", () => {
+    const [first, second] = groupOf("Claude", "Codex").members;
+    const preview = (...entries: TimelineEntry[]) =>
+      latestGroupMessage(
+        mergeGroupTimeline([
+          { member: first!, entries, queued: [] },
+          { member: second!, entries: [], queued: [] },
+        ]),
+      );
+    const step: TimelineEntry = {
+      id: "step",
+      kind: "work",
+      createdAt: "2026-01-01T00:00:09.000Z",
+      entry: { id: "step", createdAt: "2026-01-01T00:00:09.000Z", label: "Ran", tone: "tool" },
+    };
+    expect(preview(step)).toBeNull();
+    expect(
+      preview(
+        message("ask", 1),
+        message("**done**", 2, { role: "assistant" }),
+        message("blank", 3, { role: "assistant", text: " " }),
+        step,
+      ),
+    ).toEqual({
+      sender: { kind: "member", memberKey: first!.key },
+      text: "**done**",
+      markdown: true,
+    });
+    expect(
+      preview(
+        message("review", 1, {
+          createdBy: "agent",
+          senderThreadId: second!.threadRef.threadId,
+        }),
+      ),
+    ).toEqual({
+      sender: { kind: "member", memberKey: second!.key },
+      text: "review",
+      markdown: false,
+    });
+  });
+});
+
+describe("latestActiveMember", () => {
+  it("picks the member whose thread moved last", () => {
+    const threads = ["09:00", "11:00", "10:00"].map((time, index) =>
+      makeThreadFixture({
+        environmentId,
+        id: ThreadId.make(`thread-${index}`),
+        title: `Member ${index}`,
+        group: { id: "group-1", name: "Launch" },
+        latestUserMessageAt: `2026-01-02T${time}:00.000Z`,
+      }),
+    );
+    const group = deriveGroupChats(threads, [environmentId])[0]!;
+    expect(latestActiveMember(group)?.name).toBe("Member 1");
+  });
+});
+
+describe("native peer review scope", () => {
+  it("prepares one bounded review target per distinct same-project group member", () => {
+    const { members } = groupOf("Claude", "Codex", "Gemini");
+    const prompt = buildPeerReviewPrompt("Review the queue", members, "round-1");
+    expect(canPeerReview(members)).toBe(true);
+    expect(prompt).toContain('"threadId":"thread-0","reviewTarget":"thread-1"');
+    expect(prompt).toContain('"threadId":"thread-2","reviewTarget":"thread-0"');
+    expect(prompt).toContain("t3_group_peers({groupId})");
+    expect(prompt).toContain("t3_group_send({groupId,threadId:reviewTarget,message,clientRequestId})");
+    expect(prompt).not.toContain("t3_thread_send");
+  });
+  it("collapses only generated review metadata and preserves the full original prompt", () => {
+    const { members } = groupOf("Claude", "Codex");
+    const original = buildPeerReviewPrompt("Review the queue", members, "7841bdad-21d1-49e9-a40c-8224ad5932a4")!;
+    const shown = splitPeerReviewDisplay(original)!;
+    expect(shown.task).toBe("Review the queue");
+    expect(`${shown.task}\n\n${shown.instructions}`).toBe(original);
+    expect(splitPeerReviewDisplay("Ordinary task\n\n---\nother notes")).toBeNull();
+  });
+  it("refuses duplicate, busy or out-of-group members", () => {
+    const { members } = groupOf("Claude", "Codex");
+    const [a, b] = members;
+    expect(buildPeerReviewPrompt("Review", [a!, a!], "round-1")).toBeNull();
+    expect(canPeerReview([a!, { ...b!, status: "working" }])).toBe(false);
+    expect(
+      canPeerReview([
+        a!,
+        { ...b!, thread: { ...b!.thread, group: { id: "different", name: "Other" } } },
+      ]),
+    ).toBe(false);
+  });
+});

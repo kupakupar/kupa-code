@@ -1,0 +1,192 @@
+import {
+  deriveLatestContextWindowSnapshot,
+  keptProviderTurns,
+  latestProviderTurnTokenUsage,
+} from "@t3tools/client-runtime/state/context-window";
+import { AuthOrchestrationOperateScope, type ScopedThreadRef } from "@t3tools/contracts";
+import { Link } from "@tanstack/react-router";
+import { T, useGT, useMessages } from "gt-react";
+import { MessageSquareIcon, PlayIcon, SettingsIcon, SquareIcon, UserMinusIcon } from "lucide-react";
+import { useState } from "react";
+
+import { useFormattingLocale } from "../../i18n/I18nProvider";
+import { threadHasStarted } from "../../lib/chatThreadActions";
+import {
+  useProjects,
+  useQuietThreadProjection,
+  useQuietThreadVisibleTurnItems,
+} from "../../state/entities";
+import { useEnvironmentScope } from "../../state/session";
+import { buildThreadRouteParams } from "../../threadRoutes";
+import { formatContextWindowCompactionMessage } from "../chat/compaction.logic";
+import { ThreadDetailsContext } from "../chat/ThreadDetailsUsage";
+import { Button } from "../ui/button";
+import type { GroupChatController, GroupChatMember } from "./groupChat.types";
+import { CommitInput, GroupMemberFields, MemberField } from "./GroupMemberFields";
+import { GroupMemberAvatar, GroupMemberStatusLabel, useMemberProvider } from "./GroupMemberAvatar";
+
+function MemberContext({ threadRef }: { threadRef: ScopedThreadRef }) {
+  const m = useMessages();
+  const locale = useFormattingLocale();
+  const projection = useQuietThreadProjection(threadRef)?.projection;
+  const items = useQuietThreadVisibleTurnItems(threadRef);
+  const providerThread = projection?.providerThreads.find(
+    (thread) => thread.id === projection.thread.activeProviderThreadId,
+  );
+  const usage = deriveLatestContextWindowSnapshot(
+    items,
+    latestProviderTurnTokenUsage(
+      projection ? keptProviderTurns(projection) : [],
+      projection,
+      providerThread,
+    ),
+    providerThread,
+  );
+  const threshold = usage?.autoCompactThreshold ?? 0;
+  return (
+    <MemberField label={<T context="how full an agent's context window is">Context</T>}>
+      {usage === null ? (
+        <p className="text-xs">
+          <T>This session has not reported its context usage.</T>
+        </p>
+      ) : (
+        <ThreadDetailsContext usage={usage} />
+      )}
+      <p className="text-xs text-muted-foreground">
+        {threshold > 0 ? (
+          formatContextWindowCompactionMessage(threshold, m, locale)
+        ) : (
+          <T>This session has not reported a compaction threshold.</T>
+        )}
+      </p>
+    </MemberField>
+  );
+}
+
+export function GroupMemberSettings({
+  member,
+  held,
+  controller,
+  onRemoved,
+}: {
+  member: GroupChatMember;
+  /** A stop left messages waiting in the member's queue. */
+  held: boolean;
+  controller: GroupChatController;
+  onRemoved: () => void;
+}) {
+  const gt = useGT();
+  const { thread, threadRef, status } = member;
+  const provider = useMemberProvider(member);
+  const canOperate = useEnvironmentScope(threadRef.environmentId, AuthOrchestrationOperateScope);
+  const [removing, setRemoving] = useState(false);
+  const projects = useProjects();
+  const project =
+    projects.find(
+      (candidate) =>
+        candidate.environmentId === thread.environmentId && candidate.id === thread.projectId,
+    ) ?? null;
+  const disabled = !canOperate || status === "offline";
+  const started = threadHasStarted(thread);
+  const running = status === "working" || status === "needs-approval" || status === "needs-input";
+  return (
+    <div className="flex flex-col gap-5 p-4">
+      <div className="flex items-center gap-3">
+        <GroupMemberAvatar member={member} />
+        <div className="flex min-w-0 flex-1 flex-col items-start gap-0.5">
+          {provider === null ? null : (
+            <span className="max-w-full truncate text-sm">{provider.displayName}</span>
+          )}
+          <GroupMemberStatusLabel status={status} />
+        </div>
+        <Button
+          size="sm"
+          render={
+            <Link to="/$environmentId/$threadId" params={buildThreadRouteParams(threadRef)} />
+          }
+        >
+          <MessageSquareIcon />
+          <T>Open chat</T>
+        </Button>
+      </div>
+      {canOperate ? null : (
+        <p className="text-xs text-muted-foreground">
+          <T>You can view this member but not change it.</T>
+        </p>
+      )}
+      <MemberField label={<T context="what a group member is called">Name</T>}>
+        <CommitInput
+          key={thread.title}
+          label={gt`Member name`}
+          value={thread.title}
+          disabled={disabled}
+          onCommit={(name) => controller.updateMember(member, { name })}
+        />
+      </MemberField>
+      <GroupMemberFields
+        environmentId={threadRef.environmentId}
+        project={project}
+        cwd={thread.worktreePath ?? project?.workspaceRoot ?? null}
+        selection={thread.modelSelection}
+        runtimeMode={thread.runtimeMode}
+        lockInstance={started}
+        disabled={disabled}
+        onSelectionChange={(modelSelection) =>
+          void controller.updateMember(member, { modelSelection })
+        }
+        onRuntimeModeChange={(runtimeMode) => void controller.updateMember(member, { runtimeMode })}
+      />
+      {started ? (
+        <p className="text-xs text-muted-foreground">
+          <T>To move this session to another provider, switch it in its original thread.</T>
+        </p>
+      ) : null}
+      <MemberContext threadRef={threadRef} />
+      <div className="flex flex-col items-stretch gap-2 border-t pt-4">
+        <Button size="sm" variant="outline" render={<Link to="/settings/providers" />}>
+          <SettingsIcon />
+          <T>Provider and CLI settings</T>
+        </Button>
+        {running ? (
+          <Button
+            size="sm"
+            variant="outline"
+            disabled={disabled}
+            onClick={() => void controller.stop([member])}
+          >
+            <SquareIcon />
+            <T context="stops a group member's current run">Stop</T>
+          </Button>
+        ) : null}
+        {held ? (
+          <Button
+            size="sm"
+            variant="outline"
+            disabled={disabled}
+            onClick={() => void controller.resumeQueues([member])}
+          >
+            <PlayIcon />
+            <T>Continue queued messages</T>
+          </Button>
+        ) : null}
+        <Button
+          size="sm"
+          variant="destructive-outline"
+          disabled={disabled || removing}
+          onClick={async () => {
+            setRemoving(true);
+            const removed = await controller.removeMember(member);
+            setRemoving(false);
+            if (removed) onRemoved();
+          }}
+        >
+          <UserMinusIcon />
+          <T>Remove from group</T>
+        </Button>
+        <p className="text-xs text-muted-foreground">
+          <T>Removing a member keeps its thread and history.</T>
+        </p>
+      </div>
+    </div>
+  );
+}

@@ -1,0 +1,49 @@
+import { useLocation } from "@tanstack/react-router";
+import { useGT } from "gt-react";
+import { ArrowLeftIcon } from "lucide-react";
+
+import { cn } from "../../lib/utils";
+import ThreadSidebar from "../Sidebar";
+import type { SidebarRouteReveal } from "../sidebar/routeReveal";
+import { Button } from "../ui/button";
+import { useSidebarMobile } from "../ui/sidebar";
+import { ConversationPanel } from "./ConversationPanel";
+import { showWorkbenchView, useWorkbenchStore } from "./workbenchStore";
+
+/** The column beside the rail: the conversation list, or the project view with every thread tool. */
+export function WorkbenchSidebar({ routeReveal }: { routeReveal: SidebarRouteReveal }) {
+  const gt = useGT();
+  const view = useWorkbenchStore((state) => state.view);
+  const { setOpenMobile } = useSidebarMobile();
+  // On phones the group page without a group is the conversation list itself.
+  const pageListsChats = useLocation({
+    select: ({ pathname, search }) =>
+      /^\/groups\/?$/.test(pathname) && !(search as { group?: string }).group,
+  });
+  const listsChats = view === "chats";
+  return (
+    <>
+      {listsChats ? <ConversationPanel /> : null}
+      {/* Stays mounted while hidden: thread shortcuts, and what follows a settled or snoozed
+          thread, are registered by this list. */}
+      <div className={cn("flex min-h-0 flex-1 flex-col", listsChats && "hidden")}>
+        {listsChats ? null : (
+          <div className="flex shrink-0 items-center border-b p-2 md:hidden">
+            <Button
+              size="sm"
+              variant="ghost"
+              onClick={() => {
+                showWorkbenchView("chats");
+                if (pageListsChats) setOpenMobile(false);
+              }}
+            >
+              <ArrowLeftIcon />
+              {gt`Chat`}
+            </Button>
+          </div>
+        )}
+        <ThreadSidebar routeReveal={routeReveal} showChrome={!listsChats} />
+      </div>
+    </>
+  );
+}

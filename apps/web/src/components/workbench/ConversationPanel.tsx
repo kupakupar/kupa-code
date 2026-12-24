@@ -1,0 +1,495 @@
+import { scopeProjectRef, scopeThreadRef } from "@t3tools/client-runtime/environment";
+import { threadKey } from "@t3tools/client-runtime/state/entities";
+import type { EnvironmentProject } from "@t3tools/client-runtime/state/shell";
+import { resolveListedAncestorThreadRef } from "@t3tools/client-runtime/state/threads";
+import { useLocation, useNavigate } from "@tanstack/react-router";
+import { part, plural, useGT, useMessages } from "gt-react";
+import {
+  FolderIcon,
+  FolderPlusIcon,
+  MessageSquarePlusIcon,
+  PlusIcon,
+  SettingsIcon,
+  SquarePenIcon,
+  UsersIcon,
+} from "lucide-react";
+import { type ReactNode, useState } from "react";
+
+import { isElectron } from "~/env";
+import { openCommandPalette } from "../../commandPaletteBus";
+import { useComposerDraftStore } from "../../composerDraftStore";
+import { useNewThreadHandler } from "../../hooks/useHandleNewThread";
+import { useNowMinute } from "../../hooks/useNowMinute";
+import { useShownThreadRouteTarget } from "../../hooks/useShownThreadRouteTarget";
+import { cn, isMacPlatform } from "../../lib/utils";
+import { useDelegatedUnderParent, useProjects, useQuietThreadShells } from "../../state/entities";
+import { useConnectedEnvironmentIds } from "../../state/environments";
+import { textDirection } from "../../textDirection";
+import { buildThreadRouteParams, resolveActiveThreadRouteRef } from "../../threadRoutes";
+import { formatRelativeTimeLabel } from "../../timestampFormat";
+import { markdownPlainText } from "../chat/timelineMinimapItems";
+import { deriveConversations, filterConversations } from "../groupChat/groupChat.logic";
+import type { GroupChat, GroupChatMember, GroupMessagePreview } from "../groupChat/groupChat.types";
+import {
+  GroupChatAvatar,
+  GroupMemberAvatar,
+  GroupMemberStatusLabel,
+  useMemberProvider,
+} from "../groupChat/GroupMemberAvatar";
+import { useGroupChats, useGroupLatestMessage } from "../groupChat/useGroupChatController";
+import { useDraftTerminalLabels, useSidebarDrafts } from "../sidebar/SidebarDraftBlock";
+import { SidebarHostPressureWarning } from "../sidebar/SidebarHostPressureWarning";
+import { SidebarProviderUpdatePill } from "../sidebar/SidebarProviderUpdatePill";
+import { SidebarThreadUndoNotice } from "../sidebar/SidebarThreadUndoNotice";
+import { SidebarUpdateArchitectureWarning, SidebarUpdatePill } from "../sidebar/SidebarUpdatePill";
+import { Badge } from "../ui/badge";
+import { Button } from "../ui/button";
+import { Input } from "../ui/input";
+import { Menu, MenuItem, MenuPopup, MenuTrigger } from "../ui/menu";
+import { SidebarMenu, useSidebarMobile } from "../ui/sidebar";
+import { setCreatingGroup, showWorkbenchView } from "./workbenchStore";
+
+/** Each preview follows one thread for as long as the list shows, so only the top groups have one. */
+const PREVIEWED_GROUPS = 6;
+const PREVIEW_CHARS = 300;
+const PAGE_SIZE = 60;
+
+function previewText(group: GroupChat, preview: GroupMessagePreview): string {
+  const { sender } = preview;
+  const start = preview.text.slice(0, PREVIEW_CHARS);
+  const text = preview.markdown ? markdownPlainText(start) : start;
+  const name =
+    sender.kind === "member"
+      ? group.members.find((member) => member.key === sender.memberKey)?.name
+      : undefined;
+  return name === undefined ? text : `${name}: ${text}`;
+}
+
+function ConversationRow({
+  avatar,
+  title,
+  at,
+  subtitle,
+  badge,
+  selected,
+  nested = false,
+  onSelect,
+}: {
+  avatar: ReactNode;
+  title: string;
+  at?: string;
+  subtitle: ReactNode;
+  badge?: ReactNode;
+  selected: boolean;
+  /** A group member's own chat, shown under its group while it is open. */
+  nested?: boolean;
+  onSelect: () => void;
+}) {
+  const m = useMessages();
+  const now = useNowMinute();
+  return (
+    <button
+      type="button"
+      aria-current={selected ? "page" : undefined}
+      onClick={onSelect}
+      className={cn(
+        "flex w-full cursor-pointer items-center gap-2.5 pe-3 text-start outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring",
+        nested ? "h-13 ps-8" : "h-16 ps-3",
+        selected ? "bg-sidebar-row-active" : "hover:bg-sidebar-row-hover",
+      )}
+    >
+      {avatar}
+      <span className="min-w-0 flex-1">
+        <span className="flex items-baseline gap-2">
+          <span className="min-w-0 flex-1 truncate text-sm" dir={textDirection(title)}>
+            {title}
+          </span>
+          {at === undefined ? null : (
+            <span className="shrink-0 text-2xs text-sidebar-muted-foreground">
+              {formatRelativeTimeLabel(at, Date.parse(`${now}Z`), m)}
+            </span>
+          )}
+        </span>
+        <span className="mt-0.5 flex items-center gap-2">
+          <span className="min-w-0 flex-1 truncate text-xs text-sidebar-muted-foreground">
+            {subtitle}
+          </span>
+          {badge}
+        </span>
+      </span>
+    </button>
+  );
+}
+
+function GroupRow({
+  group,
+  selected,
+  previewed,
+  onSelect,
+}: {
+  group: GroupChat;
+  selected: boolean;
+  previewed: boolean;
+  onSelect: () => void;
+}) {
+  const gt = useGT();
+  const preview = useGroupLatestMessage(group, previewed);
+  const { attentionCount, workingCount } = group;
+  return (
+    <ConversationRow
+      avatar={<GroupChatAvatar group={group} />}
+      title={group.name}
+      at={group.lastActivityAt}
+      selected={selected}
+      onSelect={onSelect}
+      subtitle={
+        workingCount > 0
+          ? gt`${plural(
+              { count: workingCount },
+              {
+                one: part`${{ count: workingCount }} member working`,
+                other: part`${{ count: workingCount }} members working`,
+              },
+            )}`
+          : preview === null
+            ? group.members.map((member) => member.name).join(", ")
+            : previewText(group, preview)
+      }
+      badge={
+        attentionCount > 0 ? (
+          <Badge
+            size="sm"
+            variant="destructive"
+            aria-label={gt`${plural(
+              { count: attentionCount },
+              {
+                one: part`${{ count: attentionCount }} member needs you`,
+                other: part`${{ count: attentionCount }} members need you`,
+              },
+            )}`}
+          >
+            {attentionCount}
+          </Badge>
+        ) : null
+      }
+    />
+  );
+}
+
+function DirectRow({
+  chat,
+  at,
+  project,
+  selected,
+  nested = false,
+  onSelect,
+}: {
+  chat: GroupChatMember;
+  at?: string;
+  project: EnvironmentProject | undefined;
+  selected: boolean;
+  nested?: boolean;
+  onSelect: () => void;
+}) {
+  const provider = useMemberProvider(chat);
+  return (
+    <ConversationRow
+      avatar={<GroupMemberAvatar member={chat} />}
+      title={chat.name}
+      {...(at === undefined ? {} : { at })}
+      selected={selected}
+      nested={nested}
+      onSelect={onSelect}
+      subtitle={
+        chat.status === "idle" || chat.status === "stopped" ? (
+          [provider?.displayName, project?.isScratch ? undefined : project?.title]
+            .filter(Boolean)
+            .join(" · ")
+        ) : (
+          <GroupMemberStatusLabel status={chat.status} />
+        )
+      }
+    />
+  );
+}
+
+function DraftRow({
+  title,
+  selected,
+  onSelect,
+}: {
+  title: string;
+  selected: boolean;
+  onSelect: () => void;
+}) {
+  const gt = useGT();
+  return (
+    <ConversationRow
+      avatar={
+        <span
+          aria-hidden
+          className="flex size-9 shrink-0 items-center justify-center rounded-md bg-(--group-avatar) text-muted-foreground"
+        >
+          <SquarePenIcon className="size-4.5" />
+        </span>
+      }
+      title={title}
+      subtitle={gt`Unsent draft`}
+      selected={selected}
+      onSelect={onSelect}
+    />
+  );
+}
+
+/** What the sidebar must always be able to show: undo, updates, and host trouble. */
+function PanelNotices() {
+  return (
+    <div className="@container flex shrink-0 flex-col gap-2 border-t p-2 [&:not(:has(li,button,a))]:hidden">
+      <SidebarProviderUpdatePill />
+      <SidebarUpdateArchitectureWarning />
+      <SidebarMenu className="flex-row items-center">
+        <SidebarThreadUndoNotice />
+        <SidebarUpdatePill />
+        <SidebarHostPressureWarning />
+      </SidebarMenu>
+    </div>
+  );
+}
+
+/** Every conversation in one column: groups, sessions outside a group, and unsent drafts. */
+export function ConversationPanel() {
+  const gt = useGT();
+  const navigate = useNavigate();
+  const startThread = useNewThreadHandler();
+  const { isMobile, setOpenMobile } = useSidebarMobile();
+  const now = useNowMinute();
+  const threads = useQuietThreadShells();
+  const connectedEnvironmentIds = useConnectedEnvironmentIds();
+  const delegatedUnderParent = useDelegatedUnderParent();
+  const projects = useProjects();
+  const { groups, groupEnvironmentIds } = useGroupChats();
+  const [query, setQuery] = useState("");
+  const [limit, setLimit] = useState(PAGE_SIZE);
+
+  // Settings and Usage open over a chat, which stays the selected one.
+  const { shownTarget } = useShownThreadRouteTarget();
+  const routeDraftId = shownTarget?.kind === "draft" ? shownTarget.draftId : null;
+  const draftSessions = useComposerDraftStore((store) => store.draftThreadsByThreadKey);
+  const routeDraft = routeDraftId === null ? undefined : draftSessions[routeDraftId];
+  const { draftIds } = useSidebarDrafts(null, routeDraftId, useDraftTerminalLabels());
+  const routeRef = resolveActiveThreadRouteRef(shownTarget, routeDraft ?? null);
+  const openKey =
+    routeRef === null ? null : threadKey(resolveListedAncestorThreadRef(routeRef, threads));
+  const askedGroupId = useLocation({
+    select: ({ pathname, search }) =>
+      /^\/groups\/?$/.test(pathname) ? ((search as { group?: string }).group ?? "") : null,
+  });
+  // The group page opens the first group when none is asked for; phones show the list instead.
+  const openGroupId = askedGroupId === "" ? (isMobile ? null : groups[0]?.id) : askedGroupId;
+
+  const matching = filterConversations(
+    deriveConversations(groups, threads, {
+      connectedEnvironmentIds,
+      delegatedUnderParent,
+      now: `${now}Z`,
+    }),
+    query,
+  );
+  const isOpen = (conversation: (typeof matching)[number]) =>
+    conversation.kind === "direct"
+      ? conversation.key === openKey
+      : conversation.group.id === openGroupId ||
+        conversation.group.members.some((member) => member.key === openKey);
+  // The open conversation is always listed, however old it is.
+  const shown = matching.filter((conversation, index) => index < limit || isOpen(conversation));
+  const previewedGroups = new Set(groups.slice(0, PREVIEWED_GROUPS).map((group) => group.id));
+
+  const projectByKey = new Map(
+    projects.map((project) => [`${project.environmentId}:${project.id}`, project]),
+  );
+  const projectOf = ({ thread }: GroupChatMember) =>
+    projectByKey.get(`${thread.environmentId}:${thread.projectId}`);
+  const liveProjects = projects.filter((project) => project.archivedAt == null);
+  const listedDraftIds =
+    routeDraftId !== null && routeDraft?.promotedTo == null && !draftIds.includes(routeDraftId)
+      ? [routeDraftId, ...draftIds]
+      : draftIds;
+  const drafts = listedDraftIds.flatMap((draftId) => {
+    const session = draftSessions[draftId];
+    if (session === undefined) return [];
+    const project = projectByKey.get(`${session.environmentId}:${session.projectId}`);
+    const title = project === undefined || project.isScratch ? gt`New thread` : project.title;
+    const needle = query.trim().toLowerCase();
+    return needle === "" || title.toLowerCase().includes(needle) ? [{ draftId, title }] : [];
+  });
+
+  const leavePanel = () => {
+    if (isMobile) setOpenMobile(false);
+  };
+  const openChat = ({ thread }: GroupChatMember) => {
+    leavePanel();
+    void navigate({
+      to: "/$environmentId/$threadId",
+      params: buildThreadRouteParams(scopeThreadRef(thread.environmentId, thread.id)),
+    });
+  };
+  const newChat = () => {
+    leavePanel();
+    const [only, ...others] = liveProjects;
+    if (only !== undefined && others.length === 0) {
+      void startThread(scopeProjectRef(only.environmentId, only.id));
+    } else {
+      openCommandPalette({ open: "new-thread-in" });
+    }
+  };
+
+  return (
+    <div className="flex min-h-0 flex-1 flex-col">
+      {/* On macOS the window buttons and the sidebar toggle reach over this column. */}
+      {isElectron && isMacPlatform(navigator.platform) ? (
+        <div className="drag-region h-(--workspace-topbar-height) shrink-0" />
+      ) : null}
+      <div
+        className={cn(
+          "flex h-(--workspace-topbar-height) shrink-0 items-center gap-2 px-3 max-md:pl-(--workspace-titlebar-content-left)",
+          isElectron && "drag-region",
+        )}
+      >
+        <Input
+          type="search"
+          size="sm"
+          aria-label={gt({ context: "search box placeholder" })`Search`}
+          placeholder={gt({ context: "search box placeholder" })`Search`}
+          value={query}
+          onChange={(event) => setQuery(event.target.value)}
+        />
+        <Menu>
+          <MenuTrigger
+            render={<Button size="icon-sm" variant="secondary" aria-label={gt`New thread`} />}
+          >
+            <PlusIcon />
+          </MenuTrigger>
+          <MenuPopup align="end">
+            <MenuItem
+              disabled={groupEnvironmentIds.length === 0}
+              onClick={() => {
+                leavePanel();
+                setCreatingGroup(true);
+              }}
+            >
+              <UsersIcon />
+              {gt`New group`}
+            </MenuItem>
+            <MenuItem disabled={liveProjects.length === 0} onClick={newChat}>
+              <MessageSquarePlusIcon />
+              {gt`New thread`}
+            </MenuItem>
+            <MenuItem
+              onClick={() => {
+                leavePanel();
+                openCommandPalette({ open: "add-project" });
+              }}
+            >
+              <FolderPlusIcon />
+              {gt`Add project`}
+            </MenuItem>
+          </MenuPopup>
+        </Menu>
+      </div>
+      {drafts.length === 0 && shown.length === 0 ? (
+        <p role="status" className="flex-1 px-3 py-6 text-center text-xs text-muted-foreground">
+          {gt`No threads found`}
+        </p>
+      ) : (
+        <ul aria-label={gt`Threads`} className="min-h-0 flex-1 overflow-y-auto">
+          {drafts.map(({ draftId, title }) => (
+            <li key={`draft:${draftId}`}>
+              <DraftRow
+                title={title}
+                selected={draftId === routeDraftId}
+                onSelect={() => {
+                  leavePanel();
+                  void navigate({ to: "/draft/$draftId", params: { draftId } });
+                }}
+              />
+            </li>
+          ))}
+          {shown.map((conversation) => {
+            if (conversation.kind === "direct") {
+              const { chat } = conversation;
+              return (
+                <li key={conversation.key}>
+                  <DirectRow
+                    chat={chat}
+                    at={conversation.at}
+                    project={projectOf(chat)}
+                    selected={conversation.key === openKey}
+                    onSelect={() => openChat(chat)}
+                  />
+                </li>
+              );
+            }
+            const { group } = conversation;
+            const openMember = group.members.find((member) => member.key === openKey);
+            return (
+              <li key={conversation.key}>
+                <GroupRow
+                  group={group}
+                  selected={group.id === openGroupId}
+                  previewed={previewedGroups.has(group.id)}
+                  onSelect={() => {
+                    leavePanel();
+                    void navigate({ to: "/groups", search: { group: group.id } });
+                  }}
+                />
+                {openMember === undefined ? null : (
+                  <DirectRow
+                    chat={openMember}
+                    project={projectOf(openMember)}
+                    selected
+                    nested
+                    onSelect={() => openChat(openMember)}
+                  />
+                )}
+              </li>
+            );
+          })}
+          {matching.length > limit ? (
+            <li className="flex justify-center py-2">
+              <Button size="xs" variant="ghost-muted" onClick={() => setLimit(limit + PAGE_SIZE)}>
+                {gt`Show more`}
+              </Button>
+            </li>
+          ) : null}
+        </ul>
+      )}
+      <PanelNotices />
+      {/* The rail holds these wherever it is wide enough to show. */}
+      <div className="flex shrink-0 items-center gap-1 border-t p-2 md:hidden">
+        <Button
+          size="sm"
+          variant="ghost"
+          onClick={() => {
+            showWorkbenchView("projects");
+            // Only the drawer holds the project view, and the group page shows this list outside it.
+            setOpenMobile(true);
+          }}
+        >
+          <FolderIcon />
+          {gt`Projects`}
+        </Button>
+        <Button
+          size="sm"
+          variant="ghost"
+          onClick={() => {
+            leavePanel();
+            void navigate({ to: "/settings" });
+          }}
+        >
+          <SettingsIcon />
+          {gt`Settings`}
+        </Button>
+      </div>
+    </div>
+  );
+}
