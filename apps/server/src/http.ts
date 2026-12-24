@@ -15,11 +15,6 @@ import {
   injectMcpAppThemeBootstrap,
   MCP_APP_MAX_HTML_BYTES,
 } from "@t3tools/shared/mcpApp";
-import {
-  FILE_PREVIEW_SCROLL_SCRIPT,
-  HTML_RENDER_ESCAPE_SCRIPT,
-  HTML_RENDER_FULLSCREEN_PARAM,
-} from "@t3tools/shared/htmlRender";
 import { hostPreviewMimeTypeFromExtension } from "@t3tools/shared/filePreview";
 import {
   DESKTOP_READINESS_CHALLENGE_MAX_LENGTH,
@@ -93,9 +88,20 @@ import { requestUrl } from "./requestUrl.ts";
 const OTLP_TRACES_PROXY_PATH = "/api/observability/v1/traces";
 const LOOPBACK_HOSTNAMES = new Set(["127.0.0.1", "::1", "localhost"]);
 const SVG_CONTENT_SECURITY_POLICY = "default-src 'none'; style-src 'unsafe-inline'; sandbox";
-// Opaque origin blocks cookies, storage and API access while allowing scripts.
-// Agent HTML can open without a click, so disallow blocking modals.
-const HTML_CONTENT_SECURITY_POLICY =
+// File and chat previews can open without a click. Only the separate MCP app flow runs code.
+const HTML_CONTENT_SECURITY_POLICY = [
+  "sandbox",
+  "default-src 'none'",
+  "script-src 'none'",
+  "style-src 'self' 'unsafe-inline'",
+  "img-src 'self' data:",
+  "font-src 'self' data:",
+  "media-src 'self'",
+  "connect-src 'none'",
+  "base-uri 'none'",
+  "form-action 'none'",
+].join("; ");
+const MCP_APP_CONTENT_SECURITY_POLICY =
   "sandbox allow-scripts allow-forms allow-popups allow-downloads";
 
 const XML_DOCUMENT_MIME_TYPE_PATTERN = /(?:\/xml(?:$|-)|\+xml$)/i;
@@ -160,6 +166,8 @@ export function assetResponseHeaders(
       ...base,
       "Content-Type": "text/html; charset=utf-8",
       "Content-Security-Policy": HTML_CONTENT_SECURITY_POLICY,
+      "Referrer-Policy": "no-referrer",
+      "Cache-Control": "private, no-cache",
     };
   }
   return {
@@ -281,7 +289,6 @@ export const assetFileResponse = Effect.fn("assetFileResponse")(function* (
     readonly file?: OpenMediaFile;
     readonly renderIntent?: "mcp-app" | "file-preview";
     readonly mcpAppDocumentProof?: string;
-    readonly forwardHtmlEscape?: boolean;
   },
   rangeHeader?: string,
   ifRangeHeader?: string,
@@ -314,8 +321,10 @@ export const assetFileResponse = Effect.fn("assetFileResponse")(function* (
     );
     // Never return the proof in a readable cross-origin fetch or cache it for one.
     const proof = asset.mcpAppDocumentProof;
-    if (proof !== undefined) headers["Cache-Control"] = "private, no-store";
-    headers["Referrer-Policy"] = "no-referrer";
+    if (proof !== undefined) {
+      headers["Cache-Control"] = "private, no-store";
+      if (isFrameNavigation) headers["Content-Security-Policy"] = MCP_APP_CONTENT_SECURITY_POLICY;
+    }
     const body = new TextEncoder().encode(
       proof === undefined || isFrameNavigation ? injectMcpAppDocumentBootstrap(html, proof) : html,
     );
@@ -325,35 +334,14 @@ export const assetFileResponse = Effect.fn("assetFileResponse")(function* (
     isFilePreview && !asset.download && headers["Content-Type"] === "text/html; charset=utf-8";
   if (isFilePreviewHtml) {
     const bytes = yield* readMcpAppHtml(asset.path);
-    // A page too large to buffer falls through and is served as is, without scroll restoration.
     if (bytes !== null) {
-      const script = new TextEncoder().encode(FILE_PREVIEW_SCROLL_SCRIPT);
-      const body = new Uint8Array(bytes.byteLength + script.byteLength);
-      body.set(bytes);
-      body.set(script, bytes.byteLength);
       return yield* filePreviewHashedResponse(
-        body,
+        bytes,
         headers,
         method,
         conditionalHeaders?.ifNoneMatch,
       );
     }
-  }
-  if (
-    asset.forwardHtmlEscape &&
-    !asset.download &&
-    headers["Content-Type"] === "text/html; charset=utf-8"
-  ) {
-    if (method === "HEAD") {
-      return HttpServerResponse.stream(Stream.empty, { status: 200, headers });
-    }
-    const fs = yield* FileSystem.FileSystem;
-    return HttpServerResponse.stream(
-      fs
-        .stream(asset.path)
-        .pipe(Stream.concat(Stream.make(new TextEncoder().encode(HTML_RENDER_ESCAPE_SCRIPT)))),
-      { headers },
-    );
   }
   const mediaFile = asset.file;
   const mediaInfo = mediaFile ? yield* statMediaFile(asset.path, mediaFile) : undefined;
@@ -902,7 +890,7 @@ export const layerAssetRoute = HttpRouter.add(
       );
     }
     return yield* assetFileResponse(
-      { ...asset, forwardHtmlEscape: url.value.searchParams.has(HTML_RENDER_FULLSCREEN_PARAM) },
+      asset,
       request.method === "GET" ? request.headers.range : undefined,
       request.headers["if-range"],
       request.method === "HEAD" ? "HEAD" : "GET",

@@ -43,7 +43,6 @@ import {
   DESKTOP_READINESS_PROOF_PATH,
   isValidDesktopReadinessProof,
 } from "@t3tools/shared/desktopReadinessProof";
-import { FILE_PREVIEW_SCROLL_SCRIPT } from "@t3tools/shared/htmlRender";
 
 import { openMediaFile } from "./assets/MediaFile.ts";
 import * as EnvironmentAuth from "./auth/EnvironmentAuth.ts";
@@ -56,6 +55,9 @@ import * as ManagedPolicy from "./policy/ManagedPolicy.ts";
 
 import { assetResponseHeaders, assetFileResponse, downloadContentDisposition } from "./http.ts";
 import * as ServerHttp from "./http.ts";
+
+const staticHtmlPolicy =
+  "sandbox; default-src 'none'; script-src 'none'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; font-src 'self' data:; media-src 'self'; connect-src 'none'; base-uri 'none'; form-action 'none'";
 
 describe("MCP app asset responses", () => {
   it.effect(
@@ -102,6 +104,17 @@ describe("MCP app asset responses", () => {
           );
         }
         const fetched = HttpServerResponse.toWeb(yield* assetFileResponse(asset));
+        expect(fetched.headers.get("content-security-policy")).toBe(staticHtmlPolicy);
+        const unsigned = HttpServerResponse.toWeb(
+          yield* assetFileResponse(
+            { path: file, renderIntent: "mcp-app" },
+            undefined,
+            undefined,
+            "GET",
+            true,
+          ),
+        );
+        expect(unsigned.headers.get("content-security-policy")).toBe(staticHtmlPolicy);
         expect(yield* Effect.promise(() => fetched.text())).not.toContain(proof);
         for (const download of [false, true]) {
           const response = HttpServerResponse.toWeb(
@@ -119,14 +132,14 @@ describe("MCP app asset responses", () => {
 });
 
 describe("workspace page preview responses", () => {
-  it.effect("append the scroll script only to inline HTML previews", () =>
+  it.effect("serves untrusted HTML unchanged in a scriptless sandbox", () =>
     Effect.gen(function* () {
       const fs = yield* FileSystem.FileSystem;
       const path = yield* Path.Path;
       const directory = yield* fs.makeTempDirectoryScoped({ prefix: "t3-file-preview-" });
       const page = path.join(directory, "report.html");
       const style = path.join(directory, "report.css");
-      const html = "<!doctype html><html><body>☃</body></html>";
+      const html = '<!doctype html><body onload="alert(1)">☃<script>alert(2)</script></body>';
       yield* fs.writeFileString(page, html);
       yield* fs.writeFileString(style, "body{}");
       const read = (asset: Parameters<typeof assetFileResponse>[0]) =>
@@ -138,12 +151,13 @@ describe("workspace page preview responses", () => {
       const response = HttpServerResponse.toWeb(
         yield* assetFileResponse({ path: page, renderIntent: "file-preview" }, "bytes=0-1"),
       );
-      const expected = html + FILE_PREVIEW_SCROLL_SCRIPT;
+      expect(response.headers.get("content-security-policy")).toBe(staticHtmlPolicy);
+      expect(response.headers.get("referrer-policy")).toBe("no-referrer");
       expect(response.status).toBe(200);
       expect(response.headers.get("content-length")).toBe(
-        String(new TextEncoder().encode(expected).byteLength),
+        String(new TextEncoder().encode(html).byteLength),
       );
-      expect(yield* Effect.promise(() => response.text())).toBe(expected);
+      expect(yield* Effect.promise(() => response.text())).toBe(html);
       expect(yield* read({ path: page, renderIntent: "file-preview", download: true })).toBe(html);
       expect(yield* read({ path: page })).toBe(html);
       expect(yield* read({ path: style, renderIntent: "file-preview" })).toBe("body{}");
@@ -984,7 +998,7 @@ describe("asset conditional requests", () => {
   );
 
   it.effect(
-    "revalidates file-preview HTML from rendered bytes across same-size same-mtime edits and script changes",
+    "revalidates file-preview HTML from the original bytes across same-size same-mtime edits",
     () =>
       Effect.gen(function* () {
         const fs = yield* FileSystem.FileSystem;
@@ -993,9 +1007,9 @@ describe("asset conditional requests", () => {
         const directory = yield* fs.makeTempDirectoryScoped({ prefix: "t3-file-preview-304-" });
         const page = path.join(directory, "report.html");
         const firstModified = DateTime.toDateUtc(DateTime.makeUnsafe("2026-02-01T00:00:00.000Z"));
-        const expectedEtag = (html: string, script = FILE_PREVIEW_SCROLL_SCRIPT) =>
+        const expectedEtag = (html: string) =>
           digest
-            .digestHex(Digest.sha256, new TextEncoder().encode(html + script))
+            .digestHex(Digest.sha256, new TextEncoder().encode(html))
             .pipe(Effect.map((hash) => `W/"fp-${hash.slice(0, 32)}"`));
 
         yield* fs.writeFileString(page, "<h1>v1</h1>");
@@ -1010,10 +1024,7 @@ describe("asset conditional requests", () => {
         const etagV1 = initial.headers.get("etag");
         expect(etagV1).toMatch(/^W\/"fp-[0-9a-f]{32}"$/);
         expect(etagV1).toBe(yield* expectedEtag("<h1>v1</h1>"));
-        expect(etagV1).not.toBe(yield* expectedEtag("<h1>v1</h1>", ""));
-        expect(yield* Effect.promise(() => initial.text())).toBe(
-          "<h1>v1</h1>" + FILE_PREVIEW_SCROLL_SCRIPT,
-        );
+        expect(yield* Effect.promise(() => initial.text())).toBe("<h1>v1</h1>");
 
         const head = HttpServerResponse.toWeb(
           yield* assetFileResponse(
@@ -1026,7 +1037,7 @@ describe("asset conditional requests", () => {
         expect(head.status).toBe(200);
         expect(head.headers.get("etag")).toBe(etagV1);
         expect(head.headers.get("content-length")).toBe(
-          String(new TextEncoder().encode("<h1>v1</h1>" + FILE_PREVIEW_SCROLL_SCRIPT).byteLength),
+          String(new TextEncoder().encode("<h1>v1</h1>").byteLength),
         );
         expect(yield* Effect.promise(() => head.text())).toBe("");
 
@@ -1049,13 +1060,14 @@ describe("asset conditional requests", () => {
           );
           expect(unchanged.status).toBe(304);
           expect(unchanged.headers.get("cache-control")).toBe("private, no-cache");
+          expect(unchanged.headers.get("content-security-policy")).toBe(staticHtmlPolicy);
           expect(unchanged.headers.get("etag")).toBe(etagV1);
           expect(unchanged.headers.get("last-modified")).toBeNull();
           expect(unchanged.headers.get("vary")).toBe("Accept-Encoding");
           expect(yield* Effect.promise(() => unchanged.text())).toBe("");
         }
 
-        // Synthesized preview HTML does not validate by timestamp alone.
+        // Preview HTML does not validate by timestamp alone.
         const ifModifiedOnly = HttpServerResponse.toWeb(
           yield* assetFileResponse(
             { path: page, renderIntent: "file-preview" },
@@ -1068,28 +1080,6 @@ describe("asset conditional requests", () => {
         );
         expect(ifModifiedOnly.status).toBe(200);
         expect(ifModifiedOnly.headers.get("etag")).toBe(etagV1);
-
-        // Changing the injected script invalidates cached ETags even when the file on disk is unchanged.
-        const differentScriptEtag = yield* expectedEtag(
-          "<h1>v1</h1>",
-          FILE_PREVIEW_SCROLL_SCRIPT.replace("scrollY", "scrollX"),
-        );
-        expect(differentScriptEtag).not.toBe(etagV1);
-        const scriptChanged = HttpServerResponse.toWeb(
-          yield* assetFileResponse(
-            { path: page, renderIntent: "file-preview" },
-            undefined,
-            undefined,
-            "GET",
-            false,
-            { ifNoneMatch: differentScriptEtag },
-          ),
-        );
-        expect(scriptChanged.status).toBe(200);
-        expect(scriptChanged.headers.get("etag")).toBe(etagV1);
-        expect(yield* Effect.promise(() => scriptChanged.text())).toBe(
-          "<h1>v1</h1>" + FILE_PREVIEW_SCROLL_SCRIPT,
-        );
 
         // Same-length replacement with an unchanged mtime must still invalidate the ETag.
         yield* fs.writeFileString(page, "<h1>v2</h1>");
@@ -1112,9 +1102,7 @@ describe("asset conditional requests", () => {
         const etagV2 = updated.headers.get("etag");
         expect(etagV2).toBe(yield* expectedEtag("<h1>v2</h1>"));
         expect(etagV2).not.toBe(etagV1);
-        expect(yield* Effect.promise(() => updated.text())).toBe(
-          "<h1>v2</h1>" + FILE_PREVIEW_SCROLL_SCRIPT,
-        );
+        expect(yield* Effect.promise(() => updated.text())).toBe("<h1>v2</h1>");
 
         const unchangedV2 = HttpServerResponse.toWeb(
           yield* assetFileResponse(
@@ -1147,6 +1135,7 @@ describe("asset conditional requests", () => {
           ),
         );
         expect(oversized.status).toBe(200);
+        expect(oversized.headers.get("content-security-policy")).toBe(staticHtmlPolicy);
         expect(oversized.headers.get("cache-control")).toBe("private, no-cache");
         expect(oversized.headers.get("etag")).toBeNull();
         expect(oversized.headers.get("last-modified")).toBeNull();
@@ -1605,7 +1594,7 @@ describe("assetResponseHeaders", () => {
     for (const name of ["page.html", "page.HTM", "page.shtml"]) {
       expect(assetResponseHeaders(`/workspace/${name}`)).toMatchObject({
         "Content-Type": "text/html; charset=utf-8",
-        "Content-Security-Policy": "sandbox allow-scripts allow-forms allow-popups allow-downloads",
+        "Content-Security-Policy": staticHtmlPolicy,
       });
     }
     expect(assetResponseHeaders("/workspace/page.xhtml")).toMatchObject({
@@ -1631,7 +1620,7 @@ describe("assetResponseHeaders", () => {
       assetResponseHeaders("/attachments/upload.bin", { mimeType: "text/html" }),
     ).toMatchObject({
       "Content-Type": "text/html; charset=utf-8",
-      "Content-Security-Policy": "sandbox allow-scripts allow-forms allow-popups allow-downloads",
+      "Content-Security-Policy": staticHtmlPolicy,
     });
   });
 

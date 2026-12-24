@@ -115,8 +115,6 @@ const PREVIEW_ASSET_EXTENSIONS = new Set([
   ".opus",
   ".wav",
   ".css",
-  ".js",
-  ".mjs",
   ".otf",
   ".ttf",
   ".woff",
