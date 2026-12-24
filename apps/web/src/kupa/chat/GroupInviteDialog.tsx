@@ -6,6 +6,7 @@ import { T, useGT, Var } from "gt-react";
 import { PlusIcon, Trash2Icon, UsersIcon } from "lucide-react";
 import { useState } from "react";
 
+import { openCommandPalette } from "~/commandPaletteBus";
 import { randomUUID } from "~/lib/utils";
 import { useProjects } from "~/state/entities";
 import { useEnvironments } from "~/state/environments";
@@ -350,18 +351,28 @@ function InviteForm({
               </Button>
             ) : null}
           </div>
-          {defaultSelection !== null && unfinishedAgents.length > 0 ? (
-            <p className="kupa-meta">
-              <T>
-                <Var>{unfinishedAgents.map((entry) => entry.displayName).join(", ")}</Var> cannot
-                join yet. Check the sign-in under{" "}
-                <Link to="/settings/providers" className="underline underline-offset-2">
-                  Settings → Providers
-                </Link>
-                .
-              </T>
+          {defaultSelection === null ? null : (
+            <p className="kupa-meta text-muted-foreground">
+              {unfinishedAgents.length > 0 ? (
+                <T>
+                  <Var>{unfinishedAgents.map((entry) => entry.displayName).join(", ")}</Var> cannot
+                  join yet. See why under{" "}
+                  <Link to="/settings/providers" className="underline underline-offset-2">
+                    Settings → Providers
+                  </Link>
+                  .
+                </T>
+              ) : (
+                <T>
+                  To work with more agents, such as Antigravity, add them under{" "}
+                  <Link to="/settings/providers" className="underline underline-offset-2">
+                    Settings → Providers
+                  </Link>
+                  .
+                </T>
+              )}
             </p>
-          ) : null}
+          )}
           {invitable.length > 0 ? (
             <MemberField label={<T>Or bring in existing threads</T>}>
               <Input
@@ -461,6 +472,14 @@ export function GroupInviteDialog({
             <DialogFooter>
               <Button variant="outline" onClick={onClose}>
                 <T>Close</T>
+              </Button>
+              <Button
+                onClick={() => {
+                  onClose();
+                  openCommandPalette({ open: "add-project" });
+                }}
+              >
+                <T>Add project</T>
               </Button>
             </DialogFooter>
           </>

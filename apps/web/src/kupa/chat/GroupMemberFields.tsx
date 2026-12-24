@@ -38,18 +38,23 @@ export function useMemberModelOptions(
   const settings = useEnvironmentSettings(environmentId);
   const projectId = project?.id ?? null;
   const entries = providerInstanceEntriesFor(providers, settings, projectId);
+  // An agent whose CLI fails to run still lists its models, so its status has to rule it out.
+  const working = entries.filter((entry) => entry.status !== "error");
   const startingChoice = (entry: (typeof entries)[number]) =>
     scheduledTaskDefaultModel(settings, project, [entry]);
   return {
     providers,
     settings,
     entries,
-    defaultSelection: scheduledTaskDefaultModel(settings, project, entries),
+    defaultSelection: scheduledTaskDefaultModel(settings, project, working),
     /** One starting choice for every agent that is installed and signed in here. */
-    readySelections: entries.flatMap((entry) => startingChoice(entry) ?? []),
-    /** Installed and turned on, but still signed out or never checked, so it offers no model. */
+    readySelections: working.flatMap((entry) => startingChoice(entry) ?? []),
+    /** Installed and turned on, but signed out, never checked, or failing to run. */
     unfinishedAgents: entries.filter(
-      (entry) => entry.enabled && entry.installed && startingChoice(entry) === null,
+      (entry) =>
+        entry.enabled &&
+        entry.installed &&
+        (entry.status === "error" || startingChoice(entry) === null),
     ),
     defaultRuntimeMode: resolveProjectSettings(settings, projectId, project).settings
       .defaultRuntimeMode,
