@@ -471,7 +471,7 @@ function HtmlArtifact({
         <WebView
           key={preview ? "preview" : "source"}
           source={{ html: pullRequestArtifactDocument(html, preview) }}
-          javaScriptEnabled={preview}
+          javaScriptEnabled={false}
           allowFileAccess={false}
           incognito={Platform.OS === "ios"}
           cacheEnabled={false}

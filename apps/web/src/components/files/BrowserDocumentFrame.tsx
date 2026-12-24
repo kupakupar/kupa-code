@@ -220,6 +220,12 @@ function HtmlFileDocument({
       <div className="flex shrink-0 flex-wrap items-center gap-x-3 gap-y-1 border-b px-3 py-1.5 text-xs text-muted-foreground">
         <span className="min-w-0 flex-1">
           <T>Static preview: scripts are off, so animated or interactive parts do not work here.</T>
+          {onOpenInBrowser === undefined ? null : (
+            <>
+              {" "}
+              <T>Opening the page in your browser runs its scripts.</T>
+            </>
+          )}
         </span>
         {onOpenInBrowser === undefined ? null : (
           <Button size="xs" variant="outline" onClick={onOpenInBrowser}>
