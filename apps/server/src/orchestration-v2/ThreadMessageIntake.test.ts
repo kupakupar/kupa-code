@@ -83,6 +83,34 @@ function makeIntakeRuntime(captured: Array<OrchestrationV2ServerCommand>) {
   return Layer.merge(baseRuntime, decoratedThreads);
 }
 
+it.effect("rejects client attempts to requeue a steer or choose its queue position", () =>
+  Effect.gen(function* () {
+    const captured: Array<OrchestrationV2ServerCommand> = [];
+    yield* Effect.gen(function* () {
+      for (const internal of [
+        { steerFollowUpOfRunId: RunId.make("running") },
+        { steerFollowUpAfterRunOrdinal: 0 },
+      ]) {
+        const rejected = yield* dispatchCommand({
+          type: "message.dispatch",
+          commandId: CommandId.make("command:unread-steer:running:original"),
+          threadId: ThreadId.make("member"),
+          messageId: MessageId.make("gm_3087fb0f-a6a3-42a4-b9e8-dccad20bea9a.0"),
+          groupId: "review",
+          text: "Requeue this.",
+          attachments: [],
+          dispatchMode: { type: "queue_after_active" },
+          createdBy: "user",
+          creationSource: "web",
+          ...internal,
+        }).pipe(Effect.flip);
+        expect(rejected).toBeInstanceOf(OrchestratorDispatchError);
+        expect(captured).toHaveLength(0);
+      }
+    }).pipe(Effect.provide(makeIntakeRuntime(captured)));
+  }).pipe(Effect.provide(layerIntakeTest)),
+);
+
 it.effect("claims question uploads and passes readable paths through the V2 request command", () =>
   Effect.gen(function* () {
     const config = yield* ServerConfig.ServerConfig;
