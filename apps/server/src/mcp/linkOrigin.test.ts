@@ -742,10 +742,10 @@ it.layer(makeTestLayer())("work a link starts", (it) => {
         );
 
         // Model a send already through MCP preflight when a member leaves or loses access.
-        const checkStaleSend = Effect.fn(function* (member: string) {
+        const checkStaleSend = Effect.fn(function* (member: string, code = "capability_denied") {
           const commandId = CommandId.make(`stale:${member}`);
           const messageId = MessageId.make(`stale:${member}`);
-          yield* threads
+          const error = yield* threads
             .sendToThread({
               commandId,
               messageId,
@@ -768,6 +768,7 @@ it.layer(makeTestLayer())("work a link starts", (it) => {
               }),
               Effect.flip,
             );
+          assert.equal(McpInvocationContext.groupDeliveryFailure(error)?.code, code);
           assert.isFalse(yield* threads.hasReceipt(commandId));
           assert.isFalse(
             (yield* threads.getThreadProjection(target)).messages.some(
@@ -781,13 +782,24 @@ it.layer(makeTestLayer())("work a link starts", (it) => {
           threadId: source,
           runtimeMode: "approval-required",
         });
-        yield* checkStaleSend("restricted");
+        yield* checkStaleSend("restricted", "runtime_mode_escalation_denied");
         yield* orchestrator.dispatch({
           type: "thread.runtime-mode.set",
           commandId: CommandId.make("restore:sender"),
           threadId: source,
           runtimeMode: "auto",
         });
+        for (const interactionMode of ["plan", "default"] as const) {
+          yield* orchestrator.dispatch({
+            type: "thread.interaction-mode.set",
+            commandId: CommandId.make(`interaction:${interactionMode}`),
+            threadId: source,
+            interactionMode,
+          });
+          if (interactionMode === "plan") {
+            yield* checkStaleSend("plan", "interaction_mode_escalation_denied");
+          }
+        }
         for (const member of [target, source]) {
           yield* orchestrator.dispatch({
             type: "thread.group.set",

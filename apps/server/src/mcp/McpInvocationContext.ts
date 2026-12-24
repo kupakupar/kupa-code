@@ -15,6 +15,8 @@ import * as Context from "effect/Context";
 import type * as DateTime from "effect/DateTime";
 import * as Effect from "effect/Effect";
 import * as Fiber from "effect/Fiber";
+import * as Schema from "effect/Schema";
+import { GroupDeliveryRefused } from "../orchestration-v2/threadGroups.ts";
 import type { McpToolExposureMode } from "@t3tools/provider-core/server/mcpSession";
 import { formatThreadLink, hostedThreadLink } from "@t3tools/shared/threadLinks";
 
@@ -289,6 +291,23 @@ export const groupPeerUnavailable = new OrchestratorMcpFailure({
   code: "capability_denied",
   message: "Group collaboration requires active members of the same local project and group.",
 });
+
+const isGroupDeliveryRefused = Schema.is(GroupDeliveryRefused);
+
+export const groupDeliveryFailure = (error: unknown) => {
+  // A failed commit crosses both the event sink and command dispatch boundaries.
+  if (!(error instanceof Error && error.cause instanceof Error)) return undefined;
+  const refusal = error.cause.cause;
+  if (!isGroupDeliveryRefused(refusal)) return undefined;
+  if (refusal.reason === "membership") return groupPeerUnavailable;
+  return new OrchestratorMcpFailure({
+    code:
+      refusal.reason === "runtime"
+        ? "runtime_mode_escalation_denied"
+        : "interaction_mode_escalation_denied",
+    message: "Group permissions changed before the message could be queued.",
+  });
+};
 
 /** `McpSchema.EnabledWhen` for agent feedback tools, for every client including `t3 feedback`. */
 export const hiddenWhileFeedbackOff = (): boolean => {

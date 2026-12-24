@@ -55,6 +55,7 @@ import {
 } from "@t3tools/contracts";
 import * as Effect from "effect/Effect";
 import * as DateTime from "effect/DateTime";
+import { serializeAssistantCitation } from "@t3tools/shared/assistantCitations";
 import * as Deferred from "effect/Deferred";
 import * as Fiber from "effect/Fiber";
 import * as FileSystem from "effect/FileSystem";
@@ -2135,6 +2136,125 @@ it.layer(layerTest)("OrchestrationV2LayerLive", (it) => {
         assert.lengthOf(after.runs, 2);
         assert.equal(after.messages[1]?.groupId, groupId);
         const directId = MessageId.make("gm_88f95d31-b2c8-470f-aa13-fa998678d4a0.1");
+        const sourceRun = (yield* orchestrator.getThreadProjection(second)).runs[0]!;
+        const assistant = MessageId.make("assistant:review");
+        const responseId = TurnItemId.make("review:item");
+        const now = yield* DateTime.now;
+        const sink = yield* EventSink.EventSinkV2;
+        yield* sink.write({
+          events: [
+            {
+              id: EventId.make("review:answer"),
+              type: "message.updated",
+              threadId: second,
+              runId: sourceRun.id,
+              occurredAt: now,
+              payload: {
+                id: assistant,
+                threadId: second,
+                runId: sourceRun.id,
+                nodeId: sourceRun.rootNodeId,
+                role: "assistant",
+                text: "Ready **for** review.",
+                attachments: [],
+                streaming: false,
+                createdBy: "agent",
+                creationSource: "provider",
+                createdAt: now,
+                updatedAt: now,
+              },
+            },
+            {
+              id: EventId.make("review:response"),
+              type: "turn-item.updated",
+              threadId: second,
+              runId: sourceRun.id,
+              occurredAt: now,
+              payload: {
+                id: responseId,
+                threadId: second,
+                runId: sourceRun.id,
+                nodeId: sourceRun.rootNodeId,
+                providerThreadId: null,
+                providerTurnId: null,
+                nativeItemRef: null,
+                parentItemId: null,
+                ordinal: 200,
+                status: "completed",
+                title: null,
+                startedAt: now,
+                completedAt: now,
+                updatedAt: now,
+                type: "assistant_message",
+                messageId: assistant,
+                text: "Ready **for** review.",
+                streaming: false,
+              },
+            },
+          ],
+        });
+        const sourceCitation = {
+          version: 1,
+          environmentId: EnvironmentId.make("runtime-layer-test"),
+          threadId: second,
+          messageId: assistant,
+          text: "Ready for review.",
+          start: 0,
+          end: 17,
+          prefix: "",
+          suffix: "",
+        } as const;
+        const citation = serializeAssistantCitation(sourceCitation);
+        const edit = (id: string, text: string, itemId?: TurnItemId) =>
+          orchestrator.dispatch({
+            type: "queued-run.edit",
+            threadId,
+            runId: after.runs[1]!.id,
+            commandId: CommandId.make(id),
+            text,
+            ...(itemId === undefined
+              ? {}
+              : {
+                  context: {
+                    version: 1,
+                    records: [
+                      {
+                        version: 1,
+                        kind: "response",
+                        itemId,
+                        label: "Review",
+                        citation: sourceCitation,
+                        contextId: ComposerContextId.make("response_review"),
+                      },
+                    ],
+                  },
+                }),
+          });
+        yield* edit("cite:allowed", citation);
+        for (const change of [
+          { environmentId: EnvironmentId.make("elsewhere") },
+          { threadId: third },
+          { text: "Not the original reply." },
+        ]) {
+          assert.instanceOf(
+            yield* edit(
+              "cite:rejected",
+              serializeAssistantCitation({ ...sourceCitation, ...change }),
+            ).pipe(Effect.flip),
+            Orchestrator.OrchestratorDispatchError,
+          );
+        }
+        assert.instanceOf(
+          yield* edit("cite:wrong-item", "Review", TurnItemId.make("missing")).pipe(Effect.flip),
+          Orchestrator.OrchestratorDispatchError,
+        );
+        assert.instanceOf(
+          yield* edit(
+            "cite:invalid-envelope",
+            `> 引用 Member（#${shared}）\n> Changed excerpt\n\nReview`,
+          ).pipe(Effect.flip),
+          Orchestrator.OrchestratorDispatchError,
+        );
         const direct = (attempt: number) =>
           orchestrator.dispatch({
             ...groupSend,
@@ -2154,6 +2274,14 @@ it.layer(layerTest)("OrchestrationV2LayerLive", (it) => {
           yield* direct(0).pipe(Effect.flip),
           Orchestrator.OrchestratorDispatchError,
         );
+        assert.instanceOf(
+          yield* edit("cite:former", `Again ${citation}`).pipe(Effect.flip),
+          Orchestrator.OrchestratorDispatchError,
+        );
+        assert.equal(
+          (yield* orchestrator.getThreadProjection(threadId)).messages[1]?.text,
+          citation,
+        );
         yield* orchestrator.dispatch({
           type: "thread.group.set",
           commandId: CommandId.make("second:return"),
@@ -2162,6 +2290,32 @@ it.layer(layerTest)("OrchestrationV2LayerLive", (it) => {
           expectedGroup: null,
         });
         yield* direct(1);
+        yield* edit("cite:response", "Review", responseId);
+        yield* sink.write({
+          events: [
+            {
+              id: EventId.make("review:cancelled"),
+              type: "run.updated",
+              threadId: second,
+              runId: sourceRun.id,
+              occurredAt: now,
+              payload: { ...sourceRun, status: "cancelled", completedAt: now },
+            },
+          ],
+        });
+        const cancelledId = MessageId.make("gm_cde27973-522c-43d0-9501-5fd38386f39d.0");
+        assert.instanceOf(
+          yield* orchestrator
+            .dispatch({
+              ...groupSend,
+              commandId: CommandId.make(`${cancelledId}.0`),
+              messageId: cancelledId,
+              text: citation,
+              dispatchMode: { type: "queue_after_active" },
+            })
+            .pipe(Effect.flip),
+          Orchestrator.OrchestratorDispatchError,
+        );
       }).pipe(
         Effect.provide(
           Layer.mergeAll(
