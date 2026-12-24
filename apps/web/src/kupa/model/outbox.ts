@@ -27,6 +27,8 @@ export interface OutgoingMessage {
   readonly images: ReadonlyArray<UploadChatImageAttachment>;
   readonly createdAt: string;
   readonly deliveries: ReadonlyArray<OutgoingDelivery>;
+  /** Its images were too large to keep when the app closed, so sending it again would lack them. */
+  readonly imagesLost?: boolean;
 }
 
 export function outgoingMessage(input: {
@@ -79,6 +81,7 @@ export function settleDelivery(
 
 /** Puts every undelivered copy back on its way and leaves the delivered ones alone. */
 export function retryUndelivered(message: OutgoingMessage): OutgoingMessage {
+  if (message.imagesLost === true) return message;
   return mapDeliveries(message, (delivery) =>
     isUndelivered(delivery)
       ? {
@@ -89,6 +92,25 @@ export function retryUndelivered(message: OutgoingMessage): OutgoingMessage {
         }
       : delivery,
   );
+}
+
+const imageChars = (images: OutgoingMessage["images"]) =>
+  images.reduce((total, image) => total + image.dataUrl.length, 0);
+
+/**
+ * What to keep of the messages not every member has. One whose images do not fit stays without
+ * them and says so: dropping it would lose the text and the fact that it never arrived.
+ */
+export function storableOutgoing(
+  messages: ReadonlyArray<OutgoingMessage>,
+  maxImageChars: number,
+): ReadonlyArray<OutgoingMessage> {
+  return messages.flatMap((message) => {
+    if (message.deliveries.every(({ state }) => state === "sent")) return [];
+    return imageChars(message.images) <= maxImageChars
+      ? [message]
+      : [{ ...message, images: [], imagesLost: true }];
+  });
 }
 
 /** A send the app was closed on has no known outcome, so it comes back as lost, never as sent. */

@@ -38,14 +38,18 @@ export function useMemberModelOptions(
   const settings = useEnvironmentSettings(environmentId);
   const projectId = project?.id ?? null;
   const entries = providerInstanceEntriesFor(providers, settings, projectId);
+  const startingChoice = (entry: (typeof entries)[number]) =>
+    scheduledTaskDefaultModel(settings, project, [entry]);
   return {
     providers,
     settings,
     entries,
     defaultSelection: scheduledTaskDefaultModel(settings, project, entries),
     /** One starting choice for every agent that is installed and signed in here. */
-    readySelections: entries.flatMap(
-      (entry) => scheduledTaskDefaultModel(settings, project, [entry]) ?? [],
+    readySelections: entries.flatMap((entry) => startingChoice(entry) ?? []),
+    /** Installed and turned on, but still signed out or never checked, so it offers no model. */
+    unfinishedAgents: entries.filter(
+      (entry) => entry.enabled && entry.installed && startingChoice(entry) === null,
     ),
     defaultRuntimeMode: resolveProjectSettings(settings, projectId, project).settings
       .defaultRuntimeMode,

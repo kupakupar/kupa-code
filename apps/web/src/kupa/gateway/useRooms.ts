@@ -35,6 +35,7 @@ import { useConnectedEnvironmentIds } from "~/state/environments";
 import { environmentThreadDetails, threadEnvironment } from "~/state/threads";
 import { useAtomCommand } from "~/state/use-atom-command";
 import { useOrchestrationCommand } from "~/state/use-orchestration-command";
+import { vcsEnvironment } from "~/state/vcs";
 import { DEFAULT_INTERACTION_MODE } from "~/types";
 import {
   isUndelivered,
@@ -48,6 +49,7 @@ import {
   groupMessageId,
   latestActiveMember,
   latestGroupMessage,
+  memberBranchName,
   mergeGroupTimeline,
 } from "../model/rooms";
 import type {
@@ -123,6 +125,8 @@ export function useGroupChatController(): GroupChatController {
   const resumeQueue = useOrchestrationCommand(threadEnvironment.resumeThreadQueue, {
     reportFailure: false,
   });
+  const createWorktree = useAtomCommand(vcsEnvironment.createWorktree, { reportFailure: false });
+  const removeWorktree = useAtomCommand(vcsEnvironment.removeWorktree, { reportFailure: false });
   const loadEarlierHistory = useAtomCommand(threadEnvironment.loadEarlierHistory, {
     reportFailure: false,
   });
@@ -150,8 +154,32 @@ export function useGroupChatController(): GroupChatController {
   };
 
   const createMember = async (group: ThreadGroup, draft: GroupMemberDraft): Promise<boolean> => {
-    const { environmentId } = draft;
+    const { environmentId, worktree: wanted } = draft;
     const threadId = newThreadId();
+    let worktree: { readonly path: string; readonly refName: string } | null = null;
+    if (wanted !== null) {
+      const made = await createWorktree({
+        environmentId,
+        input: {
+          cwd: wanted.projectFolder,
+          refName: wanted.fromBranch,
+          newRefName: memberBranchName(draft.name, threadId),
+          path: null,
+        },
+      });
+      if (made._tag === "Failure") {
+        report(gt`Could not add ${{ name: draft.name }}`, made);
+        return false;
+      }
+      worktree = made.value.worktree;
+    }
+    const undoWorktree = () => {
+      if (wanted === null || worktree === null) return;
+      void removeWorktree({
+        environmentId,
+        input: { cwd: wanted.projectFolder, path: worktree.path },
+      });
+    };
     const created = await createThread({
       environmentId,
       input: {
@@ -161,11 +189,12 @@ export function useGroupChatController(): GroupChatController {
         modelSelection: draft.modelSelection,
         runtimeMode: draft.runtimeMode,
         interactionMode: DEFAULT_INTERACTION_MODE,
-        branch: null,
-        worktreePath: null,
+        branch: worktree?.refName ?? null,
+        worktreePath: worktree?.path ?? null,
       },
     });
     if (created._tag === "Failure") {
+      undoWorktree();
       report(gt`Could not add ${{ name: draft.name }}`, created);
       return false;
     }
@@ -176,6 +205,7 @@ export function useGroupChatController(): GroupChatController {
     if (joined._tag === "Failure") {
       report(gt`Could not add ${{ name: draft.name }}`, joined);
       void deleteThread({ environmentId, input: { threadId, onlyIfUnused: true } });
+      undoWorktree();
       return false;
     }
     await waitForThreadShell({ environmentId, threadId });
@@ -213,6 +243,7 @@ export function useGroupChatController(): GroupChatController {
           input: {
             commandId: CommandId.make(outgoingCommandId(message, delivery)),
             threadId: threadRef.threadId,
+            groupId: message.groupId,
             message: {
               messageId: groupMessageId(message.id, delivery.index),
               role: "user",
@@ -313,7 +344,8 @@ export function useGroupChatController(): GroupChatController {
     },
 
     retry: (group: GroupChat, messageId: string) => {
-      if (readOutgoing(messageId)?.deliveries.some(isUndelivered) !== true) return;
+      const message = readOutgoing(messageId);
+      if (message?.imagesLost === true || message?.deliveries.some(isUndelivered) !== true) return;
       changeOutgoing(messageId, retryUndelivered);
       void deliver(messageId, group.members);
     },
@@ -323,18 +355,24 @@ export function useGroupChatController(): GroupChatController {
         deliveries.map(async ({ memberKey, queuedRunId }) => {
           const member = group.members.find((candidate) => candidate.key === memberKey);
           if (member === undefined) return null;
-          if (queuedRunId === null) return { member, recalled: false };
+          if (queuedRunId === null) return { member, outcome: "tooLate" as const };
           const result = await cancelQueuedRun({
             environmentId: member.threadRef.environmentId,
             input: { threadId: member.threadRef.threadId, runId: queuedRunId },
           });
-          return { member, recalled: result._tag === "Success" };
+          if (result._tag === "Success") return { member, outcome: "recalled" as const };
+          // Only the server's own refusal proves the member has it. No answer proves nothing.
+          return isDispatchRefusal(squashAtomCommandFailure(result))
+            ? { member, outcome: "tooLate" as const }
+            : { member, outcome: "unknown" as const };
         }),
       );
-      const known = outcomes.filter((outcome) => outcome !== null);
+      const ended = (as: "recalled" | "tooLate" | "unknown") =>
+        outcomes.flatMap((result) => (result?.outcome === as ? [result.member] : []));
       return {
-        recalled: known.filter(({ recalled }) => recalled).map(({ member }) => member),
-        tooLate: known.filter(({ recalled }) => !recalled).map(({ member }) => member),
+        recalled: ended("recalled"),
+        tooLate: ended("tooLate"),
+        unknown: ended("unknown"),
       };
     },
 
@@ -495,6 +533,21 @@ export function useGroupTimeline(group: GroupChat) {
     }),
     { outgoing: outgoing.filter(({ groupId }) => groupId === group.id), recalled },
   ).filter((item) => !hiddenIds.has(item.id));
+  // A lost answer leaves its copy here until the timeline shows that the message did arrive.
+  const arrived = items
+    .flatMap((item) =>
+      item.kind === "message" &&
+      item.deliveries.length > 0 &&
+      item.outgoing.length === 0 &&
+      outgoing.some(({ id }) => id === item.id)
+        ? [item.id]
+        : [],
+    )
+    .join("\n");
+  // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- clears stored copies once the server's own have loaded
+  useEffect(() => {
+    if (arrived !== "") arrived.split("\n").forEach(dropOutgoing);
+  }, [arrived]);
   const membersWith = (matches: (feed: (typeof feeds)[number]) => boolean) =>
     group.members.filter((member) => {
       const feed = feedByKey.get(member.key);
@@ -503,6 +556,7 @@ export function useGroupTimeline(group: GroupChat) {
   return {
     items,
     hiddenCount: hidden.length,
+    hiddenIds,
     loading: membersWith((feed) => !feed.loaded && !feed.failed).some(
       (member) => member.status !== "offline",
     ),

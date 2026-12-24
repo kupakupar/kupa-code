@@ -4,6 +4,7 @@ import {
   CopyIcon,
   EyeOffIcon,
   MessageSquareIcon,
+  PencilIcon,
   QuoteIcon,
   RotateCwIcon,
   Trash2Icon,
@@ -24,6 +25,8 @@ export interface MessageCommands {
   readonly mention: (member: GroupChatMember) => void;
   readonly recall: (item: Extract<GroupTimelineItem, { kind: "message" }>) => void;
   readonly retry: (itemId: string) => void;
+  /** Puts an undelivered message back into the input, to be sent as a new one. */
+  readonly rewrite: (item: Extract<GroupTimelineItem, { kind: "message" }>) => void;
   /** Throws away a message no member received. */
   readonly discard: (itemId: string) => void;
   readonly hide: (itemId: string) => void;
@@ -107,11 +110,19 @@ export function useMessageActions({
     }
     if (current.kind === "message" && own && commands.canOperate) {
       if (hasUndelivered(current)) {
+        if (!current.imagesLost) {
+          actions.push({
+            key: "retry",
+            label: gt`Send again to those who missed it`,
+            icon: RotateCwIcon,
+            onSelect: () => commands.retry(current.id),
+          });
+        }
         actions.push({
-          key: "retry",
-          label: gt`Send again to those who missed it`,
-          icon: RotateCwIcon,
-          onSelect: () => commands.retry(current.id),
+          key: "rewrite",
+          label: gt`Edit again`,
+          icon: PencilIcon,
+          onSelect: () => commands.rewrite(current),
         });
       }
       if (current.deliveries.length > 0) {

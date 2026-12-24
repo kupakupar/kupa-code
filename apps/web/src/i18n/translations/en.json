@@ -6083,6 +6083,8 @@
   "c1301f048c3acc87": "The environment it was for isn't available on this device.",
   "6e4e458bf87aab2f": "Return to the provider and try again.",
   "6201064c845571c1": "Reconnect to the environment and try again.",
+  "8ebad48b8f3e8938": "Kupa Code restarted and resumed this turn",
+  "8d9df5736c4ff689": "Kupa Code restarted and stopped background work",
   "973ddef4f49f2163": "Device",
   "8d7d4c2cb1e435e6": ["Retrying provider (", ["progress"], ")"],
   "bbcaa620cee86923": [
@@ -7305,25 +7307,8 @@
   "ec21b232e0eacd4a": "Sign in",
   "665d27df5960e6b2": "Waiting for your computer…",
   "c65de112b48a66ed": "Add pairing link",
-  "bc8ab792af1d656f": "Run on your computer:",
-  "0ba14e4e920cfa00": "Or download the desktop app",
-  "0e79b7a6508a6286": "Then",
-  "363b9991fa23d36b": [
-    "Skip the install if you already have ",
-    {
-      "t": "code",
-      "i": 1,
-      "c": "t3"
-    },
-    ". If",
-    " ",
-    {
-      "t": "code",
-      "i": 2,
-      "c": "t3"
-    },
-    " is not found after installing, add the folder the installer names to your PATH."
-  ],
+  "c83852c95cb47750": "Download the desktop app",
+  "651ce34cd95c20a0": "Install it on your computer, then run this there:",
   "ba27e7c4e7a7e907": "Unable to open keybindings file",
   "36c667ef3056f8c7": "Unknown error opening file.",
   "72a2da9567734e5e": [
@@ -23519,6 +23504,7 @@
   ],
   "c5fb6a29a559242c": "a former member",
   "5ce2351d9443ca28": ["Queued for ", ["names"]],
+  "7dd12a17bb185e4a": ["Recalled from ", ["names"]],
   "e83b07c1c974742b": "Group messages",
   "1c299c61ae60fc6c": "Go to the latest message",
   "e777d2ead82c76d0": [
@@ -23534,6 +23520,8 @@
   "df4beeff49bbdb18": "Proposed plan",
   "e974781f16de6fbe": "Answer the plan in this member's chat",
   "24430fd599034fb7": "See full output in this member's chat",
+  "18e706751655c489": "The quoted message was recalled",
+  "97f1d99b5b291387": "The quoted message is hidden on this device",
   "a13639131a8975e6": "Send again",
   "eb03ef968cb1e64e": "Automation",
   "cadc29858a7d25ed": "You recalled a message",
@@ -23555,6 +23543,7 @@
   "6d9e35f578d63286": "User",
   "40df925a118e27a5": ["Mention ", ["name"]],
   "cb6bdd86910555a1": "Send again to those who missed it",
+  "2f50c4ba598d3797": "Edit again",
   "4d02a15432fc70ba": "Recall",
   "258e78e45d4317cd": "Every member has already read it",
   "add05ba50c802aee": "Delete unsent message",
@@ -23567,6 +23556,7 @@
   "863fb89c0712074a": [["name"], " has worked for ", ["time"]],
   "7b45a2e8d7b88565": ["Could not update ", ["name"]],
   "3410dff55236a4bb": ["Not delivered to ", ["names"]],
+  "27c9dae938015f41": "its images were too large to keep after a restart",
   "06e4368a2b4d56e7": [["name"], " is compacting its context…"],
   "d93a0086ca75788f": [
     ["name"],
@@ -23602,9 +23592,14 @@
   ],
   "79dede879b7b0829": ["Leaves ", ["group"]],
   "60052fc3732a2fb7": ["Showing the latest ", ["count"], ". Search to find the rest."],
-  "b036cacae5ad3d3c": "Each member is its own session. New members in one project share its folder, so their edits can overlap.",
+  "36967074214cdf9a": "Each member is its own session. Members of one project share its folder unless you give them separate ones.",
   "e4c8d8802467786c": "Group name",
   "3f27ef1067816f21": "Project for new members",
+  "22df7cfc477192ea": "Folder for new members",
+  "47a089f3faabee52": "Share the project folder",
+  "2735660ccc8ca7f0": "A separate Git worktree each",
+  "95206fbf94aebe61": "Separate folders need a project that is a Git repository on a branch.",
+  "c8033e9e39ca0db6": "Everyone sees the same files at once. Edits to one file can overwrite each other.",
   "43f8ddde69f1ebde": [
     "No provider is ready in this project. Set one up in",
     " ",
@@ -23617,6 +23612,20 @@
   ],
   "0a45fbed0888215b": "Add a new member",
   "3f00d4016493b6bd": "Add every ready agent",
+  "caa69c4dfce3b9ed": [
+    {
+      "i": 1,
+      "v": "v"
+    },
+    " cannot join yet. Check the sign-in under",
+    " ",
+    {
+      "t": "Link",
+      "i": 2,
+      "c": "Settings → Providers"
+    },
+    "."
+  ],
   "73bf6dda503fe683": "Or bring in existing threads",
   "0a75196df2aa988a": "Create group",
   "cd9568e11f22d1ba": "Invite",
@@ -23663,6 +23672,8 @@
   "1aa771d52a19b568": "Back to groups",
   "e2762672930dbdca": "Search this group",
   "664b5c0abb459e25": "Group settings",
+  "14fc5f10a4b2889d": ["Could not confirm the recall for ", ["names"]],
+  "e7bb11eb5961b8a2": "The server did not answer. Check the message once the connection is back, then recall it again.",
   "821ebd67cccb6f2d": "Too late to recall",
   "ebc762682aff7454": ["Recalled, except from ", ["names"]],
   "65022b9b05129d40": [["names"], " had already read the message. Use Stop to end that work."],
@@ -23688,7 +23699,9 @@
   "e572fd3051ade8d4": "Attach images",
   "e2045d54e57ae4e6": "To everyone",
   "89edb658e5067383": ["To ", ["names"]],
+  "925bfb2252286afa": "Stop all",
   "fca44135672c41c7": ["Offline, will not get this message: ", ["names"]],
+  "b823ed8d03d49397": ["View only, will not get this message: ", ["names"]],
   "6a0771be9b45784c": "Message the group",
   "0c8dce42564fa175": "Message the group. Type @ to pick who gets it.",
   "7f990f6c53bee8df": "You can read this group but not send to it.",
@@ -23697,6 +23710,12 @@
   "fd7ce70f12d2c215": "Send",
   "0e9098bd2b71a592": ["Invite to ", ["name"]],
   "479429774e55b180": "Project for new members",
+  "0283fe994939bf02": "Folder for new members",
+  "41b9ef34aecb806e": [
+    "Each member starts a branch of its own from ",
+    ["branch"],
+    ". Uncommitted changes are not copied."
+  ],
   "0fb2bf1d5d995ee3": "Member name",
   "f959a7fcf70ca12c": "Remove this new member",
   "43bc350e0d63da83": "Peer review task is too long or members are not ready",

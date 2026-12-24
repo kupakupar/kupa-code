@@ -46,6 +46,7 @@ export function GroupMembersPanel({
   hiddenCount,
   controller,
   canOperate,
+  canRename,
   onShowHidden,
   onInvite,
   onOpenMember,
@@ -58,6 +59,8 @@ export function GroupMembersPanel({
   hiddenCount: number;
   controller: GroupChatController;
   canOperate: boolean;
+  /** The name is stored on every member, so changing it takes access to all of them. */
+  canRename: boolean;
   onShowHidden: () => void;
   onInvite: () => void;
   onOpenMember: (key: GroupMemberKey | null) => void;
@@ -115,7 +118,7 @@ export function GroupMembersPanel({
                   key={group.name}
                   label={gt`Group name`}
                   value={group.name}
-                  disabled={!canOperate}
+                  disabled={!canRename}
                   onCommit={(name) => controller.renameGroup(group, name)}
                 />
               </MemberField>

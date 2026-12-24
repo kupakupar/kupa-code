@@ -45,16 +45,17 @@ export interface ComposerHandle {
 export function GroupComposer({
   ref,
   members,
+  operable,
   draft,
-  canOperate,
   onDraftChange,
   onSend,
   onStop,
 }: {
   ref: Ref<ComposerHandle>;
   members: ReadonlyArray<GroupChatMember>;
+  /** The members this connection may send to. */
+  operable: ReadonlyArray<GroupChatMember>;
   draft: ComposerDraft;
-  canOperate: boolean;
   onDraftChange: (update: (draft: ComposerDraft) => ComposerDraft) => void;
   onSend: (message: Omit<GroupMessageDraft, "groupId">) => void;
   onStop: (members: ReadonlyArray<GroupChatMember>) => void;
@@ -69,11 +70,17 @@ export function GroupComposer({
   const [dropping, setDropping] = useState(false);
   const { text, images, quote } = draft;
 
+  const canOperate = operable.length > 0;
   const recipients = resolveRecipients(text, members);
-  const reachable = recipients.members.filter((member) => member.status !== "offline");
   const offline = recipients.members.filter((member) => member.status === "offline");
-  const peerReviewReady = offline.length === 0 && canPeerReview(reachable);
-  const working = members.filter(
+  const viewOnly = recipients.members.filter(
+    (member) => member.status !== "offline" && !operable.includes(member),
+  );
+  const reachable = recipients.members.filter(
+    (member) => !offline.includes(member) && !viewOnly.includes(member),
+  );
+  const peerReviewReady = offline.length + viewOnly.length === 0 && canPeerReview(reachable);
+  const working = operable.filter(
     ({ status }) => status === "working" || status === "needs-approval" || status === "needs-input",
   );
   const tooLong = withQuote(quote, text).length > PROVIDER_SEND_TURN_MAX_INPUT_CHARS;
@@ -345,12 +352,19 @@ export function GroupComposer({
           }}`}
         </p>
       ) : null}
+      {canOperate && viewOnly.length > 0 ? (
+        <p className="kupa-label px-3 pt-1 text-warning-foreground">
+          {gt`View only, will not get this message: ${{
+            names: viewOnly.map((member) => member.name).join(", "),
+          }}`}
+        </p>
+      ) : null}
       {tooLong ? (
         <p role="alert" className="kupa-label px-3 pt-1 text-destructive-foreground">
           <T>This message is too long to send.</T>
         </p>
       ) : null}
-      <div className="flex items-center gap-1 p-2">
+      <div className="@container flex items-center gap-1 p-2">
         <Menu>
           <SharedTooltipTrigger
             render={
@@ -428,11 +442,14 @@ export function GroupComposer({
           <Button
             size="sm"
             variant="outline"
-            disabled={!canOperate}
+            aria-label={gt({ context: "stops every group member's current run" })`Stop all`}
             onClick={() => onStop(working)}
           >
             <SquareIcon />
-            <T context="stops every group member's current run">Stop all</T>
+            {/* Beside an open preview the row is narrow, and who gets the message matters more. */}
+            <span className="hidden @lg:inline">
+              <T context="stops every group member's current run">Stop all</T>
+            </span>
           </Button>
         ) : null}
         <Button size="sm" disabled={!canSend} onClick={send}>

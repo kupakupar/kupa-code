@@ -2,7 +2,7 @@ import type { UploadChatImageAttachment } from "@t3tools/contracts";
 import { create } from "zustand";
 import { createJSONStorage, persist, type StateStorage } from "zustand/middleware";
 
-import { type OutgoingMessage, restoreOutgoing } from "../model/outbox";
+import { type OutgoingMessage, restoreOutgoing, storableOutgoing } from "../model/outbox";
 import type { Quote } from "../model/quote";
 import type { RecalledMessage } from "../model/rooms";
 
@@ -45,9 +45,6 @@ const forgivingStorage: StateStorage = {
   removeItem: (name) => localStorage.removeItem(name),
 };
 
-const imageChars = (images: ReadonlyArray<UploadChatImageAttachment>) =>
-  images.reduce((total, image) => total + image.dataUrl.length, 0);
-
 export const useChatStore = create<ChatState>()(
   persist((): ChatState => ({ drafts: {}, outgoing: [], recalled: {}, hidden: {} }), {
     name: STORAGE_KEY,
@@ -59,12 +56,7 @@ export const useChatStore = create<ChatState>()(
           draft.text === "" && draft.quote === null ? [] : [[id, { ...draft, images: [] }]],
         ),
       ),
-      // A message whose images cannot be kept is not kept either: sent again it would lack them.
-      outgoing: outgoing.filter(
-        (message) =>
-          message.deliveries.some((delivery) => delivery.state !== "sent") &&
-          imageChars(message.images) <= MAX_STORED_IMAGE_CHARS,
-      ),
+      outgoing: storableOutgoing(outgoing, MAX_STORED_IMAGE_CHARS),
       recalled,
       hidden,
     }),

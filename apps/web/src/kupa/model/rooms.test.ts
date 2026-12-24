@@ -229,6 +229,45 @@ describe("messages only this app knows about", () => {
     );
     expect(items.map((item) => item.kind)).toEqual(["recalled", "message"]);
   });
+
+  it("keep a partly recalled message as one bubble, with the copy still waiting to be resent", () => {
+    const [claude, codex, gemini] = groupOf("Claude", "Codex", "Gemini").members;
+    const sent = outgoingMessage({
+      id: shared,
+      groupId: "group-1",
+      text: "hi",
+      images: [],
+      createdAt: "2026-01-01T00:00:01.000Z",
+      recipients: [claude!.key, codex!.key, gemini!.key],
+    });
+    const recalled = [
+      {
+        id: shared,
+        createdAt: "2026-01-01T00:00:01.000Z",
+        text: "hi",
+        quote: null,
+        from: [claude!.key],
+      },
+    ];
+    const reader = {
+      member: codex!,
+      entries: [message(groupMessageId(shared, 1), 1)],
+      queued: [],
+    };
+    const outgoing = [settleDelivery(settleDelivery(sent, 0, "sent"), 2, "lost")];
+    expect(mergeGroupTimeline([reader], { outgoing, recalled })).toMatchObject([
+      {
+        kind: "message",
+        deliveries: [{ memberKey: codex!.key }],
+        outgoing: [{ memberKey: gemini!.key, state: "lost" }],
+        recalledFrom: [claude!.key],
+      },
+    ]);
+    // Once nobody has it, only the note is left.
+    expect(mergeGroupTimeline([], { outgoing: [], recalled })).toMatchObject([
+      { kind: "recalled", id: `recalled:${shared}` },
+    ]);
+  });
 });
 
 describe("latestGroupMessage", () => {

@@ -292,6 +292,17 @@ export function findLatestTaskList(projection: ThreadStructure | null): TaskList
   };
 }
 
+/** The server writes these in English into the thread. Threads from before the rename keep its old name. */
+const RESTART_SUMMARIES: ReadonlyMap<string, Parameters<MessageResolver>[0]> = new Map(
+  ["Kupa Code", "T3 Code"].flatMap((app) => [
+    [`${app} restarted and resumed this turn`, msg("Kupa Code restarted and resumed this turn")],
+    [
+      `${app} restarted and stopped background work`,
+      msg("Kupa Code restarted and stopped background work"),
+    ],
+  ]),
+);
+
 const STANDALONE_V2_ITEM_TYPES = new Set<OrchestrationV2ProjectedTurnItem["item"]["type"]>([
   "fork",
   "handoff",
@@ -687,7 +698,7 @@ export function deriveTimelineEntriesFromVisibleTurnItems(
           id: item.id,
           createdAt,
           runId: item.runId,
-          label: item.summary,
+          label: (input.resolve ?? mSource)(RESTART_SUMMARIES.get(item.summary) ?? item.summary),
           tone: "info",
           itemType: item.type,
           structuredPayload: item,

@@ -6,6 +6,7 @@ import {
   restoreOutgoing,
   retryUndelivered,
   settleDelivery,
+  storableOutgoing,
 } from "./outbox";
 
 const sent = outgoingMessage({
@@ -32,6 +33,21 @@ describe("sending again", () => {
     expect(states(again)).toEqual(["sent", "sending", "sending"]);
     expect(ids(again)[1]).toBe(ids(sent)[1]);
     expect(ids(again)[2]).not.toBe(ids(sent)[2]);
+  });
+
+  it("keeps an undelivered message whose images do not fit, and never resends it without them", () => {
+    const image = {
+      type: "image" as const,
+      name: "a.png",
+      mimeType: "image/png",
+      sizeBytes: 9,
+      dataUrl: "x".repeat(20),
+    };
+    const failed = settleDelivery({ ...sent, images: [image] }, 0, "lost");
+    const [stored] = storableOutgoing([failed], 10);
+    expect(stored).toMatchObject({ text: "hi", images: [], imagesLost: true });
+    expect(states(retryUndelivered(stored!))).toEqual(states(stored!));
+    expect(storableOutgoing([failed], 20)).toEqual([failed]);
   });
 
   it("does not claim that a send cut off by closing the app arrived", () => {

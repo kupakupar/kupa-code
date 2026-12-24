@@ -1,4 +1,4 @@
-import type { ScopedThreadRef } from "@t3tools/contracts";
+import type { ScopedThreadRef, UploadChatImageAttachment } from "@t3tools/contracts";
 import { Link, useNavigate, useSearch } from "@tanstack/react-router";
 import { T, useGT } from "gt-react";
 import { ArrowLeftIcon, EllipsisIcon, MessagesSquareIcon, SearchIcon } from "lucide-react";
@@ -19,7 +19,7 @@ import { SidebarInset, useSidebarMobile } from "~/components/ui/sidebar";
 import { toastManager } from "~/components/ui/toast";
 import { isElectron } from "~/env";
 import { useCopyToClipboard } from "~/hooks/useCopyToClipboard";
-import { cn } from "~/lib/utils";
+import { cn, randomUUID } from "~/lib/utils";
 import { workspaceAreaProps } from "~/lib/workspaceFocus";
 import { buildThreadRouteParams } from "~/threadRoutes";
 import { isFileAttachment } from "~/types";
@@ -35,10 +35,15 @@ import {
 } from "../gateway/chatStore";
 import { useMemberPanel } from "../gateway/useMemberPanel";
 import { useMemberRequests } from "../gateway/useMemberRequests";
-import { openMemberAttachment, useCanOperate, useConnectedIds } from "../gateway/useRoomAccess";
+import {
+  openMemberAttachment,
+  useConnectedIds,
+  useOperableMembers,
+} from "../gateway/useRoomAccess";
 import { useGroupChatController, useGroupTimeline, useReadGroup } from "../gateway/useRooms";
 import { splitPeerReviewDisplay } from "../model/peerReview";
 import { splitQuote } from "../model/quote";
+import type { RecalledMessage } from "../model/rooms";
 import type {
   GroupChat,
   GroupChatController,
@@ -206,6 +211,12 @@ function PageHeader({
   );
 }
 
+/** What the user typed, without the quote and the review instructions sent along with it. */
+function writtenText(sent: string): Pick<RecalledMessage, "text" | "quote"> {
+  const { quote, text } = splitQuote(sent);
+  return { quote, text: splitPeerReviewDisplay(text)?.task ?? text };
+}
+
 /** Keyed by group, so the panel, an open member and the invite never carry over to another one. */
 function GroupConversation({
   group,
@@ -229,7 +240,10 @@ function GroupConversation({
   const draft = useChatStore((state) => state.drafts[group.id] ?? EMPTY_DRAFT);
   const timeline = useGroupTimeline(group);
   const preview = useMemberPanel(group.members);
-  const canOperate = useCanOperate(group);
+  const operable = useOperableMembers(group);
+  const canOperate = operable.length > 0;
+  const allowed = (members: ReadonlyArray<GroupChatMember>) =>
+    members.filter((member) => operable.includes(member));
   const { copyToClipboard } = useCopyToClipboard<void>({
     onCopy: () => toastManager.add({ type: "success", title: gt`Copied` }),
     onError: () => toastManager.add({ type: "error", title: gt`Could not copy` }),
@@ -249,6 +263,19 @@ function GroupConversation({
     ({ status }) => status === "needs-approval" || status === "needs-input",
   );
 
+  const reedit = (
+    { text, quote }: Pick<RecalledMessage, "text" | "quote">,
+    images: ReadonlyArray<UploadChatImageAttachment> = [],
+  ) => {
+    updateDraft(group.id, (current) => ({
+      ...current,
+      quote: current.quote ?? quote,
+      text: current.text.trim() === "" ? text : `${current.text}\n${text}`,
+      images: [...current.images, ...images.map((file) => ({ key: randomUUID(), file }))],
+    }));
+    composerRef.current?.focus();
+  };
+
   const commands: MessageCommands = {
     canOperate,
     copy: (text) => copyToClipboard(text),
@@ -260,15 +287,25 @@ function GroupConversation({
     },
     mention: (member) => composerRef.current?.mention(member.name),
     recall: async (item) => {
-      const { recalled, tooLate } = await controller.recall(group, item.deliveries);
+      const { recalled, tooLate, unknown } = await controller.recall(group, item.deliveries);
       if (recalled.length > 0) {
-        dropOutgoing(item.id);
-        const { quote, text } = splitQuote(item.text);
+        // While someone still has the message it stays, and so do the copies waiting to be resent.
+        if (tooLate.length + unknown.length === 0) dropOutgoing(item.id);
         noteRecalled(group.id, {
           id: item.id,
           createdAt: item.createdAt,
-          text: splitPeerReviewDisplay(text)?.task ?? text,
-          quote,
+          ...writtenText(item.text),
+          from: [...new Set([...item.recalledFrom, ...recalled.map(({ key }) => key)])],
+        });
+        updateDraft(group.id, (current) =>
+          current.quote?.itemId === item.id ? { ...current, quote: null } : current,
+        );
+      }
+      if (unknown.length > 0) {
+        toastManager.add({
+          type: "warning",
+          title: gt`Could not confirm the recall for ${{ names: unknown.map(({ name }) => name).join(", ") }}`,
+          description: gt`The server did not answer. Check the message once the connection is back, then recall it again.`,
         });
       }
       if (tooLate.length > 0) {
@@ -282,6 +319,10 @@ function GroupConversation({
       }
     },
     retry: (id) => controller.retry(group, id),
+    rewrite: (item) => {
+      reedit(writtenText(item.text), item.localImages);
+      dropOutgoing(item.id);
+    },
     discard: dropOutgoing,
     hide: (id) => hideItem(group.id, id),
     openChat: ({ threadRef }) =>
@@ -322,14 +363,7 @@ function GroupConversation({
             if (isFileAttachment(attachment)) openMemberAttachment(member, attachment);
           }}
           onRetry={commands.retry}
-          onReedit={({ text, quote }) => {
-            updateDraft(group.id, (current) => ({
-              ...current,
-              quote: current.quote ?? quote,
-              text: current.text.trim() === "" ? text : `${current.text}\n${text}`,
-            }));
-            composerRef.current?.focus();
-          }}
+          onReedit={reedit}
         />
         {waiting.length > 0 ? (
           <div className="flex max-h-80 shrink-0 flex-col gap-2 overflow-y-auto px-3 pb-3 sm:px-4">
@@ -341,21 +375,21 @@ function GroupConversation({
         <WorkingMembers
           members={group.members}
           heldMembers={timeline.heldMembers}
-          canOperate={canOperate}
+          operable={operable}
           onStop={(members) => void controller.stop(members)}
           onResume={(members) => void controller.resumeQueues(members)}
         />
         <GroupComposer
           ref={composerRef}
           members={group.members}
+          operable={operable}
           draft={draft}
-          canOperate={canOperate}
           onDraftChange={(change) => updateDraft(group.id, change)}
           onSend={(message) => {
             controller.send({ groupId: group.id, ...message });
             timelineRef.current?.toLatest();
           }}
-          onStop={(members) => void controller.stop(members)}
+          onStop={(members) => void controller.stop(allowed(members))}
         />
       </div>
       {preview !== null ? (
@@ -368,6 +402,7 @@ function GroupConversation({
           hiddenCount={timeline.hiddenCount}
           controller={controller}
           canOperate={canOperate}
+          canRename={operable.length === group.members.length}
           onShowHidden={() => showHiddenItems(group.id)}
           onInvite={() => setInviting(true)}
           onOpenMember={(member) => openPanel(member === null ? "group" : { member })}

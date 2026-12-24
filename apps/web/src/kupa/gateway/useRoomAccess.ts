@@ -1,18 +1,25 @@
+import { useAtomValue } from "@effect/atom-react";
 import { AuthOrchestrationOperateScope } from "@t3tools/contracts";
 
 import { useRightPanelStore } from "~/rightPanelStore";
-import { useEnvironmentScope } from "~/state/session";
+import { environmentIdsKey } from "~/state/environmentAtomList";
+import { environmentSessionStatesAtom, sessionHasScope } from "~/state/session";
 import type { ChatFileAttachment } from "~/types";
 import type { GroupChat, GroupChatMember } from "../model/types";
 
 export { useConnectedEnvironmentIds as useConnectedIds } from "~/state/environments";
 
-/** Whether this connection may send to the group, not only read it. */
-export function useCanOperate(group: GroupChat): boolean {
-  return useEnvironmentScope(
-    group.members[0]?.threadRef.environmentId ?? null,
-    AuthOrchestrationOperateScope,
+/** The members this connection may send to. A group can span servers that grant different access. */
+export function useOperableMembers(group: GroupChat): ReadonlyArray<GroupChatMember> {
+  const ids = [...new Set(group.members.map(({ threadRef }) => threadRef.environmentId))];
+  const sessions = useAtomValue(environmentSessionStatesAtom(environmentIdsKey(ids)));
+  const operable = new Set(
+    ids.filter((_, index) => {
+      const session = sessions[index];
+      return session !== undefined && sessionHasScope(session, AuthOrchestrationOperateScope);
+    }),
   );
+  return group.members.filter(({ threadRef }) => operable.has(threadRef.environmentId));
 }
 
 export function openMemberAttachment(member: GroupChatMember, attachment: ChatFileAttachment) {

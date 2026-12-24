@@ -11,6 +11,7 @@ import {
   FileIcon,
   FoldVerticalIcon,
   ListChecksIcon,
+  PencilIcon,
   RotateCwIcon,
 } from "lucide-react";
 import {
@@ -90,6 +91,9 @@ interface TimelineCommands {
   readonly expandImages: (preview: ExpandedImagePreview) => void;
   readonly retry: (messageId: string) => void;
   readonly reedit: (item: ItemOf<"recalled">) => void;
+  readonly rewrite: (item: ItemOf<"message">) => void;
+  /** Why a quoted message must not show its words any more. */
+  readonly withdrawn: (itemId: string) => "recalled" | "hidden" | null;
   readonly openAttachment: (member: GroupChatMember, attachment: ChatAttachment) => void;
 }
 
@@ -445,7 +449,19 @@ function OpenThread({ member, children }: { member: GroupChatMember; children: R
 
 /** What a message answers, small and under it. It goes back to the original when that is loaded. */
 function QuotedMessage({ quote }: { quote: Quote }) {
-  const { reveal } = useCommands();
+  const { reveal, withdrawn } = useCommands();
+  const gone = withdrawn(quote.itemId);
+  if (gone !== null) {
+    return (
+      <p className="kupa-label max-w-[min(100%,46rem)] rounded-md bg-secondary px-2.5 py-1.5 text-muted-foreground">
+        {gone === "recalled" ? (
+          <T>The quoted message was recalled</T>
+        ) : (
+          <T>The quoted message is hidden on this device</T>
+        )}
+      </p>
+    );
+  }
   return (
     <button
       type="button"
@@ -461,7 +477,7 @@ function QuotedMessage({ quote }: { quote: Quote }) {
 
 function DeliveryStatus({ item, members }: { item: ItemOf<"message">; members: Members }) {
   const gt = useGT();
-  const { retry } = useCommands();
+  const { retry, rewrite } = useCommands();
   const nameOf = (key: GroupMemberKey) => members.get(key)?.name ?? gt`a former member`;
   const names = (keys: ReadonlyArray<GroupMemberKey>) => keys.map(nameOf).join(", ");
   const queued = item.deliveries.filter(({ state }) => state === "queued");
@@ -479,6 +495,11 @@ function DeliveryStatus({ item, members }: { item: ItemOf<"message">; members: M
           {gt`Queued for ${{ names: names(queued.map(({ memberKey }) => memberKey)) }}`}
         </span>
       ) : null}
+      {item.recalledFrom.length > 0 ? (
+        <span className="kupa-meta text-muted-foreground">
+          {gt`Recalled from ${{ names: names(item.recalledFrom) }}`}
+        </span>
+      ) : null}
       {sending ? (
         <span
           role="status"
@@ -493,12 +514,23 @@ function DeliveryStatus({ item, members }: { item: ItemOf<"message">; members: M
           <CircleAlertIcon aria-hidden className="size-3.5 shrink-0" />
           <span className="min-w-0 wrap-anywhere">
             {gt`Not delivered to ${{ names: names(failed.map(({ memberKey }) => memberKey)) }}`}
-            {reason === undefined ? null : ` (${reason})`}
+            {item.imagesLost
+              ? ` (${gt`its images were too large to keep after a restart`})`
+              : reason === undefined
+                ? null
+                : ` (${reason})`}
           </span>
-          <Button size="xs" variant="outline" onClick={() => retry(item.id)}>
-            <RotateCwIcon />
-            <T>Send again</T>
-          </Button>
+          {item.imagesLost ? (
+            <Button size="xs" variant="outline" onClick={() => rewrite(item)}>
+              <PencilIcon />
+              <T>Edit again</T>
+            </Button>
+          ) : (
+            <Button size="xs" variant="outline" onClick={() => retry(item.id)}>
+              <RotateCwIcon />
+              <T>Send again</T>
+            </Button>
+          )}
         </div>
       ) : null}
     </>
@@ -729,7 +761,7 @@ export function GroupTimeline({
   onOpenMember: (key: GroupMemberKey) => void;
   onOpenAttachment: (member: GroupChatMember, attachment: ChatAttachment) => void;
   onRetry: (messageId: string) => void;
-  onReedit: (item: ItemOf<"recalled">) => void;
+  onReedit: (message: Pick<ItemOf<"recalled">, "text" | "quote">) => void;
 }) {
   const gt = useGT();
   const scrollerRef = useRef<HTMLDivElement>(null);
@@ -739,7 +771,8 @@ export function GroupTimeline({
   const [leftAt, setLeftAt] = useState<string | null>(null);
   const [expanded, setExpanded] = useState<ExpandedImagePreview | null>(null);
   const members = new Map(group.members.map((member) => [member.key, member]));
-  const { items, loading, earlierMembers, unavailableMembers } = timeline;
+  const { items, hiddenIds, loading, earlierMembers, unavailableMembers } = timeline;
+  const recalledIds = new Set(items.flatMap((item) => (item.kind === "recalled" ? [item.id] : [])));
   const shown = items.slice(-limit);
   const lastId = items.at(-1)?.id ?? null;
   const newestReplyId = items.findLast(isMessageLike)?.id;
@@ -781,6 +814,13 @@ export function GroupTimeline({
         expandImages: setExpanded,
         retry: onRetry,
         reedit: onReedit,
+        rewrite: commands.rewrite,
+        withdrawn: (itemId) =>
+          recalledIds.has(`recalled:${itemId}`)
+            ? "recalled"
+            : hiddenIds.has(itemId)
+              ? "hidden"
+              : null,
         openAttachment: onOpenAttachment,
       }}
     >

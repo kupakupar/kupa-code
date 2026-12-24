@@ -96,6 +96,10 @@ export type GroupTimelineItem =
       readonly outgoing: ReadonlyArray<OutgoingDelivery>;
       /** Images of a message no server holds yet. */
       readonly localImages: ReadonlyArray<UploadChatImageAttachment>;
+      /** Those images are gone, so the message can be written again but not resent. */
+      readonly imagesLost: boolean;
+      /** Members it was taken back from while others had already read it. */
+      readonly recalledFrom: ReadonlyArray<GroupMemberKey>;
     }
   | {
       readonly kind: "reply";
@@ -173,6 +177,8 @@ export interface GroupMemberDraft {
   readonly name: string;
   readonly modelSelection: ModelSelection;
   readonly runtimeMode: RuntimeMode;
+  /** Gives the member a worktree of its own, started from this branch, instead of the project's folder. */
+  readonly worktree: { readonly projectFolder: string; readonly fromBranch: string } | null;
 }
 
 export type GroupInvite =
@@ -197,6 +203,8 @@ export interface RecallResult {
   readonly recalled: ReadonlyArray<GroupChatMember>;
   /** Members that had started on it by the time the recall arrived. */
   readonly tooLate: ReadonlyArray<GroupChatMember>;
+  /** Members whose server did not answer, so the message may or may not be back. */
+  readonly unknown: ReadonlyArray<GroupChatMember>;
 }
 
 /**

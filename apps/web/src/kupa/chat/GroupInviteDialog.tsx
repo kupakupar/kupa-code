@@ -2,7 +2,7 @@ import type { EnvironmentProject } from "@t3tools/client-runtime/state/shell";
 import { threadGroupName } from "@t3tools/client-runtime/state/thread-groups";
 import type { ModelSelection, RuntimeMode } from "@t3tools/contracts";
 import { Link } from "@tanstack/react-router";
-import { T, useGT } from "gt-react";
+import { T, useGT, Var } from "gt-react";
 import { PlusIcon, Trash2Icon, UsersIcon } from "lucide-react";
 import { useState } from "react";
 
@@ -35,6 +35,7 @@ import {
   MemberField,
   useMemberModelOptions,
 } from "~/kupa/chat/GroupMemberFields";
+import { useProjectBranch } from "~/kupa/gateway/useProjectBranch";
 import { useInvitableThreads } from "~/kupa/gateway/useRooms";
 
 const MAX_SHOWN_THREADS = 50;
@@ -88,10 +89,15 @@ function InviteForm({
         candidate.id === groupThread?.projectId,
     ) ??
     projects[0];
-  const { entries, defaultSelection, readySelections, defaultRuntimeMode } = useMemberModelOptions(
-    project.environmentId,
-    project,
-  );
+  const { entries, defaultSelection, readySelections, unfinishedAgents, defaultRuntimeMode } =
+    useMemberModelOptions(project.environmentId, project);
+
+  const branch = useProjectBranch(project);
+  const [ownFolders, setOwnFolders] = useState(false);
+  const worktree =
+    ownFolders && branch !== null
+      ? { projectFolder: project.workspaceRoot, fromBranch: branch }
+      : null;
 
   const environmentLabel = (candidate: EnvironmentProject) =>
     environments.find((environment) => environment.environmentId === candidate.environmentId)
@@ -134,6 +140,7 @@ function InviteForm({
               member.runtimeMode ?? defaultRuntimeMode,
               entry?.snapshot.supportedRuntimeModes,
             ).mode,
+            worktree,
           },
         },
       ];
@@ -179,8 +186,8 @@ function InviteForm({
         </DialogTitle>
         <DialogDescription>
           <T>
-            Each member is its own session. New members in one project share its folder, so their
-            edits can overlap.
+            Each member is its own session. Members of one project share its folder unless you give
+            them separate ones.
           </T>
         </DialogDescription>
       </DialogHeader>
@@ -222,6 +229,42 @@ function InviteForm({
                 ))}
               </SelectPopup>
             </Select>
+          </MemberField>
+          <MemberField label={<T>Folder for new members</T>}>
+            <Select
+              value={worktree === null ? "shared" : "separate"}
+              disabled={busy || branch === null}
+              onValueChange={(next) => setOwnFolders(next === "separate")}
+            >
+              <SelectTrigger size="sm" aria-label={gt`Folder for new members`}>
+                <SelectValue>
+                  {worktree === null ? (
+                    <T>Share the project folder</T>
+                  ) : (
+                    <T>A separate Git worktree each</T>
+                  )}
+                </SelectValue>
+              </SelectTrigger>
+              <SelectPopup>
+                <SelectItem value="shared">
+                  <T>Share the project folder</T>
+                </SelectItem>
+                <SelectItem value="separate">
+                  <T>A separate Git worktree each</T>
+                </SelectItem>
+              </SelectPopup>
+            </Select>
+            <p className="kupa-meta text-muted-foreground">
+              {branch === null ? (
+                <T>Separate folders need a project that is a Git repository on a branch.</T>
+              ) : worktree === null ? (
+                <T>
+                  Everyone sees the same files at once. Edits to one file can overwrite each other.
+                </T>
+              ) : (
+                gt`Each member starts a branch of its own from ${{ branch }}. Uncommitted changes are not copied.`
+              )}
+            </p>
           </MemberField>
           {defaultSelection === null ? (
             <p className="text-sm text-warning">
@@ -306,6 +349,18 @@ function InviteForm({
               </Button>
             ) : null}
           </div>
+          {defaultSelection !== null && unfinishedAgents.length > 0 ? (
+            <p className="kupa-meta">
+              <T>
+                <Var>{unfinishedAgents.map((entry) => entry.displayName).join(", ")}</Var> cannot
+                join yet. Check the sign-in under{" "}
+                <Link to="/settings/providers" className="underline underline-offset-2">
+                  Settings → Providers
+                </Link>
+                .
+              </T>
+            </p>
+          ) : null}
           {invitable.length > 0 ? (
             <MemberField label={<T>Or bring in existing threads</T>}>
               <Input

@@ -41,6 +41,16 @@ export function groupMessageId(groupMessage: string, recipientIndex: number): Me
   return MessageId.make(`gm_${groupMessage}.${recipientIndex}`);
 }
 
+/** A readable branch for a member's own worktree, unique through the thread it belongs to. */
+export function memberBranchName(name: string, threadId: string): string {
+  const slug = name
+    .toLowerCase()
+    .replace(/[^a-z0-9]+/g, "-")
+    .replace(/^-+|-+$/g, "")
+    .slice(0, 32);
+  return `kupa/${slug || "member"}-${threadId.replace(/[^a-z0-9]/gi, "").slice(-8)}`;
+}
+
 function sharedGroupMessage(messageId: string): string | null {
   return GROUP_MESSAGE_ID.exec(messageId)?.[1] ?? null;
 }
@@ -334,6 +344,8 @@ export interface RecalledMessage {
   readonly createdAt: string;
   readonly text: string;
   readonly quote: Quote | null;
+  /** Whose copies were taken back. Absent when it was all of them. */
+  readonly from?: ReadonlyArray<GroupMemberKey>;
 }
 
 function sessionNotice(
@@ -416,6 +428,8 @@ export function mergeGroupTimeline(
         deliveries: [delivery],
         outgoing: [],
         localImages: [],
+        imagesLost: false,
+        recalledFrom: [],
       },
     });
   };
@@ -516,9 +530,13 @@ export function mergeGroupTimeline(
       const outgoing = message.deliveries.filter(
         (delivery) => delivery.state !== "sent" && !reached.has(delivery.memberKey),
       );
-      placed[index] = { ...arrived, item: { ...arrived.item, outgoing } };
+      placed[index] = {
+        ...arrived,
+        item: { ...arrived.item, outgoing, imagesLost: message.imagesLost === true },
+      };
       continue;
     }
+    messageIndex.set(message.id, placed.length);
     placed.push({
       sortAt: message.createdAt,
       item: {
@@ -531,14 +549,29 @@ export function mergeGroupTimeline(
         deliveries: [],
         outgoing: message.deliveries,
         localImages: message.images,
+        imagesLost: message.imagesLost === true,
+        recalledFrom: [],
       },
     });
   }
-  for (const { id, createdAt, text, quote } of local.recalled) {
-    placed.push({
+  for (const { id, createdAt, text, quote, from } of local.recalled) {
+    const recalled: PlacedItem = {
       sortAt: createdAt,
       item: { kind: "recalled", id: `recalled:${id}`, createdAt, text, quote },
-    });
+    };
+    const index = messageIndex.get(id);
+    const kept = index === undefined ? undefined : placed[index];
+    if (index === undefined || kept?.item.kind !== "message") {
+      placed.push(recalled);
+      continue;
+    }
+    // Someone else still has it, so it stays a message and says whom it was taken back from.
+    const takenBack = new Set(from ?? kept.item.deliveries.map(({ memberKey }) => memberKey));
+    const deliveries = kept.item.deliveries.filter(({ memberKey }) => !takenBack.has(memberKey));
+    placed[index] =
+      deliveries.length === 0
+        ? recalled
+        : { ...kept, item: { ...kept.item, deliveries, recalledFrom: [...takenBack] } };
   }
   return placed
     .toSorted((a, b) => (a.sortAt < b.sortAt ? -1 : a.sortAt > b.sortAt ? 1 : 0))

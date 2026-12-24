@@ -12,13 +12,13 @@ const MINUTE_MS = 60_000;
 export function WorkingMembers({
   members,
   heldMembers,
-  canOperate,
+  operable,
   onStop,
   onResume,
 }: {
   members: ReadonlyArray<GroupChatMember>;
   heldMembers: ReadonlyArray<GroupChatMember>;
-  canOperate: boolean;
+  operable: ReadonlyArray<GroupChatMember>;
   onStop: (members: ReadonlyArray<GroupChatMember>) => void;
   onResume: (members: ReadonlyArray<GroupChatMember>) => void;
 }) {
@@ -56,7 +56,7 @@ export function WorkingMembers({
             <Button
               size="icon-xs"
               variant="ghost-muted"
-              disabled={!canOperate}
+              disabled={!operable.includes(member)}
               aria-label={gt`Stop ${{ name: member.name }}`}
               title={gt`Stop ${{ name: member.name }}`}
               onClick={() => onStop([member])}
@@ -74,7 +74,7 @@ export function WorkingMembers({
           <Button
             size="xs"
             variant="ghost"
-            disabled={!canOperate}
+            disabled={!heldMembers.every((member) => operable.includes(member))}
             onClick={() => onResume(heldMembers)}
           >
             <PlayIcon />
