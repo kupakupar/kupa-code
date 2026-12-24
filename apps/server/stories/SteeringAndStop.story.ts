@@ -1,6 +1,9 @@
 import { assert, describe, it } from "@effect/vitest";
 import {
+  CommandId,
   EnvironmentId,
+  MessageId,
+  type OrchestrationV2Command,
   ProviderInstanceId,
   RuntimeRequestId,
   ScheduledTaskId,
@@ -9,6 +12,12 @@ import * as Effect from "effect/Effect";
 import { Provider, Story, Thread } from "../testkit/story/Story.ts";
 import * as ProviderAdapter from "@t3tools/provider-core/server/ProviderAdapter";
 import * as DateTime from "effect/DateTime";
+import type { CommandBuilder } from "../testkit/story/ThreadCommands.ts";
+
+type Command = Extract<
+  OrchestrationV2Command,
+  { readonly type: "thread.group.set" | "message.dispatch" }
+>;
 
 describe("Spec: Steering & Completion Races", () => {
   const story = Story.make({ name: "steering-completion" });
@@ -34,6 +43,56 @@ describe("Spec: Steering & Completion Races", () => {
       );
     },
   );
+
+  it.effect("keeps a group message whose steer arrives after the turn ended", () => {
+    const t1 = Thread.ref("group-steer-race");
+    const groupId = "review";
+    const messageId = MessageId.make("gm_5d0c9a5e-7d0f-4a63-8a5b-2f0a7f1f6c11.0");
+    const send = (label: string, command: Command): CommandBuilder => ({
+      _tag: "CommandBuilder",
+      label,
+      threadId: t1,
+      build: (_ctx, threadId) => Effect.succeed({ ...command, threadId }),
+    });
+    return Story.make({ name: "group-steer", threadGroupsEnabled: true })(
+      Story.runningTurn(t1, "first"),
+      Story.when(
+        send("join the group", {
+          type: "thread.group.set",
+          commandId: CommandId.make("group-steer:join"),
+          threadId: t1,
+          group: { id: groupId, name: "Review" },
+          expectedGroup: null,
+        }),
+      ),
+      Story.when(
+        send("group message", {
+          type: "message.dispatch",
+          createdBy: "user",
+          creationSource: "web",
+          commandId: CommandId.make(`${messageId}.0`),
+          threadId: t1,
+          groupId,
+          messageId,
+          text: "follow-up",
+          attachments: [],
+          deliveryIntent: "auto",
+          dispatchMode: { type: "start_immediately" },
+        }),
+      ),
+      Story.call(Provider.steerTurn, { threadId: t1, text: "follow-up" }),
+      Story.emit(Provider.turnCompleted(t1)),
+      Story.fail(Provider.steerTurn, Provider.steerError("turn already completed")),
+      Story.turnStarts(t1, "follow-up"),
+      Story.runs(t1, ["completed", "running"]),
+      Story.projection(t1, ({ messages }) => {
+        assert.deepEqual(
+          messages.flatMap((message) => (message.id === messageId ? [message.groupId] : [])),
+          [groupId],
+        );
+      }),
+    );
+  });
 
   it.effect("a failed run's unanswered steer does not block the next send", () => {
     const t1 = Thread.ref("failed-with-unanswered-steer");
