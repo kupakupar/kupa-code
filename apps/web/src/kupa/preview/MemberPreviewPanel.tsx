@@ -161,7 +161,7 @@ export function MemberPreviewPanel({ panel }: { panel: MemberPanel }) {
       <RightPanelResizeHandle handlers={handlers} label={gt`Resize preview`} />
       <div
         className={cn(
-          "flex h-(--workspace-topbar-height) shrink-0 items-center gap-1 border-b ps-3 pe-2 wco:pr-(--workspace-native-controls-inset)",
+          "flex h-(--workspace-topbar-height) shrink-0 items-center gap-1 border-b ps-3 pe-2 max-md:pl-(--workspace-titlebar-content-left) wco:pr-(--workspace-native-controls-inset)",
           isElectron && "drag-region",
         )}
       >
