@@ -1001,6 +1001,34 @@ it.layer(NodeServices.layer)("build-desktop-artifact", (it) => {
     );
   });
 
+  it.effect("uses the path lock and bundled uninstaller for Windows upgrades", () =>
+    Effect.gen(function* () {
+      const config = yield* createBuildConfig(
+        "win",
+        "nsis",
+        "1.2.3",
+        false,
+        false,
+        undefined,
+        undefined,
+      );
+      const include = "apps/desktop/resources/installer.nsh";
+      assert.nestedPropertyVal(config, "nsis.include", include);
+      const fs = yield* FileSystem.FileSystem;
+      const path = yield* Path.Path;
+      const script = yield* fs.readFileString(path.join(import.meta.dirname, "..", include));
+      assert.match(script, /^!macro customCheckAppRunning$/m);
+      assert.include(script, "$INSTDIR\\${APP_EXECUTABLE_FILENAME}");
+      assert.notMatch(
+        script,
+        /taskkill|Stop-Process|KillProcess|TerminateProcess|_CHECK_APP_RUNNING/i,
+      );
+      assert.match(script, /^!macro customStageUpgradeUninstaller$/m);
+      assert.include(script, '"${UNINSTALLER_OUT_FILE}"');
+      assert.include(script, "!ifndef KUPA_SAFE_UPGRADE");
+    }),
+  );
+
   it.effect("signs Windows builds with signtool on Windows and the jsign hook elsewhere", () =>
     Effect.gen(function* () {
       const signedWinConfig = (hostPlatform: string) =>
