@@ -27,7 +27,7 @@ export function WorkingMembers({
   const working = members.filter(({ status }) => status === "working");
   if (working.length === 0 && heldMembers.length === 0) return null;
   const elapsed = ({ thread }: GroupChatMember) => {
-    const startedAt = thread.latestRun?.startedAt;
+    const startedAt = thread.runtime?.activityStartedAt ?? thread.latestRun?.startedAt;
     if (!startedAt) return null;
     const minutes = Math.floor((now - Date.parse(startedAt)) / MINUTE_MS);
     if (minutes < 1) return null;

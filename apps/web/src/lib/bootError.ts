@@ -1,6 +1,7 @@
 import type { DesktopBridge, DesktopUpdateState } from "@t3tools/contracts";
 
-import { NEW_ISSUE_URL } from "../branding";
+// Written here, not imported: this page has to work when the rest of the app fails to load.
+const NEW_ISSUE_URL = "https://github.com/kupakupar/kupa-code/issues/new";
 
 const LAST_FAILURE_KEY = "t3code:boot-failed-at";
 const REPEAT_FAILURE_MS = 5 * 60_000;

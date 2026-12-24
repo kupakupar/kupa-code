@@ -420,7 +420,33 @@ it.each([{ name: "a fitted inline frame", containScroll: true, fitted: true }])(
   },
 );
 
+const runScripts = (screen: { getByRole: typeof page.getByRole }) =>
+  screen.getByRole("button", { name: "Run scripts" }).click();
+
 describe("BrowserDocumentFrame", () => {
+  it("shows a file without running its scripts until the user asks", async () => {
+    const src = URL.createObjectURL(
+      new Blob(["<p>hi</p><script>parent.postMessage('ran', '*')</script>"], { type: "text/html" }),
+    );
+    using _url = { [Symbol.dispose]: () => URL.revokeObjectURL(src) };
+    const ran = vi.fn();
+    const messages = new AbortController();
+    using _messages = { [Symbol.dispose]: () => messages.abort() };
+    window.addEventListener("message", ({ data }) => data === "ran" && ran(), {
+      signal: messages.signal,
+    });
+    await using screen = await render(
+      <BrowserDocumentFrame src={src} title="Unknown page" pdf={false} />,
+    );
+    const frame = () => screen.getByTitle("Unknown page").element() as HTMLIFrameElement;
+    expect(frame().getAttribute("sandbox")).toBe("");
+    expect(ran).not.toHaveBeenCalled();
+
+    await runScripts(screen);
+    await vi.waitFor(() => expect(ran).toHaveBeenCalled());
+    expect(frame().getAttribute("sandbox")).not.toContain("allow-same-origin");
+  });
+
   it("opens the next revision where the reader left the page", async () => {
     // The first page scrolls itself, as a reader would; the second is served without scrolling.
     const tall = '<div style="height:5000px">report</div>';
@@ -453,6 +479,7 @@ describe("BrowserDocumentFrame", () => {
       </div>
     );
     await using screen = await render(frame("1", first));
+    await runScripts(screen);
     const iframes = () => Array.from(screen.container.querySelectorAll("iframe"));
     await vi.waitFor(() => expect(reports.map((report) => report.y)).toContain(1200));
 
@@ -500,6 +527,7 @@ describe("BrowserDocumentFrame", () => {
       </PreviewPositionKey>
     );
     await using screen = await render(frame("thread-a:report.html", first));
+    await runScripts(screen);
     await vi.waitFor(() => expect(reports.map((report) => report.y)).toContain(1200));
 
     await screen.rerender(frame("thread-b:report.html", other));
@@ -507,6 +535,7 @@ describe("BrowserDocumentFrame", () => {
     await vi.waitFor(() => expect(iframe().src).toBe(other));
     await screen.rerender(frame("thread-a:report.html", second));
     await vi.waitFor(() => expect(iframe().src).toBe(second));
+    await runScripts(screen);
     const shown = iframe().contentWindow;
     await vi.waitFor(() =>
       expect(
@@ -558,6 +587,8 @@ describe("BrowserDocumentFrame", () => {
         popoutWindow.document.body,
       );
     await using screen = await render(frame("1", first));
+    // The page asks once per file, and an earlier test may already have answered for this one.
+    popoutWindow.document.querySelector("button")?.click();
     const iframes = () => Array.from(popoutWindow.document.querySelectorAll("iframe"));
     await vi.waitFor(() => expect(reports.map((report) => report.y)).toContain(1200));
 
