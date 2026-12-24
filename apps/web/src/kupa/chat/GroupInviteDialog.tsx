@@ -29,6 +29,7 @@ import {
   SelectTrigger,
   SelectValue,
 } from "~/components/ui/select";
+import { isUntitled } from "~/kupa/model/rooms";
 import type { GroupChat, GroupChatController, GroupChatId, GroupInvite } from "~/kupa/model/types";
 import {
   GroupMemberFields,
@@ -389,7 +390,9 @@ function InviteForm({
                             })
                           }
                         />
-                        <span className="min-w-0 flex-1 truncate">{thread.title}</span>
+                        <span className="min-w-0 flex-1 truncate">
+                          {isUntitled(thread.title) ? gt`Untitled thread` : thread.title}
+                        </span>
                         {thread.group ? (
                           <span className="max-w-32 shrink-0 truncate text-xs text-muted-foreground">
                             {gt`Leaves ${{ group: thread.group.name }}`}

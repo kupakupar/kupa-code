@@ -30,7 +30,7 @@ import { formatRelativeTimeLabel } from "~/timestampFormat";
 import { markdownPlainText } from "~/components/chat/timelineMinimapItems";
 import { hasUnseenCompletion } from "~/kupa/gateway/upstream";
 import { splitQuote } from "~/kupa/model/quote";
-import { deriveConversations, filterConversations } from "~/kupa/model/rooms";
+import { deriveConversations, filterConversations, isUntitled } from "~/kupa/model/rooms";
 import type { GroupChat, GroupChatMember, GroupMessagePreview } from "~/kupa/model/types";
 import {
   GroupChatAvatar,
@@ -219,11 +219,12 @@ function DirectRow({
   nested?: boolean;
   onSelect: () => void;
 }) {
+  const gt = useGT();
   const provider = useMemberProvider(chat);
   return (
     <ConversationRow
       avatar={<GroupMemberAvatar member={chat} />}
-      title={chat.name}
+      title={isUntitled(chat.name) ? gt`Untitled thread` : chat.name}
       {...(at === undefined ? {} : { at })}
       selected={selected}
       nested={nested}
