@@ -19281,10 +19281,8 @@ const makeOrchestrator = Effect.fn("orchestrationV2.Orchestrator.layer")(functio
         commandId: command.commandId,
         threadId: commandThreadId(command),
         commandType: command.type,
-        ...(command.type === "message.dispatch" &&
-        command.groupId !== undefined &&
-        command.steerFollowUpOfRunId === undefined
-          ? { groupMessageId: command.messageId }
+        ...(command.type === "message.dispatch" && command.steerFollowUpOfRunId === undefined
+          ? { incomingMessageId: command.messageId }
           : {}),
         acceptedAt,
         events:

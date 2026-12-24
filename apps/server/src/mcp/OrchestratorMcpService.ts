@@ -143,6 +143,7 @@ import * as ScheduledTaskService from "../scheduledTasks/ScheduledTaskService.ts
 import * as ServerSettings from "../serverSettings.ts";
 import {
   clientModeCeiling,
+  groupDeliveryFailure,
   groupPeerUnavailable,
   isGroupThread,
   type McpInvocationScope,
@@ -4357,6 +4358,8 @@ const make = Effect.gen(function* () {
           Effect.mapError((error) => {
             if (error._tag === "GroupMessageConflict")
               return failure("invalid_request", error.message);
+            const refused = groupDeliveryFailure(error);
+            if (refused) return refused;
             if (isThreadManagementError(error)) return threadManagementFailure(error);
             return error._tag === "OrchestratorSteerBlockedByQuestionError" ||
               error._tag === "OrchestratorSubagentThreadReadOnlyError"

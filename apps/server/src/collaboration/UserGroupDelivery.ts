@@ -1,7 +1,12 @@
 import type {
+  AssistantCitation,
   OrchestrationV2ConversationMessage,
   OrchestrationV2DomainEvent,
+  ProjectId,
+  TurnItemId,
 } from "@t3tools/contracts";
+import { collectAssistantCitations } from "@t3tools/shared/assistantCitations";
+import { searchableMessageSegments } from "@t3tools/shared/threadFindText";
 import * as Effect from "effect/Effect";
 import * as Option from "effect/Option";
 import type * as SqlClient from "effect/sql/SqlClient";
@@ -39,17 +44,14 @@ const matchesExcerpt = (source: string, excerpt: string) => {
   );
 };
 
-export const permitsDelivery = Effect.fn("UserGroupDelivery.permitsDelivery")(function* (
+const permitsBatch = Effect.fn("UserGroupDelivery.permitsBatch")(function* (
   sql: SqlClient.SqlClient,
-  store: ProjectionStoreV2Shape,
   message: OrchestrationV2ConversationMessage,
   commandId: string,
 ) {
   const batch = batchId(message.id);
   const group = message.groupId;
   if (!group || !batch || message.createdBy !== "user" || message.role !== "user") return false;
-  const target = yield* store.getThread(message.threadId);
-  if (!isActiveGroupMember(target, target.projectId, group)) return false;
 
   // An attempt can change after a refusal. A successful delivery survives recall and projection cleanup.
   const prefix = `gm_${batch}.`;
@@ -65,7 +67,94 @@ export const permitsDelivery = Effect.fn("UserGroupDelivery.permitsDelivery")(fu
         OR json_extract(payload_json, '$.groupId') IS NOT ${group})
     LIMIT 1
   `;
-  if (existing.length) return false;
+  return existing.length === 0;
+});
+
+type Reference = { readonly citation: AssistantCitation; readonly itemId?: TurnItemId };
+
+const permitsReferences = Effect.fn("UserGroupDelivery.permitsReferences")(function* (
+  sql: SqlClient.SqlClient,
+  store: ProjectionStoreV2Shape,
+  projectId: ProjectId,
+  group: string,
+  references: ReadonlyArray<Reference>,
+) {
+  const environment = yield* Effect.serviceOption(ServerEnvironment);
+  if (Option.isNone(environment)) return false;
+  const environmentId = yield* environment.value.getEnvironmentId;
+  const byMessage = new Map<AssistantCitation["messageId"], Reference[]>();
+  for (const ref of references) {
+    if (ref.citation.environmentId !== environmentId) return false;
+    const id = ref.citation.messageId;
+    const existing = byMessage.get(id);
+    if (existing) existing.push(ref);
+    else byMessage.set(id, [ref]);
+  }
+  const rows = yield* sql<{
+    readonly thread_id: AssistantCitation["threadId"];
+    readonly message_id: AssistantCitation["messageId"];
+    readonly text: string;
+  }>`
+    SELECT m.thread_id, m.message_id, json_extract(m.payload_json, '$.text') AS text
+    FROM orchestration_v2_projection_messages m
+    JOIN orchestration_v2_projection_runs r ON r.run_id = m.run_id AND r.thread_id = m.thread_id
+    WHERE m.message_id IN ${sql.in([...byMessage.keys()])} AND m.role = 'assistant'
+      AND COALESCE(json_extract(m.payload_json, '$.groupId'), ${group}) = ${group}
+      AND r.status NOT IN ('cancelled', 'rolled_back')
+  `;
+  if (rows.length !== byMessage.size) return false;
+  const checked = new Set<AssistantCitation["threadId"]>();
+  for (const row of rows) {
+    if (!checked.has(row.thread_id)) {
+      const owner = yield* store.findThread(row.thread_id);
+      if (!owner || !isActiveGroupMember(owner, projectId, group)) return false;
+      checked.add(row.thread_id);
+    }
+    const raw = row.text.replace(/\s+/g, " ");
+    let displayed: string | undefined;
+    for (const { citation, itemId } of byMessage.get(row.message_id)!) {
+      if (citation.threadId !== row.thread_id) return false;
+      if (itemId !== undefined) {
+        const item = yield* store.getTurnItem({ threadId: row.thread_id, itemId });
+        if (item?.type !== "assistant_message" || item.messageId !== row.message_id) return false;
+      }
+      // Selection offsets refer to rendered text and can span Markdown emphasis or links.
+      const excerpt = citation.text.replace(/\s+/g, " ").trim();
+      if (raw.includes(excerpt)) continue;
+      displayed ??=
+        searchableMessageSegments({ role: "assistant", text: row.text, streaming: false })
+          ?.join(" ")
+          .replace(/\s+/g, " ") ?? "";
+      if (!displayed.includes(excerpt)) return false;
+    }
+  }
+  return true;
+});
+
+export const permitsDelivery = Effect.fn("UserGroupDelivery.permitsDelivery")(function* (
+  sql: SqlClient.SqlClient,
+  store: ProjectionStoreV2Shape,
+  message: OrchestrationV2ConversationMessage,
+  batchCommandId: string | undefined,
+) {
+  const references: Reference[] = message.text.includes("t3-citation:")
+    ? collectAssistantCitations(message.text)
+    : [];
+  for (const record of message.context?.records ?? []) {
+    if (record.kind === "response" && "citation" in record) references.push(record);
+  }
+  if (!batchCommandId && !message.groupId && !references.length) return true;
+  const target = yield* store.getThread(message.threadId);
+  const group = message.groupId ?? target.group?.id;
+  if (!group) return batchCommandId === undefined;
+  if (!isActiveGroupMember(target, target.projectId, group)) return false;
+  if (batchCommandId && !(yield* permitsBatch(sql, message, batchCommandId))) return false;
+  if (
+    references.length &&
+    !(yield* permitsReferences(sql, store, target.projectId, group, references))
+  )
+    return false;
+  if (!message.groupId) return true;
 
   const quote = readQuote(message.text);
   if (quote === undefined) return true;

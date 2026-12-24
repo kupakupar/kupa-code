@@ -11,6 +11,7 @@ import {
   type ThreadId,
 } from "@t3tools/contracts";
 import * as Context from "effect/Context";
+import * as Schema from "effect/Schema";
 
 const NAME_MAX_LENGTH = 80;
 
@@ -56,6 +57,11 @@ export const isActiveGroupMember = (
   thread.archivedAt === null &&
   thread.deletedAt === null &&
   canShareGroup(thread);
+
+export class GroupDeliveryRefused extends Schema.TaggedError<GroupDeliveryRefused>()(
+  "GroupDeliveryRefused",
+  { reason: Schema.Literals(["membership", "runtime", "interaction"]) },
+) {}
 
 /** Only the authenticated send can set this constraint. Other commands in its fiber are unrelated. */
 export const GroupSendGuard = Context.Reference<
