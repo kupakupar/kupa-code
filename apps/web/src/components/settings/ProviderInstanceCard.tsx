@@ -21,6 +21,7 @@ import { Fragment, useState, type ReactElement, type ReactNode } from "react";
 import { T, useGT, useMessages, Var } from "gt-react";
 import {
   isProviderDriverKind,
+  KUPA_ISOLATED_CODEX_INSTANCE_ID,
   resolveProviderInstanceEnabled,
   type ProviderInstanceConfig,
   type ProviderInstanceEnvironmentVariable,
@@ -80,6 +81,7 @@ import {
   ProviderMcpSection,
   ProviderSkillsSection,
 } from "./ProviderTools";
+import { ISOLATED_CODEX_FIXED_FIELDS } from "./CodexSessionsSection";
 import { readCodexSetupMode } from "./CodexSetupSection.logic";
 import {
   type CustomModelSave,
@@ -786,6 +788,8 @@ interface ProviderInstanceCardProps {
   readonly headerAction?: ReactNode | undefined;
   readonly setup?: ReactNode;
   readonly runtime?: ReactNode;
+  /** Where its sessions are kept, for a provider whose own app lists them too. */
+  readonly sessions?: ReactNode;
   readonly hiddenModels: ReadonlyArray<string>;
   readonly favoriteModels: ReadonlyArray<string>;
   readonly modelOrder: ReadonlyArray<string>;
@@ -860,6 +864,7 @@ export function ProviderInstanceCard({
   headerAction,
   setup,
   runtime,
+  sessions,
   hiddenModels,
   favoriteModels,
   modelOrder,
@@ -1425,7 +1430,16 @@ export function ProviderInstanceCard({
       idPrefix={`provider-instance-${instanceId}`}
       variant="settings"
       onChange={updateConfig}
-      managed={instanceLocks && { keys: instanceLocks.configKeys, reason: instanceLocks.reason }}
+      managed={
+        instanceLocks
+          ? { keys: instanceLocks.configKeys, reason: instanceLocks.reason }
+          : instanceId === KUPA_ISOLATED_CODEX_INSTANCE_ID
+            ? {
+                keys: ISOLATED_CODEX_FIXED_FIELDS,
+                reason: gt`Fixed, so that its sessions stay apart from the Codex app.`,
+              }
+            : undefined
+      }
       environmentId={environmentId}
     />
   ) : (
@@ -1595,6 +1609,8 @@ export function ProviderInstanceCard({
           ) : null}
         </SettingsSection>
       ) : null}
+
+      {sessions}
 
       {instance.driver === "codex" && readCodexSetupMode(instance.config) === "managed" ? (
         <div

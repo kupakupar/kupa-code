@@ -16559,6 +16559,27 @@
       "v": "v"
     }
   ],
+  "a9346ae6fb2973e6": "Sesiones",
+  "f24b03a984d341f2": "Sesiones separadas",
+  "39f03e1d94fea609": "Los hilos que usan este Codex se guardan con los de la app de Codex, por eso aparecen en su lista de recientes. Configura un Codex separado para que los nuevos no aparezcan allí. Los existentes se quedan aquí y siguen funcionando.",
+  "e92be2cf38445e18": "Los hilos que usan este Codex siguen apareciendo en la app de Codex. El Codex separado evita que aparezcan los nuevos. Los existentes se quedan aquí y siguen funcionando.",
+  "6587b4a2ac8b1f0f": "Codex (separado)",
+  "23e370af4b08da0b": "Usar para hilos nuevos",
+  "2199b57b2e26b8dd": "Los hilos nuevos empiezan con este Codex salvo que un proyecto elija otro modelo. Los existentes conservan el suyo.",
+  "7f2231a653dd9323": "Primero inicia sesión en este Codex. Su sesión es independiente de la de la app de Codex.",
+  "85dce58cc95211df": "Ver",
+  "d6aca03feb3b250a": [
+    "Las sesiones, su índice y el inicio de sesión se guardan en ",
+    {
+      "t": "code",
+      "i": 1,
+      "c": {
+        "i": 2,
+        "v": "v"
+      }
+    },
+    ", aparte de la app de Codex. Los servidores MCP, las habilidades y tus reglas se configuran aquí por separado. Las reglas de un proyecto siguen aplicándose."
+  ],
   "a875ca0320fde4a2": "Cuenta de ChatGPT",
   "96e0b0d8c9ffbc58": "Preparando el inicio de sesión.",
   "94906bc2c1703d86": "Falló la configuración de Codex. Vuelve a intentarlo.",
@@ -18353,6 +18374,7 @@
   "0cd107bb75be1dc8": "Restablecer al ajuste del dispositivo",
   "46d65943e4f39c17": ["Activar ", ["provider"]],
   "edf15df3ca3a5494": ["Eliminar la instancia ", ["instanceId"]],
+  "8c0b6ffb79da7c36": "Fijo, para que sus sesiones queden separadas de la app de Codex.",
   "6b841ed86e53896b": "Controlador",
   "2ae162803828606a": "Estado",
   "b1d30b485dc7fa69": "Imagen",
@@ -20302,6 +20324,7 @@
   "834dced9a4651f60": "Instalar en una organización",
   "d15cc7522e8d9637": "Gestionar en GitHub",
   "70a1cf200c5e035f": "No autenticado",
+  "fad6a0d3de033271": "Inicia sesión para usarlo.",
   "4a9aafccd5a90045": "Estado desconocido",
   "00d2c8feec6306fc": ["Alternar detalles de ", ["label"]],
   "5244241e89e12045": ["Ofrecer ", ["label"], " al añadir o publicar un proyecto"],

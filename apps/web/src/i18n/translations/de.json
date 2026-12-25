@@ -16626,6 +16626,27 @@
     },
     " verwenden"
   ],
+  "a9346ae6fb2973e6": "Sitzungen",
+  "f24b03a984d341f2": "Getrennte Sitzungen",
+  "39f03e1d94fea609": "Threads mit diesem Codex werden zusammen mit denen der Codex-App gespeichert und erscheinen daher in deren Verlauf. Richte einen separaten Codex ein, damit neue Threads dort nicht auftauchen. Vorhandene Threads bleiben hier und funktionieren weiter.",
+  "e92be2cf38445e18": "Threads mit diesem Codex erscheinen weiterhin in der Codex-App. Der separate Codex hält neue Threads davon fern. Vorhandene Threads bleiben hier und funktionieren weiter.",
+  "6587b4a2ac8b1f0f": "Codex (getrennt)",
+  "23e370af4b08da0b": "Für neue Threads verwenden",
+  "2199b57b2e26b8dd": "Neue Threads starten mit diesem Codex, sofern ein Projekt kein anderes Modell wählt. Vorhandene behalten ihres.",
+  "7f2231a653dd9323": "Melde dich zuerst bei diesem Codex an. Die Anmeldung ist von der der Codex-App getrennt.",
+  "85dce58cc95211df": "Anzeigen",
+  "d6aca03feb3b250a": [
+    "Sitzungen, ihr Index und die Anmeldung liegen in ",
+    {
+      "t": "code",
+      "i": 1,
+      "c": {
+        "i": 2,
+        "v": "v"
+      }
+    },
+    ", getrennt von der Codex-App. MCP-Server, Skills und eigene Regeln werden hier separat eingerichtet. Regeln in einem Projekt gelten weiterhin."
+  ],
   "a875ca0320fde4a2": "ChatGPT-Konto",
   "96e0b0d8c9ffbc58": "Anmeldung wird vorbereitet.",
   "94906bc2c1703d86": "Codex-Einrichtung fehlgeschlagen. Versuche es erneut.",
@@ -18428,6 +18449,7 @@
   "0cd107bb75be1dc8": "Auf die Geräteeinstellung zurücksetzen",
   "46d65943e4f39c17": [["provider"], " aktivieren"],
   "edf15df3ca3a5494": ["Instanz ", ["instanceId"], " löschen"],
+  "8c0b6ffb79da7c36": "Fest vorgegeben, damit die Sitzungen von der Codex-App getrennt bleiben.",
   "6b841ed86e53896b": "Treiber",
   "2ae162803828606a": "Status",
   "b1d30b485dc7fa69": "Bild",
@@ -20361,6 +20383,7 @@
   "834dced9a4651f60": "In einer Organisation installieren",
   "d15cc7522e8d9637": "Auf GitHub verwalten",
   "70a1cf200c5e035f": "Nicht authentifiziert",
+  "fad6a0d3de033271": "Melde dich an, um es zu verwenden.",
   "4a9aafccd5a90045": "Status unbekannt",
   "00d2c8feec6306fc": ["Details zu ", ["label"], " umschalten"],
   "5244241e89e12045": [["label"], " beim Hinzufügen oder Veröffentlichen eines Projekts anbieten"],

@@ -22,6 +22,7 @@ import {
   defaultInstanceIdForDriver,
   type EnvironmentId,
   type AcpRegistryUrlAuthAction,
+  KUPA_ISOLATED_CODEX_INSTANCE_ID,
   PROVIDER_DISPLAY_NAMES,
   ProviderDriverKind,
   type ProjectId,
@@ -110,6 +111,7 @@ import { UsageProviderSettings } from "./UsageProviderSettings";
 import { ProviderSetupSection, readAntigravityAuthMethod } from "./ProviderSetupSection";
 import { ProviderAuthenticationSection } from "./ProviderAuthenticationSection";
 import { CodexSetupSection, CodexManagedRuntimeFields } from "./CodexSetupSection";
+import { CodexSessionsSection } from "./CodexSessionsSection";
 import { readCodexSetupMode } from "./CodexSetupSection.logic";
 import { getProviderReinstallCommand } from "./providerStatus";
 import { providerClients } from "./providerDriverMeta";
@@ -1428,6 +1430,25 @@ function ProviderInstanceRow({
         ) : undefined
       }
       canWriteSettings={canWriteSettings}
+      sessions={
+        mode === "editor" && codexSetupMode === "existing" ? (
+          <CodexSessionsSection
+            environmentId={environmentId}
+            instanceId={instanceId}
+            binaryPath={configuredBinaryPath(instance.config)}
+            provider={liveProvider}
+            readOnly={readOnly}
+            onCreate={(isolated) => {
+              void actions
+                .enableInstance(KUPA_ISOLATED_CODEX_INSTANCE_ID, isolated)
+                .then((created) => {
+                  if (created) actions.selectInstance(KUPA_ISOLATED_CODEX_INSTANCE_ID);
+                });
+            }}
+            onShow={() => actions.selectInstance(KUPA_ISOLATED_CODEX_INSTANCE_ID)}
+          />
+        ) : undefined
+      }
       setup={
         mode === "editor" && driver === "antigravity" ? (
           <ProviderSetupSection

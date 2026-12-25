@@ -16591,6 +16591,27 @@
       "v": "v"
     }
   ],
+  "a9346ae6fb2973e6": "Sessões",
+  "f24b03a984d341f2": "Sessões separadas",
+  "39f03e1d94fea609": "As conversas que usam este Codex são salvas com as do app Codex e por isso aparecem na lista de recentes dele. Configure um Codex separado para que as novas não apareçam lá. As existentes ficam aqui e continuam funcionando.",
+  "e92be2cf38445e18": "As conversas que usam este Codex ainda aparecem no app Codex. O Codex separado mantém as novas fora dele. As existentes ficam aqui e continuam funcionando.",
+  "6587b4a2ac8b1f0f": "Codex (separado)",
+  "23e370af4b08da0b": "Usar em novas conversas",
+  "2199b57b2e26b8dd": "Novas conversas começam com este Codex, a menos que um projeto escolha outro modelo. As existentes mantêm o delas.",
+  "7f2231a653dd9323": "Primeiro entre neste Codex. O login dele é separado do login do app Codex.",
+  "85dce58cc95211df": "Ver",
+  "d6aca03feb3b250a": [
+    "As sessões, o índice delas e o login ficam em ",
+    {
+      "t": "code",
+      "i": 1,
+      "c": {
+        "i": 2,
+        "v": "v"
+      }
+    },
+    ", separados do app Codex. Servidores MCP, skills e suas regras são configurados aqui à parte. As regras de um projeto continuam valendo."
+  ],
   "a875ca0320fde4a2": "Conta do ChatGPT",
   "96e0b0d8c9ffbc58": "Preparando o login.",
   "94906bc2c1703d86": "Falha na configuração do Codex. Tente novamente.",
@@ -18384,6 +18405,7 @@
   "0cd107bb75be1dc8": "Redefinir para a configuração do dispositivo",
   "46d65943e4f39c17": ["Ativar ", ["provider"]],
   "edf15df3ca3a5494": ["Excluir a instância ", ["instanceId"]],
+  "8c0b6ffb79da7c36": "Fixo, para que as sessões fiquem separadas do app Codex.",
   "6b841ed86e53896b": "Driver",
   "2ae162803828606a": "Status",
   "b1d30b485dc7fa69": "Imagem",
@@ -20324,6 +20346,7 @@
   "834dced9a4651f60": "Instalar em uma organização",
   "d15cc7522e8d9637": "Gerenciar no GitHub",
   "70a1cf200c5e035f": "Não autenticado",
+  "fad6a0d3de033271": "Entre para usar.",
   "4a9aafccd5a90045": "Status desconhecido",
   "00d2c8feec6306fc": ["Alternar detalhes de ", ["label"]],
   "5244241e89e12045": ["Oferecer ", ["label"], " ao adicionar ou publicar um projeto"],

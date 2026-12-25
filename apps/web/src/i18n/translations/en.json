@@ -16282,6 +16282,28 @@
       "v": "v"
     }
   ],
+  "a9346ae6fb2973e6": "Sessions",
+  "f24b03a984d341f2": "Separate sessions",
+  "39f03e1d94fea609": "Threads that use this Codex are saved with those of the Codex app, so they show up in its recent list. Set up a separate Codex to keep new threads out of it. Existing threads stay here and still work.",
+  "e92be2cf38445e18": "Threads that use this Codex still show up in the Codex app. The separate Codex keeps new threads out of it. Existing threads stay here and still work.",
+  "6587b4a2ac8b1f0f": "Codex (separate)",
+  "23e370af4b08da0b": "Use for new threads",
+  "2199b57b2e26b8dd": "New threads start with this Codex unless a project chooses another model. Existing threads keep theirs.",
+  "7f2231a653dd9323": "Sign in to this Codex first. Its sign-in is separate from the one of the Codex app.",
+  "85dce58cc95211df": "Show",
+  "d6aca03feb3b250a": [
+    "Sessions, their index and the sign-in are kept in",
+    " ",
+    {
+      "t": "code",
+      "i": 1,
+      "c": {
+        "i": 2,
+        "v": "v"
+      }
+    },
+    ", apart from the Codex app. MCP servers, skills and your own rules are set up here separately. Rules in a project still apply."
+  ],
   "a875ca0320fde4a2": "ChatGPT account",
   "96e0b0d8c9ffbc58": "Preparing sign-in.",
   "94906bc2c1703d86": "Codex setup failed. Try again.",
@@ -18054,6 +18076,7 @@
   "0cd107bb75be1dc8": "Reset to the device setting",
   "46d65943e4f39c17": ["Enable ", ["provider"]],
   "edf15df3ca3a5494": ["Delete instance ", ["instanceId"]],
+  "8c0b6ffb79da7c36": "Fixed, so that its sessions stay apart from the Codex app.",
   "6b841ed86e53896b": "Driver",
   "2ae162803828606a": "Status",
   "b1d30b485dc7fa69": "Picture",
@@ -19825,6 +19848,7 @@
   "834dced9a4651f60": "Install on an organization",
   "d15cc7522e8d9637": "Manage on GitHub",
   "70a1cf200c5e035f": "Not authenticated",
+  "fad6a0d3de033271": "Sign in to use it.",
   "4a9aafccd5a90045": "Status unknown",
   "00d2c8feec6306fc": ["Toggle ", ["label"], " details"],
   "5244241e89e12045": ["Offer ", ["label"], " when adding or publishing a project"],

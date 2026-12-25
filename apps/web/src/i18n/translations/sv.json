@@ -16479,6 +16479,27 @@
       "v": "v"
     }
   ],
+  "a9346ae6fb2973e6": "Sessioner",
+  "f24b03a984d341f2": "Separata sessioner",
+  "39f03e1d94fea609": "Trådar som använder denna Codex sparas tillsammans med Codex-appens och syns därför i dess lista över senaste. Konfigurera en separat Codex så att nya trådar inte hamnar där. Befintliga trådar ligger kvar här och fungerar som förut.",
+  "e92be2cf38445e18": "Trådar som använder denna Codex syns fortfarande i Codex-appen. Den separata Codex håller nya trådar borta därifrån. Befintliga trådar ligger kvar här och fungerar som förut.",
+  "6587b4a2ac8b1f0f": "Codex (separat)",
+  "23e370af4b08da0b": "Använd för nya trådar",
+  "2199b57b2e26b8dd": "Nya trådar startar med denna Codex om inte ett projekt väljer en annan modell. Befintliga behåller sin.",
+  "7f2231a653dd9323": "Logga först in i denna Codex. Inloggningen är skild från Codex-appens.",
+  "85dce58cc95211df": "Visa",
+  "d6aca03feb3b250a": [
+    "Sessioner, deras index och inloggningen sparas i ",
+    {
+      "t": "code",
+      "i": 1,
+      "c": {
+        "i": 2,
+        "v": "v"
+      }
+    },
+    ", skilda från Codex-appen. MCP-servrar, färdigheter och egna regler ställs in separat här. Regler i ett projekt gäller fortfarande."
+  ],
   "a875ca0320fde4a2": "ChatGPT-konto",
   "96e0b0d8c9ffbc58": "Förbereder inloggning.",
   "94906bc2c1703d86": "Konfigurationen av Codex misslyckades. Försök igen.",
@@ -18252,6 +18273,7 @@
   "0cd107bb75be1dc8": "Återställ till enhetens inställning",
   "46d65943e4f39c17": ["Aktivera ", ["provider"]],
   "edf15df3ca3a5494": ["Ta bort instansen ", ["instanceId"]],
+  "8c0b6ffb79da7c36": "Fast, så att sessionerna hålls åtskilda från Codex-appen.",
   "6b841ed86e53896b": "Drivrutin",
   "2ae162803828606a": "Status",
   "b1d30b485dc7fa69": "Bild",
@@ -20187,6 +20209,7 @@
   "834dced9a4651f60": "Installera i en organisation",
   "d15cc7522e8d9637": "Hantera på GitHub",
   "70a1cf200c5e035f": "Inte autentiserad",
+  "fad6a0d3de033271": "Logga in för att använda den.",
   "4a9aafccd5a90045": "Status okänd",
   "00d2c8feec6306fc": ["Växla detaljer för ", ["label"]],
   "5244241e89e12045": ["Erbjud ", ["label"], " när ett projekt läggs till eller publiceras"],

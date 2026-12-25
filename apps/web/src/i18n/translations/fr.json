@@ -16636,6 +16636,27 @@
       "v": "v"
     }
   ],
+  "a9346ae6fb2973e6": "Sessions",
+  "f24b03a984d341f2": "Sessions séparées",
+  "39f03e1d94fea609": "Les fils qui utilisent ce Codex sont enregistrés avec ceux de l’app Codex et apparaissent donc dans sa liste récente. Configurez un Codex séparé pour que les nouveaux n’y figurent plus. Les fils existants restent ici et fonctionnent toujours.",
+  "e92be2cf38445e18": "Les fils qui utilisent ce Codex apparaissent toujours dans l’app Codex. Le Codex séparé évite que les nouveaux y figurent. Les fils existants restent ici et fonctionnent toujours.",
+  "6587b4a2ac8b1f0f": "Codex (séparé)",
+  "23e370af4b08da0b": "Utiliser pour les nouveaux fils",
+  "2199b57b2e26b8dd": "Les nouveaux fils démarrent avec ce Codex sauf si un projet choisit un autre modèle. Les fils existants gardent le leur.",
+  "7f2231a653dd9323": "Connectez-vous d’abord à ce Codex. Sa connexion est distincte de celle de l’app Codex.",
+  "85dce58cc95211df": "Afficher",
+  "d6aca03feb3b250a": [
+    "Les sessions, leur index et la connexion sont conservés dans ",
+    {
+      "t": "code",
+      "i": 1,
+      "c": {
+        "i": 2,
+        "v": "v"
+      }
+    },
+    ", à part de l’app Codex. Les serveurs MCP, les compétences et vos règles se configurent ici séparément. Les règles d’un projet s’appliquent toujours."
+  ],
   "a875ca0320fde4a2": "Compte ChatGPT",
   "96e0b0d8c9ffbc58": "Préparation de la connexion.",
   "94906bc2c1703d86": "Échec de la configuration de Codex. Réessayez.",
@@ -18436,6 +18457,7 @@
   "0cd107bb75be1dc8": "Revenir au paramètre de l’appareil",
   "46d65943e4f39c17": ["Activer ", ["provider"]],
   "edf15df3ca3a5494": ["Supprimer l’instance ", ["instanceId"]],
+  "8c0b6ffb79da7c36": "Fixe, pour que ses sessions restent séparées de l’app Codex.",
   "6b841ed86e53896b": "Pilote",
   "2ae162803828606a": "Statut",
   "b1d30b485dc7fa69": "Image",
@@ -20394,6 +20416,7 @@
   "834dced9a4651f60": "Installer sur une organisation",
   "d15cc7522e8d9637": "Gérer sur GitHub",
   "70a1cf200c5e035f": "Non authentifié",
+  "fad6a0d3de033271": "Connectez-vous pour l’utiliser.",
   "4a9aafccd5a90045": "Statut inconnu",
   "00d2c8feec6306fc": ["Afficher ou masquer les détails de ", ["label"]],
   "5244241e89e12045": ["Proposer ", ["label"], " lors de l’ajout ou de la publication d’un projet"],

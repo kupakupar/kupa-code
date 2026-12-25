@@ -1,6 +1,11 @@
 import { useAtomValue } from "@effect/atom-react";
 import type { EnvironmentProject } from "@t3tools/client-runtime/state/shell";
-import type { EnvironmentId, ModelSelection, RuntimeMode } from "@t3tools/contracts";
+import {
+  type EnvironmentId,
+  KUPA_ISOLATED_CODEX_INSTANCE_ID,
+  type ModelSelection,
+  type RuntimeMode,
+} from "@t3tools/contracts";
 import { createModelSelection } from "@t3tools/shared/model";
 import { resolveProjectSettings } from "@t3tools/shared/projectSettings";
 import { T, useGT, useMessages } from "gt-react";
@@ -42,13 +47,20 @@ export function useMemberModelOptions(
   const working = entries.filter((entry) => entry.status !== "error");
   const startingChoice = (entry: (typeof entries)[number]) =>
     scheduledTaskDefaultModel(settings, project, [entry]);
+  // Set up to keep new threads out of the Codex app's list, so it stands in for the shared one.
+  const separateCodex = working.some(
+    (entry) =>
+      entry.instanceId === KUPA_ISOLATED_CODEX_INSTANCE_ID && startingChoice(entry) !== null,
+  );
   return {
     providers,
     settings,
     entries,
     defaultSelection: scheduledTaskDefaultModel(settings, project, working),
     /** One starting choice for every agent that is installed and signed in here. */
-    readySelections: working.flatMap((entry) => startingChoice(entry) ?? []),
+    readySelections: working
+      .filter((entry) => !(separateCodex && entry.driverKind === "codex" && entry.isDefault))
+      .flatMap((entry) => startingChoice(entry) ?? []),
     /** Installed and turned on, but signed out, never checked, or failing to run. */
     unfinishedAgents: entries.filter(
       (entry) =>

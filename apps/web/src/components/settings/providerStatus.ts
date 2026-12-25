@@ -95,7 +95,11 @@ export function getProviderSummary(
       headline: authLabel
         ? resolve(msg`Not authenticated · ${{ method: authLabel }}`)
         : resolve(msg("Not authenticated")),
-      detail: provider.message ?? null,
+      // Codex names the command and folder to sign in with, which the sign-in button makes moot.
+      detail:
+        provider.driver === "codex" && provider.setup?.canAuthenticate === true
+          ? resolve(msg("Sign in to use it."))
+          : (provider.message ?? null),
     };
   }
   if (isAntigravitySignInUnchecked(provider)) {
