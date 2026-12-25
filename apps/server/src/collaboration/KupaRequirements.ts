@@ -69,12 +69,20 @@ const make = Effect.gen(function* () {
       FROM (${source}) q
       CROSS JOIN orchestration_v2_projection_messages m
       JOIN orchestration_v2_projection_threads t ON t.thread_id = m.thread_id
+      LEFT JOIN projection_projects p ON p.project_id = t.project_id
       LEFT JOIN orchestration_v2_projection_runs r ON r.run_id = m.run_id AND r.thread_id = m.thread_id
       LEFT JOIN orchestration_v2_projection_checkpoints c
         ON c.checkpoint_id = json_extract(r.payload_json, '$.checkpointId')
         AND c.thread_id = r.thread_id AND c.run_id = r.run_id AND c.status = 'ready'
+        AND EXISTS (
+          SELECT 1 FROM orchestration_v2_projection_checkpoint_scopes s
+          WHERE s.scope_id = c.scope_id AND s.thread_id = t.thread_id
+            AND json_extract(s.payload_json, '$.cwd') =
+              coalesce(json_extract(t.payload_json, '$.worktreePath'), p.workspace_root)
+        )
       WHERE m.message_id >= 'gm_' || q.batch_id || '.' AND m.message_id < 'gm_' || q.batch_id || '/'
-        AND t.project_id = ${scope.projectId} AND t.deleted_at IS NULL AND t.archived_at IS NULL
+        AND t.project_id = ${scope.projectId} AND p.deleted_at IS NULL
+        AND t.deleted_at IS NULL AND t.archived_at IS NULL
         AND m.role = 'user' AND json_extract(m.payload_json, '$.createdBy') = 'user'
         AND json_extract(m.payload_json, '$.groupId') = ${scope.groupId}
         AND (m.run_id IS NULL OR r.status NOT IN ('cancelled', 'rolled_back'))
@@ -100,7 +108,9 @@ const make = Effect.gen(function* () {
         status: row.status,
         held: row.status === "queued" && row.held === 1,
         fileCount: row.fileCount,
-        files: yield* decodePaths(row.paths),
+        files: (yield* decodePaths(row.paths)).filter(
+          (path) => !/^(?:[A-Za-z]:|[\\/])|(?:^|[\\/])\.\.(?:[\\/]|$)|\p{Cc}/u.test(path),
+        ),
       });
       grouped.set(row.id, copies);
     }
