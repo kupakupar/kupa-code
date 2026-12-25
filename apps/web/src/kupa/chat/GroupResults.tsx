@@ -223,9 +223,15 @@ export function GroupResultsPanel({
         </Button>
       </div>
       <div className="min-h-0 flex-1 overflow-y-auto pb-4">
-        {tracking.canTrack(group.members) ? (
+        {tracking.blocked(group.members) === "outdated" &&
+        tracking.requirements.length === 0 ? null : (
           <Section title={gt`Requirements`}>
-            {tracking.requirements.length === 0 ? (
+            {tracking.incomplete ? (
+              <li role="status" className="kupa-label px-4 py-1 text-warning-foreground">
+                {gt`A server in this group cannot be reached, so some requirements or their latest state may be missing.`}
+              </li>
+            ) : null}
+            {tracking.requirements.length === 0 && !tracking.incomplete ? (
               <li className="kupa-label px-4 py-1 text-muted-foreground">
                 {gt`Right-click a message you sent and choose "Track as a requirement" to follow its work here.`}
               </li>
@@ -242,7 +248,7 @@ export function GroupResultsPanel({
               ))
             )}
           </Section>
-        ) : null}
+        )}
         <Section title={gt`This round`}>
           {group.members.map((member) => {
             const changed = results.round.filter(({ members }) => members.includes(member.key));

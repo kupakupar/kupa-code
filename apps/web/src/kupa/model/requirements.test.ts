@@ -74,6 +74,28 @@ describe("mergeRequirements", () => {
     expect(merged).toHaveLength(1);
     expect(merged[0]).toMatchObject({ stage: "ready", copies: [{}, {}], parts: [{}, {}] });
   });
+
+  it("does not call work accepted or ready while one server cannot be read", () => {
+    const stageWithUnread = (entry: KupaRequirement) =>
+      mergeRequirements(group, [
+        { scope: scope("p1"), requirements: [entry] },
+        { scope: scope("p2"), requirements: null },
+      ])[0];
+    expect(stageWithUnread(requirement("accepted", ["completed"]))).toMatchObject({
+      stage: "unknown",
+      complete: false,
+    });
+    expect(stageWithUnread(requirement("open", ["completed"]))?.stage).toBe("unknown");
+    expect(stageWithUnread(requirement("open", ["waiting"]))?.stage).toBe("waiting");
+  });
+
+  it("does not take a thread with the same id on another server for the member", () => {
+    const elsewhere = { ...scope("p1"), environmentId: EnvironmentId.make("other") };
+    const merged = mergeRequirements(group, [
+      { scope: elsewhere, requirements: [requirement("open", ["completed"])] },
+    ]);
+    expect(merged[0]?.parts).toEqual([]);
+  });
 });
 
 it("keeps a title the server accepts from any message", () => {

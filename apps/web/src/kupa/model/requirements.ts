@@ -23,7 +23,9 @@ export type RequirementStage =
   | "waiting"
   | "unfinished"
   | "ready"
-  | "accepted";
+  | "accepted"
+  /** Done as far as it can be read, but a server that may hold more of it did not answer. */
+  | "unknown";
 
 export interface RequirementPart {
   readonly memberKey: GroupMemberKey;
@@ -40,6 +42,14 @@ export interface Requirement {
   readonly createdAt: string;
   readonly parts: ReadonlyArray<RequirementPart>;
   readonly copies: ReadonlyArray<RequirementScope & { readonly revision: string }>;
+  /** Whether every list was read, so that a change reaches all copies. */
+  readonly complete: boolean;
+}
+
+/** One project's list, or null while it cannot be read, which is not the same as an empty one. */
+export interface RequirementList {
+  readonly scope: RequirementScope;
+  readonly requirements: ReadonlyArray<KupaRequirement> | null;
 }
 
 const TITLE_CHARS = 160;
@@ -82,31 +92,36 @@ function stageOf(
 /** Each project's list as one, newest first. A message sent across projects is one requirement. */
 export function mergeRequirements(
   group: Pick<GroupChat, "members">,
-  lists: ReadonlyArray<{
-    readonly scope: RequirementScope;
-    readonly requirements: ReadonlyArray<KupaRequirement>;
-  }>,
+  lists: ReadonlyArray<RequirementList>,
 ): ReadonlyArray<Requirement> {
+  const complete = lists.every(({ requirements }) => requirements !== null);
   const byId = new Map<string, Array<{ scope: RequirementScope; requirement: KupaRequirement }>>();
   for (const { scope, requirements } of lists) {
-    for (const requirement of requirements) {
+    for (const requirement of requirements ?? []) {
       byId.set(requirement.id, [...(byId.get(requirement.id) ?? []), { scope, requirement }]);
     }
   }
   return [...byId.entries()]
     .map(([id, copies]): Requirement => {
       const { title, createdAt } = copies[0]!.requirement;
-      const deliveries = copies.flatMap(({ requirement }) => requirement.deliveries);
+      const deliveries = copies.flatMap(({ scope: { environmentId }, requirement }) =>
+        requirement.deliveries.map((delivery) => ({ ...delivery, environmentId })),
+      );
+      const stage = stageOf(
+        copies.every(({ requirement }) => requirement.status === "accepted"),
+        deliveries,
+      );
       return {
         id,
         title,
         createdAt,
-        stage: stageOf(
-          copies.every(({ requirement }) => requirement.status === "accepted"),
-          deliveries,
-        ),
-        parts: deliveries.flatMap(({ threadId, status, fileCount }) => {
-          const member = group.members.find(({ threadRef }) => threadRef.threadId === threadId);
+        complete,
+        stage: !complete && (stage === "accepted" || stage === "ready") ? "unknown" : stage,
+        parts: deliveries.flatMap(({ environmentId, threadId, status, fileCount }) => {
+          const member = group.members.find(
+            ({ threadRef }) =>
+              threadRef.environmentId === environmentId && threadRef.threadId === threadId,
+          );
           return member === undefined ? [] : [{ memberKey: member.key, status, fileCount }];
         }),
         copies: copies.map(({ scope, requirement }) => ({

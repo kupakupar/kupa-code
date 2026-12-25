@@ -2,6 +2,7 @@ import { useAtomValue } from "@effect/atom-react";
 import { squashAtomCommandFailure } from "@t3tools/client-runtime/state/runtime";
 import { KupaRequirementError, type UpdateKupaRequirementInput } from "@t3tools/contracts";
 import * as Schema from "effect/Schema";
+import * as Option from "effect/Option";
 import { AsyncResult, Atom } from "effect/reactivity";
 import { useGT } from "gt-react";
 import { useEffect, useRef } from "react";
@@ -14,6 +15,7 @@ import { useAtomCommand } from "~/state/use-atom-command";
 import {
   mergeRequirements,
   type Requirement,
+  type RequirementList,
   type RequirementScope,
   requirementScopes,
   requirementTitle,
@@ -33,10 +35,15 @@ const listsAtom = Atom.family((key: string) => {
   }>;
   return Atom.make((get) =>
     asked.map(({ groupId, scopes }) =>
-      scopes.map((scope) => ({
-        scope,
-        requirements: AsyncResult.getOrElse(get(listAtom(scope, groupId)), () => []),
-      })),
+      scopes.map((scope): RequirementList & { readonly failed: boolean } => {
+        const result = get(listAtom(scope, groupId));
+        const requirements = Option.getOrNull(AsyncResult.value(result));
+        return {
+          scope,
+          requirements,
+          failed: requirements === null && !AsyncResult.isInitial(result),
+        };
+      }),
     ),
   ).pipe(Atom.setIdleTTL(0), Atom.withLabel("web-group-requirements"));
 });
@@ -52,11 +59,14 @@ const progressOf = (group: GroupChat) =>
 /** Every group's lists, in the order of the groups, read again when a member's run moves on. */
 function useRequirementLists(groups: ReadonlyArray<GroupChat>) {
   const configs = useServerConfigs();
-  const supported = ({ environmentId }: RequirementScope) =>
-    configs.get(environmentId)?.environment.capabilities.kupaRequirements === true;
+  // A server that never connected has no config yet, so whether it keeps any is not known.
+  const outdated = ({ environmentId }: RequirementScope) => {
+    const config = configs.get(environmentId);
+    return config != null && config.environment.capabilities.kupaRequirements !== true;
+  };
   const asked = groups.map((group) => ({
     groupId: group.id,
-    scopes: requirementScopes(group.members).filter(supported),
+    scopes: requirementScopes(group.members).filter((scope) => !outdated(scope)),
   }));
   const lists = useAtomValue(listsAtom(JSON.stringify(asked)));
   const refresh = (groupId: string) => {
@@ -75,7 +85,7 @@ function useRequirementLists(groups: ReadonlyArray<GroupChat>) {
     }
     seen.current = progress;
   });
-  return { lists, refresh, supported };
+  return { lists, refresh, outdated };
 }
 
 export interface ReadyRequirement {
@@ -101,8 +111,10 @@ export function useReadyRequirements(
 
 export interface GroupRequirements {
   readonly requirements: ReadonlyArray<Requirement>;
-  /** Whether a server these members run on is too old to keep requirements. */
-  readonly outdated: (members: ReadonlyArray<GroupChatMember>) => boolean;
+  /** Whether part of the group could not be read, so something may be missing here. */
+  readonly incomplete: boolean;
+  /** Why these members' servers cannot keep a requirement now, or null when they can. */
+  readonly blocked: (members: ReadonlyArray<GroupChatMember>) => "outdated" | "unreachable" | null;
   readonly track: (
     id: string,
     text: string,
@@ -120,7 +132,8 @@ export function useRequirements(group: GroupChat): GroupRequirements {
   const update = useAtomCommand(orchestrationEnvironment.updateKupaRequirement, {
     reportFailure: false,
   });
-  const { lists, refresh, supported } = useRequirementLists([group]);
+  const { lists, refresh, outdated } = useRequirementLists([group]);
+  const read = lists[0] ?? [];
 
   const send = async (inputs: ReadonlyArray<RequirementScope & UpdateKupaRequirementInput>) => {
     const results = await Promise.all(
@@ -144,8 +157,22 @@ export function useRequirements(group: GroupChat): GroupRequirements {
   };
 
   return {
-    requirements: mergeRequirements(group, lists[0] ?? []),
-    outdated: (members) => !requirementScopes(members).every(supported),
+    requirements: mergeRequirements(group, read),
+    incomplete: read.some(({ failed }) => failed),
+    blocked: (members) => {
+      const scopes = requirementScopes(members);
+      if (scopes.some(outdated)) return "outdated";
+      return scopes.every(({ environmentId, projectId }) =>
+        read.some(
+          ({ scope, requirements }) =>
+            requirements !== null &&
+            scope.environmentId === environmentId &&
+            scope.projectId === projectId,
+        ),
+      )
+        ? null
+        : "unreachable";
+    },
     track: (id, text, members) =>
       send(
         requirementScopes(members).map((scope) => ({

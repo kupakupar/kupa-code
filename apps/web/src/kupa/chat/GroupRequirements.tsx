@@ -53,6 +53,13 @@ const STAGES: Record<RequirementStage, { label: string | Msg; Icon: LucideIcon; 
     Icon: CircleCheckIcon,
     tone: "text-success-foreground",
   },
+  unknown: {
+    label: msg({
+      context: "a tracked requirement, when a server that holds part of it cannot be reached",
+    })`Not fully known`,
+    Icon: CircleDashedIcon,
+    tone: "text-muted-foreground",
+  },
 };
 
 /** Under a tracked message: how far the work it started has come. */
@@ -136,7 +143,7 @@ export function RequirementRow({
           </span>
         </div>
       </div>
-      {!canOperate ? null : (
+      {!canOperate || !requirement.complete ? null : (
         <span className="flex shrink-0 items-center gap-0.5">
           {stage === "ready" ? (
             <Button size="xs" onClick={() => void onChange(requirement, "accepted")}>

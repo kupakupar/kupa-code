@@ -311,6 +311,7 @@ function GroupConversation({
     composerRef.current?.focus();
   };
 
+  const unreachable = gt`A server in this group cannot be reached. Try again once it is back.`;
   const commands: MessageCommands = {
     canOperate,
     copy: (text) => copyToClipboard(text),
@@ -366,21 +367,28 @@ function GroupConversation({
     tracking: ({ id, deliveries }) => {
       const tracked = tracking.requirements.find((requirement) => requirement.id === id);
       if (tracked !== undefined) {
-        return { tracked: true, toggle: () => void tracking.change(tracked, "removed") };
+        return {
+          tracked: true,
+          toggle: () => void tracking.change(tracked, "removed"),
+          unavailable: tracked.complete ? undefined : unreachable,
+        };
       }
       const recipients = group.members.filter(({ key }) =>
         deliveries.some(({ memberKey }) => memberKey === key),
       );
       if (recipients.length === 0) return null;
+      const blocked = tracking.blocked(recipients);
       return {
         tracked: false,
         toggle: (text) => void tracking.track(id, text, recipients),
         unavailable:
           allowed(recipients).length < recipients.length
             ? gt`You can only view some of the members this went to.`
-            : tracking.outdated(recipients)
+            : blocked === "outdated"
               ? gt`A server these members run on is too old for this. Update Kupa Code there first.`
-              : undefined,
+              : blocked === "unreachable"
+                ? unreachable
+                : undefined,
       };
     },
     openChat: ({ threadRef }) =>
