@@ -933,9 +933,6 @@ function useSidebarLookups(excludedEnvironmentIds: ReadonlySet<EnvironmentId>) {
   const environmentLabelById = new Map(
     environments.map((environment) => [environment.environmentId, environment.label] as const),
   );
-  // With one machine its name says nothing about a thread, so rows leave it out.
-  const rowEnvironmentLabel = (environmentId: EnvironmentId) =>
-    environments.length > 1 ? (environmentLabelById.get(environmentId) ?? null) : null;
   const projectByKey = new Map(
     projects.map((project) => [`${project.environmentId}:${project.id}`, project] as const),
   );
@@ -959,7 +956,6 @@ function useSidebarLookups(excludedEnvironmentIds: ReadonlySet<EnvironmentId>) {
     serverConfigs,
     projectGroups,
     environmentLabelById,
-    rowEnvironmentLabel,
     providerEntriesByEnvironment,
     projectByKey,
     projectDisplayNameByKey,
@@ -1034,7 +1030,6 @@ export default function Sidebar({
     serverConfigs,
     projectGroups,
     environmentLabelById,
-    rowEnvironmentLabel,
     providerEntriesByEnvironment,
     projectByKey,
     projectDisplayNameByKey,
@@ -1348,6 +1343,8 @@ export default function Sidebar({
     setDepartingThreadKey((current) => (current === threadKey ? null : current));
   const showProjectEnvironments = projectGroupsSpanEnvironments(projectGroups);
   const rowLayout = resolveSidebarRowLayout(storedRowLayout);
+  // The name of the only machine says nothing about a thread, unless the user arranged the rows.
+  const rowsNameMachine = environmentLabelById.size > 1 || Object.keys(storedRowLayout).length > 0;
   const scopedProjectGroups = revealWidensScope ? [] : chosenProjectGroups;
   const scopedProjectRefs = scopedProjectGroups.flatMap((project) => project.memberProjectRefs);
   const scopedProjectKeys = revealWidensScope ? null : chosenScopeProjectKeys;
@@ -3943,7 +3940,7 @@ export default function Sidebar({
                             `${thread.environmentId}:${thread.projectId}`,
                           ) ?? null
                         }
-                        environmentLabel={rowEnvironmentLabel(thread.environmentId)}
+                        environmentLabel={environmentLabelById.get(thread.environmentId) ?? null}
                         environmentMachine={
                           environmentMachineById.get(thread.environmentId) ?? "server"
                         }
@@ -4128,6 +4125,7 @@ export default function Sidebar({
                             groupTintEnabled ? groupIconColor(outline?.group.icon) : undefined
                           }
                           layout={rowLayout}
+                          namesMachine={rowsNameMachine}
                           section={section}
                           navigationParent={
                             outline?.id ??
@@ -4168,7 +4166,7 @@ export default function Sidebar({
                           isRouteThread={routeThreadKey === threadKey}
                           readOpensPullRequestsInRightPanel={readOpensPullRequestsInRightPanel}
                           jumpLabel={showJumpHints ? (jumpLabelByKey.get(threadKey) ?? null) : null}
-                          environmentLabel={rowEnvironmentLabel(thread.environmentId)}
+                          environmentLabel={environmentLabelById.get(thread.environmentId) ?? null}
                           environmentMachine={
                             environmentMachineById.get(thread.environmentId) ?? "server"
                           }

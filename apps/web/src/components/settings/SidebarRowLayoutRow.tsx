@@ -803,6 +803,7 @@ function PreviewSidebar(props: { layout: SidebarRowLayout }) {
                 isRouteThread={false}
                 readOpensPullRequestsInRightPanel={() => false}
                 jumpLabel={null}
+                namesMachine
                 environmentLabel={
                   showsEnvironments && sample.remote
                     ? gt({ context: "sample computer name" })`Studio Mac`

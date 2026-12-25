@@ -950,13 +950,13 @@ describe("sidebar thread card layout", () => {
   const RUNNING_TERMINALS = ["term-1"];
   // Heights per thread state, in the order above, including the li's py-0.5.
   it.each([
-    { name: "default", layout: {}, heights: [82, 82, 82, 82, 82] },
+    { name: "default", layout: {}, heights: [64, 64, 82, 64, 64] },
     // Heights are measured back at the 16px default, so the card must scale with its contents.
     {
       name: "default, 20px interface font",
       layout: {},
       fontSize: 20,
-      heights: [82, 82, 82, 82, 82],
+      heights: [64, 64, 82, 64, 64],
     },
     {
       name: "everything on one line",
@@ -1322,7 +1322,7 @@ describe("sidebar thread card layout", () => {
           timeLine === "top" ? 0 : timeLine === "bottom" ? lines.length - 1 : 1,
         );
       }
-      // The environment shows wherever the layout places it, as on main, even with one machine.
+      // The environment shows wherever the user places it. Untouched rows leave an only machine out.
       const resolved = resolveSidebarRowLayout(layout);
       const placesEnvironment = (["top", "middle", "bottom"] as const).some((line) =>
         resolved[line].some((token) => token.id === "environment"),
@@ -1331,7 +1331,9 @@ describe("sidebar thread card layout", () => {
       const showsEnvironment =
         card.querySelector(`[aria-label="${environmentLabel}"]`) !== null ||
         card.textContent?.includes(environmentLabel) === true;
-      expect(showsEnvironment, `${state}: environment shown`).toBe(placesEnvironment);
+      expect(showsEnvironment, `${state}: environment shown`).toBe(
+        placesEnvironment && (environments === 2 || Object.keys(layout).length > 0),
+      );
       const title = screen.getByText(thread(state).title, { exact: true }).first().element();
       expect(title.getBoundingClientRect().width, state).toBeGreaterThan(0);
       // Hover swaps the status label for the row's controls.
