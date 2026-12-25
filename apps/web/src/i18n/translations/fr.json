@@ -16562,32 +16562,6 @@
   "c252e564d12ac36a": "Prête à vérifier",
   "6cc96efc9b5e601a": "Acceptée",
   "36464641f9a070c7": ["Demande : ", ["stage"]],
-  "4846f169f9c213f3": [
-    [
-      "count",
-      "plural",
-      {
-        "one": [
-          ["names"],
-          " ont modifié le même fichier : ",
-          ["files"],
-          ". Vérifiez que rien n’a été écrasé."
-        ],
-        "many": [
-          ["names"],
-          " ont modifié ",
-          ["count"],
-          " fichiers en commun. Vérifiez que rien n’a été écrasé."
-        ],
-        "other": [
-          ["names"],
-          " ont modifié ",
-          ["count"],
-          " fichiers en commun. Vérifiez que rien n’a été écrasé."
-        ]
-      }
-    ]
-  ],
   "559b9c2584333c37": "Voir",
   "f082e8bb0b8de26c": "Fermer les résultats",
   "23b5f4edc5d06e7a": "Demandes",
@@ -16609,6 +16583,18 @@
   "6ac5c2a45e9e8213": "Rouvrir",
   "ba53a82be923b870": "Accepter en l’état",
   "6984ea1b81aefde0": "Ne plus suivre",
+  "ff13c5f0a014d880": [
+    ["names"],
+    " ont modifié le même fichier : ",
+    ["files"],
+    ". Vérifiez que rien n’a été écrasé."
+  ],
+  "055b33d296202bfe": [
+    ["names"],
+    " ont modifié ",
+    ["count"],
+    " fichiers en commun. Vérifiez que rien n’a été écrasé."
+  ],
   "6de2e95d253601fa": "dossier du projet",
   "4c47cd1488b83aea": "worktree dédié",
   "5d4036bc0c03d5ca": "Modifiés par plusieurs membres",
@@ -19181,7 +19167,8 @@
   "535a0f9e51634679": "Masquer le résumé",
   "153dca26049e2574": "Terminés",
   "c3aeaa45820bf6e8": "Compris",
-  "f0e647cf778633c3": "Les approbations, questions, tâches en échec et connexions s’affichent ici.",
+  "6be0c551e2910062": "Les approbations, les questions, les résultats à vérifier, les travaux en échec et les connexions apparaissent ici.",
+  "4fa36093af176b9a": "Résultats à vérifier",
   "4a380ec78d71fb7e": "Comptes et limites",
   "79a8c9aacb5e5204": "Passer en mode clair",
   "dc61b1d8d0d50db5": "Passer en mode sombre",

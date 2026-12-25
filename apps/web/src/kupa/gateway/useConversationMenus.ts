@@ -40,6 +40,7 @@ import { canMoveThreadWorkspace, openThreadWorkspaceDialog } from "~/state/threa
 import { isGroupPinned, latestActiveMember } from "../model/rooms";
 import type { GroupChat, GroupChatMember } from "../model/types";
 import { editAvatar } from "./avatarStore";
+import { useNameList } from "./useNameList";
 
 interface MenuPlace {
   readonly position: { readonly x: number; readonly y: number };
@@ -77,6 +78,7 @@ export function openGroupDialog(groupId: string, kind: "rename" | "dissolve") {
 /** Right-click menus of the conversation list. */
 export function useConversationMenus({ onRename }: { onRename: (chat: GroupChatMember) => void }) {
   const gt = useGT();
+  const nameList = useNameList();
   const m = useMessages();
   const navigate = useNavigate();
   const threadMenu = useThreadActionMenu({
@@ -130,7 +132,7 @@ export function useConversationMenus({ onRename }: { onRename: (chat: GroupChatM
       fail(
         made.length === 0 ? gt`Could not fork this group` : gt`Some members were not copied`,
         gt`These members have no finished reply to copy from: ${{
-          names: left.map(({ name }) => name).join(", "),
+          names: nameList(left.map(({ name }) => name)),
         }}`,
       );
     }

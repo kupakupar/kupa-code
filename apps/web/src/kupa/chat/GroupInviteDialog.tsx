@@ -39,6 +39,7 @@ import {
 } from "~/kupa/chat/GroupMemberFields";
 import { useProjectBranch } from "~/kupa/gateway/useProjectBranch";
 import { useInvitableThreads } from "~/kupa/gateway/useRooms";
+import { useNameList } from "../gateway/useNameList";
 
 const MAX_SHOWN_THREADS = 50;
 
@@ -73,6 +74,7 @@ function InviteForm({
   onCreated: (id: GroupChatId) => void;
 }) {
   const gt = useGT();
+  const nameList = useNameList();
   const { environments } = useEnvironments();
   const invitable = useInvitableThreads(controller.groupEnvironmentIds, group?.id ?? null);
   const [name, setName] = useState("");
@@ -355,7 +357,7 @@ function InviteForm({
             <p className="kupa-meta text-muted-foreground">
               {unfinishedAgents.length > 0 ? (
                 <T>
-                  <Var>{unfinishedAgents.map((entry) => entry.displayName).join(", ")}</Var> cannot
+                  <Var>{nameList(unfinishedAgents.map((entry) => entry.displayName))}</Var> cannot
                   join yet. See why under{" "}
                   <Link to="/settings/providers" className="underline underline-offset-2">
                     Settings → Providers

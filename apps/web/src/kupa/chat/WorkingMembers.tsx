@@ -5,6 +5,7 @@ import { Button } from "~/components/ui/button";
 import { useNowMinute } from "~/hooks/useNowMinute";
 import { GroupMemberAvatar } from "../design/Avatar";
 import type { GroupChatMember } from "../model/types";
+import { useNameList } from "../gateway/useNameList";
 
 const MINUTE_MS = 60_000;
 
@@ -23,6 +24,7 @@ export function WorkingMembers({
   onResume: (members: ReadonlyArray<GroupChatMember>) => void;
 }) {
   const gt = useGT();
+  const nameList = useNameList();
   const now = Date.parse(`${useNowMinute()}Z`);
   const working = members.filter(({ status }) => status === "working");
   if (working.length === 0 && heldMembers.length === 0) return null;
@@ -69,7 +71,7 @@ export function WorkingMembers({
       {heldMembers.length === 0 ? null : (
         <li className="kupa-label flex min-h-7 max-w-full items-center gap-1.5 rounded-md bg-(--warning-surface) ps-2 pe-0.5 text-warning-foreground">
           <span className="min-w-0 wrap-anywhere">
-            {gt`Queued messages for ${{ names: heldMembers.map(({ name }) => name).join(", ") }} are paused. They run after you continue.`}
+            {gt`Queued messages for ${{ names: nameList(heldMembers.map(({ name }) => name)) }} are paused. They run after you continue.`}
           </span>
           <Button
             size="xs"

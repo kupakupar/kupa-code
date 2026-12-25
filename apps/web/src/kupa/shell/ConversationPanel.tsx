@@ -63,6 +63,7 @@ import { Menu, MenuItem, MenuPopup, MenuTrigger } from "~/components/ui/menu";
 import { SidebarMenu, useSidebarMobile } from "~/components/ui/sidebar";
 import { Toggle, ToggleGroup } from "~/components/ui/toggle-group";
 import { setCreatingGroup, showWorkbenchView } from "~/kupa/shell/workbenchStore";
+import { useNameList } from "~/kupa/gateway/useNameList";
 
 /** Each preview follows one thread for as long as the list shows, so only the top groups have one. */
 const PREVIEWED_GROUPS = 6;
@@ -203,6 +204,7 @@ function GroupRow({
   onMenu: OpenRowMenu;
 }) {
   const gt = useGT();
+  const nameList = useNameList();
   const preview = useGroupLatestMessage(group, previewed);
   const { attentionCount, unreadCount, workingCount } = group;
   return (
@@ -224,7 +226,7 @@ function GroupRow({
               },
             )}`
           : preview === null
-            ? group.members.map((member) => member.name).join(", ")
+            ? nameList(group.members.map((member) => member.name))
             : previewText(group, preview)
       }
       badge={

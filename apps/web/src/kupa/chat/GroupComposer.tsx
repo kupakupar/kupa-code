@@ -67,6 +67,7 @@ import {
   type TeamworkMode,
 } from "../model/teamwork";
 import type { GroupChatMember, GroupMessageDraft, WhileWorking } from "../model/types";
+import { useNameList } from "../gateway/useNameList";
 
 export interface ComposerHandle {
   readonly focus: () => void;
@@ -122,6 +123,7 @@ export function GroupComposer({
   onStop: (members: ReadonlyArray<GroupChatMember>) => void;
 }) {
   const gt = useGT();
+  const nameList = useNameList();
   const textareaRef = useRef<HTMLTextAreaElement>(null);
   const fileInputRef = useRef<HTMLInputElement>(null);
   const [caret, setCaret] = useState(0);
@@ -532,14 +534,14 @@ export function GroupComposer({
       {offline.length > 0 ? (
         <p className="kupa-label px-3 pt-1 text-warning-foreground">
           {gt`Offline, will not get this message: ${{
-            names: offline.map((member) => member.name).join(", "),
+            names: nameList(offline.map((member) => member.name)),
           }}`}
         </p>
       ) : null}
       {canOperate && viewOnly.length > 0 ? (
         <p className="kupa-label px-3 pt-1 text-warning-foreground">
           {gt`View only, will not get this message: ${{
-            names: viewOnly.map((member) => member.name).join(", "),
+            names: nameList(viewOnly.map((member) => member.name)),
           }}`}
         </p>
       ) : null}
@@ -712,7 +714,7 @@ export function GroupComposer({
         <p className="kupa-label min-w-0 flex-1 truncate px-1 text-end text-muted-foreground">
           {recipients.everyone
             ? gt`To everyone`
-            : gt`To ${{ names: recipients.members.map((member) => member.name).join(", ") }}`}
+            : gt`To ${{ names: nameList(recipients.members.map((member) => member.name)) }}`}
         </p>
         {working.length > 0 ? (
           <Button

@@ -16485,32 +16485,6 @@
   "c252e564d12ac36a": "Listo para que lo revises",
   "6cc96efc9b5e601a": "Aceptado",
   "36464641f9a070c7": ["Requisito: ", ["stage"]],
-  "4846f169f9c213f3": [
-    [
-      "count",
-      "plural",
-      {
-        "one": [
-          ["names"],
-          " modificaron el mismo archivo: ",
-          ["files"],
-          ". Comprueba que no se haya sobrescrito nada."
-        ],
-        "many": [
-          ["names"],
-          " modificaron ",
-          ["count"],
-          " archivos en común. Comprueba que no se haya sobrescrito nada."
-        ],
-        "other": [
-          ["names"],
-          " modificaron ",
-          ["count"],
-          " archivos en común. Comprueba que no se haya sobrescrito nada."
-        ]
-      }
-    ]
-  ],
   "559b9c2584333c37": "Ver",
   "f082e8bb0b8de26c": "Cerrar resultados",
   "23b5f4edc5d06e7a": "Requisitos",
@@ -16532,6 +16506,18 @@
   "6ac5c2a45e9e8213": "Reabrir",
   "ba53a82be923b870": "Aceptar tal como está",
   "6984ea1b81aefde0": "Dejar de seguir",
+  "ff13c5f0a014d880": [
+    ["names"],
+    " modificaron el mismo archivo: ",
+    ["files"],
+    ". Comprueba que no se haya sobrescrito nada."
+  ],
+  "055b33d296202bfe": [
+    ["names"],
+    " modificaron ",
+    ["count"],
+    " archivos en común. Comprueba que no se haya sobrescrito nada."
+  ],
   "6de2e95d253601fa": "carpeta del proyecto",
   "4c47cd1488b83aea": "worktree propio",
   "5d4036bc0c03d5ca": "Modificados por más de un miembro",
@@ -19091,7 +19077,8 @@
   "535a0f9e51634679": "Descartar el resumen",
   "153dca26049e2574": "Terminados",
   "c3aeaa45820bf6e8": "Entendido",
-  "f0e647cf778633c3": "Aquí aparecen las aprobaciones, preguntas, tareas fallidas e inicios de sesión.",
+  "6be0c551e2910062": "Aquí aparecen las aprobaciones, las preguntas, los resultados por revisar, los trabajos fallidos y los inicios de sesión.",
+  "4fa36093af176b9a": "Resultados por revisar",
   "4a380ec78d71fb7e": "Cuentas y límites",
   "79a8c9aacb5e5204": "Cambiar al modo claro",
   "dc61b1d8d0d50db5": "Cambiar al modo oscuro",

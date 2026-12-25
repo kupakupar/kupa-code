@@ -74,6 +74,7 @@ import {
   threadGroupName,
   threadKey,
 } from "./upstream";
+import { useNameList } from "./useNameList";
 
 const isDispatchRefusal = Schema.is(OrchestrationV2DispatchCommandError);
 /** Long enough for the server's copy of a sent message to reach the timeline. */
@@ -102,6 +103,7 @@ export function useGroupChats(): Pick<
 /** The groups and every command the group screens can send. */
 export function useGroupChatController(): GroupChatController {
   const gt = useGT();
+  const nameList = useNameList();
   const m = useMessages();
   const { groups, groupEnvironmentIds, loading } = useGroupChats();
   const setThreadGroups = useSetThreadGroups();
@@ -275,8 +277,9 @@ export function useGroupChatController(): GroupChatController {
         return member.name;
       }),
     );
-    const names = failures.filter((name) => name !== null).join(", ");
-    if (names !== "") {
+    const failed = failures.filter((name) => name !== null);
+    if (failed.length > 0) {
+      const names = nameList(failed);
       toastManager.add({
         type: "error",
         title: gt`Not delivered to ${{ names }}`,

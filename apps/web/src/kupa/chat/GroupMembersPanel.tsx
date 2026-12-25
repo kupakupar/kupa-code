@@ -19,6 +19,7 @@ import {
   GroupMemberStatusLabel,
   useMemberProvider,
 } from "~/kupa/design/Avatar";
+import { useNameList } from "../gateway/useNameList";
 
 function MemberRow({ member, onOpen }: { member: GroupChatMember; onOpen: () => void }) {
   const provider = useMemberProvider(member);
@@ -73,6 +74,7 @@ export function GroupMembersPanel({
   onClose: () => void;
 }) {
   const gt = useGT();
+  const nameList = useNameList();
   const member = group.members.find((candidate) => candidate.key === openMemberKey);
   return (
     <aside
@@ -162,7 +164,7 @@ export function GroupMembersPanel({
               <div className="flex flex-col gap-2 border-t p-4">
                 <p className="kupa-label text-muted-foreground">
                   {gt`Queued messages for ${{
-                    names: heldMembers.map((candidate) => candidate.name).join(", "),
+                    names: nameList(heldMembers.map((candidate) => candidate.name)),
                   }} are paused. They run after you continue.`}
                 </p>
                 <Button

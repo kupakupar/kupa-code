@@ -68,6 +68,7 @@ import type {
 } from "../model/types";
 import { RequirementTag } from "./GroupRequirements";
 import { type MessageCommands, useMessageActions } from "./useMessageActions";
+import { useNameList } from "../gateway/useNameList";
 
 type ItemOf<Kind extends GroupTimelineItem["kind"]> = Extract<GroupTimelineItem, { kind: Kind }>;
 type Members = ReadonlyMap<GroupMemberKey, GroupChatMember>;
@@ -489,9 +490,10 @@ function QuotedMessage({ quote }: { quote: Quote }) {
 
 function DeliveryStatus({ item, members }: { item: ItemOf<"message">; members: Members }) {
   const gt = useGT();
+  const nameList = useNameList();
   const { retry, rewrite } = useCommands();
   const nameOf = (key: GroupMemberKey) => members.get(key)?.name ?? gt`a former member`;
-  const names = (keys: ReadonlyArray<GroupMemberKey>) => keys.map(nameOf).join(", ");
+  const names = (keys: ReadonlyArray<GroupMemberKey>) => nameList(keys.map(nameOf));
   const queued = item.deliveries.filter(({ state }) => state === "queued");
   const held = item.deliveries.filter(({ state }) => state === "held");
   const failed = item.outgoing.filter(isUndelivered);
@@ -820,6 +822,7 @@ export function GroupTimeline({
   onOpenRequirements: () => void;
 }) {
   const gt = useGT();
+  const nameList = useNameList();
   const scrollerRef = useRef<HTMLDivElement>(null);
   const [limit, setLimit] = useState(PAGE);
   const [flashing, setFlashing] = useState<string | null>(null);
@@ -919,7 +922,7 @@ export function GroupTimeline({
                 <p role="alert" className="kupa-label self-center text-warning-foreground">
                   <T>
                     Could not load messages from{" "}
-                    <Var>{unavailableMembers.map((member) => member.name).join(", ")}</Var>
+                    <Var>{nameList(unavailableMembers.map((member) => member.name))}</Var>
                   </T>
                 </p>
               ) : null}

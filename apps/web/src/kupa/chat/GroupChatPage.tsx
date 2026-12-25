@@ -32,10 +32,12 @@ import { isFileAttachment } from "~/types";
 import { COLLAPSED_SIDEBAR_TITLEBAR_INSET_CLASS } from "~/workspaceTitlebar";
 import {
   EMPTY_DRAFT,
+  type GroupPanel,
   dropOutgoing,
   hideItem,
   noteRecalled,
   readOutgoing,
+  showGroupPanel,
   showHiddenItems,
   updateDraft,
   useChatStore,
@@ -52,13 +54,7 @@ import { useGroupChatController, useGroupTimeline, useReadGroup } from "../gatew
 import { splitPeerReviewDisplay } from "../model/peerReview";
 import { splitQuote } from "../model/quote";
 import { canCheckQuote, type RecalledMessage } from "../model/rooms";
-import type {
-  GroupChat,
-  GroupChatController,
-  GroupChatMember,
-  GroupMemberKey,
-  StagedFile,
-} from "../model/types";
+import type { GroupChat, GroupChatController, GroupChatMember, StagedFile } from "../model/types";
 import { MemberPreviewPanel } from "../preview/MemberPreviewPanel";
 import { ConversationPanel } from "../shell/ConversationPanel";
 import { setCreatingGroup } from "../shell/workbenchStore";
@@ -70,13 +66,11 @@ import { GroupSearch } from "./GroupSearch";
 import { GroupTimeline, type TimelineHandle } from "./GroupTimeline";
 import type { MessageCommands } from "./useMessageActions";
 import { WorkingMembers } from "./WorkingMembers";
+import { useNameList } from "../gateway/useNameList";
 
 export interface GroupChatSearch {
   readonly group?: string;
 }
-
-/** The side panel: closed, on the group itself, on its results, or on one member's card. */
-type PanelState = "closed" | "group" | "results" | { readonly member: GroupMemberKey };
 
 function Notice({
   title,
@@ -246,7 +240,7 @@ function writtenText(sent: string): Pick<RecalledMessage, "text" | "quote"> {
   return { quote, text: splitPeerReviewDisplay(text)?.task ?? text };
 }
 
-/** Keyed by group, so the panel, an open member and the invite never carry over to another one. */
+/** Keyed by group, so an open search and the invite never carry over to another one. */
 function GroupConversation({
   group,
   controller,
@@ -260,8 +254,11 @@ function GroupConversation({
   onEngage: () => void;
 }) {
   const gt = useGT();
+  const nameList = useNameList();
   const navigate = useNavigate();
-  const [panel, setPanel] = useState<PanelState>("closed");
+  const panel = useChatStore((state) =>
+    state.panel?.groupId === group.id ? state.panel.show : "closed",
+  );
   const [searching, setSearching] = useState(false);
   const [inviting, setInviting] = useState(false);
   const timelineRef = useRef<TimelineHandle>(null);
@@ -282,12 +279,12 @@ function GroupConversation({
   useReadGroup(group);
 
   // One column fits beside the chat, so opening either side panel puts the other away.
-  const openPanel = (next: PanelState) => {
+  const openPanel = (next: GroupPanel) => {
     if (next !== "closed") {
       onEngage();
       preview?.close();
     }
-    setPanel(next);
+    showGroupPanel(group.id, next);
   };
   const panelOpen = panel !== "closed" && preview === null;
   const waiting = group.members.filter(
@@ -342,12 +339,12 @@ function GroupConversation({
       if (unknown.length > 0) {
         toastManager.add({
           type: "warning",
-          title: gt`Could not confirm the recall for ${{ names: unknown.map(({ name }) => name).join(", ") }}`,
+          title: gt`Could not confirm the recall for ${{ names: nameList(unknown.map(({ name }) => name)) }}`,
           description: gt`The server did not answer. Check the message once the connection is back, then recall it again.`,
         });
       }
       if (tooLate.length > 0) {
-        const names = tooLate.map((member) => member.name).join(", ");
+        const names = nameList(tooLate.map((member) => member.name));
         toastManager.add({
           type: "warning",
           title:

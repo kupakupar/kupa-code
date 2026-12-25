@@ -8,6 +8,7 @@ import {
   type LucideIcon,
   MessageCircleQuestionIcon,
   ShieldQuestionIcon,
+  SquareCheckIcon,
   XIcon,
 } from "lucide-react";
 import type { ReactNode } from "react";
@@ -28,9 +29,12 @@ import { cn } from "~/lib/utils";
 import { buildThreadRouteParams } from "~/threadRoutes";
 import { formatRelativeTimeLabel } from "~/timestampFormat";
 import { useFailureCopy } from "../design/Failure";
-import { GroupMemberAvatar } from "../design/Avatar";
+import { GroupChatAvatar, GroupMemberAvatar } from "../design/Avatar";
 import { dismissAway } from "../gateway/awayStore";
+import { showGroupPanel } from "../gateway/chatStore";
 import { useInbox } from "../gateway/useInbox";
+import { type ReadyRequirement, useReadyRequirements } from "../gateway/useRequirements";
+import { useGroupChats } from "../gateway/useRooms";
 import { failureKind } from "../model/failures";
 import type { AgentTask, AwayDigest, ChatTask } from "../model/inbox";
 import { isUntitled } from "../model/rooms";
@@ -137,6 +141,40 @@ function TaskRow({ task }: { task: ChatTask }) {
       Icon={TASK_ICON[kind]}
       tone={kind === "failed" ? "text-destructive" : "text-warning"}
     />
+  );
+}
+
+/** Opens the group on its results, where the work can be read and accepted. */
+function ReadyRow({ entry: { group, requirement } }: { entry: ReadyRequirement }) {
+  const m = useMessages();
+  const { isMobile, setOpenMobile } = useSidebarMobile();
+  const now = Date.parse(`${useNowMinute()}Z`);
+  return (
+    <li>
+      <Link
+        to="/groups"
+        search={{ group: group.id }}
+        className={ROW}
+        onClick={() => {
+          if (isMobile) setOpenMobile(false);
+          showGroupPanel(group.id, "results");
+        }}
+      >
+        <GroupChatAvatar group={group} />
+        <span className="min-w-0 flex-1">
+          <span className="flex items-baseline gap-2">
+            <span className="min-w-0 flex-1 truncate text-sm">{requirement.title}</span>
+            <span className="shrink-0 text-2xs text-sidebar-muted-foreground">
+              {formatRelativeTimeLabel(requirement.createdAt, now, m)}
+            </span>
+          </span>
+          <span className="kupa-label flex min-w-0 items-center gap-1 text-sidebar-muted-foreground">
+            <SquareCheckIcon aria-hidden className="size-3.5 shrink-0 text-primary" />
+            <span className="min-w-0 truncate">{group.name}</span>
+          </span>
+        </span>
+      </Link>
+    </li>
   );
 }
 
@@ -272,7 +310,8 @@ function Digest({ digest }: { digest: AwayDigest }) {
 export function InboxPanel() {
   const gt = useGT();
   const { chatTasks, agentTasks, digest } = useInbox();
-  const quiet = chatTasks.length + agentTasks.length === 0 && digest === null;
+  const ready = useReadyRequirements(useGroupChats().groups);
+  const quiet = chatTasks.length + agentTasks.length + ready.length === 0 && digest === null;
   return (
     <div className="kupa-slide-in flex min-h-0 flex-1 flex-col">
       <div
@@ -291,7 +330,7 @@ export function InboxPanel() {
             </EmptyMedia>
             <EmptyTitle>{gt`Nothing waits on you`}</EmptyTitle>
             <EmptyDescription>
-              {gt`Approvals, questions, failed work and sign-ins show up here.`}
+              {gt`Approvals, questions, results to check, failed work and sign-ins show up here.`}
             </EmptyDescription>
           </EmptyHeader>
         </Empty>
@@ -301,6 +340,13 @@ export function InboxPanel() {
             <Section title={gt`Needs you`}>
               {chatTasks.map((task) => (
                 <TaskRow key={task.key} task={task} />
+              ))}
+            </Section>
+          )}
+          {ready.length === 0 ? null : (
+            <Section title={gt`Results to check`}>
+              {ready.map((entry) => (
+                <ReadyRow key={`${entry.group.id}:${entry.requirement.id}`} entry={entry} />
               ))}
             </Section>
           )}

@@ -6,7 +6,7 @@ import { type OutgoingMessage, restoreOutgoing, storableOutgoing } from "../mode
 import type { Quote } from "../model/quote";
 import type { RecalledMessage } from "../model/rooms";
 import type { TeamworkMode } from "../model/teamwork";
-import type { StagedFile } from "../model/types";
+import type { GroupMemberKey, StagedFile } from "../model/types";
 
 export interface DraftFile extends StagedFile {
   readonly state: "uploading" | "ready" | "failed";
@@ -26,6 +26,9 @@ export interface ComposerDraft {
 
 export const EMPTY_DRAFT: ComposerDraft = { text: "", quote: null, images: [], files: [] };
 
+/** The side panel: closed, on the group itself, on its results, or on one member's card. */
+export type GroupPanel = "closed" | "group" | "results" | { readonly member: GroupMemberKey };
+
 type ByGroup<T> = Readonly<Record<string, T>>;
 
 /** What the user did in a group that no server keeps: drafts, unsent messages, recalls, hiding. */
@@ -34,6 +37,8 @@ interface ChatState {
   readonly outgoing: ReadonlyArray<OutgoingMessage>;
   readonly recalled: ByGroup<ReadonlyArray<RecalledMessage>>;
   readonly hidden: ByGroup<ReadonlyArray<string>>;
+  /** Kept here so that a to-do outside the group can open it. */
+  readonly panel: { readonly groupId: string; readonly show: GroupPanel } | null;
 }
 
 const STORAGE_KEY = "kupa:group-chat:v1";
@@ -54,7 +59,7 @@ const forgivingStorage: StateStorage = {
 };
 
 export const useChatStore = create<ChatState>()(
-  persist((): ChatState => ({ drafts: {}, outgoing: [], recalled: {}, hidden: {} }), {
+  persist((): ChatState => ({ drafts: {}, outgoing: [], recalled: {}, hidden: {}, panel: null }), {
     name: STORAGE_KEY,
     version: 1,
     storage: createJSONStorage(() => forgivingStorage),
@@ -101,6 +106,9 @@ export function updateDraft(groupId: string, change: (draft: ComposerDraft) => C
     drafts: { ...drafts, [groupId]: change(drafts[groupId] ?? EMPTY_DRAFT) },
   }));
 }
+
+export const showGroupPanel = (groupId: string, show: GroupPanel) =>
+  useChatStore.setState({ panel: { groupId, show } });
 
 export function putOutgoing(message: OutgoingMessage) {
   useChatStore.setState(({ outgoing }) => ({

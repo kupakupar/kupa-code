@@ -17908,38 +17908,6 @@
   "c252e564d12ac36a": "Gotowe do sprawdzenia",
   "6cc96efc9b5e601a": "Zaakceptowane",
   "36464641f9a070c7": ["Wymaganie: ", ["stage"]],
-  "4846f169f9c213f3": [
-    [
-      "count",
-      "plural",
-      {
-        "one": [
-          ["names"],
-          ": zmieniono ten sam plik: ",
-          ["files"],
-          ". Sprawdź, czy nic nie zostało nadpisane."
-        ],
-        "few": [
-          ["names"],
-          ": zmieniono ",
-          ["count"],
-          " te same pliki. Sprawdź, czy nic nie zostało nadpisane."
-        ],
-        "many": [
-          ["names"],
-          ": zmieniono ",
-          ["count"],
-          " tych samych plików. Sprawdź, czy nic nie zostało nadpisane."
-        ],
-        "other": [
-          ["names"],
-          ": zmieniono ",
-          ["count"],
-          " tego samego pliku. Sprawdź, czy nic nie zostało nadpisane."
-        ]
-      }
-    ]
-  ],
   "559b9c2584333c37": "Wyświetl",
   "f082e8bb0b8de26c": "Zamknij wyniki",
   "23b5f4edc5d06e7a": "Wymagania",
@@ -17962,6 +17930,18 @@
   "6ac5c2a45e9e8213": "Otwórz ponownie",
   "ba53a82be923b870": "Zaakceptuj w obecnej formie",
   "6984ea1b81aefde0": "Przestań śledzić",
+  "ff13c5f0a014d880": [
+    ["names"],
+    ": zmieniono ten sam plik: ",
+    ["files"],
+    ". Sprawdź, czy nic nie zostało nadpisane."
+  ],
+  "055b33d296202bfe": [
+    ["names"],
+    ": liczba wspólnie zmienionych plików: ",
+    ["count"],
+    ". Sprawdź, czy nic nie zostało nadpisane."
+  ],
   "6de2e95d253601fa": "folder projektu",
   "4c47cd1488b83aea": "własny worktree",
   "5d4036bc0c03d5ca": "Zmienione przez więcej niż jednego członka",
@@ -20572,7 +20552,8 @@
   "535a0f9e51634679": "Zamknij podsumowanie",
   "153dca26049e2574": "Zakończone",
   "c3aeaa45820bf6e8": "Rozumiem",
-  "f0e647cf778633c3": "Tutaj pojawiają się zatwierdzenia, pytania, nieudane zadania i prośby o logowanie.",
+  "6be0c551e2910062": "Tutaj pojawiają się prośby o zgodę, pytania, wyniki do sprawdzenia, nieudane prace i logowania.",
+  "4fa36093af176b9a": "Wyniki do sprawdzenia",
   "4a380ec78d71fb7e": "Konta i limity",
   "79a8c9aacb5e5204": "Przełącz na tryb jasny",
   "dc61b1d8d0d50db5": "Przełącz na tryb ciemny",

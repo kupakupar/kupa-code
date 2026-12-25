@@ -16406,26 +16406,6 @@
   "c252e564d12ac36a": "Klart för dig att kontrollera",
   "6cc96efc9b5e601a": "Godkänt",
   "36464641f9a070c7": ["Krav: ", ["stage"]],
-  "4846f169f9c213f3": [
-    [
-      "count",
-      "plural",
-      {
-        "one": [
-          ["names"],
-          " ändrade samma fil: ",
-          ["files"],
-          ". Kontrollera att inget har skrivits över."
-        ],
-        "other": [
-          ["names"],
-          " ändrade ",
-          ["count"],
-          " av samma filer. Kontrollera att inget har skrivits över."
-        ]
-      }
-    ]
-  ],
   "559b9c2584333c37": "Visa",
   "f082e8bb0b8de26c": "Stäng resultat",
   "23b5f4edc5d06e7a": "Krav",
@@ -16446,6 +16426,18 @@
   "6ac5c2a45e9e8213": "Öppna igen",
   "ba53a82be923b870": "Godkänn som det är",
   "6984ea1b81aefde0": "Sluta följa",
+  "ff13c5f0a014d880": [
+    ["names"],
+    " ändrade samma fil: ",
+    ["files"],
+    ". Kontrollera att inget har skrivits över."
+  ],
+  "055b33d296202bfe": [
+    ["names"],
+    " ändrade ",
+    ["count"],
+    " av samma filer. Kontrollera att inget har skrivits över."
+  ],
   "6de2e95d253601fa": "projektmapp",
   "4c47cd1488b83aea": "egen worktree",
   "5d4036bc0c03d5ca": "Ändrade av mer än en medlem",
@@ -18971,7 +18963,8 @@
   "535a0f9e51634679": "Stäng sammanfattningen",
   "153dca26049e2574": "Klart",
   "c3aeaa45820bf6e8": "Uppfattat",
-  "f0e647cf778633c3": "Godkännanden, frågor, misslyckat arbete och inloggningar visas här.",
+  "6be0c551e2910062": "Godkännanden, frågor, resultat att granska, misslyckat arbete och inloggningar visas här.",
+  "4fa36093af176b9a": "Resultat att granska",
   "4a380ec78d71fb7e": "Konton och gränser",
   "79a8c9aacb5e5204": "Byt till ljust läge",
   "dc61b1d8d0d50db5": "Byt till mörkt läge",

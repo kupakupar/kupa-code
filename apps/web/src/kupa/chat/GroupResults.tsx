@@ -35,6 +35,7 @@ import {
 } from "../model/results";
 import type { GroupChat, GroupChatMember, GroupMemberKey, GroupTimelineItem } from "../model/types";
 import { RequirementRow } from "./GroupRequirements";
+import { useNameList } from "../gateway/useNameList";
 
 const PAGE_SIZE = 100;
 
@@ -69,24 +70,23 @@ export function ContestedFiles({
   onOpen: () => void;
 }) {
   const gt = useGT();
+  const nameList = useNameList();
   const [dismissed, setDismissed] = useState("");
   const signature = files.map(({ key, members }) => `${key}|${members.toSorted().join()}`).join();
   if (files.length === 0 || signature === dismissed) return null;
-  const names = [...new Set(files.flatMap(({ members }) => members))]
-    .flatMap((key) => group.members.find((member) => member.key === key)?.name ?? [])
-    .join(", ");
+  const names = nameList(
+    [...new Set(files.flatMap(({ members }) => members))].flatMap(
+      (key) => group.members.find((member) => member.key === key)?.name ?? [],
+    ),
+  );
   return (
     <div className="px-3 pb-2 sm:px-4">
       <div className="kupa-label flex items-center gap-2 rounded-lg bg-(--warning-surface) py-1.5 ps-3 pe-1.5 text-warning-foreground">
         <TriangleAlertIcon aria-hidden className="size-3.5 shrink-0" />
         <p role="status" className="min-w-0 flex-1 wrap-anywhere">
-          {gt`${plural(
-            { count: files.length },
-            {
-              one: part`${{ names }} changed the same file: ${{ files: fileName(files[0]!.path) }}. Check that nothing was overwritten.`,
-              other: part`${{ names }} changed ${{ count: files.length }} of the same files. Check that nothing was overwritten.`,
-            },
-          )}`}
+          {files.length === 1
+            ? gt`${{ names }} changed the same file: ${{ files: fileName(files[0]!.path) }}. Check that nothing was overwritten.`
+            : gt`${{ names }} changed ${{ count: files.length }} of the same files. Check that nothing was overwritten.`}
         </p>
         <Button size="xs" variant="ghost" onClick={onOpen}>
           {gt`View`}
