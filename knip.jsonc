@@ -184,7 +184,7 @@
     "packages/shared": {
       "includeEntryExports": true,
       // The HTML render generator bundles these entries by path.
-      "entry": ["src/htmlRender/{bootstrap,escape,filePreviewScroll,nativeOpenImage}.js!"],
+      "entry": ["src/htmlRender/{bootstrap,escape,nativeOpenImage}.js!"],
     },
     "packages/effect-acp": {
       "includeEntryExports": true,
