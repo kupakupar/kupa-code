@@ -1,0 +1,171 @@
+import {
+  KupaRequirementError,
+  type KupaRequirement,
+  type KupaRequirementDelivery,
+  type KupaRequirementsScope,
+  type UpdateKupaRequirementInput,
+} from "@t3tools/contracts";
+import * as Context from "effect/Context";
+import * as DateTime from "effect/DateTime";
+import * as Effect from "effect/Effect";
+import * as Layer from "effect/Layer";
+import * as Schema from "effect/Schema";
+import * as SecureRandom from "effect/crypto/SecureRandom";
+import * as SqlClient from "effect/sql/SqlClient";
+import * as ProjectionStore from "../orchestration-v2/ProjectionStore.ts";
+import { isActiveGroupMember } from "../orchestration-v2/threadGroups.ts";
+import { batchId } from "./UserGroupDelivery.ts";
+
+export class KupaRequirements extends Context.Service<
+  KupaRequirements,
+  {
+    readonly list: (
+      scope: KupaRequirementsScope,
+    ) => Effect.Effect<readonly KupaRequirement[], KupaRequirementError>;
+    readonly update: (
+      input: UpdateKupaRequirementInput,
+    ) => Effect.Effect<void, KupaRequirementError>;
+  }
+>()("t3/collaboration/KupaRequirements") {}
+
+const maxTracked = 128;
+const decodePaths = Schema.decodeUnknownEffect(Schema.fromJsonString(Schema.Array(Schema.String)));
+const isRequirementError = Schema.is(KupaRequirementError);
+const storageError = (cause: unknown) =>
+  isRequirementError(cause) ? cause : new KupaRequirementError({ reason: "storage" });
+
+type RequirementRow = Omit<KupaRequirement, "deliveries">;
+type DeliveryRow = Omit<KupaRequirementDelivery, "held" | "files"> & {
+  readonly id: string;
+  readonly held: number | null;
+  readonly paths: string;
+};
+
+const make = Effect.gen(function* () {
+  const sql = yield* SqlClient.SqlClient;
+  const store = yield* ProjectionStore.ProjectionStoreV2;
+  const random = yield* SecureRandom.SecureRandom;
+
+  // Store only the explicit tracking decision. Runs, queue holds and checkpoint paths
+  // are read from the same snapshot as group membership, including after a restart.
+  const deliveries = Effect.fn("KupaRequirements.deliveries")(function* (
+    scope: KupaRequirementsScope,
+    id?: string,
+  ) {
+    const source =
+      id === undefined
+        ? sql`SELECT batch_id FROM kupa_requirements WHERE project_id = ${scope.projectId} AND group_id = ${scope.groupId}`
+        : sql`SELECT ${id} AS batch_id`;
+    const rows = yield* sql<DeliveryRow>`
+      SELECT q.batch_id AS id, m.message_id AS messageId, m.thread_id AS threadId,
+        r.run_id AS runId, r.status, json_extract(r.payload_json, '$.queueHeld') AS held,
+        coalesce(json_array_length(c.payload_json, '$.files'), 0) AS fileCount,
+        (SELECT json_group_array(path) FROM (
+          SELECT json_extract(f.value, '$.path') AS path
+          FROM json_each(c.payload_json, '$.files') f
+          WHERE length(json_extract(f.value, '$.path')) BETWEEN 1 AND 512
+          LIMIT 16
+        )) AS paths
+      FROM (${source}) q
+      CROSS JOIN orchestration_v2_projection_messages m
+      JOIN orchestration_v2_projection_threads t ON t.thread_id = m.thread_id
+      LEFT JOIN orchestration_v2_projection_runs r ON r.run_id = m.run_id AND r.thread_id = m.thread_id
+      LEFT JOIN orchestration_v2_projection_checkpoints c
+        ON c.checkpoint_id = json_extract(r.payload_json, '$.checkpointId')
+        AND c.thread_id = r.thread_id AND c.run_id = r.run_id AND c.status = 'ready'
+      WHERE m.message_id >= 'gm_' || q.batch_id || '.' AND m.message_id < 'gm_' || q.batch_id || '/'
+        AND t.project_id = ${scope.projectId} AND t.deleted_at IS NULL AND t.archived_at IS NULL
+        AND m.role = 'user' AND json_extract(m.payload_json, '$.createdBy') = 'user'
+        AND json_extract(m.payload_json, '$.groupId') = ${scope.groupId}
+        AND (m.run_id IS NULL OR r.status NOT IN ('cancelled', 'rolled_back'))
+      ORDER BY m.message_id
+    `;
+    const visible = new Map<KupaRequirementDelivery["threadId"], boolean>();
+    const grouped = new Map<string, KupaRequirementDelivery[]>();
+    for (const row of rows) {
+      if (batchId(row.messageId) !== row.id) continue;
+      if (!visible.has(row.threadId)) {
+        const thread = yield* store.findThread(row.threadId);
+        visible.set(
+          row.threadId,
+          !!thread && isActiveGroupMember(thread, scope.projectId, scope.groupId),
+        );
+      }
+      if (!visible.get(row.threadId)) continue;
+      const copies = grouped.get(row.id) ?? [];
+      copies.push({
+        threadId: row.threadId,
+        messageId: row.messageId,
+        runId: row.runId,
+        status: row.status,
+        held: row.status === "queued" && row.held === 1,
+        fileCount: row.fileCount,
+        files: yield* decodePaths(row.paths),
+      });
+      grouped.set(row.id, copies);
+    }
+    return grouped;
+  });
+
+  const list = Effect.fn("KupaRequirements.list")(
+    function* (scope: KupaRequirementsScope) {
+      const rows = yield* sql<RequirementRow>`
+      SELECT batch_id AS id, title, status, revision, created_at AS createdAt, updated_at AS updatedAt
+      FROM kupa_requirements WHERE project_id = ${scope.projectId} AND group_id = ${scope.groupId}
+      ORDER BY updated_at DESC, batch_id
+    `;
+      if (!rows.length) return [];
+      const byId = yield* deliveries(scope);
+      return rows.flatMap((row) => {
+        const copies = byId.get(row.id);
+        return copies ? [{ ...row, deliveries: copies }] : [];
+      });
+    },
+    sql.withTransaction,
+    Effect.mapError(storageError),
+  );
+
+  const update = Effect.fn("KupaRequirements.update")(
+    function* (input: UpdateKupaRequirementInput) {
+      const { projectId, groupId, id, status, title, expectedRevision } = input;
+      if (!(yield* deliveries(input, id)).has(id)) {
+        return yield* new KupaRequirementError({ reason: "sourceUnavailable" });
+      }
+      const key = sql`project_id = ${projectId} AND group_id = ${groupId} AND batch_id = ${id}`;
+      const [current] = yield* sql<Pick<RequirementRow, "status" | "title" | "revision">>`
+      SELECT status, title, revision FROM kupa_requirements WHERE ${key}
+    `;
+      if (current?.status === status && current.title === title) return;
+      if (!current && status === "removed") return;
+      if ((current?.revision ?? null) !== expectedRevision || (!current && status !== "open")) {
+        return yield* new KupaRequirementError({ reason: "conflict" });
+      }
+      if (status === "removed") {
+        yield* sql`DELETE FROM kupa_requirements WHERE ${key}`;
+        return;
+      }
+      const revision = yield* random.uuidV4();
+      const now = DateTime.formatIso(yield* DateTime.now);
+      if (current) {
+        yield* sql`UPDATE kupa_requirements SET title = ${title}, status = ${status},
+        revision = ${revision}, updated_at = ${now} WHERE ${key}`;
+        return;
+      }
+      const [count] = yield* sql<{ readonly total: number }>`
+      SELECT count(*) AS total FROM kupa_requirements
+      WHERE project_id = ${projectId} AND group_id = ${groupId}`;
+      if (count && count.total >= maxTracked) {
+        return yield* new KupaRequirementError({ reason: "limit" });
+      }
+      yield* sql`INSERT INTO kupa_requirements
+      (project_id, group_id, batch_id, title, status, revision, created_at, updated_at)
+      VALUES (${projectId}, ${groupId}, ${id}, ${title}, ${status}, ${revision}, ${now}, ${now})`;
+    },
+    sql.withTransaction,
+    Effect.mapError(storageError),
+  );
+
+  return KupaRequirements.of({ list, update });
+});
+
+export const layer = Layer.effect(KupaRequirements, make);
