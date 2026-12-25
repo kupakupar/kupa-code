@@ -52,14 +52,20 @@ const edited = (member: number, run: string, ...changedFiles: string[]): GroupTi
 describe("placeFile", () => {
   it("gives one Windows file one key, however an agent spells it", () => {
     const folder = "C:\\work\\app";
-    const keys = ["src/a.ts", "C:/work/app/src/a.ts", "c:\\Work\\app\\src\\a.ts"].map(
-      (path) => placeFile(path, folder).key,
-    );
+    const keys = [
+      "src/a.ts",
+      "./src/a.ts",
+      "src\\lib\\..\\a.ts",
+      "C:/work/app/src/a.ts",
+      "c:\\Work\\app\\src\\a.ts",
+    ].map((path) => placeFile(path, folder).key);
     expect(new Set(keys).size).toBe(1);
   });
 
-  it("does not take a sibling folder with the same start for the inside", () => {
-    expect(placeFile("/work/app-old/a.ts", "/work/app")).toMatchObject({ inside: false });
+  it("does not take a file beside the folder for one inside it", () => {
+    for (const path of ["/work/app-old/a.ts", "../outside.ts", "/work/app/../outside.ts"]) {
+      expect(placeFile(path, "/work/app")).toMatchObject({ inside: false });
+    }
   });
 });
 

@@ -58,6 +58,13 @@ function sharedGroupMessage(messageId: string): string | null {
   return GROUP_MESSAGE_ID.exec(messageId)?.[1] ?? null;
 }
 
+/** Whether a message was sent to the group, and not typed in one member's own chat. */
+export const isSentToGroup = ({
+  deliveries,
+}: {
+  deliveries: ReadonlyArray<GroupMessageDelivery>;
+}) => deliveries.some(({ messageId }) => sharedGroupMessage(messageId) !== null);
+
 function groupMemberStatus(
   thread: Pick<
     EnvironmentThreadShell,

@@ -53,7 +53,7 @@ import {
 import { useGroupChatController, useGroupTimeline, useReadGroup } from "../gateway/useRooms";
 import { splitPeerReviewDisplay } from "../model/peerReview";
 import { splitQuote } from "../model/quote";
-import { canCheckQuote, type RecalledMessage } from "../model/rooms";
+import { canCheckQuote, isSentToGroup, type RecalledMessage } from "../model/rooms";
 import type { GroupChat, GroupChatController, GroupChatMember, StagedFile } from "../model/types";
 import { MemberPreviewPanel } from "../preview/MemberPreviewPanel";
 import { ConversationPanel } from "../shell/ConversationPanel";
@@ -365,6 +365,8 @@ function GroupConversation({
     discard: dropOutgoing,
     hide: (id) => hideItem(group.id, id),
     tracking: ({ id, deliveries }) => {
+      // The server finds a requirement's copies by the id that only a group message has.
+      if (!isSentToGroup({ deliveries })) return null;
       const tracked = tracking.requirements.find((requirement) => requirement.id === id);
       if (tracked !== undefined) {
         return {

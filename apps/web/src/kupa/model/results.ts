@@ -50,6 +50,18 @@ export const resultFileKind = (path: string): ResultFileKind =>
   KIND_BY_EXTENSION.find(([pattern]) => pattern.test(path))?.[1] ?? "code";
 
 const slashes = (path: string) => path.replaceAll("\\", "/").replace(/\/+$/, "");
+
+/** Without `.` and `..` steps, so that one file has one spelling. */
+function direct(path: string) {
+  const steps: string[] = [];
+  for (const step of path.split("/")) {
+    if (step === ".") continue;
+    const last = steps.at(-1);
+    if (step !== ".." || last === undefined || last === "..") steps.push(step);
+    else if (last !== "" && !/^[A-Za-z]:$/.test(last)) steps.pop();
+  }
+  return steps.join("/");
+}
 const ABSOLUTE = /^(?:[A-Za-z]:\/|\/)/;
 
 /** Windows treats two spellings of a path as one file; other systems do not. */
@@ -58,8 +70,8 @@ const samePath = (path: string) => (/^[A-Za-z]:\//.test(path) ? path.toLowerCase
 /** The path inside `folder` when it is there, and one key for the file whoever reports it. */
 export function placeFile(reported: string, folder: string | undefined) {
   const path = slashes(reported);
-  const root = folder === undefined ? undefined : slashes(folder);
-  const full = ABSOLUTE.test(path) || root === undefined ? path : `${root}/${path}`;
+  const root = folder === undefined ? undefined : direct(slashes(folder));
+  const full = direct(ABSOLUTE.test(path) || root === undefined ? path : `${root}/${path}`);
   const inside =
     root !== undefined && samePath(full).startsWith(`${samePath(root)}/`)
       ? full.slice(root.length + 1)

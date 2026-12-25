@@ -1,4 +1,5 @@
 import type {
+  EnvironmentId,
   ProviderConsumeResetCreditInput,
   ServerProvider,
   ServerProviderResetCredits,
@@ -76,6 +77,7 @@ export function usageWindowLabel(label: string, resolve: M = mSource): string {
 
 export interface UnlimitedProvider {
   readonly key: string;
+  readonly environmentId: EnvironmentId;
   readonly instanceId: ServerProvider["instanceId"];
   readonly driver: ServerProvider["driver"];
   readonly name: string;
@@ -101,6 +103,7 @@ export function collectUnlimitedProviders(
       return [
         {
           key: `${environmentId}:${provider.instanceId}`,
+          environmentId,
           instanceId: provider.instanceId,
           driver: provider.driver,
           name: presentations.size > 1 ? `${entry.target.label} · ${name}` : name,

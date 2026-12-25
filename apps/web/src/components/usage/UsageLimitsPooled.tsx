@@ -919,7 +919,7 @@ export function UsageLimitsPooled({
 
 function UnlimitedProviders({ providers }: { readonly providers: readonly UnlimitedProvider[] }) {
   const gt = useGT();
-  return providers.map(({ key, instanceId, driver, name, reason }) => (
+  return providers.map(({ key, environmentId, instanceId, driver, name, reason }) => (
     <section key={key} className="flex items-center gap-3 rounded-lg border border-border/60 p-4">
       <ProviderInstanceIcon
         driverKind={driver}
@@ -934,7 +934,7 @@ function UnlimitedProviders({ providers }: { readonly providers: readonly Unlimi
       <Button
         size="xs"
         variant="outline"
-        render={<Link to="/settings/providers" search={{ instanceId }} replace />}
+        render={<Link to="/settings/providers" search={{ environmentId, instanceId }} replace />}
       >
         {gt`Agent settings`}
       </Button>

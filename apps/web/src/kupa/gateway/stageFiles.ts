@@ -1,7 +1,10 @@
 import { resolveAssetUrl } from "@t3tools/client-runtime/state/assets";
 import { attachmentUploadError } from "@t3tools/client-runtime/state/attachment-uploads";
-import { runAttachmentUploadCycle } from "@t3tools/client-runtime/state/attachments";
-import type { EnvironmentId } from "@t3tools/contracts";
+import {
+  deletePendingAttachmentUpload,
+  runAttachmentUploadCycle,
+} from "@t3tools/client-runtime/state/attachments";
+import { EnvironmentId } from "@t3tools/contracts";
 import * as Effect from "effect/Effect";
 
 import { composerFileAttachmentMimeType } from "~/components/chat/composerAttachmentFiles";
@@ -10,7 +13,7 @@ import { randomUUID } from "~/lib/utils";
 import { appAtomRegistry } from "~/rpc/atomRegistry";
 import { attachmentEnvironment } from "~/state/attachments";
 import { readPreparedConnection } from "~/state/session";
-import { type DraftFile, updateDraft } from "./chatStore";
+import { type DraftFile, updateDraft, useChatStore } from "./chatStore";
 
 /** The bytes of files in a draft, for another try. They do not outlive the window. */
 const originals = new Map<string, File>();
@@ -45,6 +48,17 @@ async function uploadTo(environmentId: EnvironmentId, file: File, mimeType: stri
   return result.status === "uploaded" ? result.attachmentId : null;
 }
 
+function deleteUploads(ids: DraftFile["ids"]) {
+  for (const [environmentId, attachmentId] of Object.entries(ids)) {
+    deletePendingAttachmentUpload({
+      registry: appAtomRegistry,
+      remove: attachmentEnvironment.remove,
+      environmentId: EnvironmentId.make(environmentId),
+      attachmentId,
+    });
+  }
+}
+
 const change = (groupId: string, key: string, next: Partial<DraftFile>) =>
   updateDraft(groupId, (draft) => ({
     ...draft,
@@ -66,6 +80,11 @@ async function upload(
   const ids = Object.fromEntries(
     uploads.filter((entry): entry is [EnvironmentId, string] => entry[1] !== null),
   );
+  // Taken out of the draft while it was still on its way, so there is no failure to report.
+  if (!originals.has(key)) {
+    deleteUploads(ids);
+    return true;
+  }
   const complete = uploads.every(([, id]) => id !== null);
   change(groupId, key, { ids, state: complete ? "ready" : "failed" });
   return complete;
@@ -100,8 +119,11 @@ export function releaseStagedFiles(files: ReadonlyArray<DraftFile>) {
   for (const { key } of files) originals.delete(key);
 }
 
+/** Takes a file out of the draft, and its unsent copies off the servers. */
 export function dropStagedFile(groupId: string, key: string) {
   originals.delete(key);
+  const dropped = useChatStore.getState().drafts[groupId]?.files.find((file) => file.key === key);
+  deleteUploads(dropped?.ids ?? {});
   updateDraft(groupId, (draft) => ({
     ...draft,
     files: draft.files.filter((file) => file.key !== key),

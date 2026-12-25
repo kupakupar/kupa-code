@@ -117,7 +117,19 @@ export function useConversationMenus({ onRename }: { onRename: (chat: GroupChatM
       const thread = fork.kind === "forked" ? readThreadShell(fork.threadRef) : null;
       return thread === null ? [] : [thread];
     });
-    const left = group.members.filter((_, index) => forks[index]?.kind === "failed");
+    const unanswered: string[] = [];
+    const reasons: string[] = [];
+    for (const [index, { name, thread }] of group.members.entries()) {
+      const fork = forks[index];
+      if (fork?.kind !== "failed" || fork.reason === null) continue;
+      if (thread.latestRun == null) unanswered.push(name);
+      else reasons.push(`${name}: ${fork.reason}`);
+    }
+    if (unanswered.length > 0) {
+      reasons.unshift(
+        gt`These members have no finished reply to copy from: ${{ names: nameList(unanswered) }}`,
+      );
+    }
     if (made.length > 0) {
       const { icon } = group.group;
       const copy: ThreadGroup = {
@@ -128,12 +140,10 @@ export function useConversationMenus({ onRename }: { onRename: (chat: GroupChatM
       await setThreadGroups(made.map((thread) => ({ thread, group: copy })));
       void navigate({ to: "/groups", search: { group: copy.id } });
     }
-    if (left.length > 0) {
+    if (reasons.length > 0) {
       fail(
         made.length === 0 ? gt`Could not fork this group` : gt`Some members were not copied`,
-        gt`These members have no finished reply to copy from: ${{
-          names: nameList(left.map(({ name }) => name)),
-        }}`,
+        reasons.join("\n"),
       );
     }
   };

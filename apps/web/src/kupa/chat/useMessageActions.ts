@@ -16,6 +16,7 @@ import { useState } from "react";
 import type { ContextMenuAction } from "../design/ContextMenu";
 import { splitPeerReviewDisplay } from "../model/peerReview";
 import { type Quote, quotedSource, quoteExcerpt, splitQuote } from "../model/quote";
+import { requirementTitle } from "../model/requirements";
 import { hasUndelivered, itemText } from "../model/rooms";
 import type { GroupChatMember, GroupMemberKey, GroupTimelineItem } from "../model/types";
 
@@ -118,7 +119,8 @@ export function useMessageActions({
       });
     }
     if (current.kind === "message" && own && commands.canOperate) {
-      const tracking = whole === "" || !settled ? null : commands.tracking(current);
+      const tracking =
+        requirementTitle(whole) === "" || !settled ? null : commands.tracking(current);
       if (tracking !== null) {
         actions.push({
           key: "track",

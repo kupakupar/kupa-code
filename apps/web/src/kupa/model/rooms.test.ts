@@ -18,6 +18,7 @@ import {
   filterConversations,
   groupMessageId,
   insertMention,
+  isSentToGroup,
   latestActiveMember,
   latestGroupMessage,
   mergeGroupTimeline,
@@ -192,6 +193,7 @@ describe("mergeGroupTimeline", () => {
       ["from-elsewhere", { kind: "automation" }],
       "reply",
     ]);
+    expect(items.some((item) => item.kind === "message" && isSentToGroup(item))).toBe(false);
   });
 });
 
