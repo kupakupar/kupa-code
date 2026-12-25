@@ -375,9 +375,10 @@ const serviceStatusCommand = Command.make("status", projectLocationFlags).pipe(
         const status = yield* service.status;
         const protection =
           status.installed && (yield* HostProcess.Platform) === "linux"
-            ? yield* ServiceProtection.readProtection(path.dirname(status.unitPath)).pipe(
-                Effect.provide(ProcessRunner.layer),
-              )
+            ? yield* ServiceProtection.readProtection(
+                path.dirname(status.unitPath),
+                ServiceProtection.protectionRegistration(path.basename(status.unitPath)),
+              ).pipe(Effect.provide(ProcessRunner.layer))
             : undefined;
         const commands = {
           install: yield* resolveHostCliHint("service install", flags.baseDir),
@@ -429,16 +430,30 @@ const serviceProtectCommand = Command.make("protect", {
         Effect.gen(function* () {
           const uid = yield* HostProcess.UserId;
           const remote = yield* ServiceProtection.detectRemoteAccessUnits;
-          const { unitPath } = yield* (yield* BootService.BootService).status;
+          const {
+            unitPath,
+            otherBaseDir,
+            installed: serviceInstalled,
+          } = yield* (yield* BootService.BootService).status;
+          if (otherBaseDir !== undefined)
+            return yield* Console.log(
+              `The service serves ${otherBaseDir}. Use ${BootService.formatBootServiceBaseDirOption(otherBaseDir)} to manage its protection.`,
+            );
           if (uid === undefined || remote === undefined || unitPath === "") {
             return yield* Console.log(unsupported);
           }
-          const userUnitDir = (yield* Path.Path).dirname(unitPath);
+          const path = yield* Path.Path;
+          const userUnitDir = path.dirname(unitPath);
+          const registration =
+            flags.undo && !serviceInstalled
+              ? yield* ServiceProtection.protectionAfterUninstall(userUnitDir)
+              : ServiceProtection.protectionRegistration(path.basename(unitPath));
           const restart = yield* resolveHostCliHint("service restart", flags.baseDir);
 
           if (flags.undo) {
             const installed = yield* ServiceProtection.installedProtection(
               ServiceProtection.protectionPlan({
+                registration,
                 uid,
                 userUnitDir,
                 remoteAccessUnits: ServiceProtection.REMOTE_ACCESS_UNITS,
@@ -479,6 +494,7 @@ const serviceProtectCommand = Command.make("protect", {
               `Also protect ${names} so you can still reach this machine under memory pressure?`,
             ));
           const plan = ServiceProtection.protectionPlan({
+            registration,
             uid,
             userUnitDir,
             remoteAccessUnits: protectRemote ? remote : [],

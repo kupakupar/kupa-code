@@ -2233,7 +2233,11 @@ export async function main(options: LauncherOptions = {}): Promise<void> {
     // Agents the server left behind keep the console host, and so the task, running; ending it
     // lets the next repeating trigger start the service again.
     if (windows && options.serviceUnit !== undefined) {
-      const taskName = serviceTaskName(process.env.USERDOMAIN ?? "", process.env.USERNAME ?? "");
+      const taskName = serviceTaskName(
+        process.env.USERDOMAIN ?? "",
+        process.env.USERNAME ?? "",
+        options.serviceUnit === "t3code-task.xml" ? "t3code" : "kupacode",
+      );
       NodeChildProcess.spawnSync(SCHTASKS(), ["/End", "/TN", taskName], {
         stdio: "ignore",
         windowsHide: true,

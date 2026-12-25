@@ -1074,6 +1074,77 @@ it.layer(NodeServices.layer)("boot service install", (it) => {
     }),
   );
 
+  it.effect.each(["linux", "darwin"] as const)(
+    "uninstalls the registered legacy unit on %s",
+    (platform) =>
+      Effect.gen(function* () {
+        const { fs, home, baseDir, makeService, commands } = yield* makeHarness(platform);
+        const path = yield* Path.Path;
+        const isMac = platform === "darwin";
+        const unitPath = isMac
+          ? path.join(home, "Library", "LaunchAgents", "com.t3tools.t3code.service.plist")
+          : path.join(home, ".config", "systemd", "user", "t3code.service");
+        yield* fs.makeDirectory(path.dirname(unitPath), { recursive: true });
+        yield* fs.writeFileString(
+          unitPath,
+          isMac
+            ? `<key>T3CODE_HOME</key><string>${baseDir}</string>`
+            : `Environment=T3CODE_HOME=${baseDir}`,
+        );
+        const existing = yield* makeService();
+        expect(yield* existing.status).toMatchObject({
+          installed: true,
+          unitPath,
+          installedBaseDir: baseDir,
+        });
+        expect(yield* existing.uninstall).toBe(true);
+        expect(commands).toContain(
+          isMac
+            ? "launchctl bootout --wait gui/501/com.t3tools.t3code.service"
+            : "systemctl --user disable --now t3code.service",
+        );
+        expect(yield* fs.exists(unitPath)).toBe(false);
+      }),
+  );
+
+  it.effect(
+    "repairs and removes the existing Windows task without registering a second service",
+    () =>
+      Effect.gen(function* () {
+        const { service, fs, home, commands, makeService, control } = yield* makeHarness("win32");
+        const path = yield* Path.Path;
+        const fresh = yield* service.install();
+        const oldPath = path.join(home, "AppData", "Local", "t3code", "t3code-task.xml");
+        yield* fs.makeDirectory(path.dirname(oldPath), { recursive: true });
+        const oldTask = decodeServiceUnit(yield* fs.readFile(fresh.unitPath)).replaceAll(
+          "kupacode-task.xml",
+          "t3code-task.xml",
+        );
+        yield* fs.writeFileString(oldPath, oldTask);
+        yield* fs.remove(fresh.unitPath);
+        control.task = { xml: oldTask, enabled: true };
+        commands.length = 0;
+        const other = yield* makeService(undefined, "1.2.3", path.join(home, "other"));
+        expect((yield* other.status).otherBaseDir).toBe(fresh.baseDir);
+        expect((yield* other.install().pipe(Effect.flip))._tag).toBe(
+          "BootServiceOtherBaseDirError",
+        );
+        expect((yield* other.uninstall.pipe(Effect.flip))._tag).toBe(
+          "BootServiceOtherBaseDirError",
+        );
+        expect(yield* other.restart).toBe("skipped");
+        const existing = yield* makeService();
+        expect(yield* existing.status).toMatchObject({ installed: true, unitPath: oldPath });
+        expect((yield* existing.install()).unitPath).toBe(oldPath);
+        expect(control.task?.xml).toContain("t3code-task.xml");
+        expect(yield* existing.restart).toBe("restarted");
+        expect(yield* existing.uninstall).toBe(true);
+        expect(commands.some((command) => command.includes("/TN kupacode-"))).toBe(false);
+        expect(commands).toContain(`${SCHTASKS} /Delete /TN t3code-PC-theo /F`);
+        expect(yield* fs.exists(fresh.unitPath)).toBe(false);
+        expect(yield* fs.exists(oldPath)).toBe(false);
+      }),
+  );
   it.effect("installs, reports a stopped launcher, and uninstalls on Windows", () =>
     Effect.gen(function* () {
       const { service, fs, statePath, commands, control, runtime } = yield* makeHarness("win32");

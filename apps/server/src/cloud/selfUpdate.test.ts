@@ -460,6 +460,7 @@ it.layer(NodeServices.layer)("pruning runtimes on start", (it) => {
     readonly symlinkedHome?: boolean;
     readonly servicePlistStarts?: string;
     readonly servicePlistThroughLink?: boolean;
+    readonly legacyPlist?: boolean;
   }) {
     const fs = yield* FileSystem.FileSystem;
     const path = yield* Path.Path;
@@ -491,7 +492,10 @@ it.layer(NodeServices.layer)("pruning runtimes on start", (it) => {
       if (input.servicePlistThroughLink) yield* fs.symlink(realHome, programHome);
       const program = path.join(programHome, "runtime", "versions", input.servicePlistStarts, "t3");
       yield* fs.writeFileString(
-        path.join(agentsDir, "local.kupacode.service.plist"),
+        path.join(
+          agentsDir,
+          input.legacyPlist ? "com.t3tools.t3code.service.plist" : "local.kupacode.service.plist",
+        ),
         `<plist><dict>\n<key>ProgramArguments</key>\n<array>\n<string>${program}</string>\n<string>__service-launcher</string>\n</array>\n</dict></plist>\n`,
       );
     }
@@ -530,18 +534,19 @@ it.layer(NodeServices.layer)("pruning runtimes on start", (it) => {
   );
 
   // In-place updates move the active version but leave the launch agent on the launcher's runtime.
-  it.effect.each([{ name: "", throughLink: false }])(
-    "keeps the runtime a stopped service's launch agent starts$name",
-    ({ throughLink }) =>
-      Effect.gen(function* () {
-        const { removed, remaining } = yield* pruneOnStart({
-          executable: "own runtime",
-          servicePlistStarts: staleVersion,
-          servicePlistThroughLink: throughLink,
-        });
-        expect(removed).toEqual([]);
-        expect(remaining).toEqual([staleVersion, packageJson.version].toSorted());
-      }),
+  it.effect.each([
+    { name: "", legacy: false },
+    { name: " before the rename", legacy: true },
+  ])("keeps the runtime a stopped service's launch agent starts$name", ({ legacy }) =>
+    Effect.gen(function* () {
+      const { removed, remaining } = yield* pruneOnStart({
+        executable: "own runtime",
+        servicePlistStarts: staleVersion,
+        legacyPlist: legacy,
+      });
+      expect(removed).toEqual([]);
+      expect(remaining).toEqual([staleVersion, packageJson.version].toSorted());
+    }),
   );
 
   it.effect("leaves runtimes alone for an unmanaged server started elsewhere", () =>

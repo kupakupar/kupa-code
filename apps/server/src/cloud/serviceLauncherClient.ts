@@ -14,9 +14,11 @@ import * as ChildProcessSpawner from "effect/process/ChildProcessSpawner";
 
 import packageJson from "../../package.json" with { type: "json" };
 import { boundServiceLog, SERVICE_LOG_CHECK_INTERVAL_MS } from "../serviceLauncher.ts";
-import { bootServiceUnitPath } from "./bootService.ts";
+import { bootServiceUnitPaths } from "./bootService.ts";
 import {
   generatedWindowsShimTarget,
+  posixLauncherNames,
+  windowsLauncherNames,
   isVersionExecutable,
   launcherOwnsVersionsDir,
   pinnedRuntimePaths,
@@ -183,14 +185,16 @@ const repointWindowsShims = Effect.fn("cloud.service_launcher_client.repoint_win
       .pipe(Effect.orElseSucceed(() => ""));
     const candidates = new Set(
       [
-        ...(installBinDir === undefined ? [] : [path.join(installBinDir, "kupa.cmd")]),
+        ...(installBinDir === undefined
+          ? []
+          : windowsLauncherNames.map((name) => path.join(installBinDir, name))),
         ...(environment["PATH"] ?? environment["Path"] ?? "")
           .split(";")
           .filter((directory) => directory.trim().length > 0)
-          .map((directory) => path.join(directory, "kupa.cmd")),
+          .flatMap((directory) => windowsLauncherNames.map((name) => path.join(directory, name))),
         ...recorded
           .split(/\r?\n/)
-          .filter((shim) => path.basename(shim).toLowerCase() === "kupa.cmd"),
+          .filter((shim) => windowsLauncherNames.includes(path.basename(shim).toLowerCase())),
       ]
         .filter((shim) => path.isAbsolute(shim))
         .map((shim) => path.resolve(shim)),
@@ -238,34 +242,40 @@ export const repointLaunchers = Effect.fn("cloud.service_launcher_client.repoint
       environment["T3CODE_INSTALL_BIN_DIR"] ||
       (environment["HOME"] ? path.join(environment["HOME"], ".local", "bin") : undefined);
     const candidates = new Set<string>();
-    if (installBinDir !== undefined) candidates.add(path.join(installBinDir, "kupa"));
     const searchPath = environment["PATH"] ?? "";
     const cwd = yield* HostProcess.WorkingDirectory;
-    for (const directory of searchPath.split(":")) {
-      // Like the shell, an empty entry of a nonempty PATH is the working directory.
-      if (directory.length === 0 && searchPath.length === 0) continue;
-      const candidate = path.join(directory || cwd, "kupa");
-      if (directory.length === 0) {
-        // The shell passes over a working-directory entry it cannot run and keeps searching.
-        const info = yield* fs.stat(candidate).pipe(Effect.option);
-        if (Option.isNone(info) || info.value.type !== "File" || (info.value.mode & 0o111) === 0) {
-          continue;
+    for (const name of posixLauncherNames) {
+      if (installBinDir !== undefined) candidates.add(path.join(installBinDir, name));
+      for (const directory of searchPath.split(":")) {
+        // Like the shell, an empty entry of a nonempty PATH is the working directory.
+        if (directory.length === 0 && searchPath.length === 0) continue;
+        const candidate = path.join(directory || cwd, name);
+        if (directory.length === 0) {
+          // The shell passes over a working-directory entry it cannot run and keeps searching.
+          const info = yield* fs.stat(candidate).pipe(Effect.option);
+          if (
+            Option.isNone(info) ||
+            info.value.type !== "File" ||
+            (info.value.mode & 0o111) === 0
+          ) {
+            continue;
+          }
+          candidates.add(candidate);
+          break;
         }
-        candidates.add(candidate);
-        break;
-      }
-      if (
-        yield* fs.exists(candidate).pipe(
-          Effect.catch((cause) =>
-            Effect.logWarning("Could not check the kupa command on PATH", {
-              launchedAs: candidate,
-              cause,
-            }).pipe(Effect.as(false)),
-          ),
-        )
-      ) {
-        candidates.add(candidate);
-        break;
+        if (
+          yield* fs.exists(candidate).pipe(
+            Effect.catch((cause) =>
+              Effect.logWarning("Could not check the kupa command on PATH", {
+                launchedAs: candidate,
+                cause,
+              }).pipe(Effect.as(false)),
+            ),
+          )
+        ) {
+          candidates.add(candidate);
+          break;
+        }
       }
     }
     const versionsDir = pinnedRuntimeVersionsDir(path, input.baseDir);
@@ -277,7 +287,7 @@ export const repointLaunchers = Effect.fn("cloud.service_launcher_client.repoint
       .readFileString(path.join(path.dirname(versionsDir), "launchers"))
       .pipe(Effect.orElseSucceed(() => ""));
     for (const launcher of recorded.split(/\r?\n/)) {
-      if (path.isAbsolute(launcher) && path.basename(launcher) === "kupa") {
+      if (path.isAbsolute(launcher) && posixLauncherNames.includes(path.basename(launcher))) {
         candidates.add(path.resolve(launcher));
       }
     }
@@ -358,9 +368,8 @@ export const capLegacyLauncherLog = Effect.fn(
   if (!unitName) return;
   const fs = yield* FileSystem.FileSystem;
   const path = yield* Path.Path;
-  const defaultUnitPath = yield* bootServiceUnitPath();
-  if (defaultUnitPath === undefined) return;
-  const unitPath = path.join(path.dirname(defaultUnitPath), path.basename(unitName));
+  const unitPath = (yield* bootServiceUnitPaths()).find((unit) => path.basename(unit) === unitName);
+  if (unitPath === undefined) return;
   const contents = yield* fs.readFileString(unitPath).pipe(Effect.option);
   // A Windows task passes its log to the launcher as a flag, so it has no path here.
   const logPath = Option.isSome(contents) ? serviceUnitLogPathOf(contents.value) : undefined;

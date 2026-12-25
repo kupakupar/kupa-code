@@ -8,6 +8,7 @@ import * as NodeServices from "@effect/platform-node/NodeServices";
 import { describe, expect, it } from "@effect/vitest";
 import * as HostProcess from "@t3tools/shared/HostProcess";
 import * as Effect from "effect/Effect";
+import * as FileSystem from "effect/FileSystem";
 import * as Sink from "effect/Sink";
 import * as Stream from "effect/Stream";
 import type * as ChildProcess from "effect/process/ChildProcess";
@@ -15,6 +16,32 @@ import * as ChildProcessSpawner from "effect/process/ChildProcessSpawner";
 
 import * as ProcessRunner from "../processRunner.ts";
 import * as ServiceProtection from "./serviceProtection.ts";
+
+it("uses the matching protection files and shared-user guard for a legacy service", () => {
+  const plan = ServiceProtection.protectionPlan({
+    uid: 1000,
+    userUnitDir: "/user",
+    remoteAccessUnits: [],
+    registration: ServiceProtection.protectionRegistration("t3code.service"),
+  });
+  expect(plan.user.map((d) => d.path)).toContain("/user/t3code.service.d/90-t3code-protect.conf");
+  expect(plan.managerDefaults.path).toBe("/user.conf.d/90-t3code-protect.conf");
+  const undo = ServiceProtection.renderPrivilegedScript(plan, "undo");
+  expect(undo).toContain("user@*.service.d/90-t3code-protect.conf");
+  expect(undo).not.toContain("90-kupacode-protect.conf");
+});
+it.effect("recognizes leftover protection only by this user's service drop-in", () =>
+  Effect.gen(function* () {
+    const fs = yield* FileSystem.FileSystem;
+    const root = yield* fs.makeTempDirectoryScoped();
+    const legacy = NodePath.join(root, "t3code.service.d", "90-t3code-protect.conf");
+    yield* fs.makeDirectory(NodePath.dirname(legacy));
+    yield* fs.writeFileString(legacy, "[Service]\nOOMScoreAdjust=-900\n");
+    expect((yield* ServiceProtection.protectionAfterUninstall(root)).unit).toBe("t3code.service");
+    yield* fs.remove(legacy);
+    expect((yield* ServiceProtection.protectionAfterUninstall(root)).unit).toBe("kupacode.service");
+  }).pipe(Effect.provide(NodeServices.layer)),
+);
 
 const temporaryDirectory = () =>
   NodeFS.mkdtempSync(NodePath.join(NodeOS.tmpdir(), "t3-service-protection-"));
