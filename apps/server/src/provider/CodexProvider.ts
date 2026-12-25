@@ -143,6 +143,7 @@ export const codexRoutesSpendNativeQuota = (
 const CODEX_APP_SERVER_PROBE_FORCE_KILL_AFTER = "2 seconds" as const;
 const CODEX_CATALOG_REFRESH_TIMEOUT_MS = 3_000;
 const CODEX_CONFIG_PROBE_TIMEOUT_MS = 3_000;
+const CODEX_CONFIG_UNAVAILABLE = "Codex did not answer the config request.";
 const CODEX_CATALOG_REFRESH_POLL = "100 millis" as const;
 const CODEX_CLIENT_NAME = "Kupa Code";
 // Handshake plus account/models/skills requests can exceed the shared 10s probe budget.
@@ -835,7 +836,10 @@ const probeCodexAppServerProvider = Effect.fn("probeCodexAppServerProvider")(fun
             Effect.map((rateLimits) => ({
               config: config?.config,
               nativeUsage,
-              rateLimits,
+              rateLimits:
+                config === undefined && !input.skipNativeUsage
+                  ? { failure: CODEX_CONFIG_UNAVAILABLE }
+                  : rateLimits,
             })),
           );
         }),
@@ -1057,7 +1061,7 @@ export const probeCodexUsageLimits = Effect.fn("probeCodexUsageLimits")(function
             usageLimits: makeUnavailableUsageLimits({
               checkedAt,
               reason: "probeFailed",
-              message: "Codex did not answer the config request.",
+              message: CODEX_CONFIG_UNAVAILABLE,
             }),
             ...(baseAuth ? { auth: baseAuth } : {}),
           };
@@ -1345,8 +1349,9 @@ export const checkCodexProviderStatus = Effect.fn("checkCodexProviderStatus")(fu
           : undefined,
       );
   // Sign-in guidance still applies when Codex itself says it needs an OpenAI login.
+  const probeFailed = snapshot.rateLimits !== undefined && "failure" in snapshot.rateLimits;
   const usageLimits =
-    !snapshot.nativeUsage && !accountStatus.message
+    !snapshot.nativeUsage && !accountStatus.message && !probeFailed
       ? makeUnavailableUsageLimits({ checkedAt, reason: "unsupported" })
       : snapshot.rateLimits === undefined || "failure" in snapshot.rateLimits
         ? makeUnavailableUsageLimits({

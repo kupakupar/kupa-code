@@ -83,15 +83,24 @@ it.layer(Layer.mergeAll(NodeServices.layer, NodeCrypto.layer))("ServerEnvironmen
       const platform = yield* HostProcess.Platform;
       const baseDir = yield* fs.realPath(yield* fs.makeTempDirectoryScoped());
       const prefix = `${baseDir}/node`;
-      const entry = `${prefix}/lib/node_modules/t3/dist/bin.mjs`;
-      yield* fs.makeDirectory(`${prefix}/lib/node_modules/t3/dist`, { recursive: true });
-      yield* fs.makeDirectory(`${prefix}/bin`, { recursive: true });
+      const root =
+        platform === "win32" ? `${prefix}/node_modules/t3` : `${prefix}/lib/node_modules/t3`;
+      const entry = `${root}/dist/bin.mjs`;
+      yield* fs.makeDirectory(`${root}/dist`, { recursive: true });
       yield* fs.writeFileString(entry, "");
       yield* fs.writeFileString(
-        `${prefix}/lib/node_modules/t3/package.json`,
+        `${root}/package.json`,
         '{"name":"t3","version":"0.0.45","bin":{"t3":"./dist/bin.mjs"}}',
       );
-      yield* fs.symlink(entry, `${prefix}/bin/t3`);
+      if (platform === "win32") {
+        yield* fs.writeFileString(
+          `${prefix}/t3.cmd`,
+          '@node "%~dp0node_modules\\t3\\dist\\bin.mjs" %*\r\n',
+        );
+      } else {
+        yield* fs.makeDirectory(`${prefix}/bin`, { recursive: true });
+        yield* fs.symlink(entry, `${prefix}/bin/t3`);
+      }
       const config = yield* makeServerConfig(baseDir);
       yield* fs.makeDirectory(config.stateDir, { recursive: true });
       for (const mode of ["web", "desktop"] as const) {
@@ -117,6 +126,7 @@ it.layer(Layer.mergeAll(NodeServices.layer, NodeCrypto.layer))("ServerEnvironmen
           mode === "web" ? undefined : "desktop-managed",
         );
         expect(descriptor.capabilities).toMatchObject({
+          kupaRequirements: true,
           settledWorktreeCleanup: true,
           storageCleanupRun: true,
           projectWorktreeCleanup: true,
