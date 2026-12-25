@@ -1128,7 +1128,24 @@ export const DesktopAppleSpeechTranscribeInputSchema = Schema.Struct({
 export const SystemSettingsPaneSchema = Schema.Literals(["full-disk-access"]);
 export type SystemSettingsPane = typeof SystemSettingsPaneSchema.Type;
 
+export const ProcessTranslationRequest = Schema.Struct({
+  text: Schema.String.check(Schema.isMinLength(1), Schema.isMaxLength(1200)),
+});
+
+export const ProcessTranslationResult = Schema.Union([
+  Schema.Struct({
+    status: Schema.Literal("translated"),
+    text: Schema.String.check(Schema.isMinLength(1), Schema.isMaxLength(4096)),
+  }),
+  Schema.Struct({ status: Schema.Literals(["unavailable", "busy", "failed", "unsupported"]) }),
+]);
+export type ProcessTranslationResult = typeof ProcessTranslationResult.Type;
+
 export interface DesktopBridge {
+  /** A single visible prose segment. The renderer owns the original and all formatting. */
+  translateProcess?: (
+    input: typeof ProcessTranslationRequest.Type,
+  ) => Promise<ProcessTranslationResult>;
   isCustomFrontend?: () => boolean;
   restoreBundledFrontend?: () => Promise<void>;
   chooseCustomFrontend?: () => Promise<void>;

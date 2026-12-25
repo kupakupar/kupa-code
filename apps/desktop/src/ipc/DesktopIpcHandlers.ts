@@ -1,4 +1,8 @@
 import { startFileDrag } from "./methods/fileDrag.ts";
+import { ProcessTranslationRequest, ProcessTranslationResult } from "@t3tools/contracts";
+import { makeProcessTranslator, startLocalEngine } from "../translation/ProcessTranslator.ts";
+import * as HostProcess from "@t3tools/shared/HostProcess";
+import { TRANSLATE_PROCESS_CHANNEL } from "./channels.ts";
 import * as Effect from "effect/Effect";
 
 import { receiveProviderAuthCallback, cancelProviderAuthCallback } from "./methods/providerAuth.ts";
@@ -174,6 +178,23 @@ export const installDesktopIpcHandlers = Effect.fn("desktop.ipc.installHandlers"
   yield* ipc.handle(setTheme);
   yield* ipc.handle(showContextMenu);
   yield* ipc.handle(openExternal);
+
+  const host = {
+    platform: yield* HostProcess.Platform,
+    arch: yield* HostProcess.Architecture,
+    home: yield* HostProcess.HomeDirectory,
+    systemRoot: (yield* HostProcess.Environment).SystemRoot,
+  };
+  const translator = makeProcessTranslator((signal) => startLocalEngine(signal, host));
+  yield* Effect.addFinalizer(() => Effect.sync(translator.dispose));
+  yield* ipc.handle(
+    DesktopIpc.makeIpcMethod({
+      channel: TRANSLATE_PROCESS_CHANNEL,
+      payload: ProcessTranslationRequest,
+      result: ProcessTranslationResult,
+      handler: ({ text }) => Effect.promise(() => translator.translate(text)),
+    }),
+  );
   yield* ipc.handle(readMedia);
   yield* ipc.handle(writeClipboardPng);
   yield* ipc.handle(receiveProviderAuthCallback);

@@ -49,6 +49,7 @@ import {
   ProviderThreadId,
   ProviderTurnId,
   RunAttemptId,
+  SESSION_OPEN_UNSENT_CODE,
   RunId,
   ScheduledTaskId,
   ThreadId,
@@ -1989,6 +1990,118 @@ it.layer(layerTest)("OrchestrationV2LayerLive", (it) => {
     }),
   );
 
+  it.effect("resumes an unsent session open once, even when the receipt or click is repeated", () =>
+    Effect.gen(function* () {
+      const orchestrator = yield* Orchestrator.OrchestratorV2;
+      const threadId = ThreadId.make("open-retry");
+      yield* orchestrator.dispatch({
+        type: "thread.create",
+        createdBy: "user",
+        creationSource: "web",
+        commandId: CommandId.make("open:create"),
+        threadId,
+        projectId: ProjectId.make("open-project"),
+        title: "Session opening",
+        modelSelection,
+        runtimeMode: "full-access",
+        interactionMode: "default",
+        branch: null,
+        worktreePath: process.cwd(),
+      });
+      const send = {
+        type: "message.dispatch",
+        createdBy: "user",
+        creationSource: "web",
+        threadId,
+        attachments: [],
+        dispatchMode: { type: "start_immediately" },
+        commandId: CommandId.make("open:send"),
+        messageId: MessageId.make("open:original"),
+        text: "Review the change.",
+      } as const;
+      yield* orchestrator.dispatch(send);
+      const before = yield* orchestrator.getThreadProjection(threadId);
+      const run = before.runs[0]!;
+      const attempt = before.attempts.find((a) => a.id === run.activeAttemptId)!;
+      const node = before.nodes.find((n) => n.id === run.rootNodeId)!;
+      const now = yield* DateTime.now;
+      const common = { threadId, runId: run.id, nodeId: node.id, occurredAt: now };
+      const ended = { status: "failed", completedAt: now } as const;
+      yield* (yield* EventSink.EventSinkV2).write({
+        events: [
+          {
+            ...common,
+            id: EventId.make("open:failure"),
+            type: "turn-item.updated",
+            payload: {
+              id: TurnItemId.make("open:failed"),
+              threadId,
+              runId: run.id,
+              nodeId: node.id,
+              providerThreadId: run.providerThreadId,
+              providerTurnId: null,
+              nativeItemRef: null,
+              parentItemId: null,
+              ordinal: 2,
+              ...ended,
+              type: "error",
+              title: "Session did not open",
+              startedAt: now,
+              updatedAt: now,
+              failure: {
+                class: "provider_error",
+                code: SESSION_OPEN_UNSENT_CODE,
+                message: "Session did not open",
+                retryable: null,
+              },
+            },
+          },
+          {
+            ...common,
+            id: EventId.make("open:end"),
+            type: "run.updated",
+            payload: { ...run, ...ended },
+          },
+          {
+            ...common,
+            id: EventId.make("open:attempt"),
+            type: "run-attempt.updated",
+            payload: { ...attempt, ...ended },
+          },
+          {
+            ...common,
+            id: EventId.make("open:node"),
+            type: "node.updated",
+            payload: { ...node, ...ended },
+          },
+        ],
+      });
+      const retry = {
+        ...send,
+        manualContinuationOfRunId: run.id,
+        commandId: CommandId.make("open:retry"),
+        messageId: MessageId.make("open:resume"),
+        text: "Continue.",
+      };
+      yield* orchestrator.dispatch(retry);
+      assert.isTrue((yield* orchestrator.dispatch(retry)).replayed);
+      assert.instanceOf(
+        yield* orchestrator
+          .dispatch({
+            ...retry,
+            commandId: CommandId.make("open:duplicate"),
+            messageId: MessageId.make("open:again"),
+          })
+          .pipe(Effect.flip),
+        Orchestrator.OrchestratorDispatchError,
+      );
+      const after = yield* orchestrator.getThreadProjection(threadId);
+      assert.lengthOf(after.runs, 2);
+      assert.equal(after.runs[1]?.manualContinuationOfRunId, run.id);
+      assert.equal(after.messages.find((m) => m.id === send.messageId)?.text, send.text);
+    }),
+  );
+
   it.effect(
     "replays a lost web send receipt without duplicating the message, run or provider start",
     () =>
@@ -2338,6 +2451,98 @@ it.layer(layerTest)("OrchestrationV2LayerLive", (it) => {
           withFiles?.deliveries.map((copy) => copy.files),
           [[], ["src/需求.ts"], []],
         );
+        const resumedRun = {
+          ...sourceRun,
+          id: RunId.make("review:next-round"),
+          ordinal: sourceRun.ordinal + 1,
+          manualContinuationOfRunId: sourceRun.id,
+          status: "running",
+          startedAt: now,
+        } as const;
+        yield* sink.write({
+          events: [
+            {
+              id: EventId.make("review:next-round"),
+              type: "run.created",
+              threadId: second,
+              runId: resumedRun.id,
+              occurredAt: now,
+              payload: resumedRun,
+            },
+          ],
+        });
+        const secondDelivery = Effect.map(requirements.list(scope), ([entry]) =>
+          entry?.deliveries.find((d) => d.threadId === second),
+        );
+        assert.deepInclude(yield* secondDelivery, {
+          runId: resumedRun.id,
+          files: ["src/需求.ts"],
+          fileCount: 1,
+        });
+        const earlier = (yield* orchestrator.getThreadProjection(second)).checkpoints.find(
+          (c) => c.id === checkpointId,
+        )!;
+        const nextCheckpointId = CheckpointId.make("review:next-checkpoint");
+        yield* sink.write({
+          events: [
+            {
+              id: EventId.make("review:next-captured"),
+              type: "checkpoint.captured",
+              threadId: second,
+              runId: resumedRun.id,
+              occurredAt: now,
+              payload: {
+                ...earlier,
+                id: nextCheckpointId,
+                runId: resumedRun.id,
+                ordinalWithinScope: 2,
+                appRunOrdinal: resumedRun.ordinal,
+                parentCheckpointId: checkpointId,
+                files: [earlier.files[0]!, { ...earlier.files[0]!, path: "src/next.ts" }],
+              },
+            },
+            {
+              id: EventId.make("review:next-finished"),
+              type: "run.updated",
+              threadId: second,
+              runId: resumedRun.id,
+              occurredAt: now,
+              payload: {
+                ...resumedRun,
+                status: "interrupted",
+                completedAt: now,
+                checkpointId: nextCheckpointId,
+              },
+            },
+          ],
+        });
+        const abandonedId = RunId.make("review:abandoned");
+        yield* sink.write({
+          events: [
+            {
+              id: EventId.make("review:abandoned"),
+              type: "run.created",
+              threadId: second,
+              runId: abandonedId,
+              occurredAt: now,
+              payload: {
+                ...sourceRun,
+                id: abandonedId,
+                ordinal: resumedRun.ordinal + 1,
+                manualContinuationOfRunId: resumedRun.id,
+                status: "cancelled",
+                startedAt: null,
+                completedAt: now,
+              },
+            },
+          ],
+        });
+        assert.deepInclude(yield* secondDelivery, {
+          runId: resumedRun.id,
+          status: "interrupted",
+          files: ["src/next.ts", "src/需求.ts"],
+          fileCount: 2,
+        });
         const switchTree = (worktreePath: string | null) =>
           orchestrator.dispatch({
             type: "thread.metadata.update",

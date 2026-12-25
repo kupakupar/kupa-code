@@ -1450,6 +1450,7 @@ function commandPage(
 }
 
 function timelineItem(input: {
+  readonly handoffs: ReadonlyMap<RunId, OrchestrationV2Run>;
   readonly row: OrchestrationV2ThreadProjection["visibleTurnItems"][number];
   readonly maxChars: number;
   readonly textOffset?: number;
@@ -1474,6 +1475,12 @@ function timelineItem(input: {
           .get(input.row.sourceThreadId)
           ?.find((candidate) => candidate.id === messageId);
   const activity = input.row.item;
+  const handoff =
+    message?.runId &&
+    message.runId === activity.runId &&
+    input.row.sourceThreadId === message.threadId
+      ? input.handoffs.get(message.runId)
+      : undefined;
   const description =
     offset === 0 && activity.type === "command_execution" && activity.description !== undefined
       ? withoutWebhookUrlToken(activity.description)
@@ -1491,6 +1498,17 @@ function timelineItem(input: {
       message === undefined ? null : idleCompactionOf(message) ? "system" : message.createdBy,
     creationSource: message?.creationSource ?? null,
     ...(message?.senderThreadId === undefined ? {} : { senderThreadId: message.senderThreadId }),
+    ...(handoff && handoff.threadId === message?.threadId && handoff.userMessageId === message.id
+      ? {
+          handoff: {
+            receivedAt: DateTime.formatIso(message.createdAt),
+            runStatus: handoff.status,
+            startedAt: handoff.startedAt === null ? null : DateTime.formatIso(handoff.startedAt),
+            completedAt:
+              handoff.completedAt === null ? null : DateTime.formatIso(handoff.completedAt),
+          },
+        }
+      : {}),
     type: input.row.item.type,
     ...(operation === undefined ? {} : { fileOperation: operation }),
     status: input.row.item.status,
@@ -4195,6 +4213,19 @@ const make = Effect.gen(function* () {
         { concurrency: 1 },
       );
       const messagesByThreadId = new Map(sourceMessages);
+      // A targeted read may request zero recent runs. Only fetch the exact local handoffs on this page.
+      const handoffIds = (messagesByThreadId.get(shell.id) ?? []).flatMap((message) =>
+        message.senderThreadId && message.id.startsWith("message:group:v1:") && message.runId
+          ? [message.runId]
+          : [],
+      );
+      const handoffs = new Map<RunId, OrchestrationV2Run>();
+      if (handoffIds.length) {
+        const records = yield* threadManagement
+          .getThreadRecords(shell.id, ["runs"], { runIds: handoffIds })
+          .pipe(Effect.mapError(threadManagementFailure));
+        for (const run of records.runs) handoffs.set(run.id, run);
+      }
       const firstPage =
         input.afterPosition === undefined &&
         input.itemId === undefined &&
@@ -4229,6 +4260,7 @@ const make = Effect.gen(function* () {
           row,
           maxChars,
           messagesByThreadId,
+          handoffs,
           ...(input.itemId === undefined ? {} : { textOffset: input.textOffset ?? 0 }),
         })),
         newestFirst,

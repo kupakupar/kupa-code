@@ -621,6 +621,15 @@ export const OrchestratorMcpThreadRun = Schema.Struct({
 export type OrchestratorMcpThreadRun = typeof OrchestratorMcpThreadRun.Type;
 
 export const OrchestratorMcpThreadTimelineItem = Schema.Struct({
+  /** Delivery is durable before the recipient starts. Item completion alone says nothing about the run. */
+  handoff: Schema.optional(
+    Schema.Struct({
+      receivedAt: IsoDateTime,
+      runStatus: OrchestrationV2RunStatus,
+      startedAt: Schema.NullOr(IsoDateTime),
+      completedAt: Schema.NullOr(IsoDateTime),
+    }),
+  ),
   position: NonNegativeInt,
   visibility: Schema.Literals(["local", "inherited", "synthetic"]),
   sourceThreadId: ThreadId,

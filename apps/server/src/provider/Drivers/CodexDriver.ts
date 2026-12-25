@@ -1,5 +1,10 @@
 import { resolveProviderProbeTimeoutMs } from "@t3tools/provider-core/server/snapshotProbe";
-import { CodexSettings, ProviderDriverKind } from "@t3tools/contracts";
+import {
+  CodexSettings,
+  ProviderDriverKind,
+  KUPA_ISOLATED_CODEX_INSTANCE_ID,
+  KUPA_ISOLATED_CODEX_HOME,
+} from "@t3tools/contracts";
 import * as Context from "effect/Context";
 import * as Digest from "effect/crypto/Digest";
 import * as SecureRandom from "effect/crypto/SecureRandom";
@@ -74,6 +79,7 @@ import {
 import {
   codexContinuationIdentity,
   codexHomeLaunchArgs,
+  codexHomeEnvironment,
   materializeCodexShadowHome,
   resolveCodexHomeLayout,
 } from "./CodexHomeLayout.ts";
@@ -210,6 +216,18 @@ export const CodexDriver: ProviderDriver<
     enabled,
     config,
   }) {
+    if (
+      instanceId === KUPA_ISOLATED_CODEX_INSTANCE_ID &&
+      (config.homePath !== KUPA_ISOLATED_CODEX_HOME ||
+        config.shadowHomePath.trim() ||
+        config.setupMode === "managed")
+    ) {
+      return yield* new ProviderDriverError({
+        driver: DRIVER_KIND,
+        instanceId,
+        detail: "独立 Codex 实例须使用专用目录和现有官方 CLI，不能设置共享目录或登录覆盖。",
+      });
+    }
     if (config.setupMode === "managed")
       return yield* makeManagedCodexProvider({
         instanceId,
@@ -230,15 +248,16 @@ export const CodexDriver: ProviderDriver<
     const installation = yield* CodexInstallation.CodexInstallation;
     const modelCatalog = yield* ModelCatalog.ModelCatalog;
     const currentCatalog = modelCatalog.current(DRIVER_KIND);
-    const processEnv = yield* withVendorCliInstallPath(
+    const inherited = yield* withVendorCliInstallPath(
       yield* mergeProviderInstanceEnvironment(environment, yield* HostProcess.Environment),
     );
-    const environmentHome = processEnv.CODEX_HOME;
+    const environmentHome = inherited.CODEX_HOME;
     const homeConfig =
       !config.homePath.trim() && environmentHome?.trim()
         ? { ...config, homePath: environmentHome }
         : config;
-    const homeLayout = yield* resolveCodexHomeLayout(homeConfig);
+    const homeLayout = yield* resolveCodexHomeLayout(homeConfig, instanceId);
+    const processEnv = codexHomeEnvironment(homeLayout, inherited);
     let login = { changed: Deferred.makeUnsafe<void>(), account: "" };
     const continuationIdentity = codexContinuationIdentity(homeLayout);
     const stampInstance = withInstanceIdentity({

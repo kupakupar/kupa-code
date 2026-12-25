@@ -6,9 +6,16 @@ import * as Path from "effect/Path";
 import * as PlatformError from "effect/PlatformError";
 import * as Schema from "effect/Schema";
 
-import { CodexSettings } from "@t3tools/contracts";
+import {
+  CodexSettings,
+  KUPA_ISOLATED_CODEX_INSTANCE_ID,
+  KUPA_ISOLATED_CODEX_HOME,
+} from "@t3tools/contracts";
+import { tokenizeCliArgs } from "@t3tools/shared/cliArgs";
 import * as HostProcess from "@t3tools/shared/HostProcess";
 import {
+  codexHomeEnvironment,
+  codexHomeLaunchArgs,
   CodexShadowHomeEntryConflictError,
   CodexShadowHomePathConflictError,
   materializeCodexShadowHome,
@@ -67,6 +74,90 @@ const onWindowsWithoutSymlinks = <A, E, R>(effect: Effect.Effect<A, E, R>) =>
 
 it.layer(NodeServices.layer)("CodexHomeLayout", (it) => {
   describe("resolveCodexHomeLayout", () => {
+    it.effect(
+      "persists separate session, database and lock roots without importing the original login",
+      () =>
+        Effect.gen(function* () {
+          const fs = yield* FileSystem.FileSystem;
+          const path = yield* Path.Path;
+          const user = yield* makeTempDir("codex isolation ");
+          const original = path.join(user, ".codex");
+          const isolated = path.join(user, ".kupacode", "codex-isolated");
+          for (const name of [
+            "sessions/first.jsonl",
+            "session_index.jsonl",
+            "state.sqlite",
+            "thread-writer-locks/first",
+            "auth.json",
+          ]) {
+            yield* writeTextFile(path.join(original, name), "fixture");
+          }
+          const layoutFor = (homePath: string, own = false) =>
+            resolveCodexHomeLayout(
+              decodeCodexSettings({ homePath }),
+              own ? KUPA_ISOLATED_CODEX_INSTANCE_ID : undefined,
+            ).pipe(Effect.provideService(HostProcess.HomeDirectory, user));
+          const old = yield* layoutFor("");
+          const layout = yield* layoutFor(KUPA_ISOLATED_CODEX_HOME, true);
+          expect(layout.effectiveHomePath).toBe(isolated);
+          expect(layout.continuationKey).not.toBe(old.continuationKey);
+          const inherited = {
+            CODEX_HOME: original,
+            CodeX_Sqlite_Home: original,
+            LANG: "C",
+            OpenAI_API_KEY: "fixture",
+            T3CODE_CODEX_LAUNCH_ARGS: "--profile unrelated",
+          };
+          const env = codexHomeEnvironment(layout, inherited);
+          expect(env).toStrictEqual({
+            LANG: "C",
+            CODEX_HOME: isolated,
+            CODEX_SQLITE_HOME: isolated,
+            CodeX_Sqlite_Home: undefined,
+            OpenAI_API_KEY: undefined,
+            T3CODE_CODEX_LAUNCH_ARGS: undefined,
+          });
+          expect(codexHomeEnvironment(old, inherited)).toBe(inherited);
+          expect(tokenizeCliArgs(codexHomeLaunchArgs(path, layout, "--strict-config"))).toEqual([
+            "--strict-config",
+            "-c",
+            "sqlite_home=" + JSON.stringify(isolated),
+          ]);
+          yield* materializeCodexShadowHome(layout);
+          expect(yield* fs.readDirectory(isolated)).toEqual([".kupa-isolated-v1"]);
+          for (const name of [
+            "sessions/first.jsonl",
+            "session_index.jsonl",
+            "state.sqlite",
+            "thread-writer-locks/first",
+          ]) {
+            yield* writeTextFile(path.join(isolated, name), "isolated");
+            expect(yield* fs.readFileString(path.join(original, name))).toBe("fixture");
+          }
+          yield* materializeCodexShadowHome(yield* layoutFor(KUPA_ISOLATED_CODEX_HOME, true));
+          expect(yield* fs.readFileString(path.join(isolated, "sessions/first.jsonl"))).toBe(
+            "isolated",
+          );
+          expect(yield* fs.exists(path.join(isolated, "auth.json"))).toBe(false);
+          expect(yield* fs.readFileString(path.join(original, "auth.json"))).toBe("fixture");
+        }),
+    );
+    it.effect("refuses to adopt populated directories with unknown ownership", () =>
+      Effect.gen(function* () {
+        const fs = yield* FileSystem.FileSystem;
+        const path = yield* Path.Path;
+        const user = yield* makeTempDir("existing-home-");
+        const layout = yield* resolveCodexHomeLayout(
+          decodeCodexSettings({}),
+          KUPA_ISOLATED_CODEX_INSTANCE_ID,
+        ).pipe(Effect.provideService(HostProcess.HomeDirectory, user));
+        const index = path.join(layout.sharedHomePath, "session_index.jsonl");
+        yield* writeTextFile(index, "untouched");
+        const error = yield* materializeCodexShadowHome(layout).pipe(Effect.flip);
+        expect(error._tag).toBe("CodexIsolationError");
+        expect(yield* fs.readFileString(index)).toBe("untouched");
+      }),
+    );
     it.effect("uses the shared home for continuation and the shadow home for runtime", () =>
       Effect.gen(function* () {
         const path = yield* Path.Path;

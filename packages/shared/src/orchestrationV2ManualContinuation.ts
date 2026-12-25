@@ -1,8 +1,41 @@
 import {
   isDeliveredProviderTurn,
+  SESSION_OPEN_UNSENT_CODE,
   type OrchestrationV2Run,
   type OrchestrationV2ThreadProjection,
 } from "@t3tools/contracts";
+
+import { latestRootProviderFailureItem } from "./orchestrationV2ThreadError.ts";
+
+export function unsentSessionOpenFailure(
+  run: OrchestrationV2Run,
+  projection: Pick<OrchestrationV2ThreadProjection, "runs" | "attempts" | "providerTurns"> & {
+    readonly turnItems: Parameters<typeof latestRootProviderFailureItem>[1];
+  },
+) {
+  const item = latestRootProviderFailureItem(run, projection.turnItems);
+  if (
+    item?.failure.code !== SESSION_OPEN_UNSENT_CODE ||
+    item.failure.class !== "provider_error" ||
+    item.failure.retryable === false ||
+    item.threadId !== run.threadId ||
+    item.providerTurnId !== null ||
+    run.activeAttemptId === null ||
+    run.rootNodeId === null
+  )
+    return undefined;
+  const attempt = projection.attempts.find((a) => a.id === run.activeAttemptId);
+  if (
+    attempt?.runId !== run.id ||
+    attempt.rootNodeId !== run.rootNodeId ||
+    attempt.status !== "failed" ||
+    attempt.providerTurnId !== null ||
+    projection.providerTurns.some((t) => t.runAttemptId === attempt.id)
+  )
+    return undefined;
+  const source = unsentManualContinuationSource({ manualContinuationOfRunId: run.id }, projection);
+  return source?.threadId === run.threadId ? source : undefined;
+}
 
 export function unsentManualContinuationSource(
   run: Pick<OrchestrationV2Run, "manualContinuationOfRunId"> | undefined,
