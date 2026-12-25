@@ -158,7 +158,15 @@ export type GroupTimelineItem =
       readonly id: string;
       readonly createdAt: string;
       readonly memberKey: GroupMemberKey;
-      readonly entryKind: "home-widget" | "sent-message" | "mcp-app" | "event";
+      readonly entryKind:
+        | "home-widget"
+        | "sent-message"
+        | "mcp-app"
+        | "fork"
+        | "handoff"
+        | "subagent"
+        | "request"
+        | "event";
     };
 
 export type SessionNotice =

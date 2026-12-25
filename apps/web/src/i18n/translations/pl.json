@@ -22544,7 +22544,11 @@
   "fb6d8c0a375f1bec": "Zaktualizowano widżet ekranu głównego",
   "1221342ccaa9223a": "Wysłano wiadomość do innego wątku",
   "79b9c8f015f92947": "Otwarto aplikację interaktywną",
-  "308255cf32c487f2": "Zarejestrowano zdarzenie wątku",
+  "cbeeac8c3550f8b0": "Utworzono rozwidlenie czatu",
+  "cd3f674b974c3079": "Przekazano kontekst innemu agentowi",
+  "03d0a6aa90ec1152": "Uruchomiono subagenta",
+  "3d22b88697a04127": "Poproszono Cię o coś we własnym czacie",
+  "fc0cf4aee618c0fe": "Wykonano coś, co widać tylko we własnym czacie",
   "7c157388be687103": ["Powiększ ", ["name"]],
   "f10aa55a563e2dc2": "Działania na wiadomości",
   "1f07dd0488e705ab": [

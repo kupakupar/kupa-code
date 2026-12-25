@@ -90,7 +90,11 @@ const NATIVE_LABEL: Record<ItemOf<"native">["entryKind"], string> = {
   "home-widget": msg("Updated a home widget"),
   "sent-message": msg("Sent a message to another thread"),
   "mcp-app": msg("Opened an interactive app"),
-  event: msg("Recorded a thread event"),
+  fork: msg("Forked the chat"),
+  handoff: msg("Handed its context to another agent"),
+  subagent: msg("Started a subagent"),
+  request: msg("Asked you for something in its own chat"),
+  event: msg("Did something only its own chat can show"),
 };
 
 export interface TimelineHandle {

@@ -309,6 +309,23 @@ describe("messages only this app knows about", () => {
     ]);
     expect(itemsAfter("failed")).toMatchObject([{ kind: "activity" }]);
   });
+
+  it("shows a stop once, and names a request that waits in the member's own chat", () => {
+    const member = groupOf("Claude").members[0]!;
+    const { id: runId } = makeStreamingTimelineFixture().visibleTurnItems.at(-1)!.item;
+    const event = (type: string) =>
+      ({
+        id: type,
+        kind: "event",
+        createdAt: "2026-01-01T00:00:01.000Z",
+        projectedItem: { item: { id: runId, type } },
+      }) as unknown as TimelineEntry;
+    const entries = ["run_interrupt_request", "run_interrupt_result", "secret_request"].map(event);
+    expect(mergeGroupTimeline([{ member, entries, queued: [] }])).toMatchObject([
+      { kind: "notice", notice: { type: "stopped" } },
+      { kind: "native", entryKind: "request" },
+    ]);
+  });
 });
 
 describe("latestGroupMessage", () => {

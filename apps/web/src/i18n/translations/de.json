@@ -21073,7 +21073,11 @@
   "fb6d8c0a375f1bec": "Home-Widget aktualisiert",
   "1221342ccaa9223a": "Nachricht an einen anderen Thread gesendet",
   "79b9c8f015f92947": "Interaktive App geöffnet",
-  "308255cf32c487f2": "Thread-Ereignis aufgezeichnet",
+  "cbeeac8c3550f8b0": "Hat den Chat geforkt",
+  "cd3f674b974c3079": "Hat den Kontext an einen anderen Agenten übergeben",
+  "03d0a6aa90ec1152": "Hat einen Subagenten gestartet",
+  "3d22b88697a04127": "Hat dich im eigenen Chat um etwas gebeten",
+  "fc0cf4aee618c0fe": "Hat etwas getan, das nur der eigene Chat anzeigen kann",
   "7c157388be687103": [["name"], " vergrößern"],
   "f10aa55a563e2dc2": "Nachrichtenaktionen",
   "1f07dd0488e705ab": [

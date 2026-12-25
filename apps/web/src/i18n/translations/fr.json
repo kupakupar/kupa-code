@@ -21116,7 +21116,11 @@
   "fb6d8c0a375f1bec": "Widget d’accueil mis à jour",
   "1221342ccaa9223a": "Message envoyé à un autre fil",
   "79b9c8f015f92947": "Application interactive ouverte",
-  "308255cf32c487f2": "Événement du fil enregistré",
+  "cbeeac8c3550f8b0": "A dupliqué la discussion",
+  "cd3f674b974c3079": "A transmis son contexte à un autre agent",
+  "03d0a6aa90ec1152": "A lancé un sous-agent",
+  "3d22b88697a04127": "Vous a demandé quelque chose dans sa propre discussion",
+  "fc0cf4aee618c0fe": "A fait quelque chose que seule sa propre discussion peut afficher",
   "7c157388be687103": ["Agrandir ", ["name"]],
   "f10aa55a563e2dc2": "Actions du message",
   "1f07dd0488e705ab": [

@@ -23620,7 +23620,11 @@
   "fb6d8c0a375f1bec": "Updated a home widget",
   "1221342ccaa9223a": "Sent a message to another thread",
   "79b9c8f015f92947": "Opened an interactive app",
-  "308255cf32c487f2": "Recorded a thread event",
+  "cbeeac8c3550f8b0": "Forked the chat",
+  "cd3f674b974c3079": "Handed its context to another agent",
+  "03d0a6aa90ec1152": "Started a subagent",
+  "3d22b88697a04127": "Asked you for something in its own chat",
+  "fc0cf4aee618c0fe": "Did something only its own chat can show",
   "7c157388be687103": ["Enlarge ", ["name"]],
   "f10aa55a563e2dc2": "Message actions",
   "1f07dd0488e705ab": [

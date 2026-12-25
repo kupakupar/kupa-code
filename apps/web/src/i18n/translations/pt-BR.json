@@ -21026,7 +21026,11 @@
   "fb6d8c0a375f1bec": "Widget da tela inicial atualizado",
   "1221342ccaa9223a": "Mensagem enviada a outra thread",
   "79b9c8f015f92947": "App interativo aberto",
-  "308255cf32c487f2": "Evento da thread registrado",
+  "cbeeac8c3550f8b0": "Bifurcou o chat",
+  "cd3f674b974c3079": "Passou o contexto para outro agente",
+  "03d0a6aa90ec1152": "Iniciou um subagente",
+  "3d22b88697a04127": "Pediu algo a você no próprio chat",
+  "fc0cf4aee618c0fe": "Fez algo que só o próprio chat pode mostrar",
   "7c157388be687103": ["Ampliar ", ["name"]],
   "f10aa55a563e2dc2": "Ações da mensagem",
   "1f07dd0488e705ab": [

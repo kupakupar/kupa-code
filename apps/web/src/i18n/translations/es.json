@@ -21003,7 +21003,11 @@
   "fb6d8c0a375f1bec": "Widget de inicio actualizado",
   "1221342ccaa9223a": "Mensaje enviado a otro hilo",
   "79b9c8f015f92947": "App interactiva abierta",
-  "308255cf32c487f2": "Evento del hilo registrado",
+  "cbeeac8c3550f8b0": "Bifurcó el chat",
+  "cd3f674b974c3079": "Pasó su contexto a otro agente",
+  "03d0a6aa90ec1152": "Inició un subagente",
+  "3d22b88697a04127": "Te pidió algo en su propio chat",
+  "fc0cf4aee618c0fe": "Hizo algo que solo se puede ver en su propio chat",
   "7c157388be687103": ["Ampliar ", ["name"]],
   "f10aa55a563e2dc2": "Acciones del mensaje",
   "1f07dd0488e705ab": [

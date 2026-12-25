@@ -425,6 +425,26 @@ function sessionNotice(item: OrchestrationV2TurnItem): SessionNotice | null {
   }
 }
 
+function nativeKind(
+  entry: Extract<TimelineEntry, { kind: "home-widget" | "sent-message" | "mcp-app" | "event" }>,
+): Extract<GroupTimelineItem, { kind: "native" }>["entryKind"] {
+  if (entry.kind !== "event") return entry.kind;
+  const { type } = entry.projectedItem.item;
+  switch (type) {
+    case "fork":
+    case "handoff":
+    case "subagent":
+      return type;
+    case "secret_request":
+    case "feedback_request":
+    case "handoff_request":
+    case "link_request":
+      return "request";
+    default:
+      return "event";
+  }
+}
+
 /**
  * The members' own timelines as one, in time order. Copies of one group message become a single
  * bubble, and a member's consecutive tool calls a single row.
@@ -539,6 +559,9 @@ export function mergeGroupTimeline(
         continue;
       }
       work = null;
+      // The stop it led to is the line worth showing.
+      if (entry.kind === "event" && entry.projectedItem.item.type === "run_interrupt_request")
+        continue;
       if (entry.kind !== "message") {
         const common = { id, createdAt, memberKey };
         const notice = entry.kind === "event" ? sessionNotice(entry.projectedItem.item) : null;
@@ -551,7 +574,7 @@ export function mergeGroupTimeline(
                 ? { kind: "plan", ...common, markdown: entry.proposedPlan.planMarkdown }
                 : notice !== null
                   ? { kind: "notice", ...common, notice }
-                  : { kind: "native", ...common, entryKind: entry.kind },
+                  : { kind: "native", ...common, entryKind: nativeKind(entry) },
         });
         continue;
       }

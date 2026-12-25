@@ -20900,7 +20900,11 @@
   "fb6d8c0a375f1bec": "Uppdaterade en widget på hemskärmen",
   "1221342ccaa9223a": "Skickade ett meddelande till en annan tråd",
   "79b9c8f015f92947": "Öppnade en interaktiv app",
-  "308255cf32c487f2": "Registrerade en trådhändelse",
+  "cbeeac8c3550f8b0": "Förgrenade chatten",
+  "cd3f674b974c3079": "Lämnade över sin kontext till en annan agent",
+  "03d0a6aa90ec1152": "Startade en subagent",
+  "3d22b88697a04127": "Bad dig om något i sin egen chatt",
+  "fc0cf4aee618c0fe": "Gjorde något som bara den egna chatten kan visa",
   "7c157388be687103": ["Förstora ", ["name"]],
   "f10aa55a563e2dc2": "Meddelandeåtgärder",
   "1f07dd0488e705ab": [
