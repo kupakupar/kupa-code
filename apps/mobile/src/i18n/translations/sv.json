@@ -938,7 +938,7 @@
   "02158996aa76f7f1": "Söker…",
   "df1e5baf4cfc5d73": "Kunde inte söka i meddelanden",
   "12f9d264060c664a": "In messages",
-  "97d101d919c70e1e": "Searching messages…",
+  "97d101d919c70e1e": "Söker bland meddelanden…",
   "6e8122bde65de7f1": "Sök kommandon, projekt och trådar…",
   "80cd3498537b75c5": "Command palette",
   "a480b18658a30b68": "Öppna länk",
@@ -10512,13 +10512,13 @@
   "d434264a12bbb47c": "Andra modeller",
   "8fd193dc021bfb86": "Användningskvot för tredjepartsmodeller som Claude, GPT och Gemini.",
   "712fbe66d4ef3a7d": "Session",
-  "f59ed74b460db5b1": "Weekly",
-  "0f79982882e4aa27": "Monthly",
-  "ee38a0b7698ad471": "Claude and GPT",
+  "f59ed74b460db5b1": "Vecka",
+  "0f79982882e4aa27": "Månad",
+  "ee38a0b7698ad471": "Claude och GPT",
   "5d5b381c0a3af26a": [
-    "Requests go to ",
+    "Förfrågningar går till ",
     ["endpoint"],
-    ", not to a subscription plan, so there are no plan limits to read."
+    ", inte till en prenumeration, så det finns inga plangränser att läsa av."
   ],
   "0f3a7823d6ec8641": [["provider"], " på ", ["environment"]],
   "bab82f0afb2e27af": "Tillåt användningsåtkomst för att visa agentens gränser.",

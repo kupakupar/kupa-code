@@ -912,7 +912,7 @@
   "02158996aa76f7f1": "검색하는 중…",
   "df1e5baf4cfc5d73": "메시지를 검색할 수 없습니다",
   "12f9d264060c664a": "In messages",
-  "97d101d919c70e1e": "Searching messages…",
+  "97d101d919c70e1e": "메시지 검색 중…",
   "6e8122bde65de7f1": "명령, 프로젝트, 스레드 검색…",
   "80cd3498537b75c5": "Command palette",
   "a480b18658a30b68": "링크 열기",
@@ -2248,7 +2248,7 @@
   "14e2cedff2cdec36": [["provider"], " 계정을 저장할 수 없습니다."],
   "2b2a670d42a82cb0": "꺼짐",
   "2c5ad3233c3687d6": "로그인됨",
-  "2da10feda785e931": "로그인하지 않음",
+  "2da10feda785e931": "로그인되지 않음",
   "0ff2465b58b32b0c": "설치되지 않음",
   "9b8cb359d2026cd5": [["account"], "을(를) 제거할까요?"],
   "bf97ec2bcc7c633a": [
@@ -10026,14 +10026,14 @@
   "897828fd7229e34a": "Grok, Composer, Auto가 이 사용량을 사용합니다.",
   "d434264a12bbb47c": "기타 모델",
   "8fd193dc021bfb86": "Claude, GPT, Gemini 등 타사 모델의 사용 한도입니다.",
-  "712fbe66d4ef3a7d": "Session",
-  "f59ed74b460db5b1": "Weekly",
-  "0f79982882e4aa27": "Monthly",
-  "ee38a0b7698ad471": "Claude and GPT",
+  "712fbe66d4ef3a7d": "세션",
+  "f59ed74b460db5b1": "주간",
+  "0f79982882e4aa27": "월간",
+  "ee38a0b7698ad471": "Claude 및 GPT",
   "5d5b381c0a3af26a": [
-    "Requests go to ",
+    "요청이 구독 요금제가 아닌 ",
     ["endpoint"],
-    ", not to a subscription plan, so there are no plan limits to read."
+    "(으)로 전송되므로 읽을 수 있는 요금제 한도가 없습니다."
   ],
   "0f3a7823d6ec8641": [["environment"], "의 ", ["provider"]],
   "bab82f0afb2e27af": "이 에이전트의 한도를 보려면 사용량 접근을 허용하세요.",

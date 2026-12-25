@@ -920,7 +920,7 @@
   "02158996aa76f7f1": "検索しています…",
   "df1e5baf4cfc5d73": "メッセージを検索できませんでした",
   "12f9d264060c664a": "In messages",
-  "97d101d919c70e1e": "Searching messages…",
+  "97d101d919c70e1e": "メッセージを検索しています…",
   "6e8122bde65de7f1": "コマンド、プロジェクト、スレッドを検索…",
   "80cd3498537b75c5": "Command palette",
   "a480b18658a30b68": "リンクを開く",
@@ -2052,7 +2052,7 @@
       "count",
       "plural",
       {
-        "other": [["count"], " 個のファイルを変更"]
+        "other": [["count"], " 件のファイルを変更"]
       }
     ]
   ],
@@ -2215,7 +2215,7 @@
   "14e2cedff2cdec36": [["provider"], " アカウントを保存できませんでした。"],
   "2b2a670d42a82cb0": "オフ",
   "2c5ad3233c3687d6": "サインイン済み",
-  "2da10feda785e931": "サインインしていません",
+  "2da10feda785e931": "未ログイン",
   "0ff2465b58b32b0c": "未インストール",
   "9b8cb359d2026cd5": [["account"], " を削除しますか？"],
   "bf97ec2bcc7c633a": [
@@ -10128,14 +10128,14 @@
   "897828fd7229e34a": "Grok、Composer、Auto はこの使用枠を使います。",
   "d434264a12bbb47c": "その他のモデル",
   "8fd193dc021bfb86": "Claude、GPT、Gemini などのサードパーティモデル用の使用枠です。",
-  "712fbe66d4ef3a7d": "Session",
-  "f59ed74b460db5b1": "Weekly",
-  "0f79982882e4aa27": "Monthly",
-  "ee38a0b7698ad471": "Claude and GPT",
+  "712fbe66d4ef3a7d": "セッション",
+  "f59ed74b460db5b1": "週間",
+  "0f79982882e4aa27": "月間",
+  "ee38a0b7698ad471": "Claude と GPT",
   "5d5b381c0a3af26a": [
-    "Requests go to ",
+    "リクエストはサブスクリプションプランではなく ",
     ["endpoint"],
-    ", not to a subscription plan, so there are no plan limits to read."
+    " に送信されるため、読み取れるプランの上限はありません。"
   ],
   "0f3a7823d6ec8641": [["environment"], " の ", ["provider"]],
   "bab82f0afb2e27af": "このエージェントの制限を表示するには、使用状況へのアクセスを許可してください。",

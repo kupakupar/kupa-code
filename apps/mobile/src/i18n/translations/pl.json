@@ -1022,7 +1022,7 @@
   "02158996aa76f7f1": "Szukanie…",
   "df1e5baf4cfc5d73": "Nie udało się przeszukać wiadomości",
   "12f9d264060c664a": "In messages",
-  "97d101d919c70e1e": "Searching messages…",
+  "97d101d919c70e1e": "Przeszukiwanie wiadomości…",
   "6e8122bde65de7f1": "Szukaj poleceń, projektów i wątków…",
   "80cd3498537b75c5": "Command palette",
   "a480b18658a30b68": "Otwórz link",
@@ -2262,10 +2262,10 @@
       "count",
       "plural",
       {
-        "few": [["count"], " zmienione pliki"],
-        "many": [["count"], " zmienionych plików"],
-        "one": [["count"], " zmieniony plik"],
-        "other": [["count"], " zmienionych plików"]
+        "one": ["Zmieniono ", ["count"], " plik"],
+        "few": ["Zmieniono ", ["count"], " pliki"],
+        "many": ["Zmieniono ", ["count"], " plików"],
+        "other": ["Zmieniono ", ["count"], " pliku"]
       }
     ]
   ],
@@ -2427,7 +2427,7 @@
   "14e2cedff2cdec36": ["Nie udało się zapisać konta ", ["provider"], "."],
   "2b2a670d42a82cb0": "Wyłączone",
   "2c5ad3233c3687d6": "Zalogowano",
-  "2da10feda785e931": "Nie zalogowano",
+  "2da10feda785e931": "Niezalogowany",
   "0ff2465b58b32b0c": "Niezainstalowane",
   "9b8cb359d2026cd5": ["Usunąć ", ["account"], "?"],
   "bf97ec2bcc7c633a": [
@@ -11383,14 +11383,14 @@
   "897828fd7229e34a": "Grok, Composer i Auto korzystają z tego limitu.",
   "d434264a12bbb47c": "Inne modele",
   "8fd193dc021bfb86": "Limit użycia dla modeli firm trzecich, takich jak Claude, GPT i Gemini.",
-  "712fbe66d4ef3a7d": "Session",
-  "f59ed74b460db5b1": "Weekly",
-  "0f79982882e4aa27": "Monthly",
-  "ee38a0b7698ad471": "Claude and GPT",
+  "712fbe66d4ef3a7d": "Sesja",
+  "f59ed74b460db5b1": "Tygodniowy",
+  "0f79982882e4aa27": "Miesięczny",
+  "ee38a0b7698ad471": "Claude i GPT",
   "5d5b381c0a3af26a": [
-    "Requests go to ",
+    "Żądania trafiają do ",
     ["endpoint"],
-    ", not to a subscription plan, so there are no plan limits to read."
+    ", a nie do planu subskrypcji, więc nie ma limitów planu do odczytania."
   ],
   "0f3a7823d6ec8641": [["provider"], " na ", ["environment"]],
   "bab82f0afb2e27af": "Zezwól na dostęp do użycia, aby zobaczyć limity tego agenta.",

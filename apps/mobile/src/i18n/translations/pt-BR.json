@@ -944,7 +944,7 @@
   "02158996aa76f7f1": "Pesquisando…",
   "df1e5baf4cfc5d73": "Não foi possível pesquisar nas mensagens",
   "12f9d264060c664a": "In messages",
-  "97d101d919c70e1e": "Searching messages…",
+  "97d101d919c70e1e": "Pesquisando mensagens…",
   "6e8122bde65de7f1": "Pesquisar comandos, projetos e threads…",
   "80cd3498537b75c5": "Command palette",
   "a480b18658a30b68": "Abrir link",
@@ -2158,6 +2158,7 @@
       "plural",
       {
         "one": [["count"], " arquivo alterado"],
+        "many": [["count"], " arquivos alterados"],
         "other": [["count"], " arquivos alterados"]
       }
     ]
@@ -2320,7 +2321,7 @@
   "14e2cedff2cdec36": ["Não foi possível salvar a conta do ", ["provider"], "."],
   "2b2a670d42a82cb0": "Desativado",
   "2c5ad3233c3687d6": "Conectado",
-  "2da10feda785e931": "Não conectado",
+  "2da10feda785e931": "Sem login",
   "0ff2465b58b32b0c": "Não instalado",
   "9b8cb359d2026cd5": ["Remover ", ["account"], "?"],
   "bf97ec2bcc7c633a": [
@@ -10586,14 +10587,14 @@
   "897828fd7229e34a": "Grok, Composer e Auto usam esta cota.",
   "d434264a12bbb47c": "Outros modelos",
   "8fd193dc021bfb86": "Cota de uso para modelos de terceiros, como Claude, GPT e Gemini.",
-  "712fbe66d4ef3a7d": "Session",
-  "f59ed74b460db5b1": "Weekly",
-  "0f79982882e4aa27": "Monthly",
-  "ee38a0b7698ad471": "Claude and GPT",
+  "712fbe66d4ef3a7d": "Sessão",
+  "f59ed74b460db5b1": "Semanal",
+  "0f79982882e4aa27": "Mensal",
+  "ee38a0b7698ad471": "Claude e GPT",
   "5d5b381c0a3af26a": [
-    "Requests go to ",
+    "As solicitações vão para ",
     ["endpoint"],
-    ", not to a subscription plan, so there are no plan limits to read."
+    ", não para um plano de assinatura, então não há limites de plano para ler."
   ],
   "0f3a7823d6ec8641": [["provider"], " em ", ["environment"]],
   "bab82f0afb2e27af": "Permita o acesso ao uso para mostrar os limites deste agente.",

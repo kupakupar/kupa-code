@@ -2154,6 +2154,7 @@
       "plural",
       {
         "one": [["count"], " archivo modificado"],
+        "many": [["count"], " archivos modificados"],
         "other": [["count"], " archivos modificados"]
       }
     ]
@@ -2312,7 +2313,7 @@
   "14e2cedff2cdec36": ["No se pudo guardar la cuenta de ", ["provider"], "."],
   "2b2a670d42a82cb0": "Desactivado",
   "2c5ad3233c3687d6": "Sesión iniciada",
-  "2da10feda785e931": "Sin sesión iniciada",
+  "2da10feda785e931": "Sin iniciar sesión",
   "0ff2465b58b32b0c": "No instalado",
   "9b8cb359d2026cd5": ["¿Quitar ", ["account"], "?"],
   "bf97ec2bcc7c633a": [
@@ -10592,14 +10593,14 @@
   "897828fd7229e34a": "Grok, Composer y Auto usan esta asignación.",
   "d434264a12bbb47c": "Otros modelos",
   "8fd193dc021bfb86": "Asignación de uso para modelos de terceros como Claude, GPT y Gemini.",
-  "712fbe66d4ef3a7d": "Session",
-  "f59ed74b460db5b1": "Weekly",
-  "0f79982882e4aa27": "Monthly",
-  "ee38a0b7698ad471": "Claude and GPT",
+  "712fbe66d4ef3a7d": "Sesión",
+  "f59ed74b460db5b1": "Semanal",
+  "0f79982882e4aa27": "Mensual",
+  "ee38a0b7698ad471": "Claude y GPT",
   "5d5b381c0a3af26a": [
-    "Requests go to ",
+    "Las solicitudes van a ",
     ["endpoint"],
-    ", not to a subscription plan, so there are no plan limits to read."
+    ", no a un plan de suscripción, así que no hay límites del plan que consultar."
   ],
   "0f3a7823d6ec8641": [["provider"], " en ", ["environment"]],
   "bab82f0afb2e27af": "Permite el acceso al uso para mostrar los límites de este agente.",
