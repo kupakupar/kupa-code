@@ -80,6 +80,8 @@ export interface HandoffExtra {
 
 /** Branches a move makes there for work that came from a subagent's own checkout. */
 export const MOVED_BRANCH_PREFIX = "kupa/moved/";
+/** Senders from before the rename still name moved branches this way. */
+const LEGACY_MOVED_BRANCH_PREFIX = "t3code/moved/";
 
 /** `cwd` has no commit to hand off. */
 export class HandoffNotARepositoryError extends Schema.TaggedError<HandoffNotARepositoryError>()(
@@ -2041,7 +2043,9 @@ const make = Effect.gen(function* () {
         for (const extra of extras) {
           if (
             !sent.has(extra.commit) ||
-            !extra.branch.startsWith(MOVED_BRANCH_PREFIX) ||
+            ![MOVED_BRANCH_PREFIX, LEGACY_MOVED_BRANCH_PREFIX].some((prefix) =>
+              extra.branch.startsWith(prefix),
+            ) ||
             !(yield* ok(repoRoot, ["check-ref-format", `refs/heads/${extra.branch}`]))
           ) {
             return yield* new HandoffGitStepError({
