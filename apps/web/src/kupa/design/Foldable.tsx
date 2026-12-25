@@ -49,11 +49,16 @@ export function Foldable({
   useLayoutEffect(() => {
     const content = contentRef.current;
     if (content === null) return;
-    return observeResize(content, () => setTall(content.offsetHeight > FOLD_FROM_PX));
+    return observeResize(content, () => {
+      // Hidden behind a full-size workbench it has no height, which says nothing about its length.
+      if (content.offsetHeight > 0) setTall(content.offsetHeight > FOLD_FROM_PX);
+    });
   }, []);
   const reportOpen = useEffectEvent((next: boolean) => onOpenChange?.(next));
   // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- the caller outlives this and has no other way to know
-  useEffect(() => reportOpen(open), [open]);
+  useEffect(() => {
+    reportOpen(open);
+  }, [open]);
   const folded = tall && !open;
   /** Holds the start still when opening, to read on from there, and the button when folding. */
   const toggle = () => {

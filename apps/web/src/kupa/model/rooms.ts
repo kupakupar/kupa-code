@@ -18,6 +18,7 @@ import {
   type WorkLogEntry,
 } from "../gateway/upstream";
 import { failureKind } from "./failures";
+import { type MessageNote, plainNotes } from "./notes";
 import { isUndelivered, outgoingFiles, type OutgoingMessage } from "./outbox";
 import type { Quote } from "./quote";
 import type {
@@ -373,6 +374,7 @@ export interface GroupQueuedMessage {
   readonly createdAt: string;
   readonly text: string;
   readonly attachments: ReadonlyArray<ChatAttachment>;
+  readonly context?: ChatMessage["context"];
   readonly sender: MessageAttribution;
 }
 
@@ -395,6 +397,7 @@ export interface RecalledMessage {
   readonly createdAt: string;
   readonly text: string;
   readonly quote: Quote | null;
+  readonly notes?: ReadonlyArray<MessageNote>;
   /** Whose copies were taken back. Absent when it was all of them. */
   readonly from?: ReadonlyArray<GroupMemberKey>;
 }
@@ -477,7 +480,7 @@ export function mergeGroupTimeline(
   const placeMessage = (
     sortAt: string,
     sender: GroupMessageSender,
-    message: Pick<ChatMessage, "text" | "attachments" | "createdAt">,
+    message: Pick<ChatMessage, "text" | "attachments" | "createdAt" | "context">,
     delivery: GroupMessageDelivery,
   ) => {
     const shared = sender.kind === "you" ? sharedGroupMessage(delivery.messageId) : null;
@@ -501,6 +504,7 @@ export function mergeGroupTimeline(
         sender,
         text: message.text,
         attachments: message.attachments ?? [],
+        notes: message.context?.records ?? [],
         deliveries: [delivery],
         outgoing: [],
         localImages: [],
@@ -640,6 +644,7 @@ export function mergeGroupTimeline(
         sender: { kind: "you" },
         text: message.text,
         attachments: outgoingFiles(message),
+        notes: message.notes ?? [],
         deliveries: [],
         outgoing: message.deliveries,
         localImages: message.images,
@@ -648,10 +653,10 @@ export function mergeGroupTimeline(
       },
     });
   }
-  for (const { id, createdAt, text, quote, from } of local.recalled) {
+  for (const { id, createdAt, text, quote, notes = [], from } of local.recalled) {
     const recalled: PlacedItem = {
       sortAt: createdAt,
-      item: { kind: "recalled", id: `recalled:${id}`, createdAt, text, quote },
+      item: { kind: "recalled", id: `recalled:${id}`, createdAt, text, quote, notes },
     };
     const index = messageIndex.get(id);
     const kept = index === undefined ? undefined : placed[index];
@@ -684,7 +689,9 @@ export function latestGroupMessage(
   if (item === undefined) return null;
   return {
     sender: item.kind === "reply" ? { kind: "member", memberKey: item.memberKey } : item.sender,
-    text: item.text.trim() || item.attachments.map((attachment) => attachment.name).join(", "),
+    text:
+      plainNotes(item.text).trim() ||
+      item.attachments.map((attachment) => attachment.name).join(", "),
     markdown: item.kind === "reply" && item.text.trim() !== "",
   };
 }

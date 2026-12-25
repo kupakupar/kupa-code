@@ -259,6 +259,9 @@ export function useGroupChatController(): GroupChatController {
               role: "user",
               text: outgoingText(message, delivery),
               attachments: [...message.images, ...outgoingFiles(message, threadRef.environmentId)],
+              ...((message.notes ?? []).length === 0
+                ? {}
+                : { context: { version: 1, records: message.notes ?? [] } }),
             },
             runtimeMode: thread.runtimeMode,
             interactionMode: thread.interactionMode,
@@ -346,6 +349,7 @@ export function useGroupChatController(): GroupChatController {
       text,
       images,
       files,
+      notes,
       recipients,
       uncheckedQuoteFor,
       whileWorking,
@@ -356,6 +360,7 @@ export function useGroupChatController(): GroupChatController {
         text,
         images,
         files,
+        ...(notes.length === 0 ? {} : { notes }),
         createdAt: new Date().toISOString(),
         recipients: recipients.map((member) => member.key),
         uncheckedQuoteFor,
@@ -565,6 +570,7 @@ export function useGroupTimeline(group: GroupChat) {
           createdAt: DateTime.formatIso(queued.run.requestedAt),
           text: queued.text,
           attachments: queued.attachments,
+          context: queued.message?.context,
           sender: queued.message ?? {},
         })),
       };

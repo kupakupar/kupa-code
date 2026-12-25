@@ -5,6 +5,7 @@ import {
   type UploadChatImageAttachment,
 } from "@t3tools/contracts";
 
+import type { MessageNote } from "./notes";
 import { withUncheckedQuote } from "./quote";
 import { groupMessageId } from "./rooms";
 import type { GroupMemberKey, StagedFile, WhileWorking } from "./types";
@@ -35,6 +36,7 @@ export interface OutgoingMessage {
   readonly images: ReadonlyArray<UploadChatImageAttachment>;
   /** Absent on messages kept by versions that only sent images. */
   readonly files?: ReadonlyArray<StagedFile>;
+  readonly notes?: ReadonlyArray<MessageNote>;
   readonly createdAt: string;
   readonly deliveries: ReadonlyArray<OutgoingDelivery>;
   /** Absent on messages kept by versions that always steered. */
@@ -49,6 +51,7 @@ export function outgoingMessage(input: {
   readonly text: string;
   readonly images: ReadonlyArray<UploadChatImageAttachment>;
   readonly files?: ReadonlyArray<StagedFile>;
+  readonly notes?: ReadonlyArray<MessageNote>;
   readonly createdAt: string;
   readonly recipients: ReadonlyArray<GroupMemberKey>;
   readonly uncheckedQuoteFor?: ReadonlyArray<GroupMemberKey>;

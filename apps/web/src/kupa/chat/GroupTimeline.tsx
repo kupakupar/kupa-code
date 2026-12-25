@@ -23,6 +23,7 @@ import {
   useEffect,
   useEffectEvent,
   useImperativeHandle,
+  useLayoutEffect,
   useRef,
   useState,
 } from "react";
@@ -35,6 +36,9 @@ import type { ExpandedImagePreview } from "~/components/chat/ExpandedImagePrevie
 import { HtmlRenderFrame } from "~/components/chat/HtmlRenderFrame";
 import { workEntryDisplayLabel } from "~/components/chat/MessagesTimeline.logic";
 import { markdownPlainText } from "~/components/chat/timelineMinimapItems";
+import { TimelineRowActivityCtx, TimelineRowCtx } from "~/components/chat/timelineRowContext";
+import { WorkGroupSection } from "~/components/chat/TimelineWorkGroupRows";
+import { UserMessageContextReferenceChip } from "~/components/chat/UserMessageContextChips";
 import { Button } from "~/components/ui/button";
 import { Collapsible, CollapsiblePanel, CollapsibleTrigger } from "~/components/ui/collapsible";
 import { SharedTooltipTrigger } from "~/components/ui/shared-tooltip";
@@ -43,6 +47,7 @@ import { toastManager } from "~/components/ui/toast";
 import { useNowMinute } from "~/hooks/useNowMinute";
 import { usePrimarySettings } from "~/hooks/useSettings";
 import { useFormattingLocale } from "~/i18n/I18nProvider";
+import { asKnownContextRecord } from "~/lib/composerContextRecords";
 import { cn } from "~/lib/utils";
 import { textDirection } from "~/textDirection";
 import { buildThreadRouteParams } from "~/threadRoutes";
@@ -54,11 +59,12 @@ import { ContextMenuRegion } from "../design/ContextMenu";
 import { FailureNotice } from "../design/Failure";
 import { Foldable } from "../design/Foldable";
 import { createNearbyObserver, isInUse, NEAR_PX, type ObserveNearby } from "../design/nearby";
-import type { WorkLogEntry } from "../gateway/upstream";
+import { useStepRows } from "../gateway/useStepRows";
 import { useStreamedReply } from "../gateway/useStreamedReply";
 import type { useGroupTimeline } from "../gateway/useRooms";
 import { useMemberFolders } from "../gateway/useMemberFolders";
 import { isUndelivered } from "../model/outbox";
+import { plainNotes, splitNotes } from "../model/notes";
 import { splitPeerReviewDisplay } from "../model/peerReview";
 import { type Quote, splitQuote } from "../model/quote";
 import type { Requirement } from "../model/requirements";
@@ -71,6 +77,7 @@ import type {
   SessionNotice,
 } from "../model/types";
 import { RequirementTag } from "./GroupRequirements";
+import { leaveTimeline, type TimelineView, timelineView } from "./timelineView";
 import { type MessageCommands, useMessageActions } from "./useMessageActions";
 import { useNameList } from "../gateway/useNameList";
 
@@ -115,18 +122,9 @@ interface TimelineCommands {
   readonly openAttachment: (member: GroupChatMember, attachment: ChatAttachment) => void;
   readonly requirementOf: (itemId: string) => Requirement | undefined;
   readonly openRequirements: () => void;
-  /** What the user unfolded, kept while a row is too far away to be drawn. */
-  readonly unfolded: UnfoldedRows;
+  readonly unfolded: TimelineView["unfolded"];
+  readonly steps: TimelineView["steps"];
 }
-
-function createUnfoldedRows() {
-  const rows = new Map<string, boolean>();
-  return {
-    get: (itemId: string) => rows.get(itemId),
-    set: (itemId: string, open: boolean) => void rows.set(itemId, open),
-  };
-}
-type UnfoldedRows = ReturnType<typeof createUnfoldedRows>;
 
 const CommandsContext = createContext<TimelineCommands | null>(null);
 const useCommands = () => use(CommandsContext)!;
@@ -422,6 +420,27 @@ function Page({ item, member }: { item: ItemOf<"page">; member: GroupChatMember 
   );
 }
 
+/** The steps as the member's own chat shows them: thoughts, commands, output, diffs, errors. */
+function Steps({ item, member }: { item: ItemOf<"activity">; member: GroupChatMember }) {
+  const { expandImages, openAttachment, steps } = useCommands();
+  const { row, activity } = useStepRows(member, {
+    view: steps,
+    onImageExpand: expandImages,
+    onFileOpen: (attachment) => openAttachment(member, attachment),
+  });
+  return (
+    <TimelineRowCtx value={row}>
+      <TimelineRowActivityCtx value={activity}>
+        <WorkGroupSection
+          anchorKey={item.id}
+          groupedEntries={[...item.entries]}
+          isExpandedToolGroup
+        />
+      </TimelineRowActivityCtx>
+    </TimelineRowCtx>
+  );
+}
+
 function Activity({ item, member }: { item: ItemOf<"activity">; member: GroupChatMember }) {
   const gt = useGT();
   const m = useMessages();
@@ -430,7 +449,6 @@ function Activity({ item, member }: { item: ItemOf<"activity">; member: GroupCha
   const latest = entries.at(-1);
   const failed = entries.filter((entry) => entry.tone === "error").length;
   const folder = useMemberFolders()(member);
-  const stepName = (entry: WorkLogEntry) => workEntryDisplayLabel(entry, folder, m);
   return (
     <Collapsible
       defaultOpen={unfolded.get(item.id) ?? false}
@@ -451,34 +469,17 @@ function Activity({ item, member }: { item: ItemOf<"activity">; member: GroupCha
             },
           )}`}
         </span>
-        <span className="min-w-0 truncate">{latest ? stepName(latest) : null}</span>
+        <span className="min-w-0 truncate">
+          {latest ? workEntryDisplayLabel(latest, folder, m) : null}
+        </span>
         {failed > 0 ? (
           <span className="shrink-0 text-destructive">{gt`${{ count: failed }} failed`}</span>
         ) : null}
       </CollapsibleTrigger>
       <CollapsiblePanel>
-        <ol className="kupa-label mt-1.5 flex max-h-72 max-w-[min(100%,46rem)] flex-col gap-2 overflow-y-auto rounded-md bg-card p-3">
-          {entries.map((entry) => {
-            const output = entry.command ?? entry.detail;
-            // A step without a name of its own is labelled with its text, which should show once.
-            const detail = output === stepName(entry) ? undefined : output;
-            return (
-              <li key={entry.id} className="min-w-0">
-                <p className={cn("wrap-anywhere", entry.tone === "error" && "text-destructive")}>
-                  {stepName(entry)}
-                </p>
-                {detail ? (
-                  <pre className="mt-0.5 overflow-x-auto font-mono whitespace-pre text-muted-foreground">
-                    {detail}
-                  </pre>
-                ) : null}
-              </li>
-            );
-          })}
-        </ol>
-        <OpenThread member={member}>
-          <T>See full output in this member's chat</T>
-        </OpenThread>
+        <div className="mt-1.5 max-w-[min(100%,46rem)]">
+          <Steps item={item} member={member} />
+        </div>
       </CollapsiblePanel>
     </Collapsible>
   );
@@ -595,6 +596,49 @@ function DeliveryStatus({ item, members }: { item: ItemOf<"message">; members: M
   );
 }
 
+/** The words with each note in its place, which opens to what it says. */
+function NotedText({
+  text,
+  notes,
+  member,
+}: {
+  text: string;
+  notes: ItemOf<"message">["notes"];
+  member: GroupChatMember;
+}) {
+  const { expandImages, openAttachment, steps } = useCommands();
+  const open = (attachment: ChatAttachment) => openAttachment(member, attachment);
+  const { row, activity } = useStepRows(member, {
+    view: steps,
+    onImageExpand: expandImages,
+    onFileOpen: open,
+  });
+  return (
+    <TimelineRowCtx value={row}>
+      <TimelineRowActivityCtx value={activity}>
+        {splitNotes(text).map((piece) =>
+          typeof piece === "string" ? (
+            piece
+          ) : (
+            <UserMessageContextReferenceChip
+              key={piece.start}
+              reference={piece}
+              record={asKnownContextRecord(
+                notes.find(({ contextId }) => contextId === piece.contextId),
+              )}
+              annotationImage={null}
+              attachment={null}
+              onExpandImage={open}
+              onExpandVideo={open}
+              onOpenFile={open}
+            />
+          ),
+        )}
+      </TimelineRowActivityCtx>
+    </TimelineRowCtx>
+  );
+}
+
 function Message({
   item,
   members,
@@ -619,9 +663,13 @@ function Message({
             startOpen={unfolded.get(item.id) ?? newest}
             onOpenChange={(open) => unfolded.set(item.id, open)}
           >
-            <p className="whitespace-pre-wrap" dir={textDirection(shown)}>
-              {shown}
-            </p>
+            <div className="whitespace-pre-wrap" dir={textDirection(plainNotes(shown))}>
+              {recipient === undefined || item.notes.length === 0 ? (
+                plainNotes(shown)
+              ) : (
+                <NotedText text={shown} notes={item.notes} member={recipient} />
+              )}
+            </div>
           </Foldable>
           {review === null ? null : (
             <details className="kupa-label mt-2 opacity-90">
@@ -836,6 +884,8 @@ function TimelineRow({
   /** The height of the box, or null while the row is drawn. */
   const [boxHeight, setBoxHeight] = useState(startDrawn ? null : ROW_GUESS_PX);
   const onNearby = useEffectEvent((near: boolean, height: number) => {
+    // Hidden behind a full-size workbench it has no height, and its row must stay as it was.
+    if (height === 0) return;
     if (near) setBoxHeight(null);
     else if (!live && rowRef.current !== null && !isInUse(rowRef.current)) setBoxHeight(height);
   });
@@ -865,6 +915,13 @@ function TimelineRow({
   );
 }
 
+// Compared one by one: the id of a member's message holds a NUL, which no selector can match.
+const rowsOf = (scroller: Element) => [...scroller.querySelectorAll("[data-item-id]")];
+const findRow = (scroller: Element, itemId: string) =>
+  rowsOf(scroller).find((row) => row.getAttribute("data-item-id") === itemId);
+const topWithin = (scroller: Element, row: Element) =>
+  row.getBoundingClientRect().top - scroller.getBoundingClientRect().top;
+
 export function GroupTimeline({
   ref,
   group,
@@ -886,7 +943,7 @@ export function GroupTimeline({
   onOpenMember: (key: GroupMemberKey) => void;
   onOpenAttachment: (member: GroupChatMember, attachment: ChatAttachment) => void;
   onRetry: (messageId: string) => void;
-  onReedit: (message: Pick<ItemOf<"recalled">, "text" | "quote">) => void;
+  onReedit: (message: Pick<ItemOf<"recalled">, "text" | "quote" | "notes">) => void;
   requirements: ReadonlyArray<Requirement>;
   onOpenRequirements: () => void;
 }) {
@@ -894,11 +951,13 @@ export function GroupTimeline({
   const nameList = useNameList();
   const scrollerRef = useRef<HTMLDivElement>(null);
   const [observeNearby] = useState(createNearbyObserver);
-  const [unfolded] = useState(createUnfoldedRows);
-  const [limit, setLimit] = useState(PAGE);
+  const [view] = useState(() => timelineView(group.id));
+  /** Where the user was reading last time, until the chat is back there. */
+  const [returnTo, setReturnTo] = useState(view.place);
+  const [limit, setLimit] = useState(returnTo?.limit ?? PAGE);
   const [flashing, setFlashing] = useState<string | null>(null);
   // The last item seen before the user scrolled away from the end; null while they are there.
-  const [leftAt, setLeftAt] = useState<string | null>(null);
+  const [leftAt, setLeftAt] = useState<string | null>(returnTo?.leftAt ?? null);
   const [expanded, setExpanded] = useState<ExpandedImagePreview | null>(null);
   const members = new Map(group.members.map((member) => [member.key, member]));
   const { items, hiddenIds, loading, earlierMembers, unavailableMembers } = timeline;
@@ -906,7 +965,8 @@ export function GroupTimeline({
   const shown = items.slice(-limit);
   const lastId = items.at(-1)?.id ?? null;
   const newestReplyId = items.findLast(isMessageLike)?.id;
-  const flashingIndex = shown.findIndex((item) => item.id === flashing);
+  const wantedId = returnTo?.itemId ?? flashing;
+  const wantedIndex = shown.findIndex((item) => item.id === wantedId);
   const leftIndex = leftAt === null ? -1 : items.findIndex((item) => item.id === leftAt);
   const missed = leftIndex < 0 ? 0 : items.slice(leftIndex + 1).filter(isMessageLike).length;
   const menu = useMessageActions({ items, members, commands });
@@ -932,15 +992,38 @@ export function GroupTimeline({
       setLeftAt(lastId);
     });
     const scroller = scrollerRef.current;
-    // Compared one by one: the id of a member's message holds a NUL, which no selector can match.
-    const row = [...(scroller?.querySelectorAll("[data-item-id]") ?? [])].find(
-      (element) => element.getAttribute("data-item-id") === itemId,
-    );
+    const row = scroller === null ? undefined : findRow(scroller, itemId);
     if (!scroller || !row) return;
     // The middle of a report longer than the window says nothing about which message it is.
     row.scrollIntoView({ block: row.clientHeight > scroller.clientHeight ? "start" : "center" });
   };
   useImperativeHandle(ref, () => ({ toLatest, reveal }));
+
+  // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- the row can only be scrolled to once it is drawn
+  useLayoutEffect(() => {
+    const scroller = scrollerRef.current;
+    if (returnTo === null || scroller === null || wantedIndex < 0) return;
+    const row = findRow(scroller, returnTo.itemId);
+    if (row === undefined) return;
+    scroller.scrollTop += topWithin(scroller, row) - returnTo.offset;
+    setReturnTo(null);
+  }, [returnTo, wantedIndex]);
+  const onLeave = useEffectEvent(() => {
+    const scroller = scrollerRef.current;
+    const top =
+      leftAt === null || scroller === null
+        ? undefined
+        : rowsOf(scroller).find((row) => topWithin(scroller, row) + row.clientHeight > 0);
+    const itemId = top?.getAttribute("data-item-id");
+    leaveTimeline(
+      group.id,
+      leftAt === null || !scroller || !top || !itemId
+        ? null
+        : { itemId, offset: topWithin(scroller, top), limit, leftAt },
+    );
+  });
+  // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- reads where the rows are while they are still on the page
+  useLayoutEffect(() => () => onLeave(), []);
 
   return (
     <CommandsContext
@@ -960,7 +1043,8 @@ export function GroupTimeline({
         openAttachment: onOpenAttachment,
         requirementOf: (itemId) => requirements.find(({ id }) => id === itemId),
         openRequirements: onOpenRequirements,
-        unfolded,
+        unfolded: view.unfolded,
+        steps: view.steps,
       }}
     >
       <div className="relative flex min-h-0 flex-1 flex-col">
@@ -1026,7 +1110,7 @@ export function GroupTimeline({
                     live={item.id === newestReplyId || (item.kind === "reply" && item.streaming)}
                     startDrawn={
                       shown.length - index <= PAGE ||
-                      (flashingIndex >= 0 && Math.abs(index - flashingIndex) <= AROUND)
+                      (wantedIndex >= 0 && Math.abs(index - wantedIndex) <= AROUND)
                     }
                     scrollerRef={scrollerRef}
                     observeNearby={observeNearby}

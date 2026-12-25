@@ -4,6 +4,7 @@ import { useState } from "react";
 
 import { Button } from "~/components/ui/button";
 import { Input } from "~/components/ui/input";
+import { plainNotes } from "../model/notes";
 import { splitQuote } from "../model/quote";
 import { itemText, searchTimeline } from "../model/rooms";
 import type { GroupChat, GroupTimelineItem } from "../model/types";
@@ -86,7 +87,7 @@ export function GroupSearch({
                 >
                   <span className="kupa-meta text-muted-foreground">{senderOf(item)}</span>
                   <span className="kupa-label line-clamp-2 wrap-anywhere">
-                    {excerpt(splitQuote(itemText(item) ?? "").text, query)}
+                    {excerpt(plainNotes(splitQuote(itemText(item) ?? "").text), query)}
                   </span>
                 </button>
               </li>

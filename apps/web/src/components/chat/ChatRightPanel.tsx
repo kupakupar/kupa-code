@@ -22,6 +22,8 @@ type ChatRightPanelProps = Omit<
   readonly widthStorageKey: string | undefined;
   readonly sheetAnimationDurationMs: number;
   readonly onCloseSheet: () => void;
+  /** A chat draws its controls over the window corner instead, where they stay when this closes. */
+  readonly controlsInTabBar?: boolean;
 };
 
 /**
@@ -39,6 +41,7 @@ export function ChatRightPanel(props: ChatRightPanelProps) {
     onCloseSheet,
     maximized,
     layoutControls,
+    controlsInTabBar = false,
     ...tabs
   } = props;
   const inlineSize = usePreviewPanelInlineSize({
@@ -55,6 +58,7 @@ export function ChatRightPanel(props: ChatRightPanelProps) {
         mode="inline"
         maximized={maximized}
         inlineSize={inlineSize}
+        layoutControls={controlsInTabBar ? layoutControls : undefined}
         previewSessions={previewState.sessions}
         desktopByTabId={previewState.desktopByTabId}
         previewRuntimeTabId={resolvePreviewRuntimeTabId}

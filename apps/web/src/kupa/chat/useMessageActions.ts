@@ -14,6 +14,7 @@ import {
 import { useState } from "react";
 
 import type { ContextMenuAction } from "../design/ContextMenu";
+import { plainNotes } from "../model/notes";
 import { splitPeerReviewDisplay } from "../model/peerReview";
 import { type Quote, quotedSource, quoteExcerpt, splitQuote } from "../model/quote";
 import { requirementTitle } from "../model/requirements";
@@ -89,7 +90,7 @@ export function useMessageActions({
         key: "copy",
         label: selection === "" ? gt`Copy` : gt`Copy selection`,
         icon: CopyIcon,
-        onSelect: () => commands.copy(text),
+        onSelect: () => commands.copy(plainNotes(text)),
       });
     }
     // A message still on its way has no id a member could look up, so it cannot be answered yet.
@@ -120,13 +121,13 @@ export function useMessageActions({
     }
     if (current.kind === "message" && own && commands.canOperate) {
       const tracking =
-        requirementTitle(whole) === "" || !settled ? null : commands.tracking(current);
+        requirementTitle(plainNotes(whole)) === "" || !settled ? null : commands.tracking(current);
       if (tracking !== null) {
         actions.push({
           key: "track",
           label: tracking.tracked ? gt`Stop tracking` : gt`Track as a requirement`,
           icon: ListTodoIcon,
-          onSelect: () => tracking.toggle(whole),
+          onSelect: () => tracking.toggle(plainNotes(whole)),
           unavailable: tracking.unavailable,
         });
       }

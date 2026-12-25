@@ -4,11 +4,12 @@ import {
   PROVIDER_SEND_TURN_MAX_IMAGE_BYTES,
   PROVIDER_SEND_TURN_MAX_INPUT_CHARS,
 } from "@t3tools/contracts";
-import { T, useGT } from "gt-react";
+import { T, useGT, useMessages } from "gt-react";
 import {
   AtSignIcon,
   ChevronDownIcon,
   FileIcon,
+  MessageSquareQuoteIcon,
   PaperclipIcon,
   RotateCwIcon,
   SendHorizontalIcon,
@@ -52,7 +53,9 @@ import {
   retryStagedFile,
   stageFiles,
 } from "../gateway/stageFiles";
+import { type MemberNotes, noteLabel, noteLink, noteScreenshots } from "../gateway/useMemberNotes";
 import { useSendPreferences } from "../gateway/useSendPreferences";
+import { type MessageNote, withNotes } from "../model/notes";
 import { withQuote } from "../model/quote";
 import {
   activeMentionQuery,
@@ -99,12 +102,64 @@ function useTeamworkCopy(): Record<TeamworkMode, { name: string; description: st
   };
 }
 
+function NoteChip({
+  record,
+  author,
+  onOpen,
+  onRemove,
+}: {
+  record: MessageNote;
+  /** Whose work it is about, when that is known. */
+  author?: string;
+  onOpen?: (() => void) | undefined;
+  onRemove: () => void;
+}) {
+  const gt = useGT();
+  const m = useMessages();
+  const label = [author, noteLabel(record, m)].filter(Boolean).join(" · ");
+  const content = (
+    <>
+      <MessageSquareQuoteIcon aria-hidden className="size-3.5 shrink-0 text-muted-foreground" />
+      <span className="truncate">{label}</span>
+    </>
+  );
+  return (
+    <li className="kupa-label flex h-7 max-w-full min-w-0 items-center gap-1 rounded-md border bg-card ps-2 pe-0.5">
+      {onOpen === undefined ? (
+        <span className="flex min-w-0 items-center gap-1.5">{content}</span>
+      ) : (
+        <SharedTooltipTrigger
+          render={
+            <button
+              type="button"
+              onClick={onOpen}
+              className="flex min-w-0 cursor-pointer items-center gap-1.5 rounded-sm outline-none hover:underline focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-inset"
+            />
+          }
+          label={gt`Back to where the note was made`}
+        >
+          {content}
+        </SharedTooltipTrigger>
+      )}
+      <Button
+        size="icon-micro"
+        variant="ghost-muted"
+        aria-label={gt`Remove ${{ name: label }}`}
+        onClick={onRemove}
+      >
+        <XIcon />
+      </Button>
+    </li>
+  );
+}
+
 export function GroupComposer({
   ref,
   groupId,
   members,
   operable,
   draft,
+  notes: memberNotes,
   onDraftChange,
   onOpenMember,
   onSend,
@@ -116,6 +171,8 @@ export function GroupComposer({
   /** The members this connection may send to. */
   operable: ReadonlyArray<GroupChatMember>;
   draft: ComposerDraft;
+  /** Made in the members' workbenches, to go out with the next message. */
+  notes: MemberNotes;
   onDraftChange: (update: (draft: ComposerDraft) => ComposerDraft) => void;
   /** Shows the card with a member's model, effort, and permissions. */
   onOpenMember: (member: GroupChatMember) => void;
@@ -133,7 +190,8 @@ export function GroupComposer({
   const [dropping, setDropping] = useState(false);
   /** Set for the next message only, against the choice in Settings. */
   const [opposite, setOpposite] = useState(false);
-  const { text, images, files, quote, teamwork } = draft;
+  const { text, images, files, quote, teamwork, carried = [] } = draft;
+  const { notes } = memberNotes;
   const teamworkCopy = useTeamworkCopy();
   const preferences = useSendPreferences(text);
   const whileWorking = opposite ? otherWay[preferences.whileWorking] : preferences.whileWorking;
@@ -166,7 +224,7 @@ export function GroupComposer({
   const canSend =
     canOperate &&
     reachable.length > 0 &&
-    (text.trim() !== "" || images.length + files.length > 0) &&
+    (text.trim() !== "" || images.length + files.length + notes.length + carried.length > 0) &&
     files.every(({ state }) => state === "ready") &&
     incomplete.length === 0 &&
     !tooLong &&
@@ -273,7 +331,10 @@ export function GroupComposer({
 
   const send = (how: WhileWorking = whileWorking) => {
     if (!canSend) return;
-    const said = withQuote(quote, text.trim());
+    const said = withQuote(
+      quote,
+      withNotes(text.trim(), [...carried, ...notes.map(({ record }) => record)].map(noteLink)),
+    );
     const outgoing =
       teamwork === undefined ? said : buildTeamworkPrompt(teamwork, said, reachable, randomUUID());
     if (outgoing === null || outgoing.length > PROVIDER_SEND_TURN_MAX_INPUT_CHARS) {
@@ -283,13 +344,17 @@ export function GroupComposer({
       });
       return;
     }
-    onSend({
-      text: outgoing,
-      images: images.map((image) => image.file),
-      files: files.map(({ state: _, ...file }) => file),
-      recipients: reachable,
-      whileWorking: how,
-    });
+    const taken = memberNotes.take();
+    void noteScreenshots(taken).then((screenshots) =>
+      onSend({
+        text: outgoing,
+        images: [...images.map((image) => image.file), ...screenshots],
+        files: files.map(({ state: _, ...file }) => file),
+        notes: [...carried, ...taken.map(({ record }) => record)],
+        recipients: reachable,
+        whileWorking: how,
+      }),
+    );
     releaseStagedFiles(files);
     onDraftChange(() => EMPTY_DRAFT);
     setOpposite(false);
@@ -401,6 +466,34 @@ export function GroupComposer({
           </Button>
         </div>
       )}
+      {notes.length + carried.length > 0 ? (
+        <ul
+          aria-label={gt`Notes to send with this message`}
+          className="flex max-h-32 flex-wrap gap-1.5 overflow-y-auto px-3 pt-3"
+        >
+          {carried.map((record) => (
+            <NoteChip
+              key={record.contextId}
+              record={record}
+              onRemove={() =>
+                onDraftChange(({ carried: kept = [], ...current }) => {
+                  const left = kept.filter(({ contextId }) => contextId !== record.contextId);
+                  return left.length === 0 ? current : { ...current, carried: left };
+                })
+              }
+            />
+          ))}
+          {notes.map(({ id, member, record, open, remove }) => (
+            <NoteChip
+              key={id}
+              record={record}
+              author={member.name}
+              onOpen={open}
+              onRemove={remove}
+            />
+          ))}
+        </ul>
+      ) : null}
       {images.length + files.length > 0 ? (
         <ul className="flex max-h-40 flex-wrap gap-2 overflow-y-auto px-3 pt-3">
           {images.map(({ key, file }) => (

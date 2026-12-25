@@ -3,6 +3,7 @@ import { create } from "zustand";
 import { createJSONStorage, persist, type StateStorage } from "zustand/middleware";
 
 import { type OutgoingMessage, restoreOutgoing, storableOutgoing } from "../model/outbox";
+import type { MessageNote } from "../model/notes";
 import type { Quote } from "../model/quote";
 import type { RecalledMessage } from "../model/rooms";
 import type { TeamworkMode } from "../model/teamwork";
@@ -22,12 +23,19 @@ export interface ComposerDraft {
   }>;
   /** Uploaded as soon as they are added, so sending does not wait for them. */
   readonly files: ReadonlyArray<DraftFile>;
+  /** What a message that is being written again carried. New notes stay in the members' drafts. */
+  readonly carried?: ReadonlyArray<MessageNote>;
 }
 
 export const EMPTY_DRAFT: ComposerDraft = { text: "", quote: null, images: [], files: [] };
 
-/** The side panel: closed, on the group itself, on its results, or on one member's card. */
-export type GroupPanel = "closed" | "group" | "results" | { readonly member: GroupMemberKey };
+/** Beside the chat: nothing, the group itself, its results, a member's card, or their workbench. */
+export type GroupPanel =
+  | "closed"
+  | "group"
+  | "results"
+  | { readonly member: GroupMemberKey }
+  | { readonly workbench: GroupMemberKey };
 
 type ByGroup<T> = Readonly<Record<string, T>>;
 
@@ -39,6 +47,10 @@ interface ChatState {
   readonly hidden: ByGroup<ReadonlyArray<string>>;
   /** Kept here so that a to-do outside the group can open it. */
   readonly panel: { readonly groupId: string; readonly show: GroupPanel } | null;
+  /** Ids of the notes in members' drafts that were made here, for this group's next message. */
+  readonly notes: ByGroup<ReadonlyArray<string>>;
+  /** Whose workbench each group showed last, so opening it again returns there. */
+  readonly lastWorkbench: ByGroup<GroupMemberKey>;
 }
 
 const STORAGE_KEY = "kupa:group-chat:v1";
@@ -59,37 +71,49 @@ const forgivingStorage: StateStorage = {
 };
 
 export const useChatStore = create<ChatState>()(
-  persist((): ChatState => ({ drafts: {}, outgoing: [], recalled: {}, hidden: {}, panel: null }), {
-    name: STORAGE_KEY,
-    version: 1,
-    storage: createJSONStorage(() => forgivingStorage),
-    partialize: ({ drafts, outgoing, recalled, hidden }) => ({
-      drafts: Object.fromEntries(
-        Object.entries(drafts).flatMap(([id, draft]) =>
-          draft.text === "" && draft.quote === null
-            ? []
-            : [[id, { ...draft, images: [], files: [] }]],
-        ),
-      ),
-      outgoing: storableOutgoing(outgoing, MAX_STORED_IMAGE_CHARS),
-      recalled,
-      hidden,
+  persist(
+    (): ChatState => ({
+      drafts: {},
+      outgoing: [],
+      recalled: {},
+      hidden: {},
+      notes: {},
+      panel: null,
+      lastWorkbench: {},
     }),
-    merge: (stored, current) => {
-      const saved = (stored ?? {}) as Partial<ChatState>;
-      return {
-        ...current,
-        ...saved,
+    {
+      name: STORAGE_KEY,
+      version: 1,
+      storage: createJSONStorage(() => forgivingStorage),
+      partialize: ({ drafts, outgoing, recalled, hidden, notes }) => ({
         drafts: Object.fromEntries(
-          Object.entries(saved.drafts ?? {}).map(([id, draft]) => [
-            id,
-            { ...EMPTY_DRAFT, ...draft },
-          ]),
+          Object.entries(drafts).flatMap(([id, draft]) =>
+            draft.text === "" && draft.quote === null && draft.carried === undefined
+              ? []
+              : [[id, { ...draft, images: [], files: [] }]],
+          ),
         ),
-        outgoing: (saved.outgoing ?? []).map(restoreOutgoing),
-      };
+        outgoing: storableOutgoing(outgoing, MAX_STORED_IMAGE_CHARS),
+        recalled,
+        hidden,
+        notes,
+      }),
+      merge: (stored, current) => {
+        const saved = (stored ?? {}) as Partial<ChatState>;
+        return {
+          ...current,
+          ...saved,
+          drafts: Object.fromEntries(
+            Object.entries(saved.drafts ?? {}).map(([id, draft]) => [
+              id,
+              { ...EMPTY_DRAFT, ...draft },
+            ]),
+          ),
+          outgoing: (saved.outgoing ?? []).map(restoreOutgoing),
+        };
+      },
     },
-  }),
+  ),
 );
 
 const withGroup = <T>(
@@ -107,8 +131,22 @@ export function updateDraft(groupId: string, change: (draft: ComposerDraft) => C
   }));
 }
 
+export const claimNotes = (groupId: string, ids: ReadonlyArray<string>) =>
+  useChatStore.setState(({ notes }) => ({
+    notes: withGroup(notes, groupId, (current) => [...current, ...ids]),
+  }));
+
+export const releaseNotes = (groupId: string) =>
+  useChatStore.setState(({ notes: { [groupId]: _, ...notes } }) => ({ notes }));
+
 export const showGroupPanel = (groupId: string, show: GroupPanel) =>
-  useChatStore.setState({ panel: { groupId, show } });
+  useChatStore.setState(({ lastWorkbench }) => ({
+    panel: { groupId, show },
+    lastWorkbench:
+      typeof show === "object" && "workbench" in show
+        ? { ...lastWorkbench, [groupId]: show.workbench }
+        : lastWorkbench,
+  }));
 
 export function putOutgoing(message: OutgoingMessage) {
   useChatStore.setState(({ outgoing }) => ({

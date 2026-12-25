@@ -15,6 +15,7 @@ import type { HtmlRenderReference } from "@t3tools/shared/htmlRender";
 import type { ChatAttachment } from "~/types";
 import type { EnvironmentThreadShell, WorkLogEntry } from "../gateway/upstream";
 import type { FailureKind } from "./failures";
+import type { MessageNote } from "./notes";
 import type { OutgoingDelivery } from "./outbox";
 import type { Quote } from "./quote";
 
@@ -93,6 +94,7 @@ export type GroupTimelineItem =
       readonly sender: GroupMessageSender;
       readonly text: string;
       readonly attachments: ReadonlyArray<ChatAttachment>;
+      readonly notes: ReadonlyArray<MessageNote>;
       readonly deliveries: ReadonlyArray<GroupMessageDelivery>;
       /** Copies this app is still sending or could not deliver. */
       readonly outgoing: ReadonlyArray<OutgoingDelivery>;
@@ -151,6 +153,7 @@ export type GroupTimelineItem =
       readonly createdAt: string;
       readonly text: string;
       readonly quote: Quote | null;
+      readonly notes: ReadonlyArray<MessageNote>;
     }
   /** Something only the original thread can show or act on, such as a widget. */
   | {
@@ -221,6 +224,7 @@ export interface GroupMessageDraft {
   readonly text: string;
   readonly files: ReadonlyArray<StagedFile>;
   readonly images: ReadonlyArray<UploadChatImageAttachment>;
+  readonly notes: ReadonlyArray<MessageNote>;
   readonly recipients: ReadonlyArray<GroupChatMember>;
   /** Recipients whose server does not hold the quoted message. */
   readonly uncheckedQuoteFor: ReadonlyArray<GroupMemberKey>;

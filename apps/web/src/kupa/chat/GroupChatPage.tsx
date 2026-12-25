@@ -6,6 +6,7 @@ import {
   EllipsisIcon,
   MessagesSquareIcon,
   PackageOpenIcon,
+  PanelRightIcon,
   SearchIcon,
 } from "lucide-react";
 import { type ReactNode, useRef, useState } from "react";
@@ -24,6 +25,7 @@ import { SharedTooltipTrigger } from "~/components/ui/shared-tooltip";
 import { SidebarInset, useSidebarMobile } from "~/components/ui/sidebar";
 import { toastManager } from "~/components/ui/toast";
 import { isElectron } from "~/env";
+import { useRightPanelSheetLayout } from "~/hooks/useRightPanelSheetLayout";
 import { useCopyToClipboard } from "~/hooks/useCopyToClipboard";
 import { cn, randomUUID } from "~/lib/utils";
 import { workspaceAreaProps } from "~/lib/workspaceFocus";
@@ -42,7 +44,9 @@ import {
   updateDraft,
   useChatStore,
 } from "../gateway/chatStore";
-import { useMemberPanel } from "../gateway/useMemberPanel";
+import { useGroupWorkbench } from "../gateway/useGroupWorkbench";
+import { useGroupWorkbenchShortcuts } from "../gateway/useWorkbenchShortcuts";
+import { useMemberNotes } from "../gateway/useMemberNotes";
 import { useMemberRequests } from "../gateway/useMemberRequests";
 import { useRequirements } from "../gateway/useRequirements";
 import {
@@ -51,11 +55,11 @@ import {
   useOperableMembers,
 } from "../gateway/useRoomAccess";
 import { useGroupChatController, useGroupTimeline, useReadGroup } from "../gateway/useRooms";
+import { withoutNotes } from "../model/notes";
 import { splitPeerReviewDisplay } from "../model/peerReview";
 import { splitQuote } from "../model/quote";
 import { canCheckQuote, isSentToGroup, type RecalledMessage } from "../model/rooms";
 import type { GroupChat, GroupChatController, GroupChatMember, StagedFile } from "../model/types";
-import { MemberPreviewPanel } from "../preview/MemberPreviewPanel";
 import { ConversationPanel } from "../shell/ConversationPanel";
 import { setCreatingGroup } from "../shell/workbenchStore";
 import { type ComposerHandle, GroupComposer } from "./GroupComposer";
@@ -66,6 +70,7 @@ import { GroupSearch } from "./GroupSearch";
 import { GroupTimeline, type TimelineHandle } from "./GroupTimeline";
 import type { MessageCommands } from "./useMessageActions";
 import { WorkingMembers } from "./WorkingMembers";
+import { MemberWorkbench } from "../workbench/MemberWorkbench";
 import { useNameList } from "../gateway/useNameList";
 
 export interface GroupChatSearch {
@@ -144,6 +149,7 @@ function PageHeader({
   clearsWindowButtons,
   search,
   results,
+  workbench,
   panel,
 }: {
   title: ReactNode;
@@ -152,6 +158,7 @@ function PageHeader({
   clearsWindowButtons: boolean;
   search?: { readonly open: boolean; readonly onToggle: () => void };
   results?: { readonly open: boolean; readonly onToggle: () => void };
+  workbench?: { readonly open: boolean; readonly onToggle: () => void };
   /** The open group's side panel; absent when no group is open. */
   panel?: { readonly open: boolean; readonly onToggle: () => void };
 }) {
@@ -213,6 +220,23 @@ function PageHeader({
           <PackageOpenIcon />
         </SharedTooltipTrigger>
       )}
+      {workbench === undefined ? null : (
+        <SharedTooltipTrigger
+          render={
+            <Button
+              size="icon-sm"
+              variant="ghost"
+              aria-label={gt`Workbench`}
+              aria-expanded={workbench.open}
+              onClick={workbench.onToggle}
+            />
+          }
+          label={gt`Workbench: files, changes, terminal and browser`}
+          side="bottom"
+        >
+          <PanelRightIcon />
+        </SharedTooltipTrigger>
+      )}
       {panel === undefined ? null : (
         <SharedTooltipTrigger
           render={
@@ -237,7 +261,7 @@ function PageHeader({
 /** What the user typed, without the quote and the review instructions sent along with it. */
 function writtenText(sent: string): Pick<RecalledMessage, "text" | "quote"> {
   const { quote, text } = splitQuote(sent);
-  return { quote, text: splitPeerReviewDisplay(text)?.task ?? text };
+  return { quote, text: withoutNotes(splitPeerReviewDisplay(text)?.task ?? text) };
 }
 
 /** Keyed by group, so an open search and the invite never carry over to another one. */
@@ -267,7 +291,11 @@ function GroupConversation({
   const timeline = useGroupTimeline(group);
   const results = useGroupResults(group, timeline.items);
   const tracking = useRequirements(group);
-  const preview = useMemberPanel(group.members);
+  const workbench = useGroupWorkbench(group.id, group.members, panel);
+  useGroupWorkbenchShortcuts(workbench);
+  const notes = useMemberNotes(group.id, group.members);
+  const narrow = useRightPanelSheetLayout();
+  const [layoutElement, setLayoutElement] = useState<HTMLElement | null>(null);
   const operable = useOperableMembers(group);
   const canOperate = operable.length > 0;
   const allowed = (members: ReadonlyArray<GroupChatMember>) =>
@@ -278,21 +306,21 @@ function GroupConversation({
   });
   useReadGroup(group);
 
-  // One column fits beside the chat, so opening either side panel puts the other away.
+  // One column fits beside the chat, so what is shown there replaces what was. The workbench
+  // keeps its tabs while another panel is in its place.
   const openPanel = (next: GroupPanel) => {
-    if (next !== "closed") {
-      onEngage();
-      preview?.close();
-    }
+    if (next !== "closed") onEngage();
     showGroupPanel(group.id, next);
   };
-  const panelOpen = panel !== "closed" && preview === null;
+  const panelOpen = panel !== "closed" && !(typeof panel === "object" && "workbench" in panel);
+  const maximized = workbench.member !== null && workbench.maximized;
+  const workbenchSheet = narrow && !maximized;
   const waiting = group.members.filter(
     ({ status }) => status === "needs-approval" || status === "needs-input",
   );
 
   const reedit = (
-    { text, quote }: Pick<RecalledMessage, "text" | "quote">,
+    { text, quote, notes: carried = [] }: Pick<RecalledMessage, "text" | "quote" | "notes">,
     {
       images = [],
       files = [],
@@ -307,6 +335,7 @@ function GroupConversation({
       text: current.text.trim() === "" ? text : `${current.text}\n${text}`,
       images: [...current.images, ...images.map((file) => ({ key: randomUUID(), file }))],
       files: [...current.files, ...files.map((file) => ({ ...file, state: "ready" as const }))],
+      ...(carried.length === 0 ? {} : { carried: [...(current.carried ?? []), ...carried] }),
     }));
     composerRef.current?.focus();
   };
@@ -331,6 +360,7 @@ function GroupConversation({
           id: item.id,
           createdAt: item.createdAt,
           ...writtenText(item.text),
+          notes: item.notes,
           from: [...new Set([...item.recalledFrom, ...recalled.map(({ key }) => key)])],
         });
         updateDraft(group.id, (current) =>
@@ -356,10 +386,13 @@ function GroupConversation({
     },
     retry: (id) => controller.retry(group, id),
     rewrite: (item) => {
-      reedit(writtenText(item.text), {
-        images: item.localImages,
-        files: readOutgoing(item.id)?.files,
-      });
+      reedit(
+        { ...writtenText(item.text), notes: item.notes },
+        {
+          images: item.localImages,
+          files: readOutgoing(item.id)?.files,
+        },
+      );
       dropOutgoing(item.id);
     },
     discard: dropOutgoing,
@@ -398,16 +431,30 @@ function GroupConversation({
   };
 
   return (
-    <>
-      <div className="flex min-h-0 min-w-0 flex-1 flex-col" onFocus={onEngage}>
+    <div ref={setLayoutElement} className="relative flex min-h-0 min-w-0 flex-1 overflow-hidden">
+      <div
+        className={cn(
+          "min-h-0 min-w-0 flex-1 flex-col overflow-x-hidden",
+          maximized ? "hidden" : "flex",
+        )}
+        onFocus={onEngage}
+      >
         <PageHeader
           title={`${group.name} (${group.members.length})`}
           showBack={showBack}
-          clearsWindowButtons={!panelOpen && preview === null}
+          clearsWindowButtons={!panelOpen && (workbench.member === null || workbenchSheet)}
           search={{ open: searching, onToggle: () => setSearching(!searching) }}
           results={{
             open: panelOpen && panel === "results",
             onToggle: () => openPanel(panelOpen && panel === "results" ? "closed" : "results"),
+          }}
+          workbench={{
+            open: workbench.member !== null,
+            onToggle: () => {
+              if (workbench.member !== null) return workbench.close();
+              onEngage();
+              workbench.open();
+            },
           }}
           panel={{
             open: panelOpen && panel !== "results",
@@ -464,6 +511,7 @@ function GroupConversation({
           members={group.members}
           operable={operable}
           draft={draft}
+          notes={notes}
           onDraftChange={(change) => updateDraft(group.id, change)}
           onOpenMember={(member) => openPanel({ member: member.key })}
           onSend={(message) => {
@@ -483,9 +531,17 @@ function GroupConversation({
           onStop={(members) => void controller.stop(allowed(members))}
         />
       </div>
-      {preview !== null ? (
-        <MemberPreviewPanel panel={preview} />
-      ) : panel === "closed" ? null : panel === "results" ? (
+      {workbench.member !== null ? (
+        <MemberWorkbench
+          key={workbench.member.key}
+          member={workbench.member}
+          members={group.members}
+          sheet={workbenchSheet}
+          layoutElement={layoutElement}
+          onSwitch={workbench.open}
+          onClose={workbench.close}
+        />
+      ) : !panelOpen ? null : panel === "results" ? (
         <GroupResultsPanel
           group={group}
           results={results}
@@ -497,7 +553,7 @@ function GroupConversation({
       ) : (
         <GroupMembersPanel
           group={group}
-          openMemberKey={panel === "group" ? null : panel.member}
+          openMemberKey={typeof panel === "object" && "member" in panel ? panel.member : null}
           heldMembers={timeline.heldMembers}
           hiddenCount={timeline.hiddenCount}
           controller={controller}
@@ -517,7 +573,7 @@ function GroupConversation({
           onCreated={() => setInviting(false)}
         />
       ) : null}
-    </>
+    </div>
   );
 }
 

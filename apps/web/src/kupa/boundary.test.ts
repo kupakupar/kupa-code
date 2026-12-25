@@ -16,7 +16,6 @@ const NOT_MOVED_YET: ReadonlyArray<string> = [
   "./chat/GroupMemberFields.tsx",
   "./chat/GroupMemberSettings.tsx",
   "./design/Avatar.tsx",
-  "./preview/MemberPreviewPanel.tsx",
   "./shell/ChatIdentity.tsx",
   "./shell/ConversationPanel.tsx",
   "./shell/NavRail.tsx",

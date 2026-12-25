@@ -1,6 +1,7 @@
 import { scopeThreadRef } from "@t3tools/client-runtime/environment";
 import type { EnvironmentId, ScopedThreadRef } from "@t3tools/contracts";
 
+import { useWorkbenchThread } from "~/kupa/gateway/useWorkbenchThread";
 import { useProjects } from "~/state/entities";
 
 import { useHandleNewThread } from "./useHandleNewThread";
@@ -13,7 +14,9 @@ export interface ActiveProjectTarget {
 }
 
 export function useActiveProjectTarget(): ActiveProjectTarget | null {
-  const { activeDraftThread, activeThread } = useHandleNewThread();
+  const { activeDraftThread, activeThread: routeThread } = useHandleNewThread();
+  const workbenchThread = useWorkbenchThread();
+  const activeThread = routeThread ?? workbenchThread;
   const projects = useProjects();
   const thread = activeThread ?? activeDraftThread;
   const threadId = activeThread?.id ?? activeDraftThread?.threadId;
