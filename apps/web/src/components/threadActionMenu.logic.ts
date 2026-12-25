@@ -24,6 +24,7 @@ export type ThreadActionMenuId =
   | "rename"
   | "regenerate-title"
   | "mark-unread"
+  | "fork"
   | "organize"
   | "hand-off"
   | "share-guest"
@@ -138,6 +139,8 @@ export interface ThreadActionMenuState {
   /** The thread's machine offers links, this client may move threads, and no move is under way. */
   readonly canContinueElsewhere?: boolean;
   readonly canMoveWorkspace?: boolean;
+  /** It has a reply to copy the conversation up to. */
+  readonly canFork?: boolean;
   /** A No project thread with its own folder, on a server that can promote it. */
   readonly canTurnIntoProject?: boolean;
   /** Only for the open thread's menu: elsewhere these shortcuts would act on another thread. */
@@ -417,6 +420,14 @@ export function buildSidebarThreadMenuItems(
       : []),
   ];
   const organize: ReadonlyArray<ContextMenuItem<ThreadActionMenuId>> = [
+    ...(state.canFork
+      ? [
+          {
+            id: "fork" as const,
+            label: resolve(msg({ context: "verb, copy the thread into a new one" })`Fork`),
+          },
+        ]
+      : []),
     ...(state.grouped !== undefined
       ? [
           {
@@ -624,6 +635,15 @@ export function buildThreadActionMenuItems(
       : []),
     ...(state.hasCompletedRun && !state.isRunning
       ? [{ id: "mark-unread" as const, label: resolve(msg("Mark unread")), icon: "mail-open" }]
+      : []),
+    ...(state.canFork
+      ? [
+          {
+            id: "fork" as const,
+            label: resolve(msg({ context: "verb, copy the thread into a new one" })`Fork`),
+            icon: "git-fork",
+          },
+        ]
       : []),
     ...(state.canShareWithGuest
       ? [{ id: "share-guest" as const, label: resolve(msg("Share with guest")), icon: "user-plus" }]

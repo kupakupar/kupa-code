@@ -64,6 +64,7 @@ import {
 import { buildPhysicalToLogicalProjectKeyMap } from "../sidebarProjectGrouping";
 import { threadRuntimeCanArchive } from "@t3tools/client-runtime/state/models";
 import { useCopyToClipboard } from "./useCopyToClipboard";
+import { useForkThread } from "./useForkThread";
 import { useNewThreadHandler } from "./useHandleNewThread";
 import { useClientSettings } from "./useSettings";
 import { canTurnThreadIntoProject, useThreadActions } from "./useThreadActions";
@@ -78,18 +79,24 @@ function failureToast(title: string, error: unknown, m: M) {
   );
 }
 
-export function useThreadActionMenu(input: {
+/** The thread a menu acts on. A list passes the row's own when it opens the menu. */
+export interface ThreadActionMenuTarget {
   readonly threadRef: ScopedThreadRef | null;
   readonly projectCwd: string | null;
-  /** Omitted where no inline title editor is rendered; the rename item is then disabled. */
+  /** Omitted where no title editor is rendered; the rename item is then disabled. */
   readonly onStartRename?: (() => void) | undefined;
-  readonly onFind?: ((threadRef: ScopedThreadRef) => void) | undefined;
   readonly canShareWithGuest: boolean;
-  /** Only where the menu belongs to the open thread, which is what the shortcuts act on. */
-  readonly shortcutLabel?: ThreadActionMenuState["shortcutLabel"];
-}) {
+}
+
+export function useThreadActionMenu(
+  input: ThreadActionMenuTarget & {
+    readonly onFind?: ((threadRef: ScopedThreadRef) => void) | undefined;
+    /** Only where the menu belongs to the open thread, which is what the shortcuts act on. */
+    readonly shortcutLabel?: ThreadActionMenuState["shortcutLabel"];
+  },
+) {
   const m = useMessages();
-  const { threadRef, projectCwd, onStartRename, onFind, canShareWithGuest, shortcutLabel } = input;
+  const { threadRef, onFind, shortcutLabel } = input;
   const router = useRouter();
   const primaryEnvironmentId = usePrimaryEnvironmentId();
   const projectGroupingSettings = useClientSettings(selectProjectGroupingSettings);
@@ -111,6 +118,7 @@ export function useThreadActionMenu(input: {
     reportFailure: false,
   });
   const handleNewThread = useNewThreadHandler();
+  const forkThread = useForkThread();
   const confirmThreadDelete = useClientSettings((s) => s.confirmThreadDelete);
   const confirmThreadArchive = useClientSettings((s) => s.confirmThreadArchive);
   const timestampFormat = useClientSettings((s) => s.timestampFormat);
@@ -131,7 +139,11 @@ export function useThreadActionMenu(input: {
   });
 
   /** The thread's menu as of now, and a runner for its actions. Null until the thread loads. */
-  const readMenu = (shortcutLabel?: ThreadActionMenuState["shortcutLabel"]) => {
+  const readMenu = (
+    shortcutLabel?: ThreadActionMenuState["shortcutLabel"],
+    target: ThreadActionMenuTarget = input,
+  ) => {
+    const { threadRef, projectCwd, onStartRename, canShareWithGuest } = target;
     if (threadRef === null) return null;
     const thread = readThreadShell(threadRef);
     if (!thread) return null;
@@ -171,6 +183,7 @@ export function useThreadActionMenu(input: {
         supports,
         snoozePresets,
         canShareWithGuest,
+        canFork: thread.latestRun != null,
         canMoveWorkspace:
           thread.lineage.relationshipToParent !== "subagent" &&
           threadCanStartHandoff(thread.handoff) &&
@@ -336,6 +349,20 @@ export function useThreadActionMenu(input: {
         case "mark-unread":
           markThreadUnread(threadRef);
           return;
+        case "fork": {
+          const fork = await forkThread(thread);
+          if (fork.kind === "failed") {
+            if (fork.reason !== null) {
+              failureToast(m(msg("Could not fork this thread")), new Error(fork.reason), m);
+            }
+            return;
+          }
+          void router.navigate({
+            to: "/$environmentId/$threadId",
+            params: buildThreadRouteParams(fork.threadRef),
+          });
+          return;
+        }
         case "move-workspace":
           openThreadWorkspaceDialog(threadRef, "project");
           return;

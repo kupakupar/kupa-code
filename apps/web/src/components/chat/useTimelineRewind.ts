@@ -1,5 +1,4 @@
 import { useMessages, msg } from "gt-react";
-import { thrownErrorMessage } from "@t3tools/client-runtime/errors";
 
 import type { EnvironmentThreadShell, ThreadStructure } from "@t3tools/client-runtime/state/shell";
 import type { ComposerThreadTarget } from "../../composerDraftStore";
@@ -14,24 +13,17 @@ import {
   type ThreadId,
   type RunId,
 } from "@t3tools/contracts";
-import { scopeThreadRef } from "@t3tools/client-runtime/environment";
 import { useNavigate, useRouter } from "@tanstack/react-router";
-import {
-  isAtomCommandInterrupted,
-  squashAtomCommandFailure,
-} from "@t3tools/client-runtime/state/runtime";
 import { readLocalApi } from "../../localApi";
 import { findRevertCheckpoint } from "@t3tools/client-runtime/state/thread-checkpoints";
 import { type ChatMessage } from "../../types";
-import { newThreadId } from "~/lib/utils";
+import { useForkThread } from "../../hooks/useForkThread";
 import { buildThreadRouteParams } from "../../threadRoutes";
 import { useComposerDraftStore } from "../../composerDraftStore";
 import { threadEnvironment } from "../../state/threads";
-import { waitForThreadShell } from "../../state/entities";
 import { openRevertConfirm } from "./ChatOverlayHosts";
 import { assetEnvironment } from "../../state/assets";
 import { readEnvironmentScope } from "../../state/session";
-import { useAtomCommand } from "../../state/use-atom-command";
 import { useOrchestrationCommand } from "../../state/use-orchestration-command";
 import { useAtomQueryRunner } from "../../state/use-atom-query-runner";
 import { rewindToMessage } from "./chatViewSend";
@@ -91,9 +83,7 @@ export function useTimelineRewind(input: TimelineRewindInput) {
   const revertThreadCheckpoint = useOrchestrationCommand(threadEnvironment.revertCheckpoint, {
     reportFailure: false,
   });
-  const forkThreadFromRun = useAtomCommand(threadEnvironment.forkFromRun, {
-    reportFailure: false,
-  });
+  const forkThread = useForkThread();
 
   const onRevertToTurnCount = async (
     turnCount: number,
@@ -191,44 +181,16 @@ export function useTimelineRewind(input: TimelineRewindInput) {
   }) => {
     if (!activeThread || activeEnvironmentUnavailable) return;
     const sourcePathname = (router.state.resolvedLocation ?? router.state.location).pathname;
-    const targetThreadId = newThreadId();
-    const targetThreadRef = scopeThreadRef(environmentId, targetThreadId);
-    const result = await forkThreadFromRun({
-      environmentId,
-      input: {
-        sourceThreadId: input.sourceThreadId,
-        targetThreadId,
-        runId: input.runId,
-        title: m(msg`${{ title: activeThread.title }} fork`),
-      },
-    });
-    if (result._tag === "Failure") {
-      if (!isAtomCommandInterrupted(result)) {
-        const error = squashAtomCommandFailure(result);
-        setThreadError(
-          activeThread.id,
-          thrownErrorMessage(error, m) ?? m(msg("Failed to fork this response.")),
-        );
-      }
-      return;
-    }
-    const targetThreadReady = await waitForThreadShell(targetThreadRef);
-    if (!targetThreadReady) {
-      setThreadError(
-        activeThread.id,
-        m(
-          msg(
-            "The fork was created, but its thread data did not reach this client. Reconnect and try opening it from the sidebar.",
-          ),
-        ),
-      );
+    const fork = await forkThread(activeThread, input);
+    if (fork.kind === "failed") {
+      if (fork.reason !== null) setThreadError(activeThread.id, fork.reason);
       return;
     }
     // The source is the chat on screen; latestLocation also holds a pending navigation away from it.
     if (router.latestLocation.pathname !== sourcePathname) return;
     await navigate({
       to: "/$environmentId/$threadId",
-      params: buildThreadRouteParams(targetThreadRef),
+      params: buildThreadRouteParams(fork.threadRef),
     });
   };
   const onForkFromRunStable = useStableCallback(onForkFromRun);

@@ -774,28 +774,41 @@ export const make = Effect.gen(function* () {
           menuTemplate.push({ type: "separator" });
         }
 
-        menuTemplate.push(
-          {
-            role: "cut",
-            label: m(msg({ context: "Edit menu item" })`Cut`),
-            enabled: params.editFlags.canCut,
-          },
-          {
+        // In the app's own page the edit commands belong to text. On a list row or a blank area
+        // they would only offer to paste nowhere. A read-only field still counts as text.
+        const editsText = params.isEditable || params.formControlType !== "none";
+        if (isBrowserContents || editsText) {
+          menuTemplate.push(
+            {
+              role: "cut",
+              label: m(msg({ context: "Edit menu item" })`Cut`),
+              enabled: params.editFlags.canCut,
+            },
+            {
+              role: "copy",
+              label: m(msg({ context: "Edit menu item" })`Copy`),
+              enabled: params.editFlags.canCopy,
+            },
+            {
+              role: "paste",
+              label: m(msg({ context: "Edit menu item" })`Paste`),
+              enabled: params.editFlags.canPaste,
+            },
+            {
+              role: "selectAll",
+              label: m(msg({ context: "Edit menu item" })`Select All`),
+              enabled: params.editFlags.canSelectAll,
+            },
+          );
+        } else if (params.selectionText.trim() !== "") {
+          menuTemplate.push({
             role: "copy",
             label: m(msg({ context: "Edit menu item" })`Copy`),
             enabled: params.editFlags.canCopy,
-          },
-          {
-            role: "paste",
-            label: m(msg({ context: "Edit menu item" })`Paste`),
-            enabled: params.editFlags.canPaste,
-          },
-          {
-            role: "selectAll",
-            label: m(msg({ context: "Edit menu item" })`Select All`),
-            enabled: params.editFlags.canSelectAll,
-          },
-        );
+          });
+        }
+        if (menuTemplate.at(-1)?.type === "separator") menuTemplate.pop();
+        if (menuTemplate.length === 0) return;
 
         void runPromise(
           electronMenu.popupTemplate({

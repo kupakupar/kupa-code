@@ -139,6 +139,7 @@ import {
   useMarkThreadVisited,
   useThreadActions,
 } from "../hooks/useThreadActions";
+import { useForkThread } from "../hooks/useForkThread";
 import { useHandleNewThread } from "../hooks/useHandleNewThread";
 import { useProjectPin } from "../hooks/useProjectGroupUpdate";
 import { useSidebarProjectGroups } from "../hooks/useSidebarProjectGroups";
@@ -932,6 +933,9 @@ function useSidebarLookups(excludedEnvironmentIds: ReadonlySet<EnvironmentId>) {
   const environmentLabelById = new Map(
     environments.map((environment) => [environment.environmentId, environment.label] as const),
   );
+  // With one machine its name says nothing about a thread, so rows leave it out.
+  const rowEnvironmentLabel = (environmentId: EnvironmentId) =>
+    environments.length > 1 ? (environmentLabelById.get(environmentId) ?? null) : null;
   const projectByKey = new Map(
     projects.map((project) => [`${project.environmentId}:${project.id}`, project] as const),
   );
@@ -955,6 +959,7 @@ function useSidebarLookups(excludedEnvironmentIds: ReadonlySet<EnvironmentId>) {
     serverConfigs,
     projectGroups,
     environmentLabelById,
+    rowEnvironmentLabel,
     providerEntriesByEnvironment,
     projectByKey,
     projectDisplayNameByKey,
@@ -1029,6 +1034,7 @@ export default function Sidebar({
     serverConfigs,
     projectGroups,
     environmentLabelById,
+    rowEnvironmentLabel,
     providerEntriesByEnvironment,
     projectByKey,
     projectDisplayNameByKey,
@@ -1060,6 +1066,7 @@ export default function Sidebar({
     archiveThread,
     deleteThread,
   } = useThreadActions();
+  const forkThread = useForkThread();
   const updateThreadMetadata = useOrchestrationCommand(threadEnvironment.updateMetadata, {
     reportFailure: false,
   });
@@ -3403,6 +3410,7 @@ export default function Sidebar({
                   canShareWithGuestAtom(threadRef.environmentId),
                 ),
                 canMoveWorkspace: canMoveThreadWorkspace(thread),
+                canFork: thread.latestRun != null,
                 canContinueElsewhere:
                   threadCanStartHandoff(thread.handoff) &&
                   readCanMoveThreads(threadRef.environmentId),
@@ -3502,6 +3510,24 @@ export default function Sidebar({
           case "share-guest":
             openGuestShareDialog(threadRef);
             return;
+          case "fork": {
+            const fork = await forkThread(thread);
+            if (fork.kind === "forked") {
+              void router.navigate({
+                to: "/$environmentId/$threadId",
+                params: buildThreadRouteParams(fork.threadRef),
+              });
+            } else if (fork.reason !== null) {
+              toastManager.add(
+                stackedThreadToast({
+                  type: "error",
+                  title: gt`Could not fork this thread`,
+                  description: fork.reason,
+                }),
+              );
+            }
+            return;
+          }
           case "move-workspace":
             openThreadWorkspaceDialog(threadRef, "project");
             return;
@@ -3917,7 +3943,7 @@ export default function Sidebar({
                             `${thread.environmentId}:${thread.projectId}`,
                           ) ?? null
                         }
-                        environmentLabel={environmentLabelById.get(thread.environmentId) ?? null}
+                        environmentLabel={rowEnvironmentLabel(thread.environmentId)}
                         environmentMachine={
                           environmentMachineById.get(thread.environmentId) ?? "server"
                         }
@@ -4142,7 +4168,7 @@ export default function Sidebar({
                           isRouteThread={routeThreadKey === threadKey}
                           readOpensPullRequestsInRightPanel={readOpensPullRequestsInRightPanel}
                           jumpLabel={showJumpHints ? (jumpLabelByKey.get(threadKey) ?? null) : null}
-                          environmentLabel={environmentLabelById.get(thread.environmentId) ?? null}
+                          environmentLabel={rowEnvironmentLabel(thread.environmentId)}
                           environmentMachine={
                             environmentMachineById.get(thread.environmentId) ?? "server"
                           }
