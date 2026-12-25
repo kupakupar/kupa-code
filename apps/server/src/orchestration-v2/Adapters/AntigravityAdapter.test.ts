@@ -1341,10 +1341,10 @@ describe("AntigravityAdapter silent prompts", () => {
             yield* ctrl.emitSessionUpdate(
               normalizeAntigravitySessionUpdate({
                 sessionId: SESSION_ID,
-                update: u.msg("The README describes T3 Code."),
+                update: u.msg("The README describes Kupa Code."),
               }).update,
             );
-            yield* profile.appendStep(15, 3, "The README describes T3 Code.");
+            yield* profile.appendStep(15, 3, "The README describes Kupa Code.");
             yield* Deferred.succeed(replied, undefined);
             return yield* Effect.never;
           }),
@@ -1540,7 +1540,7 @@ describe("AntigravityAdapter html_render pages", () => {
   );
 
   it.effect(
-    "recovers T3 MCP tool results across omitted outputs, replays, errors, and turn boundaries",
+    "recovers Kupa MCP tool results across omitted outputs, replays, errors, and turn boundaries",
     () =>
       Effect.gen(function* () {
         const mcpSessions = yield* McpProviderSessions.McpProviderSessions;

@@ -9805,8 +9805,8 @@ export const makeAcpAdapter = Effect.fn("makeAcpAdapter")(function* (options: Ac
               Effect.fail(
                 EffectAcpErrors.AcpRequestError.internalError(
                   disposition === "ask"
-                    ? `The active T3 runtime policy requires approval for ${operation}. Request permission with session/request_permission before retrying.`
-                    : `The active T3 runtime policy does not allow ${operation}.`,
+                    ? `The active Kupa Code runtime policy requires approval for ${operation}. Request permission with session/request_permission before retrying.`
+                    : `The active Kupa Code runtime policy does not allow ${operation}.`,
                 ),
               ),
             ),
