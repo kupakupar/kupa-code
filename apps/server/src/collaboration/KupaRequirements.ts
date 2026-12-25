@@ -58,8 +58,8 @@ const make = Effect.gen(function* () {
         : sql`SELECT ${id} AS batch_id`;
     // Keep SQLite's loop order batch → message ID range → thread. Joining threads
     // first scans their entire user history once per tracked batch.
-    // A restart or Continue carries cut-short work on in a new run, which is followed here.
-    // Other runs have no successor, and looking for one reads every later run of the thread.
+    // CROSS JOIN keeps the current run first. Unary + drops its TEXT affinity so
+    // SQLite seeks the continuation index by source ID as well as thread.
     const rows = yield* sql<DeliveryRow>`
       SELECT q.batch_id AS id, m.message_id AS messageId, m.thread_id AS threadId,
         r.run_id AS runId, r.status, json_extract(r.payload_json, '$.queueHeld') AS held,
@@ -80,13 +80,14 @@ const make = Effect.gen(function* () {
           WHERE run_id = m.run_id AND thread_id = m.thread_id
           UNION ALL
           SELECT n.run_id, n.ordinal, n.status FROM chain
-          JOIN orchestration_v2_projection_runs n
-            ON n.thread_id = m.thread_id AND n.ordinal > chain.ordinal
-          WHERE chain.status IN ('cancelled', 'interrupted', 'failed') AND chain.run_id IN (
-            json_extract(n.payload_json, '$.restartContinuationOfRunId'),
-            json_extract(n.payload_json, '$.manualContinuationOfRunId'),
-            json_extract(n.payload_json, '$.usageLimitContinuationOfRunId')
-          )
+          CROSS JOIN orchestration_v2_projection_runs n INDEXED BY kupa_run_continuation_idx
+          WHERE chain.status IN ('cancelled', 'interrupted', 'failed', 'completed', 'waiting')
+            AND n.thread_id = m.thread_id AND n.ordinal > chain.ordinal
+            AND json_valid(n.payload_json) AND coalesce(
+              json_extract(n.payload_json, '$.restartContinuationOfRunId'),
+              json_extract(n.payload_json, '$.usageLimitContinuationOfRunId'),
+              json_extract(n.payload_json, '$.manualContinuationOfRunId')
+            ) = +chain.run_id
         )
         SELECT run_id FROM chain ORDER BY ordinal DESC LIMIT 1
       )

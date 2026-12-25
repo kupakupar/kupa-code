@@ -482,6 +482,7 @@ const migrationEntries = [
     () => import("./Migrations/164_ProviderThreadNativeIdIndex.ts"),
   ],
   [165, "KupaRequirements", () => import("./Migrations/165_KupaRequirements.ts")],
+  [166, "KupaRunContinuationIndex", () => import("./Migrations/166_KupaRunContinuationIndex.ts")],
 ] as const;
 
 export const migrationManifest = migrationEntries.map(([id, name]) => [id, name] as const);

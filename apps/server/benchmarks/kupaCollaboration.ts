@@ -7,6 +7,7 @@ import {
   EventId,
   MessageId,
   ProviderDriverKind,
+  RunId,
   ThreadId,
   TurnItemId,
   type OrchestrationV2ConversationMessage,
@@ -124,10 +125,68 @@ const write = Effect.fn("bench.write")(function* (
   });
 });
 
+const continuationId = (messageId: MessageId, hop: number) => RunId.make(`${messageId}/${hop}`);
+
+const seedRecovery = Effect.fn("bench.seedRecovery")(function* (
+  store: ProjectionStore.ProjectionStoreV2Shape,
+  count: number,
+  tracked: number,
+) {
+  for (const member of members) {
+    const { threadId, driver } = member;
+    const { modelSelection, providerInstanceId } = threadCreated(driver, threadId).payload;
+    // Put the tracked sources first, then unrelated history, then two waves of continuations.
+    for (let hop = 0; hop <= 2; hop++) {
+      for (let i = 0; i < (hop === 0 ? count / 2 : tracked); i++) {
+        const source = message(member, 2 * i);
+        const runId = continuationId(source.id, hop);
+        const done = hop === 2 || i >= tracked;
+        const ordinal = 1 + i + (hop === 0 ? 0 : count / 2 + (hop - 1) * tracked);
+        const occurredAt = DateTime.makeUnsafe(Date.UTC(2026, 5, 1, 0, 0, 2 * (ordinal - 1)));
+        yield* store.apply({
+          type: "run.created",
+          id: EventId.make(`create-${runId}`),
+          threadId,
+          runId,
+          occurredAt,
+          payload: {
+            id: runId,
+            threadId,
+            ordinal,
+            providerInstanceId,
+            modelSelection,
+            providerThreadId: null,
+            userMessageId: hop ? MessageId.make(`continue-${runId}`) : source.id,
+            rootNodeId: null,
+            activeAttemptId: null,
+            status: done ? "completed" : "cancelled",
+            requestedAt: occurredAt,
+            startedAt: occurredAt,
+            completedAt: occurredAt,
+            checkpointId: null,
+            contextHandoffId: null,
+            ...(hop ? { restartContinuationOfRunId: continuationId(source.id, hop - 1) } : {}),
+          },
+        });
+        if (hop === 0) {
+          yield* store.apply({
+            type: "message.updated",
+            id: EventId.make(`link-${runId}`),
+            threadId,
+            occurredAt,
+            payload: { ...source, runId },
+          });
+        }
+      }
+    }
+  }
+});
+
 const probe = Effect.fn("bench.kupa")(function* (
   revision: string,
   long: boolean,
   withTracking: boolean,
+  recovery: boolean,
 ) {
   if (!/^[a-f0-9]{40}$/.test(revision))
     return yield* Effect.die("Pass git rev-parse HEAD as --revision");
@@ -157,6 +216,9 @@ const probe = Effect.fn("bench.kupa")(function* (
   });
   const cpu = process.cpuUsage();
   const start = performance.now();
+  const tracking = withTracking
+    ? yield* Effect.promise(() => import("../src/collaboration/KupaRequirements.ts"))
+    : null;
   const ready = Effect.gen(function* () {
     const store = yield* ProjectionStore.ProjectionStoreV2;
     const sql = yield* SqlClient.SqlClient;
@@ -241,10 +303,7 @@ const probe = Effect.fn("bench.kupa")(function* (
     for (let n = 0; n < rounds; n++) yield* read;
     const heapDeltaMiB = mib(process.memoryUsage().heapUsed - heap);
     const tracked = withTracking ? Math.min(128, count / 2) : 0;
-    if (withTracking) {
-      const tracking = yield* Effect.promise(
-        () => import("../src/collaboration/KupaRequirements.ts"),
-      );
+    if (tracking) {
       yield* Effect.gen(function* () {
         const requirements = yield* tracking.KupaRequirements;
         for (let n = 0; n < tracked; n++) {
@@ -272,6 +331,8 @@ const probe = Effect.fn("bench.kupa")(function* (
           )
             return yield* Effect.die("incomplete tracking");
         }
+        if (recovery)
+          yield* measure("seedRecovery", sql.withTransaction(seedRecovery(store, count, tracked)));
       }).pipe(Effect.provide(tracking.layer));
     }
     return { pageBytes, heapDeltaMiB, tracked };
@@ -300,6 +361,31 @@ const probe = Effect.fn("bench.kupa")(function* (
       }
     }).pipe(Effect.provide(services())),
   );
+  if (recovery && tracking) {
+    yield* Effect.gen(function* () {
+      const requirements = yield* tracking.KupaRequirements;
+      for (let n = 0; n < (long ? 7 : 3); n++) {
+        const rows = yield* measure("recoveredList", requirements.list(scope));
+        if (
+          rows.length !== report.tracked ||
+          rows.some(
+            (row) =>
+              row.deliveries.length !== members.length ||
+              members.some(({ index, threadId }) => {
+                const d = row.deliveries.find((delivery) => delivery.threadId === threadId);
+                return (
+                  !d ||
+                  d.messageId !== `gm_${row.id}.${index}` ||
+                  d.runId !== continuationId(d.messageId, 2) ||
+                  d.status !== "completed"
+                );
+              }),
+          )
+        )
+          return yield* Effect.die("lost or stale continuation on reopen");
+      }
+    }).pipe(Effect.provide(tracking.layer.pipe(Layer.provide(services()))));
+  }
   const used = process.cpuUsage(cpu);
   return {
     schema: 1,
@@ -334,9 +420,13 @@ const command = Command.make(
       Flag.withDescription("Separate 0.1.17+ workload with tracked group batches"),
       Flag.withDefault(false),
     ),
+    recovery: Flag.Boolean("recovery").pipe(
+      Flag.withDescription("Include tracking and two continuation hops per tracked member"),
+      Flag.withDefault(false),
+    ),
   },
-  ({ revision, long, tracking }) =>
-    probe(revision, long, tracking).pipe(
+  ({ revision, long, tracking, recovery }) =>
+    probe(revision, long, tracking || recovery, recovery).pipe(
       Effect.timeout("90 seconds"),
       Effect.flatMap(encodeJson),
       Effect.flatMap((result) => Console.log(result)),

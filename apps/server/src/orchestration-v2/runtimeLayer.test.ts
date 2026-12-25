@@ -2103,7 +2103,12 @@ it.layer(layerTest)("OrchestrationV2LayerLive", (it) => {
           `EXPLAIN QUERY PLAN ${query}`,
           params,
         );
-        assert.include(plan.map((step) => step.detail).join("\n"), "message_id>? AND message_id<?");
+        const details = plan.map((step) => step.detail).join("\n");
+        assert.include(details, "message_id>? AND message_id<?");
+        assert.include(
+          details,
+          "kupa_run_continuation_idx (thread_id=? AND <expr>=? AND ordinal>?)",
+        );
         assert.lengthOf(tracked, 1);
         assert.equal(tracked[0]?.revision, first!.revision);
         assert.deepEqual(
@@ -2381,6 +2386,50 @@ it.layer(layerTest)("OrchestrationV2LayerLive", (it) => {
         } as const;
         yield* writeRun("review:continues", "run.created", continued);
         assert.deepInclude(yield* thirdDelivery, { runId: continued.id, status: "running" });
+        yield* writeRun("review:cut-again", "run.updated", {
+          ...continued,
+          status: "cancelled",
+          completedAt: now,
+        });
+        const held = {
+          ...cutRun,
+          id: RunId.make("review:held"),
+          ordinal: continued.ordinal + 1,
+          status: "queued",
+          queueHeld: true,
+          restartContinuationOfRunId: continued.id,
+        } as const;
+        yield* writeRun("review:continues-again", "run.created", held);
+        assert.deepInclude(yield* thirdDelivery, {
+          messageId: cutRun.userMessageId,
+          runId: held.id,
+          status: "queued",
+          held: true,
+        });
+        let latest: typeof cutRun = held;
+        for (const [status, field] of [
+          ["interrupted", "manualContinuationOfRunId"],
+          ["failed", "usageLimitContinuationOfRunId"],
+          ["completed", "restartContinuationOfRunId"],
+        ] as const) {
+          yield* writeRun(`review:source:${field}`, "run.updated", {
+            ...latest,
+            status,
+            queueHeld: false,
+            startedAt: now,
+            completedAt: now,
+          });
+          latest = {
+            ...cutRun,
+            id: RunId.make(`review:${field}`),
+            ordinal: latest.ordinal + 1,
+            status: "running",
+            startedAt: now,
+            [field]: latest.id,
+          };
+          yield* writeRun(`review:resume:${field}`, "run.created", latest);
+          assert.deepInclude(yield* thirdDelivery, { runId: latest.id, held: false });
+        }
         const sourceCitation = {
           version: 1,
           environmentId: EnvironmentId.make("runtime-layer-test"),
