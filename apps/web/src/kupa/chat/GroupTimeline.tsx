@@ -18,7 +18,10 @@ import {
   createContext,
   type ReactNode,
   type Ref,
+  type RefObject,
   use,
+  useEffect,
+  useEffectEvent,
   useImperativeHandle,
   useRef,
   useState,
@@ -50,6 +53,7 @@ import { ChatBubble } from "../design/Bubble";
 import { ContextMenuRegion } from "../design/ContextMenu";
 import { FailureNotice } from "../design/Failure";
 import { Foldable } from "../design/Foldable";
+import { createNearbyObserver, isInUse, NEAR_PX, type ObserveNearby } from "../design/nearby";
 import type { WorkLogEntry } from "../gateway/upstream";
 import { useStreamedReply } from "../gateway/useStreamedReply";
 import type { useGroupTimeline } from "../gateway/useRooms";
@@ -77,6 +81,10 @@ const TIME_GAP_MS = 5 * 60 * 1_000;
 /** Rows drawn at once. A day of three agents working is thousands of rows, mostly tool calls. */
 const PAGE = 80;
 const NEAR_EDGE_PX = 120;
+/** The height of a row that has not been drawn yet, until it comes near the window. */
+const ROW_GUESS_PX = 96;
+/** Rows drawn at once around a message that is brought into view. */
+const AROUND = 8;
 
 const NATIVE_LABEL: Record<ItemOf<"native">["entryKind"], string> = {
   "home-widget": msg("Updated a home widget"),
@@ -103,7 +111,18 @@ interface TimelineCommands {
   readonly openAttachment: (member: GroupChatMember, attachment: ChatAttachment) => void;
   readonly requirementOf: (itemId: string) => Requirement | undefined;
   readonly openRequirements: () => void;
+  /** What the user unfolded, kept while a row is too far away to be drawn. */
+  readonly unfolded: UnfoldedRows;
 }
+
+function createUnfoldedRows() {
+  const rows = new Map<string, boolean>();
+  return {
+    get: (itemId: string) => rows.get(itemId),
+    set: (itemId: string, open: boolean) => void rows.set(itemId, open),
+  };
+}
+type UnfoldedRows = ReturnType<typeof createUnfoldedRows>;
 
 const CommandsContext = createContext<TimelineCommands | null>(null);
 const useCommands = () => use(CommandsContext)!;
@@ -122,13 +141,16 @@ function TimeLabel({ at }: { at: string }) {
   );
 }
 
-function Attachments({
-  member,
-  attachments,
-}: {
-  member: GroupChatMember;
-  attachments: ReadonlyArray<ChatAttachment>;
-}) {
+interface AttachmentsProps {
+  readonly member: GroupChatMember;
+  readonly attachments: ReadonlyArray<ChatAttachment>;
+}
+
+function Attachments(props: AttachmentsProps) {
+  return props.attachments.length === 0 ? null : <AttachmentList {...props} />;
+}
+
+function AttachmentList({ member, attachments }: AttachmentsProps) {
   const gt = useGT();
   const { expandImages, openAttachment } = useCommands();
   const environmentId: EnvironmentId = member.threadRef.environmentId;
@@ -144,7 +166,6 @@ function Attachments({
       disposition: "inline" as const,
     })),
   );
-  if (attachments.length === 0) return null;
   const expand = (index: number) =>
     expandImages({
       images: images.map((image, at) => ({
@@ -327,13 +348,17 @@ function Reply({
   member: GroupChatMember;
   newest: boolean;
 }) {
+  const { unfolded } = useCommands();
   const live = useStreamedReply(item.streaming ? member.threadRef : null, item.itemId);
   const text = live ?? item.text;
   return (
     <MemberRow member={member}>
       {text === "" ? null : (
         <ChatBubble>
-          <Foldable startOpen={newest || item.streaming}>
+          <Foldable
+            startOpen={unfolded.get(item.id) ?? (newest || item.streaming)}
+            onOpenChange={(open) => unfolded.set(item.id, open)}
+          >
             <MemberMarkdown
               member={member}
               text={text}
@@ -357,6 +382,7 @@ function Plan({
   member: GroupChatMember;
   newest: boolean;
 }) {
+  const { unfolded } = useCommands();
   return (
     <MemberRow member={member}>
       <ChatBubble>
@@ -364,7 +390,10 @@ function Plan({
           <ListChecksIcon aria-hidden className="size-3.5" />
           <T>Proposed plan</T>
         </p>
-        <Foldable startOpen={newest}>
+        <Foldable
+          startOpen={unfolded.get(item.id) ?? newest}
+          onOpenChange={(open) => unfolded.set(item.id, open)}
+        >
           <MemberMarkdown member={member} text={item.markdown} />
         </Foldable>
       </ChatBubble>
@@ -392,13 +421,18 @@ function Page({ item, member }: { item: ItemOf<"page">; member: GroupChatMember 
 function Activity({ item, member }: { item: ItemOf<"activity">; member: GroupChatMember }) {
   const gt = useGT();
   const m = useMessages();
+  const { unfolded } = useCommands();
   const { entries } = item;
   const latest = entries.at(-1);
   const failed = entries.filter((entry) => entry.tone === "error").length;
   const folder = useMemberFolders()(member);
   const stepName = (entry: WorkLogEntry) => workEntryDisplayLabel(entry, folder, m);
   return (
-    <Collapsible className="ms-12 me-4 min-w-0 sm:me-12">
+    <Collapsible
+      defaultOpen={unfolded.get(item.id) ?? false}
+      onOpenChange={(open) => unfolded.set(item.id, open)}
+      className="ms-12 me-4 min-w-0 sm:me-12"
+    >
       <CollapsibleTrigger className="group flex max-w-full cursor-pointer items-center gap-1.5 text-start text-xs text-muted-foreground hover:text-foreground">
         <ChevronRightIcon
           aria-hidden
@@ -569,7 +603,7 @@ function Message({
   const { quote, text } = splitQuote(item.text);
   const recipient = members.get(item.deliveries[0]?.memberKey ?? "");
   const own = item.sender.kind === "you";
-  const { requirementOf, openRequirements } = useCommands();
+  const { requirementOf, openRequirements, unfolded } = useCommands();
   const requirement = requirementOf(item.id);
   const review = own ? splitPeerReviewDisplay(text) : null;
   const shown = review?.task ?? text;
@@ -577,7 +611,10 @@ function Message({
     <>
       {shown === "" ? null : (
         <ChatBubble own={own}>
-          <Foldable startOpen={newest}>
+          <Foldable
+            startOpen={unfolded.get(item.id) ?? newest}
+            onOpenChange={(open) => unfolded.set(item.id, open)}
+          >
             <p className="whitespace-pre-wrap" dir={textDirection(shown)}>
               {shown}
             </p>
@@ -764,23 +801,51 @@ function Row({
 /** Longer ago than this, the row is history being drawn rather than a message coming in. */
 const ARRIVAL_MS = 3000;
 
+/**
+ * One row, drawn only while it is near the window. Further away an empty box of the same height
+ * stands in, so a history of thousands of messages scrolls and updates like a short one.
+ */
 function TimelineRow({
   id,
   at,
+  live,
+  startDrawn,
+  scrollerRef,
+  observeNearby,
   flashing,
   onFlashed,
   children,
 }: {
   id: string;
   at: string;
+  /** Its height still changes, so no box can stand in for it. */
+  live: boolean;
+  startDrawn: boolean;
+  scrollerRef: RefObject<HTMLElement | null>;
+  observeNearby: ObserveNearby;
   flashing: boolean;
   onFlashed: () => void;
   children: ReactNode;
 }) {
+  const rowRef = useRef<HTMLDivElement>(null);
   const [arriving, setArriving] = useState(() => Date.now() - Date.parse(at) < ARRIVAL_MS);
+  /** The height of the box, or null while the row is drawn. */
+  const [boxHeight, setBoxHeight] = useState(startDrawn ? null : ROW_GUESS_PX);
+  const onNearby = useEffectEvent((near: boolean, height: number) => {
+    if (near) setBoxHeight(null);
+    else if (!live && rowRef.current !== null && !isInUse(rowRef.current)) setBoxHeight(height);
+  });
+  // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- only the browser knows which rows are near the window
+  useEffect(() => {
+    const row = rowRef.current;
+    if (row === null) return;
+    return observeNearby(row, scrollerRef.current, (near, height) => onNearby(near, height));
+  }, [observeNearby, scrollerRef]);
   return (
     <div
+      ref={rowRef}
       data-item-id={id}
+      style={boxHeight === null ? undefined : { height: boxHeight }}
       onAnimationEnd={(event) => {
         if (event.target !== event.currentTarget) return;
         setArriving(false);
@@ -791,7 +856,7 @@ function TimelineRow({
         flashing ? "kupa-flash" : arriving && "kupa-arrive",
       )}
     >
-      {children}
+      {boxHeight === null ? children : null}
     </div>
   );
 }
@@ -824,6 +889,8 @@ export function GroupTimeline({
   const gt = useGT();
   const nameList = useNameList();
   const scrollerRef = useRef<HTMLDivElement>(null);
+  const [observeNearby] = useState(createNearbyObserver);
+  const [unfolded] = useState(createUnfoldedRows);
   const [limit, setLimit] = useState(PAGE);
   const [flashing, setFlashing] = useState<string | null>(null);
   // The last item seen before the user scrolled away from the end; null while they are there.
@@ -835,6 +902,7 @@ export function GroupTimeline({
   const shown = items.slice(-limit);
   const lastId = items.at(-1)?.id ?? null;
   const newestReplyId = items.findLast(isMessageLike)?.id;
+  const flashingIndex = shown.findIndex((item) => item.id === flashing);
   const leftIndex = leftAt === null ? -1 : items.findIndex((item) => item.id === leftAt);
   const missed = leftIndex < 0 ? 0 : items.slice(leftIndex + 1).filter(isMessageLike).length;
   const menu = useMessageActions({ items, members, commands });
@@ -888,6 +956,7 @@ export function GroupTimeline({
         openAttachment: onOpenAttachment,
         requirementOf: (itemId) => requirements.find(({ id }) => id === itemId),
         openRequirements: onOpenRequirements,
+        unfolded,
       }}
     >
       <div className="relative flex min-h-0 flex-1 flex-col">
@@ -900,7 +969,7 @@ export function GroupTimeline({
               const fromEnd = -scrollTop;
               if (fromEnd < NEAR_EDGE_PX) setLeftAt(null);
               else if (leftAt === null) setLeftAt(lastId);
-              if (scrollHeight - clientHeight - fromEnd < NEAR_EDGE_PX && limit < items.length) {
+              if (scrollHeight - clientHeight - fromEnd < NEAR_PX && limit < items.length) {
                 setLimit(limit + PAGE);
               }
             }}
@@ -950,6 +1019,13 @@ export function GroupTimeline({
                     key={item.id}
                     id={item.id}
                     at={item.createdAt}
+                    live={item.id === newestReplyId || (item.kind === "reply" && item.streaming)}
+                    startDrawn={
+                      shown.length - index <= PAGE ||
+                      (flashingIndex >= 0 && Math.abs(index - flashingIndex) <= AROUND)
+                    }
+                    scrollerRef={scrollerRef}
+                    observeNearby={observeNearby}
                     flashing={flashing === item.id}
                     onFlashed={() => setFlashing(null)}
                   >

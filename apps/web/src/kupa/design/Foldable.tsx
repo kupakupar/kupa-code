@@ -1,6 +1,13 @@
 import { T } from "gt-react";
 import { ChevronDownIcon, ChevronUpIcon } from "lucide-react";
-import { type ReactNode, useLayoutEffect, useRef, useState } from "react";
+import {
+  type ReactNode,
+  useEffect,
+  useEffectEvent,
+  useLayoutEffect,
+  useRef,
+  useState,
+} from "react";
 import { flushSync } from "react-dom";
 
 import { Button } from "~/components/ui/button";
@@ -25,10 +32,13 @@ function scrollerOf(element: HTMLElement) {
  */
 export function Foldable({
   startOpen,
+  onOpenChange,
   children,
 }: {
   /** Read once: a message being read must not fold because a newer one arrived. */
   startOpen: boolean;
+  /** Also told how it started, so that a caller can bring it back the same way. */
+  onOpenChange?: (open: boolean) => void;
   children: ReactNode;
 }) {
   const rootRef = useRef<HTMLDivElement>(null);
@@ -41,6 +51,9 @@ export function Foldable({
     if (content === null) return;
     return observeResize(content, () => setTall(content.offsetHeight > FOLD_FROM_PX));
   }, []);
+  const reportOpen = useEffectEvent((next: boolean) => onOpenChange?.(next));
+  // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- the caller outlives this and has no other way to know
+  useEffect(() => reportOpen(open), [open]);
   const folded = tall && !open;
   /** Holds the start still when opening, to read on from there, and the button when folding. */
   const toggle = () => {

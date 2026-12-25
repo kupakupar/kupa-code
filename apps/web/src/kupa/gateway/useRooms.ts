@@ -17,14 +17,19 @@ import * as DateTime from "effect/DateTime";
 import { Atom } from "effect/reactivity";
 import * as Schema from "effect/Schema";
 import { useGT, useMessages } from "gt-react";
-import { useEffect, useEffectEvent } from "react";
+import { useEffect, useEffectEvent, useState } from "react";
 
 import { useSetThreadGroups } from "~/components/ThreadGroupDialog";
 import { stackedThreadToast, toastManager } from "~/components/ui/toast";
 import { useMarkThreadVisited } from "~/hooks/useThreadActions";
 import { useFormattingLocale } from "~/i18n/I18nProvider";
 import { newThreadId, randomUUID } from "~/lib/utils";
-import { deriveTimelineEntriesFromVisibleTurnItems } from "~/session-logic";
+import {
+  deriveTimelineEntriesFromVisibleTurnItems,
+  deriveTimelineEntriesFromVisibleTurnItemsWithState,
+  type TimelineEntriesInput,
+  type TimelineEntriesProjection,
+} from "~/session-logic";
 import {
   readThreadShells,
   useQuietThreadShells,
@@ -516,8 +521,23 @@ export function useGroupLatestMessage(
 }
 
 /** One group's merged timeline, following every member's thread while the group is open. */
+/** A member's entries, worked out again only for what changed in its thread. */
+function createEntriesProjector() {
+  const projections = new Map<GroupMemberKey, TimelineEntriesProjection>();
+  return (key: GroupMemberKey, input: TimelineEntriesInput) => {
+    const last = projections.get(key);
+    const previous =
+      last?.input.locale === input.locale && last?.input.resolve === input.resolve ? last : null;
+    if (previous?.input.visibleTurnItems === input.visibleTurnItems) return previous.entries;
+    const projection = deriveTimelineEntriesFromVisibleTurnItemsWithState(input, previous);
+    projections.set(key, projection);
+    return projection.entries;
+  };
+}
+
 export function useGroupTimeline(group: GroupChat) {
   const m = useMessages();
+  const [entriesOf] = useState(createEntriesProjector);
   const locale = useFormattingLocale();
   const feeds = useAtomValue(
     memberFeedsAtom(JSON.stringify(group.members.map(({ threadRef }) => threadKey(threadRef)))),
@@ -532,9 +552,9 @@ export function useGroupTimeline(group: GroupChat) {
       const feed = feedByKey.get(member.key);
       return {
         member,
-        entries: deriveTimelineEntriesFromVisibleTurnItems({
-          visibleTurnItems: feed?.visibleTurnItems ?? [],
-          optimisticMessages: [],
+        entries: entriesOf(member.key, {
+          visibleTurnItems: feed?.visibleTurnItems ?? NOTHING,
+          optimisticMessages: NOTHING,
           resolve: m,
           ...(locale === undefined ? {} : { locale }),
         }),
