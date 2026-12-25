@@ -12,7 +12,7 @@ export interface ContextMenuAction {
   readonly onSelect: () => void;
   readonly destructive?: boolean;
   /** Why the action cannot be used now. Shown under its name, so a gray row explains itself. */
-  readonly unavailable?: string;
+  readonly unavailable?: string | undefined;
 }
 
 /**

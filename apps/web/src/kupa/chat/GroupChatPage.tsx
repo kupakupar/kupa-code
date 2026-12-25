@@ -371,9 +371,17 @@ function GroupConversation({
       const recipients = group.members.filter(({ key }) =>
         deliveries.some(({ memberKey }) => memberKey === key),
       );
-      return tracking.canTrack(recipients)
-        ? { tracked: false, toggle: (text) => void tracking.track(id, text, recipients) }
-        : null;
+      if (recipients.length === 0) return null;
+      return {
+        tracked: false,
+        toggle: (text) => void tracking.track(id, text, recipients),
+        unavailable:
+          allowed(recipients).length < recipients.length
+            ? gt`You can only view some of the members this went to.`
+            : tracking.outdated(recipients)
+              ? gt`A server these members run on is too old for this. Update Kupa Code there first.`
+              : undefined,
+      };
     },
     openChat: ({ threadRef }) =>
       void navigate({ to: "/$environmentId/$threadId", params: buildThreadRouteParams(threadRef) }),

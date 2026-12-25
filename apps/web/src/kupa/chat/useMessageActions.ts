@@ -31,9 +31,11 @@ export interface MessageCommands {
   /** Throws away a message no member received. */
   readonly discard: (itemId: string) => void;
   readonly hide: (itemId: string) => void;
-  /** Whether the message is tracked as a requirement, or null where that is not possible. */
+  /** Whether the message is tracked as a requirement, or null when no member has it anymore. */
   readonly tracking: (item: Extract<GroupTimelineItem, { kind: "message" }>) => {
     readonly tracked: boolean;
+    /** Why it cannot be tracked. */
+    readonly unavailable?: string | undefined;
     readonly toggle: (text: string) => void;
   } | null;
   readonly openChat: (member: GroupChatMember) => void;
@@ -123,6 +125,7 @@ export function useMessageActions({
           label: tracking.tracked ? gt`Stop tracking` : gt`Track as a requirement`,
           icon: ListTodoIcon,
           onSelect: () => tracking.toggle(whole),
+          unavailable: tracking.unavailable,
         });
       }
       if (hasUndelivered(current)) {

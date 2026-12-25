@@ -101,8 +101,8 @@ export function useReadyRequirements(
 
 export interface GroupRequirements {
   readonly requirements: ReadonlyArray<Requirement>;
-  /** Whether every server these members run on can keep requirements. */
-  readonly canTrack: (members: ReadonlyArray<GroupChatMember>) => boolean;
+  /** Whether a server these members run on is too old to keep requirements. */
+  readonly outdated: (members: ReadonlyArray<GroupChatMember>) => boolean;
   readonly track: (
     id: string,
     text: string,
@@ -145,7 +145,7 @@ export function useRequirements(group: GroupChat): GroupRequirements {
 
   return {
     requirements: mergeRequirements(group, lists[0] ?? []),
-    canTrack: (members) => members.length > 0 && requirementScopes(members).every(supported),
+    outdated: (members) => !requirementScopes(members).every(supported),
     track: (id, text, members) =>
       send(
         requirementScopes(members).map((scope) => ({

@@ -23914,6 +23914,8 @@
   "821ebd67cccb6f2d": "Too late to recall",
   "ebc762682aff7454": ["Recalled, except from ", ["names"]],
   "65022b9b05129d40": [["names"], " had already read the message. Use Stop to end that work."],
+  "c2c6ae31f13ce799": "You can only view some of the members this went to.",
+  "c3730f3748b89185": "A server these members run on is too old for this. Update Kupa Code there first.",
   "f890146a188a88d1": "New group",
   "eb34aec9dc50c843": "Loading group chats…",
   "f3a1035f81b95212": [
