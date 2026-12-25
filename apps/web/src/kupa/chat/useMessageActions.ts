@@ -3,6 +3,7 @@ import {
   AtSignIcon,
   CopyIcon,
   EyeOffIcon,
+  ListTodoIcon,
   MessageSquareIcon,
   PencilIcon,
   QuoteIcon,
@@ -30,6 +31,11 @@ export interface MessageCommands {
   /** Throws away a message no member received. */
   readonly discard: (itemId: string) => void;
   readonly hide: (itemId: string) => void;
+  /** Whether the message is tracked as a requirement, or null where that is not possible. */
+  readonly tracking: (item: Extract<GroupTimelineItem, { kind: "message" }>) => {
+    readonly tracked: boolean;
+    readonly toggle: (text: string) => void;
+  } | null;
   readonly openChat: (member: GroupChatMember) => void;
 }
 
@@ -110,6 +116,15 @@ export function useMessageActions({
       });
     }
     if (current.kind === "message" && own && commands.canOperate) {
+      const tracking = whole === "" || !settled ? null : commands.tracking(current);
+      if (tracking !== null) {
+        actions.push({
+          key: "track",
+          label: tracking.tracked ? gt`Stop tracking` : gt`Track as a requirement`,
+          icon: ListTodoIcon,
+          onSelect: () => tracking.toggle(whole),
+        });
+      }
       if (hasUndelivered(current)) {
         if (!current.imagesLost) {
           actions.push({

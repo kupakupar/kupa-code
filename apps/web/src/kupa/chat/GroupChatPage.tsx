@@ -42,6 +42,7 @@ import {
 } from "../gateway/chatStore";
 import { useMemberPanel } from "../gateway/useMemberPanel";
 import { useMemberRequests } from "../gateway/useMemberRequests";
+import { useRequirements } from "../gateway/useRequirements";
 import {
   openMemberAttachment,
   useConnectedIds,
@@ -268,6 +269,7 @@ function GroupConversation({
   const draft = useChatStore((state) => state.drafts[group.id] ?? EMPTY_DRAFT);
   const timeline = useGroupTimeline(group);
   const results = useGroupResults(group, timeline.items);
+  const tracking = useRequirements(group);
   const preview = useMemberPanel(group.members);
   const operable = useOperableMembers(group);
   const canOperate = operable.length > 0;
@@ -364,6 +366,18 @@ function GroupConversation({
     },
     discard: dropOutgoing,
     hide: (id) => hideItem(group.id, id),
+    tracking: ({ id, deliveries }) => {
+      const tracked = tracking.requirements.find((requirement) => requirement.id === id);
+      if (tracked !== undefined) {
+        return { tracked: true, toggle: () => void tracking.change(tracked, "removed") };
+      }
+      const recipients = group.members.filter(({ key }) =>
+        deliveries.some(({ memberKey }) => memberKey === key),
+      );
+      return tracking.canTrack(recipients)
+        ? { tracked: false, toggle: (text) => void tracking.track(id, text, recipients) }
+        : null;
+    },
     openChat: ({ threadRef }) =>
       void navigate({ to: "/$environmentId/$threadId", params: buildThreadRouteParams(threadRef) }),
   };
@@ -407,6 +421,8 @@ function GroupConversation({
           }}
           onRetry={commands.retry}
           onReedit={reedit}
+          requirements={tracking.requirements}
+          onOpenRequirements={() => openPanel("results")}
         />
         {waiting.length > 0 ? (
           <div className="flex max-h-80 shrink-0 flex-col gap-2 overflow-y-auto px-3 pb-3 sm:px-4">
@@ -458,6 +474,8 @@ function GroupConversation({
         <GroupResultsPanel
           group={group}
           results={results}
+          tracking={tracking}
+          canOperate={canOperate}
           onReveal={(id) => timelineRef.current?.reveal(id)}
           onClose={() => openPanel("closed")}
         />

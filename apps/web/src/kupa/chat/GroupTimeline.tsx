@@ -56,6 +56,7 @@ import { useMemberFolders } from "../gateway/useMemberFolders";
 import { isUndelivered } from "../model/outbox";
 import { splitPeerReviewDisplay } from "../model/peerReview";
 import { type Quote, splitQuote } from "../model/quote";
+import type { Requirement } from "../model/requirements";
 import { isMessageLike } from "../model/rooms";
 import type {
   GroupChat,
@@ -64,6 +65,7 @@ import type {
   GroupTimelineItem,
   SessionNotice,
 } from "../model/types";
+import { RequirementTag } from "./GroupRequirements";
 import { type MessageCommands, useMessageActions } from "./useMessageActions";
 
 type ItemOf<Kind extends GroupTimelineItem["kind"]> = Extract<GroupTimelineItem, { kind: Kind }>;
@@ -97,6 +99,8 @@ interface TimelineCommands {
   /** Why a quoted message must not show its words any more. */
   readonly withdrawn: (itemId: string) => "recalled" | "hidden" | null;
   readonly openAttachment: (member: GroupChatMember, attachment: ChatAttachment) => void;
+  readonly requirementOf: (itemId: string) => Requirement | undefined;
+  readonly openRequirements: () => void;
 }
 
 const CommandsContext = createContext<TimelineCommands | null>(null);
@@ -562,6 +566,8 @@ function Message({
   const { quote, text } = splitQuote(item.text);
   const recipient = members.get(item.deliveries[0]?.memberKey ?? "");
   const own = item.sender.kind === "you";
+  const { requirementOf, openRequirements } = useCommands();
+  const requirement = requirementOf(item.id);
   const review = own ? splitPeerReviewDisplay(text) : null;
   const shown = review?.task ?? text;
   const content = (
@@ -602,6 +608,9 @@ function Message({
         </div>
       )}
       {own ? <DeliveryStatus item={item} members={members} /> : null}
+      {requirement === undefined ? null : (
+        <RequirementTag requirement={requirement} onOpen={openRequirements} />
+      )}
     </>
   );
   if (own) {
@@ -794,6 +803,8 @@ export function GroupTimeline({
   onOpenAttachment,
   onRetry,
   onReedit,
+  requirements,
+  onOpenRequirements,
 }: {
   ref: Ref<TimelineHandle>;
   group: GroupChat;
@@ -804,6 +815,8 @@ export function GroupTimeline({
   onOpenAttachment: (member: GroupChatMember, attachment: ChatAttachment) => void;
   onRetry: (messageId: string) => void;
   onReedit: (message: Pick<ItemOf<"recalled">, "text" | "quote">) => void;
+  requirements: ReadonlyArray<Requirement>;
+  onOpenRequirements: () => void;
 }) {
   const gt = useGT();
   const scrollerRef = useRef<HTMLDivElement>(null);
@@ -869,6 +882,8 @@ export function GroupTimeline({
               ? "hidden"
               : null,
         openAttachment: onOpenAttachment,
+        requirementOf: (itemId) => requirements.find(({ id }) => id === itemId),
+        openRequirements: onOpenRequirements,
       }}
     >
       <div className="relative flex min-h-0 flex-1 flex-col">

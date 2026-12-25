@@ -23,6 +23,7 @@ import { cn } from "~/lib/utils";
 import { formatRelativeTimeLabel } from "~/timestampFormat";
 import { type ChatFileAttachment, isFileAttachment } from "~/types";
 import { GroupMemberAvatar } from "../design/Avatar";
+import type { GroupRequirements } from "../gateway/useRequirements";
 import { useMemberFolders } from "../gateway/useMemberFolders";
 import { openMemberAttachment, openMemberChanges, openMemberFile } from "../gateway/useRoomAccess";
 import {
@@ -33,6 +34,7 @@ import {
   type ResultFileKind,
 } from "../model/results";
 import type { GroupChat, GroupChatMember, GroupMemberKey, GroupTimelineItem } from "../model/types";
+import { RequirementRow } from "./GroupRequirements";
 
 const PAGE_SIZE = 100;
 
@@ -160,11 +162,15 @@ function Row({
 export function GroupResultsPanel({
   group,
   results,
+  tracking,
+  canOperate,
   onReveal,
   onClose,
 }: {
   group: GroupChat;
   results: GroupResults;
+  tracking: GroupRequirements;
+  canOperate: boolean;
   onReveal: (itemId: string) => void;
   onClose: () => void;
 }) {
@@ -217,6 +223,26 @@ export function GroupResultsPanel({
         </Button>
       </div>
       <div className="min-h-0 flex-1 overflow-y-auto pb-4">
+        {tracking.canTrack(group.members) ? (
+          <Section title={gt`Requirements`}>
+            {tracking.requirements.length === 0 ? (
+              <li className="kupa-label px-4 py-1 text-muted-foreground">
+                {gt`Right-click a message you sent and choose "Track as a requirement" to follow its work here.`}
+              </li>
+            ) : (
+              tracking.requirements.map((requirement) => (
+                <RequirementRow
+                  key={requirement.id}
+                  group={group}
+                  requirement={requirement}
+                  canOperate={canOperate}
+                  onChange={tracking.change}
+                  onReveal={() => onReveal(requirement.id)}
+                />
+              ))
+            )}
+          </Section>
+        ) : null}
         <Section title={gt`This round`}>
           {group.members.map((member) => {
             const changed = results.round.filter(({ members }) => members.includes(member.key));
