@@ -158,7 +158,7 @@ export function resolveResourceMonitorRustTargets(
 }
 
 export function resourceMonitorExecutableName(platform: typeof BuildPlatform.Type): string {
-  return platform === "win" ? "t3-resource-monitor.exe" : "t3-resource-monitor";
+  return platform === "win" ? "kupa-resource-monitor.exe" : "kupa-resource-monitor";
 }
 
 const PLATFORM_CONFIG: Record<typeof BuildPlatform.Type, PlatformConfig> = {
@@ -3032,7 +3032,7 @@ export const createBuildConfig = Effect.fn("createBuildConfig")(function* (
       protocols: [
         {
           name: "Kupa Code",
-          schemes: ["t3code", "t3code-dev"],
+          schemes: ["kupacode", "kupacode-dev"],
         },
         {
           name: "Web site URL",
@@ -3085,7 +3085,7 @@ export const createBuildConfig = Effect.fn("createBuildConfig")(function* (
       protocols: [
         {
           name: "Kupa Code",
-          schemes: ["t3code", "t3code-dev"],
+          schemes: ["kupacode", "kupacode-dev"],
         },
       ],
       desktop: {
@@ -3593,7 +3593,7 @@ export const validateWindowsPackagedPayload = Effect.fn(
     return yield* new WindowsPackagedPayloadValidationError({
       reason: "resource-monitor-missing",
       packagedAppDir,
-      missingFiles: ["resource-monitor/t3-resource-monitor.exe"],
+      missingFiles: ["resource-monitor/kupa-resource-monitor.exe"],
     });
   }
 
@@ -4198,7 +4198,8 @@ const buildDesktopArtifactUnlocked = Effect.fn("buildDesktopArtifactUnlocked")(f
       ? path.join(stageAppDir, WINDOWS_SERVER_RESOURCE_SOURCE_DIR, WINDOWS_SERVER_ASAR_RESOURCE)
       : undefined;
   const stagePackageJson: StagePackageJson = {
-    name: "t3code",
+    // Names the Windows install directory and updater cache. Upstream installs into "t3code".
+    name: "kupacode",
     version: appVersion,
     buildVersion: appVersion,
     t3codeCommitHash: commitHash,

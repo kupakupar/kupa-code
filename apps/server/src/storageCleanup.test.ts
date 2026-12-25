@@ -1546,7 +1546,7 @@ if (operation === "create") {
             },
           }),
         );
-        yield* command(repo, ["add", "t3.json", "layout.cjs"]);
+        yield* command(repo, ["add", "kupa.json", "layout.cjs"]);
       }
       yield* command(repo, ["commit", "-m", "configure nested checkout"]);
       yield* command(repo, ["push", "origin", "main"]);

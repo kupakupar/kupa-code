@@ -7134,7 +7134,7 @@
     ["port"],
     " działa na innym komputerze, a przekierowanie portów nie jest dla niego teraz dostępne."
   ],
-  "fe1dd442722d35a9": "Nie udało się odczytać stanu linku T3 Connect.",
+  "397387823c32b380": "Nie udało się odczytać stanu linku Kupa Connect.",
   "1bd3d2043eeca3bf": "Nie udało się otworzyć magazynu kluczy DPoP.",
   "2921b05cd53a6a10": "Nie udało się odczytać klucza DPoP.",
   "5794512fbf5eb6cb": "Nie udało się zapisać klucza DPoP.",
@@ -7165,32 +7165,32 @@
   "81f6e90eef5f263d": ["Nie udało się uzyskać połączenia ze środowiskiem: ", ["detail"]],
   "6c350cb3d31f0b1f": "Nie udało się odczytać stanu linku chmury środowiska.",
   "e7ed649228ac3e85": ["Nie udało się odczytać stanu linku chmury środowiska: ", ["detail"]],
-  "f99a177868fc0817": "Nie udało się sprawdzić T3 Connect.",
-  "06a651fec1e45057": ["Nie udało się sprawdzić T3 Connect: ", ["detail"]],
+  "3408bb465b4d51c5": "Nie udało się sprawdzić Kupa Connect.",
+  "9bfe63a8eb74d208": ["Nie udało się sprawdzić Kupa Connect: ", ["detail"]],
   "b2c710b504122c28": "Nie udało się zaktualizować preferencji chmury środowiska.",
   "8a14edbbeff4ced8": ["Nie udało się zaktualizować preferencji chmury środowiska: ", ["detail"]],
   "fdbd1c065b321168": "Nie udało się odwiązać środowiska od chmury.",
   "c95c7a4b64686703": ["Nie udało się odwiązać środowiska od chmury: ", ["detail"]],
-  "df6ab8940d546eec": "Rozłączono lokalnie, ale T3 Connect nie potwierdziło usunięcia tego środowiska",
+  "b9ace450548f03d1": "Rozłączono lokalnie, ale Kupa Connect nie potwierdziło usunięcia tego środowiska",
   "49976d69bc531856": ["Nie skonfigurowano ", ["name"], "."],
   "8644905e6409f91f": [["url"], ": niepowodzenie"],
   "f8df23da823ee450": "Nie udało się uzyskać dowodu linku środowiska.",
   "0bb9f236205a2fd7": ["Nie udało się uzyskać dowodu linku środowiska: ", ["detail"]],
   "e2899c8054fbb173": "Nie udało się skonfigurować dostępu relay środowiska.",
   "c378c8beacc25fb8": ["Nie udało się skonfigurować dostępu relay środowiska: ", ["detail"]],
-  "e8ff40bafb2c5f3f": "Upłynął limit czasu T3 Connect. Spróbuj ponownie.",
-  "a5caf3bdb8b7f889": "Nie udało się uzyskać połączenia z T3 Connect. Sprawdź sieć.",
-  "f8dffda1d3226be0": "T3 Connect jest niedostępne. Spróbuj ponownie.",
-  "23b3f2a1a09d7f81": "Nie udało się zaktualizować dostępu T3 Connect.",
+  "98a3c0151b5bca4e": "Upłynął limit czasu Kupa Connect. Spróbuj ponownie.",
+  "5976cadc34d34efa": "Nie udało się uzyskać połączenia z Kupa Connect. Sprawdź sieć.",
+  "c19c5776afdbf537": "Kupa Connect jest niedostępne. Spróbuj ponownie.",
+  "22f94058291ba079": "Nie udało się zaktualizować dostępu Kupa Connect.",
   "385a9f8ad88f5675": [["message"], " Trace ID: ", ["traceId"]],
-  "ebd5f3f3d85b74f5": "Nie udało się zaktualizować T3 Connect",
+  "65c9be634fd75d6b": "Nie udało się zaktualizować Kupa Connect",
   "2ca15ba9ec14d00b": "Skopiuj Trace ID",
   "a5f88f29cfa6eec8": "Najpierw wybierz środowisko.",
-  "1bd57949b37ef271": "To połączenie wymaga uprawnienia do wyświetlania i zarządzania ustawieniami T3 Connect.",
-  "5bc460c4c96a778f": "Poczekaj, aż będzie można odczytać bieżące ustawienia T3 Connect.",
-  "835eef455a42162d": "Rozłączono tutaj, ale T3 Connect nadal je wyświetla. Usuń je w sekcji Konto.",
-  "05b23bfec4b2894d": "Zaloguj się do T3 Connect przed włączeniem tego.",
-  "36d30c17a8318d98": "To połączenie wymaga uprawnienia konfiguracji relay, aby skonfigurować T3 Connect.",
+  "ddbc721d7e360015": "To połączenie wymaga uprawnienia do wyświetlania i zarządzania ustawieniami Kupa Connect.",
+  "502ad0f2c4986015": "Poczekaj, aż będzie można odczytać bieżące ustawienia Kupa Connect.",
+  "d9345328f3888ea7": "Rozłączono tutaj, ale Kupa Connect nadal je wyświetla. Usuń je w sekcji Konto.",
+  "fb95a7214da71c2e": "Zaloguj się do Kupa Connect przed włączeniem tego.",
+  "9850d03cf390413b": "To połączenie wymaga uprawnienia konfiguracji relay, aby skonfigurować Kupa Connect.",
   "4dab407e4b5bb516": "Wybierz folder na drugim komputerze.",
   "36ece9a6a959f73c": "Nie udało się rozpocząć klonowania.",
   "26ae99e654c28a70": "Ten komputer",
@@ -8303,7 +8303,7 @@
   "6e30afb274560bad": [["action"], " (", ["shortcut"], ")"],
   "f1dbe77128fab63a": ["Nie udało się zaimportować ", ["name"], "."],
   "4cd9e3c9e76dcc21": "Nie udało się zaimportować działania.",
-  "3988622e7c9694b3": "Importuj",
+  "f690fd288fd5b06c": "Importuj",
   "3245c3d5a462059a": ["Edytuj ", ["name"]],
   "4c40c9be772c27e6": "Dodaj skrypt projektu",
   "f551cf1d56d50a62": "Dodaj działanie",
@@ -8677,7 +8677,7 @@
   "ec8df24926ead85a": ["Aktualizacja ", ["serverLabel"], " nie powiodła się"],
   "29a18fcd5f9d57b0": [["serverLabel"], " zaktualizowany"],
   "4b827101f8a6eebf": ["Aplikacja desktopowa ponownie uruchomiona na ", ["version"], "."],
-  "a3bb3a0a88263cca": ["Połączono ponownie z t3@", ["version"], "."],
+  "8cd9e39822e96a5a": ["Połączono ponownie z Kupa Code ", ["version"], "."],
   "90d7f42565532a9d": "Clipboard API jest niedostępne podczas kopiowania polecenia aktualizacji.",
   "a44c52a5872e5f6a": "Nie udało się skopiować polecenia aktualizacji do schowka.",
   "d301890d58e8e79d": "Clipboard API jest niedostępne podczas kopiowania polecenia ponownego uruchomienia.",
@@ -8690,15 +8690,15 @@
   "4b615738deb70c94": "Zaktualizuj wszystkie",
   "fcd997c4fbc229c5": "Polecenie aktualizacji skopiowane",
   "8b21f11b7c0996f8": "Polecenie ponownego uruchomienia skopiowane",
-  "9aebed060b7e8b35": [
+  "663a096d19b450e3": [
     "Uruchom `",
     ["command"],
     "` na ",
     ["serverLabel"],
-    ", a następnie uruchom ponownie t3 z Twoimi zwykłymi opcjami."
+    ", a następnie uruchom ponownie Kupa Code z Twoimi zwykłymi opcjami."
   ],
-  "966bdcf0e0beaf09": [
-    "Zatrzymaj t3 na ",
+  "a39b690bf9daeedd": [
+    "Zatrzymaj Kupa Code na ",
     ["serverLabel"],
     ", a następnie uruchom ponownie z `",
     ["command"],
@@ -9463,7 +9463,7 @@
   "f49a87f1d9610d58": "Uruchamia się podczas uruchamiania wątku worktree i przy przywracaniu jego folderu",
   "98afc858aabb8604": "Uruchamia się podczas usuwania worktree wątku",
   "7e8476e7306acabe": "Pozwolić temu projektowi uruchamiać jego własne polecenia worktree?",
-  "eb50e9faa38ad9eb": [
+  "4d7b2d97bbb9be60": [
     {
       "i": 1,
       "v": "v"
@@ -9472,7 +9472,7 @@
     {
       "t": "code",
       "i": 2,
-      "c": "t3.json"
+      "c": "kupa.json"
     },
     ". Działają one na maszynie tego środowiska z Twoimi uprawnieniami, poza piaskownicą agenta. O każdej zmianie ich tekstu zostaniesz zapytany ponownie."
   ],
@@ -9743,8 +9743,8 @@
     ["appVersion"],
     ", a następnie ponów."
   ],
-  "c491de1edb2de01a": "Zaloguj się do T3 Connect, aby połączyć to środowisko.",
-  "1ffd2114f5398807": "Sesja T3 Connect jest niedostępna.",
+  "660ad3faa261785b": "Zaloguj się do Kupa Connect, aby połączyć to środowisko.",
+  "4f6710dbc72c7551": "Sesja Kupa Connect jest niedostępna.",
   "584160a2f4e6cbc8": ["Nie udało się wczytać podstawowego poświadczenia desktopa: ", ["cause"]],
   "a35015b99f6767d7": "Środowiska SSH są dostępne tylko w aplikacji desktopowej.",
   "56bf3393b6277ba5": ["Nie udało się rozłączyć środowiska SSH: ", ["cause"]],
@@ -10243,8 +10243,8 @@
   "1b97c33e42a717f1": "Środowisko szkicu jest niedostępne do czyszczenia transkrypcji.",
   "1db011556ef33d67": "Oryginalna transkrypcja została dodana.",
   "6efe47ed9a984825": "Czyszczenie transkrypcji nie powiodło się",
-  "148bdf408bc16284": "Polecenie t3 jest niedostępne.",
-  "1fd1fd941607f813": "Nie udało się wczytać stanu polecenia t3.",
+  "60f87b938e91bbc4": "Polecenie kupa jest niedostępne.",
+  "d00e495683f8b74d": "Nie udało się wczytać stanu polecenia t3.",
   "9b0bc9933df21dd0": "Dostęp sieciowy desktopa jest niedostępny.",
   "cd762e21e23327b2": "Nie udało się wczytać stanu eksponowania serwera desktopa.",
   "fdc822182cb2f080": "Nie udało się wczytać rozgłaszanych punktów końcowych desktopa.",
@@ -10288,12 +10288,12 @@
   "47ab21883dc618d5": "Otwórz tę stronę w osobnym oknie",
   "9da717fbc5b08a6d": "Dla Twojego bezpieczeństwa logowania agentów nie mogą być zatwierdzane wewnątrz innej strony.",
   "292e4d639a9c548c": "Nie udało się wczytać logowania",
-  "a8a2b3f10923f3d5": "Logowanie T3 Connect nie zostało wczytane. Sprawdź połączenie, a następnie spróbuj ponownie.",
+  "be6ca49394ebee68": "Logowanie Kupa Connect nie zostało wczytane. Sprawdź połączenie, a następnie spróbuj ponownie.",
   "8083855caa76e0e9": "Logowanie agenta",
-  "d932b7ebd3eaf0d5": "Łączenie z T3 Connect",
+  "c803430417e16676": "Łączenie z Kupa Connect",
   "c676da8becd21c5a": "Chwila, Twoje konto się wczytuje.",
   "d6c43dfe20214413": "Zaloguj się, aby zatwierdzić",
-  "28febb238a1a8954": "Zaloguj się do T3 Connect kontem, z którym powiązane jest to środowisko.",
+  "a16f61db4c1ef010": "Zaloguj się do Kupa Connect kontem, z którym powiązane jest to środowisko.",
   "f1002e7e5d33605c": "Użyj zamiast tego kodu logowania",
   "5913b58cf86d9b58": "Użyj innego konta",
   "cbb0ab0547a749c5": "Tylko odczyt",
@@ -10380,13 +10380,13 @@
   ],
   "c54cc9c75db9dc58": "Zatwierdzaj tylko logowanie, które właśnie rozpocząłeś.",
   "e9f4b93c4ec30453": "Kod logowania",
-  "c885cf59f4ab1e3c": [
+  "b311216ccdeece7a": [
     "Uzyskaj go w opcji Użyj Kupa Code w innej aplikacji (MCP), w Ustawienia → Udostępnianie i dostęp albo po wykonaniu",
     " ",
     {
       "t": "code",
       "i": 1,
-      "c": "t3 auth pairing create"
+      "c": "kupa auth pairing create"
     },
     " na tym komputerze."
   ],
@@ -12904,11 +12904,11 @@
   "5f22769ea6e0ca23": "Klienci mobilni",
   "e3fdf96d0915cc82": "Urządzenia mobilne, które otrzymują powiadomienia z Twoich środowisk.",
   "fe4e834cd36123fe": "Brak klientów mobilnych",
-  "77a61eb640be727f": "Zainstaluj Kupa Code na telefonie i zaloguj się do T3 Connect, aby otrzymywać powiadomienia push i Live Activities.",
+  "25790575b825931a": "Zainstaluj Kupa Code na telefonie i zaloguj się do Kupa Connect, aby otrzymywać powiadomienia push i Live Activities.",
   "de111af2fe5653a6": "Nie udało się wczytać klientów mobilnych",
-  "789f6d23627d33da": "Ustawienia T3 Connect",
-  "095fd3460c161958": "Nie ma go już na Twoim koncie T3 Connect.",
-  "fba00de8e861f8c1": "Ustawienia T3 Connect",
+  "45ea6a3bb04e8dba": "Ustawienia Kupa Connect",
+  "9d4de9f062d0e0e1": "Nie ma go już na Twoim koncie Kupa Connect.",
+  "4e9cb58e91a24761": "Ustawienia Kupa Connect",
   "9bcc27e193d36027": [
     "Usunąć ",
     {
@@ -12918,8 +12918,8 @@
     " z tego urządzenia?"
   ],
   "e4881cc289fa945c": "To usuwa tutaj jego parowanie, poświadczenia i zbuforowane wątki.",
-  "eb464eca3db75e1b": [
-    "Pozostaje na Twoim koncie T3 Connect i zachowuje swoje miejsce hosta. Wyrejestruj go w",
+  "27a8cbc5c28d5613": [
+    "Pozostaje na Twoim koncie Kupa Connect i zachowuje swoje miejsce hosta. Wyrejestruj go w",
     " ",
     {
       "i": 1,
@@ -12927,8 +12927,8 @@
     },
     " aby go zwolnić."
   ],
-  "2addce828118b02b": [
-    "To nie zmienia Twojego konta T3 Connect. Aby wyrejestrować go tam, użyj",
+  "2a1801ed8e00789f": [
+    "To nie zmienia Twojego konta Kupa Connect. Aby wyrejestrować go tam, użyj",
     " ",
     {
       "i": 1,
@@ -12937,8 +12937,8 @@
     "."
   ],
   "3bd17825c03a079e": "Usuń z tego urządzenia",
-  "16a86ee8ddca9ea4": [
-    "Powiąż płatne konto T3 Chat, aby mieć więcej tuneli T3 Connect: do ",
+  "7f945074790aa1bc": [
+    "Powiąż płatne konto T3 Chat, aby mieć więcej tuneli Kupa Connect: do ",
     ["pro"],
     " z Pro, ",
     ["premier"],
@@ -12989,7 +12989,7 @@
     "po więcej tuneli"
   ],
   "c62b030942233a2e": "Nie udało się wczytać powiązania T3 Chat",
-  "2b1386a3500f4e07": "Ten serwer T3 Connect nie obsługuje powiązania z T3 Chat.",
+  "48b0b63e9ab7d839": "Ten serwer Kupa Connect nie obsługuje powiązania z T3 Chat.",
   "ac298836b1483a1a": [
     "Potwierdź na",
     " ",
@@ -13000,8 +13000,8 @@
     },
     ", a potem wybierz Odśwież."
   ],
-  "cf09d31e268af127": "Ponów T3 Connect",
-  "6fa695d3a822bb9e": "Zaloguj się do T3 Connect",
+  "788a7ceef9e9f5c8": "Ponów Kupa Connect",
+  "631052010afa9ac6": "Zaloguj się do Kupa Connect",
   "e6c774f715d65012": "Data powiązania niedostępna",
   "94faa9bf76c95da8": ["Powiązano ", ["date"]],
   "d72c13c30407b66f": "Zarządzany tunel",
@@ -13010,7 +13010,7 @@
   "531e92cd18322177": "Wyrejestrowywanie…",
   "69ab232e17f6e4b2": "Wyrejestruj",
   "5edb5dd2581f34f0": "Serwer wyrejestrowany",
-  "e9942aa9c39c7e16": "Dostęp T3 Connect został cofnięty, a miejsce hosta jest teraz dostępne.",
+  "febd77324287748c": "Dostęp Kupa Connect został cofnięty, a miejsce hosta jest teraz dostępne.",
   "899d14ca4313cbfc": "Nie udało się wyrejestrować serwera.",
   "c99e8d1021a90ea8": "Nie udało się wyrejestrować serwera",
   "e8205a3b0f0edb04": "Środowiska zarejestrowane na Twoim koncie. Połączenia na tym urządzeniu zarządzane są w Ustawieniach.",
@@ -13024,25 +13024,24 @@
     },
     "” zostanie usunięte z tego konta."
   ],
-  "f5dfd8cd69fc27fd": "Dostęp T3 Connect zostanie cofnięty, każdy zarządzany tunel zostanie usunięty, a miejsce hosta stanie się dostępne. Lokalne połączenia na Twoich urządzeniach nie zostaną zmienione.",
+  "5555ac122e738392": "Dostęp Kupa Connect zostanie cofnięty, każdy zarządzany tunel zostanie usunięty, a miejsce hosta stanie się dostępne. Lokalne połączenia na Twoich urządzeniach nie zostaną zmienione.",
   "7364ee75aca1673d": "Ulepsz w T3 Chat",
-  "aba7671e39196e96": "Nie udało się wczytać środowisk T3 Connect",
+  "7d6df9abc55bcc3c": "Nie udało się wczytać środowisk Kupa Connect",
   "6e9c36110fff2893": "Wczytywanie środowisk…",
-  "9a436356fa2081b5": "Brak środowisk T3 Connect",
+  "c6e96bc7587c4fd5": "Brak środowisk Kupa Connect",
   "a781423e2493c002": "Powiąż środowisko z jego lokalnych Ustawień, aby było dostępne przez T3 Connect.",
   "48beca36dbecf6fa": "Nie udało się rozpocząć powiązania",
   "242daa80a976a113": "Nie udało się odwiązać T3 Chat",
-  "afae21a9147c094f": "Trasa T3 Connect dodana",
   "3012aa4f77a3c1cb": "Środowisko dodane",
-  "156c6b6e6375a621": [
+  "032507e792e5c857": [
     ["environment"],
-    " przechodzi na T3 Connect, gdy jego pozostałe trasy są nieosiągalne."
+    " przechodzi na Kupa Connect, gdy jego pozostałe trasy są nieosiągalne."
   ],
-  "a6a6f858f8f062a2": ["Łączenie z ", ["environment"], " przez T3 Connect."],
-  "a66adbf37d8ff53b": "Nie udało się połączyć środowiska T3 Connect.",
+  "c3695e6b91b84035": ["Łączenie z ", ["environment"], " przez Kupa Connect."],
+  "f9f812d7dff70d8f": "Nie udało się połączyć środowiska Kupa Connect.",
   "2b8428279389cdb2": "Nie udało się połączyć środowiska",
   "a96f5ab812199261": "Wygląda na to, że jesteś offline.",
-  "8085d385a04ac120": "Zapisano bez T3 Connect",
+  "1a841bb92ceb1fa4": "Zapisano bez Kupa Connect",
   "3f8d665962f5a2a4": "Nie dodano",
   "129078f5268de503": "Relay online",
   "05ef30f104d234b1": "Relay offline",
@@ -13057,24 +13056,24 @@
   "c246e33dafd359cc": "Dodaj",
   "6e9c8c936d00accd": "Prośba o autoryzację",
   "574d77de110f6229": "Ten link połączenia jest niekompletny",
-  "44a4ac4b96c80f53": "W tym linku brakuje prośby o autoryzację. Uruchom ponownie \\`t3 connect\\` w terminalu i otwórz świeżo wypisany adres URL.",
+  "b6fe021309aa7beb": "W tym linku brakuje prośby o autoryzację. Uruchom ponownie \\`kupa connect\\` w terminalu i otwórz świeżo wypisany adres URL.",
   "07f8d431b51259fc": "Autoryzacja w przeglądarce",
   "4875506ed308b0d1": "Łączenie Twojego terminala",
-  "1bde34f41322fad2": "Przekierowanie, aby autoryzować T3 Connect dla Twojego CLI…",
-  "b46b0a7d4c171cdd": "Zaloguj się, aby kontynuować autoryzację T3 Connect dla Twojego CLI.",
+  "ed99de1614179fb2": "Przekierowanie, aby autoryzować Kupa Connect dla Twojego CLI…",
+  "383135f2bdc3405a": "Zaloguj się, aby kontynuować autoryzację Kupa Connect dla Twojego CLI.",
   "b3a5fbbe45a4bf16": "Publikuj",
   "08f25beb431e8577": "Połącz urządzenia",
-  "b0ad338a0a19ec63": "T3 Connect włączone",
-  "550072068803281e": "To środowisko jest dostępne dla Twoich pozostałych urządzeń przez T3 Connect.",
+  "f1251bfead088789": "Kupa Connect włączone",
+  "cd7ae55c8df6f961": "To środowisko jest dostępne dla Twoich pozostałych urządzeń przez Kupa Connect.",
   "383fb443fa6bb964": "To środowisko publikuje aktywność agenta do Twoich klientów mobilnych.",
-  "0dfb79192e603a95": "Skonfiguruj T3 Connect",
+  "f98a6b2b8353ed5b": "Skonfiguruj Kupa Connect",
   "087be4f220cd9c0d": "Włączanie…",
   "f60a8d6d329437a6": "Publikuj to środowisko",
-  "f2b1b2f5a90c10f5": "Udostępnij to środowisko pozostałym urządzeniom przez T3 Connect.",
+  "c20e62100ec0b2f8": "Udostępnij to środowisko pozostałym urządzeniom przez Kupa Connect.",
   "33a5b339776a29de": "Publikuj aktywność agenta",
   "61b9f342dda10bd9": "Wysyłaj aktywność z tego środowiska do klientów mobilnych dla powiadomień push i Live Activities.",
   "597e777d938cc3f1": "Wymagaj zatwierdzenia nowych urządzeń",
-  "24cb12984b89efcc": "Urządzenia, które logują się na Twoje konto T3 Connect, czekają, aż ktoś już połączony tutaj je zatwierdzi.",
+  "3aec04998bc32b64": "Urządzenia, które logują się na Twoje konto Kupa Connect, czekają, aż ktoś już połączony tutaj je zatwierdzi.",
   "830c0d59f168e295": "Połącz swoje urządzenia w siatkę. Opublikuj to środowisko i podłącz pozostałe, wszystko w jednym miejscu.",
   "caaf2ca5395728f5": "Nie pokazuj tego ponownie",
   "fb4516dffeebe159": "Gotowe",
@@ -13087,8 +13086,8 @@
   "cc1b93a186ef9ecd": "Walidowanie pliku wykonywalnego",
   "3d8d39f959fa89d0": "Aktywowanie instalacji",
   "3b60fb128c3c1e17": "Zainstalować klienta relay?",
-  "66d3870bc3b565e2": "Kupa Code przygotowuje to środowisko do bezpiecznego dostępu przez T3 Connect.",
-  "bf790dcea829899b": "Kupa Code potrzebuje klienta relay, aby udostępnić to środowisko przez T3 Connect.",
+  "c796d72cb91ce259": "Kupa Code przygotowuje to środowisko do bezpiecznego dostępu przez Kupa Connect.",
+  "14b62f08c5f5cf2c": "Kupa Code potrzebuje klienta relay, aby udostępnić to środowisko przez Kupa Connect.",
   "6ea64dac7a097177": [["step"], " z ", ["total"]],
   "8ad71d41ce8a808e": "Postęp instalacji klienta relay",
   "df32fd84a24840f8": "Trzymaj Kupa Code otwarte podczas instalacji klienta relay.",
@@ -13119,7 +13118,7 @@
   ],
   "7fec460e56c58317": ["Ulepsz do T3 Chat Premier, aby mieć do ", ["premier"], " tuneli."],
   "72ed38b42795f9db": [["used"], " z ", ["limit"], " tuneli w użyciu"],
-  "40dbbd6107c419b3": "Tunele T3 Connect w użyciu",
+  "433ca827018a0b53": "Tunele Kupa Connect w użyciu",
   "be7772d0ebb06b2d": "Przejdź na Tailscale albo zdobądź więcej tuneli, powiązując swoją subskrypcję T3 Chat (przepraszamy!)",
   "a774184c3c531c9b": "Przejdź na Tailscale albo zdobądź więcej tuneli, ulepszając swoją subskrypcję T3 Chat (przepraszamy!)",
   "a9a310f1ecb28055": "Przejdź na Tailscale albo wyrejestruj środowisko, z którego już nie korzystasz (przepraszamy!)",
@@ -13129,6 +13128,7 @@
   "923433741e1c10a2": "Połączono",
   "55deb73d09aefc3a": "Oczekiwanie na zatwierdzenie…",
   "54749e4dbf685fcb": "Ponowne łączenie…",
+  "bfbe4c7c4623d8a7": "Trasa Kupa Connect dodana",
   "98d972592024c01a": "Nie udało się otworzyć linku",
   "66c2203e8ec53f5e": "Nie udało się dodać backendu",
   "54012076139dd46f": "Nie udało się dodać backendu.",
@@ -14113,7 +14113,7 @@
   "e97ae06dbdd1bb66": "Dostęp",
   "11940688ec3a7047": "Połącz",
   "f5ccb1b5c018dcf4": "Najpierw połącz się ze środowiskiem.",
-  "035b7343f23df8b2": "T3 Connect nie jest dostępne w tej kompilacji.",
+  "50274c9ee9af9024": "Kupa Connect nie jest dostępne w tej kompilacji.",
   "3086b6040d9dca6a": "Co może aplikacja?",
   "b3ef59c48894e675": ["Co może ", ["app"], "?"],
   "d3be0244005cb3ff": "Uruchamia polecenia i edytuje pliki bez pytania",
@@ -14123,16 +14123,16 @@
     "."
   ],
   "cf4ca2ac7999d102": ["To urządzenie nie może tego przyznać w ", ["environment"], "."],
-  "c93c25f45e6809ae": ["T3 Connect w ", ["environment"], " jest offline"],
-  "9a99e1e22d33fb41": ["Nie można sprawdzić T3 Connect w ", ["environment"]],
-  "e1c4765720caf75a": "Zaloguj się do T3 Connect",
+  "2455d5d583de1a92": ["Kupa Connect w ", ["environment"], " jest offline"],
+  "e065df8d7c25ee53": ["Nie można sprawdzić Kupa Connect w ", ["environment"]],
+  "854152479184d95e": "Zaloguj się do Kupa Connect",
   "4f22714726648d59": [
     "Aplikacje takie jak Poke i Claude działają w chmurze. Potrzebują publicznego adresu, aby dotrzeć do ",
     ["environment"],
     "."
   ],
-  "411a35d2618dc960": [
-    "T3 Connect przydziela ",
+  "b33f02b5e0081340": [
+    "Kupa Connect przydziela ",
     ["environment"],
     " ten adres. Każda aplikacja nadal wymaga Twojej zgody."
   ],
@@ -14140,7 +14140,7 @@
   "98d57fb6c5ecdbd7": ["Zaktualizuj Kupa Code w ", ["environment"]],
   "77270e69fabec88c": ["To urządzenie wymaga uprawnienia Podgląd relay w ", ["environment"], "."],
   "a9698336bd4db2c3": ["Poprawka: ", ["fix"]],
-  "36416b5a3acb3ea3": ["Włącz T3 Connect dla ", ["environment"]],
+  "5d90622ac5c7f87b": ["Włącz Kupa Connect dla ", ["environment"]],
   "764176096fdf8d5b": [
     ["environment"],
     " otrzymuje publiczny adres https, bez konfiguracji routera."
@@ -14148,11 +14148,11 @@
   "8997cba2abc2b94f": "Mogą go używać tylko aplikacje, które zatwierdzisz. Możesz go wyłączyć w Ustawieniach.",
   "e0ba31a8b02bd1a8": "Włącz",
   "92fb7ae87f357ba8": "Zarządzaj tunelami",
-  "f035d15b725e7af5": "Gdy aplikacja otworzy stronę logowania, wybierz, co może robić, i zatwierdź kontem T3 Connect.",
-  "815797a8ec35954c": [
+  "b5f3d59d3efa8534": "Gdy aplikacja otworzy stronę logowania, wybierz, co może robić, i zatwierdź kontem Kupa Connect.",
+  "98ac8eb30aac834e": [
     "Gdy ",
     ["app"],
-    " otworzy stronę logowania, wybierz, co może robić, i zatwierdź kontem T3 Connect."
+    " otworzy stronę logowania, wybierz, co może robić, i zatwierdź kontem Kupa Connect."
   ],
   "c9891dc3d7c338f5": "Adres URL",
   "1f2cb8dd96ddd135": "Wiadomość",
@@ -14173,8 +14173,8 @@
   "a25aa3b0fd78e5ae": ["Kopiuj ", ["label"]],
   "af036929f69c9eca": ["Powiązane: ", ["environments"]],
   "9ec433045537acfc": "Sprawdź ponownie",
-  "88f60e3d23ebcdd8": "Sprawdzanie T3 Connect…",
-  "5492129175e04f8d": "Konto T3 Connect wykorzystało już wszystkie tunele.",
+  "b1ec41b30db0e04c": "Sprawdzanie Kupa Connect…",
+  "2cf79d21f79e3eb1": "Konto Kupa Connect wykorzystało już wszystkie tunele.",
   "ba487cec715cd8c2": [
     "Zrestartuj Kupa Code w ",
     {
@@ -14217,15 +14217,15 @@
   "6241613a3f318352": "Otwórz Control UI, następnie + i Plugins, i wybierz Add MCP server.",
   "32d4f2bfe10b233d": "Wklej adres URL i wybierz Streamable HTTP oraz OAuth.",
   "5788fa069068d1f3": "Wybierz dla niego Sign in w Settings → MCP.",
-  "b1452506ac0b94fd": "Dodaj t3code pod mcp_servers w ~/.hermes/config.yaml, z adresem URL i auth: oauth.",
-  "42134b796d771b20": "Uruchom hermes mcp login t3code.",
+  "09a180e65c141a6f": "Dodaj kupa-code pod mcp_servers w ~/.hermes/config.yaml, z adresem URL i auth: oauth.",
+  "87cf730c35505477": "Uruchom hermes mcp login kupa-code.",
   "6ab787ab74ebe25a": "Na zdalnym hoście wklej ostateczny adres URL, gdy zostaniesz o to poproszony.",
   "e6f1128f8a926ccc": "Dodaj zdalny serwer MCP z OAuth.",
   "40c30cb1f107e528": ["Skopiuj adres URL i otwórz ", ["app"]],
   "aad799ddb3be5d22": "Skopiowano adres URL",
   "066001599b487d19": ["Skopiuj wiadomość i otwórz ", ["app"]],
   "f4b1dbf0f214c2f8": "Skopiowano wiadomość",
-  "1049e069e412a33c": "Nie udało się połączyć z T3 Connect.",
+  "6814fc4d3c436e8f": "Nie udało się połączyć z Kupa Connect.",
   "78a3e2dfa09aa9e0": "Te multimedia są niedostępne. Spróbuj ponownie otworzyć podgląd.",
   "8d312dd412580772": "Połącz się ponownie z tym środowiskiem i spróbuj ponownie.",
   "8a46b319e4725444": "Kopiowanie obrazów jest niedostępne. Użyj bezpiecznego połączenia przeglądarki lub zapisz obraz.",
@@ -14561,7 +14561,7 @@
     "w tym terminalu."
   ],
   "9d9b9624c7bd95df": "Inne foldery",
-  "cf0f6af764c149e2": [
+  "67f503c87383fc2a": [
     "Dodano do ",
     {
       "i": 1,
@@ -14572,16 +14572,16 @@
     {
       "t": "code",
       "i": 2,
-      "c": "t3"
+      "c": "kupa"
     },
     "."
   ],
-  "aa11fcec9c893353": [
+  "808dbe8edbf67ef7": [
     "Używaj ",
     {
       "t": "code",
       "i": 1,
-      "c": "t3"
+      "c": "kupa"
     },
     " z dowolnego terminala. Dodaje jedną linię do",
     " ",
@@ -17189,18 +17189,18 @@
   "5cfe84c84ebab779": ["Połącz z ", ["environment"]],
   "92d06a062c5b5236": "Dodaj środowisko",
   "57523972fdd8efe5": "Sparuj ten komputer ponownie przez inny adres, na przykład jego nazwę Tailscale. Dołączy do istniejących tras zamiast dodawać drugi komputer.",
-  "063bcb497a48e505": [
+  "24c345866f09a1d6": [
     "Utwórz kod parowania na ",
     ["environment"],
-    ", w jego Ustawienia → Udostępnianie i dostęp albo poleceniem `t3 auth pairing create`, i wprowadź go tutaj."
+    ", w jego Ustawienia → Udostępnianie i dostęp albo poleceniem `kupa auth pairing create`, i wprowadź go tutaj."
   ],
   "b8202934a70c3f04": "Sparuj inne środowisko z tym klientem.",
   "6376c778fad07067": "Wprowadź host backendu i kod parowania.",
   "b9ef8b708adba03c": "Użyj lokalnej konfiguracji SSH, agenta i tuneli dla backendu.",
   "e147ee6a5a38e6cd": "Host",
   "5e11277c0af743da": "Wklej tutaj pełny adres URL parowania, aby wypełnić oba pola automatycznie.",
-  "4573320c3e8ab4b7": "Ten komputer jest na Twoim koncie T3 Connect. Użyj go jako trasy zapasowej.",
-  "7a790e431eace2aa": "Dodaj T3 Connect",
+  "1a35ff760134fe5b": "Ten komputer jest na Twoim koncie Kupa Connect. Użyj go jako trasy zapasowej.",
+  "28704631e048051a": "Dodaj Kupa Connect",
   "5cb52026e1ff75f1": "Host SSH lub alias",
   "41f365a84e96f8ec": "Wczytywanie hostów…",
   "1c39480bc32ff60c": [
@@ -17757,16 +17757,16 @@
       "v": "v"
     }
   ],
-  "e2965944edd98775": "Nie udało się zainstalować t3",
-  "53d25c6a8148e181": "Nie udało się usunąć t3",
-  "c5e4d388ae5d901d": "Nie udało się dodać t3 do PATH",
-  "4dc927515e53ed62": [
-    "Inne t3 w ",
+  "aeefeac8df621fc5": "Nie udało się zainstalować kupa",
+  "3b7465ba1df03bd1": "Nie udało się usunąć kupa",
+  "0315718d2daa1d3b": "Nie udało się dodać kupa do PATH",
+  "82a014cd648b0061": [
+    "Inne kupa w ",
     ["path"],
     " uruchamia się pierwsze w nowym terminalu. Usuń je, aby korzystać z wersji Kupa Code."
   ],
-  "2f008962a016007c": [
-    "Uruchamiaj CLI Kupa Code jako `t3` z dowolnego terminala w WSL (",
+  "cc7af3c402a9b202": [
+    "Uruchamiaj CLI Kupa Code jako `kupa` z dowolnego terminala w WSL (",
     ["distro"],
     ")."
   ],
@@ -17777,14 +17777,14 @@
     ["path"],
     ". Otwórz nowy terminal WSL, aby z niego korzystać."
   ],
-  "b5de56eab5cea1d8": [
+  "657afdb6ec004b37": [
     "Zainstalowano w WSL (",
     ["distro"],
     ") w ",
     ["path"],
-    ", ale ten katalog nie jest jeszcze w Twoim PATH. Dodaj jego folder do PATH, aby uruchamiać `t3`."
+    ", ale ten katalog nie jest jeszcze w Twoim PATH. Dodaj jego folder do PATH, aby uruchamiać `kupa`."
   ],
-  "38b742b12f735b51": "Uruchamiaj CLI Kupa Code jako `t3` z dowolnego terminala.",
+  "e03918bf6c446a96": "Uruchamiaj CLI Kupa Code jako `kupa` z dowolnego terminala.",
   "497204e7b2dfae2d": [
     "Zainstalowano w ",
     ["path"],
@@ -17802,13 +17802,13 @@
     ["path"],
     ", ale ten katalog nie jest jeszcze w Twoim PATH."
   ],
-  "06d1d1d6663b2bf2": [
+  "47732910f243fb4a": [
     "Zainstalowano w ",
     ["path"],
-    ", ale ten katalog nie jest jeszcze w Twoim PATH. Dodaj jego folder do PATH, aby uruchamiać `t3`."
+    ", ale ten katalog nie jest jeszcze w Twoim PATH. Dodaj jego folder do PATH, aby uruchamiać `kupa`."
   ],
-  "9fcba6ab75be131d": "Usuń",
-  "5a7141d30e272792": "Zainstaluj",
+  "fdf54240cbb24d4e": "Usuń",
+  "301cb133f14de831": "Zainstaluj",
   "73076e4b1abe7154": "Model OpenRouter",
   "3dd684fce2f7fd48": "Wyszukaj modele transkrypcji",
   "d6a83a50104ff552": "Nie udało się zapisać tej zmiany. Sprawdź połączenie i spróbuj ponownie.",
@@ -17984,7 +17984,7 @@
   "c4e68ca143d1cb28": "Zmień konto",
   "d356add77d113720": "Rozłącz",
   "ad6392ce4488c5dc": "Użyj istniejącego CLI",
-  "a7c971fa72a5be93": "Urządzenia T3 Connect",
+  "d9b47f252d98576e": "Urządzenia Kupa Connect",
   "9cadf972da80c2d7": ["Unieważnić ", ["name"], "?"],
   "495adccdce09ec07": "Nie udało się unieważnić urządzenia",
   "485d8d60c22f0aaa": [
@@ -18015,7 +18015,7 @@
       "v": "v"
     }
   ],
-  "220872060b083701": "Żadne urządzenie nie połączyło się jeszcze przez T3 Connect.",
+  "07a91368766bdc8d": "Żadne urządzenie nie połączyło się jeszcze przez Kupa Connect.",
   "4de11659532e840c": "Niepowodzenie",
   "1bd6cbce8aeaade3": "Nie sprawdzono",
   "7c40c7c6662797ee": "API schowka jest niedostępne podczas kopiowania diagnostyki połączenia.",
@@ -18151,7 +18151,7 @@
   "320abbac2c297ca3": "Włączyć dostęp do sieci?",
   "e3f8e8aa11137a18": "Wyłączyć dostęp do sieci?",
   "f578722a2baa81f5": "Pozwól swoim innym urządzeniom łączyć się z Kupa Code przez sieć. Sparuj urządzenia, aby nadać im dostęp. Kupa Code uruchomi się ponownie.",
-  "21b1f7ad5c9834d9": "Urządzenia połączone przez sieć lokalną zostaną rozłączone. Istniejące tunele, takie jak T3 Connect czy Tailscale HTTPS, będą nadal działać. Kupa Code uruchomi się ponownie.",
+  "ac5c0669310f5bb0": "Urządzenia połączone przez sieć lokalną zostaną rozłączone. Istniejące tunele, takie jak Kupa Connect czy Tailscale HTTPS, będą nadal działać. Kupa Code uruchomi się ponownie.",
   "cbe80eca0e698d0a": "Uruchom ponownie i włącz",
   "2628614d596fcd69": "Uruchom ponownie i wyłącz",
   "a2d5eb6f5a1d67ea": "Wyłączyć WSL i przełączyć z powrotem na Windows?",
@@ -18506,7 +18506,9 @@
   "ead3fcfb887f845b": "Dodaj trasę",
   "cc0b642bad761dcd": "W użyciu",
   "9270e2da9105b813": "Logowanie odrzucone",
+  "dc173460f945826d": "Usuwane po wylogowaniu z Kupa Connect lub zmianie konta.",
   "191fa21f1cfda1ef": "Host odrzucił logowanie tego urządzenia. Sparuj ten adres ponownie przez Dodaj trasę.",
+  "2eb12cc7b3ee40b2": "Sparuj ten adres, aby działał także bez Kupa Connect. Host pokaże to urządzenie w sekcji Udostępnianie i dostęp.",
   "219bc3612d646a01": "Usuń trasę",
   "e2095f820dbc3072": ["przez ", ["route"]],
   "b6c07ff58fac32f9": "Ta przeglądarka",
@@ -18616,9 +18618,9 @@
       }
     ]
   ],
-  "63227b6956602b1e": [
+  "97d6a51ba1227ad6": [
     ["label"],
-    ", na Twoim koncie T3 Connect, niedodany do tej aplikacji. ",
+    ", na Twoim koncie Kupa Connect, niedodany do tej aplikacji. ",
     ["status"]
   ],
   "386326d53cb75a3d": [["status"], ". Powiązania nieznane"],
@@ -19145,7 +19147,6 @@
   "ce10c93218c1a0df": "Zabarwia grupę wątków i jej wątki kolorem ikony grupy.",
   "76d55f86413808ad": "Tło w kolorze grupy",
   "0fe6e693462795bc": "beta grupa wątków odcień kolor tło wyróżnienie pasek boczny tint colour background",
-  "53d1365efb943e75": "Udostępnij wątek gościowi, który ogląda go na żywo w przeglądarce i wysyła wiadomości przez Ciebie zatwierdzane. Zaloguj się do T3 Connect, aby korzystać z linków gości.",
   "8d64869059ad6f90": "Linki dla gości",
   "ac89fb8861b720b9": "Uruchamiaj wieloetapowe przepływy pracy z plików w folderze workflows w katalogu domowym Kupa tego serwera. Otwieraj je z palety poleceń. Gdy wyłączone, nic w tym folderze się nie uruchamia; uruchomienia czekają, aż zostanie włączone ponownie.",
   "1c1929d5704758d3": "Powiązane środowiska",
@@ -19162,16 +19163,6 @@
   "a9a30551ce8c448f": "Hosty urządzeń Simlock",
   "2d7b99c29bf67c49": "Na Macu nowe worktree są klonowane z checkoutu przechowywanego w folderze katalogu domowego Kupa, zamiast zapisywać każdy plik po kolei. Gdy nie jest to możliwe, używany jest zwykły checkout gita. Wyłączenie usuwa ten cache.",
   "eaa192350a5a77de": "Szybki checkout worktree",
-  "ec7623deed751c05": [
-    "Udostępnij wątek gościowi, który ogląda go na żywo w przeglądarce i wysyła wiadomości przez Ciebie zatwierdzane. Wymaga T3 Connect: zaloguj się i powiąż ten komputer w",
-    " ",
-    {
-      "t": "Link",
-      "i": 1,
-      "c": "Udostępnianie i dostęp"
-    },
-    ". Wyłączenie kończy wszystkie linki gości."
-  ],
   "d56e8ef40cc54df7": [
     "Pozwól panelowi urządzeń dzierżawić symulatory i emulatory z Twojej własnej",
     " ",
@@ -19300,7 +19291,7 @@
     ["target"],
     " z pełnym dostępem, więc to on dostaje kod parowania. Brak kodu do wklejenia."
   ],
-  "d7417ba9f3a49bf5": "Tam w sekcji Udostępnianie i dostęp, albo t3 pair",
+  "444263ea16fb5747": "Tam w sekcji Udostępnianie i dostęp, albo kupa pair",
   "6cb06b0b48367329": ["Powiąż także ", ["target"], " z powrotem z ", ["source"]],
   "0af6c0790a164197": [
     "Agenci na ",
@@ -19472,12 +19463,12 @@
   "eafd7a8385a152ce": "Działa w checkoucie lub worktree każdego projektu, z opcjonalnym skrótem.",
   "fc15ae821dce55c3": "Działa w tym checkoucie lub jego worktree, z opcjonalnym skrótem.",
   "35d8256c1b3e02ba": "Dodaj",
+  "a0ea93936c728a1d": "kupa.json jest nieprawidłowy",
+  "e4d6061aa732b76d": "W tym checkoucie istnieje kupa.json, ale nie daje się sparsować, więc każda zadeklarowana w nim akcja i ikona jest ignorowana. Sprawdź składnię JSON i wartości ikon.",
   "ad1f1aefc728e522": "Różne akcje między checkoutami",
   "05cca2c86b13b183": "Zawęż powyższy wybór do jednego checkoutu, aby edytować jego listę. Dodanie akcji tutaj dodaje ją do każdego wybranego checkoutu.",
-  "90e03ca401b2b7cc": "t3.json jest nieprawidłowy",
-  "29095c755b4a1320": "W tym checkoucie istnieje t3.json, ale nie daje się sparsować, więc każda zadeklarowana w nim akcja i ikona jest ignorowana. Sprawdź składnię JSON i wartości ikon.",
   "df4cf566c6d08a4b": "Zaimportuj skrypty",
-  "2aaeffe4fe3d29d7": "Zaimportuj z t3.json",
+  "f87597db7121aac7": "Zaimportuj z kupa.json",
   "84f1752d64c3152e": "Dodaj akcje zadeklarowane przez ten checkout bez ich wcześniejszej edycji.",
   "7802c1a28d81ded4": "Ten dostawca nie jest dostępny w tym środowisku.",
   "ac497701853768ee": [["provider"], " jest wyłączony."],
@@ -19493,7 +19484,7 @@
   "0f9de8001f153304": "Automatycznie (mieszane)",
   "3ce0179b0a9e5c69": "Brak dostępnych dostawców",
   "aee9e20e0eff89be": "Gdzie zaczynają się nowe wątki w tym projekcie.",
-  "fe36b9c792852ca1": "Gdzie zaczynają się nowe wątki. Projekty i ich t3.json mogą to nadpisać.",
+  "20c2df1a4a0ae552": "Gdzie zaczynają się nowe wątki. Projekty i ich kupa.json mogą to nadpisać.",
   "7e8a1d4610743a59": "Resetuj domyślny workspace do wartości domyślnej",
   "8a0d63098b57730b": "Domyślny workspace",
   "8c7ad7f810c97e18": "Niedostępny",
@@ -19524,7 +19515,7 @@
   "2d16a9e7dc76fa4f": "Domyślna metoda scalania pull requestów",
   "6654edf7c3238f59": "Ostatnio wybrane",
   "79f4de2e5f7f5a95": "Jak nowe worktree w tym projekcie wypełniają submoduły gita.",
-  "f57d3bd76279358a": "Jak nowe worktree wypełniają submoduły gita. Projekty i ich t3.json mogą to nadpisać.",
+  "ee4d12b3a17df182": "Jak nowe worktree wypełniają submoduły gita. Projekty i ich kupa.json mogą to nadpisać.",
   "cd0d6666e9f8a577": "Resetuj submoduły worktree do wartości domyślnej",
   "c6cf90f7bf8cd51f": "Submoduły worktree",
   "2c2b437431e4cd1d": "Brak dostępnych dostawców",
@@ -19636,12 +19627,12 @@
   "010aab97503c9cb2": "Nie udało się cofnąć zatwierdzenia",
   "4a9a62174b3b0632": ["Cofnij zatwierdzenie polecenia ", ["kind"]],
   "6bf1a44aeca7a170": ["Zatwierdź polecenie ", ["kind"]],
-  "f206891e124c77b0": [
+  "5ed1df353b57e19c": [
     "Projekt konfiguruje wątki worktree w pliku ",
     {
       "t": "code",
       "i": 1,
-      "c": "t3.json"
+      "c": "kupa.json"
     },
     " własnymi poleceniami. Działają one na maszynie tego środowiska z Twoimi uprawnieniami i wyłącznie po zatwierdzeniu tutaj: polecenie, którego tekst się zmieni, wymaga ponownego zatwierdzenia."
   ],
@@ -20196,7 +20187,7 @@
   ],
   "e3f32bcf2e8f7f4e": "Bajty logiczne według operacji",
   "e6dcfe99de7ace4d": "Natywne liczniki wskazują, który proces odczytuje lub zapisuje. Te liczniki na poziomie aplikacji wskazują znane operacje Kupa, dzięki czemu skoki procesów można powiązać z konkretnymi ścieżkami trwałości i logowania.",
-  "e3349eb2353ee27c": "Zatwierdzanie nowych urządzeń jest wyłączone, więc odwołane urządzenie zalogowane do Twojego konta T3 Connect może połączyć się ponownie samodzielnie.",
+  "a8fb3e72518ea81a": "Zatwierdzanie nowych urządzeń jest wyłączone, więc odwołane urządzenie zalogowane do Twojego konta Kupa Connect może połączyć się ponownie samodzielnie.",
   "080160002915c666": "Wymagaj zatwierdzenia nowych urządzeń",
   "73dd0f86f5363431": "Urządzenie musi zostać tu zatwierdzone, zanim będzie mogło połączyć się ponownie.",
   "7df42b68a7c35187": ["Ponowne łączenie: ", ["error"]],
@@ -20204,7 +20195,7 @@
   "217b8df0fc8e3f8c": "Schowek jest niedostępny podczas kopiowania adresu URL MCP.",
   "1cd9f4b9279781b9": "Nie udało się skopiować adresu URL MCP do schowka.",
   "874677ba5dd6e121": "Skopiowano adres URL MCP",
-  "1c2db511899e1153": ["Dodaj go do agenta, np. claude mcp add --transport http t3 ", ["url"]],
+  "32d89091458a48ff": ["Dodaj go do agenta, np. claude mcp add --transport http kupa ", ["url"]],
   "2fb402f2177b704f": "Nie udało się skopiować adresu URL MCP",
   "98bf1d8f67015315": "Nie udało się skopiować Trace ID",
   "5e7f506d8ccf54bb": "Ponowne uruchamianie",
@@ -20236,45 +20227,45 @@
     "Tunel połączony. Przekaż ten URL hostowanemu agentowi, np. ChatGPT: ",
     ["url"]
   ],
-  "eda6494582f84615": [
-    "T3 Connect jest teraz nieosiągalny, więc hostowany agent będzie mógł użyć tego URL, gdy tunel zostanie przywrócony: ",
+  "88e75121479a3314": [
+    "Kupa Connect jest teraz nieosiągalny, więc hostowany agent będzie mógł użyć tego URL, gdy tunel zostanie przywrócony: ",
     ["url"]
   ],
   "1172f362d3063199": ["Przekaż ten URL hostowanemu agentowi, np. ChatGPT: ", ["url"]],
   "f43cde9caafdd870": ["Przekaż ten URL agentowi działającemu na tym komputerze: ", ["url"]],
   "b1c1013f48732aec": ["Przekaż ten URL agentowi, który ma dostęp do tego środowiska: ", ["url"]],
-  "b8f44a763ace96d3": "Włącz T3 Connect",
-  "fc5549cab6822df0": "Twoja sesja nie ma uprawnień do zarządzania dostępem T3 Connect.",
-  "9b086ada248a0cfa": "T3 Connect powiązane",
-  "74d6d38817869b6c": "Tunel T3 Connect wyłączony",
-  "7ef07a30b9120e57": "T3 Connect niepowiązane",
-  "9ce3c5d5f38998ec": "To środowisko jest dostępne przez T3 Connect.",
+  "0218014942133d7f": "Włącz Kupa Connect",
+  "eb2c08c11c8f53db": "Twoja sesja nie ma uprawnień do zarządzania dostępem Kupa Connect.",
+  "af76c0c9def09ce8": "Kupa Connect powiązane",
+  "d861eddfb5f0ab5d": "Tunel Kupa Connect wyłączony",
+  "a9727ffb565d2394": "Kupa Connect niepowiązane",
+  "b3963d533e76836b": "To środowisko jest dostępne przez Kupa Connect.",
   "5fe066e3511629ad": "Zarządzany tunel został usunięty. Publikowanie aktywności agenta pozostaje włączone.",
-  "6268eb400821094a": "To środowisko nie jest już dostępne przez T3 Connect.",
+  "767db6d697c6829f": "To środowisko nie jest już dostępne przez Kupa Connect.",
   "5039c51daa949346": "Aktywność agenta włączona",
   "bb7518996f4e5b4a": "Aktywność agenta wyłączona",
   "1dd3bbf9648270cd": "To środowisko przestanie publikować aktywność agenta.",
   "9e1e1979787e6e67": "Webhooki wstrzymywane w trybie offline",
   "2cab47bc07d1607d": "Webhooki już niewstrzymywane",
-  "f871334ad1caf132": "T3 Connect przechowuje żądania webhooków do 24 godzin, gdy to środowisko jest offline.",
+  "c98a2434c9470dd3": "Kupa Connect przechowuje żądania webhooków do 24 godzin, gdy to środowisko jest offline.",
   "286fdd2dd3d73246": "Żądania do środowiska offline kończą się teraz niepowodzeniem. Wszystko, co już wstrzymano, zostanie dostarczone.",
-  "edb54d5ea6d50d9e": "Zaloguj się, aby to środowisko było dostępne dla Twoich innych urządzeń przez T3 Connect.",
-  "4f96b56e5ee2e4dc": "To środowisko zostało usunięte z T3 Connect. Włącz je, aby powiązać ponownie.",
-  "ab9e1df2e5b6ad0b": "T3 Connect jest włączone, ale inne urządzenia nie mogą uzyskać dostępu do tego środowiska.",
-  "62af7bbbac72b205": "T3 Connect jest włączone. Dostępność nie została jeszcze sprawdzona.",
-  "fecead165d17a845": "T3 Connect jest poza synchronizacją. To środowisko jest powiązane tylko w celu publikowania aktywności agenta, więc inne urządzenia nie mogą się połączyć. Włącz T3 Connect, aby to naprawić.",
-  "96c9afd98d0a44c0": "To środowisko zostało usunięte z T3 Connect. Uruchom `t3 connect link` na hoście, aby powiązać je ponownie.",
-  "4031d01aaefbaf1f": "Uruchom `t3 connect link` na hoście, a następnie uruchom tam ponownie Kupa Code.",
+  "c06580b20bcba9c0": "Zaloguj się, aby to środowisko było dostępne dla Twoich innych urządzeń przez Kupa Connect.",
+  "05442ff5e445f795": "To środowisko zostało usunięte z Kupa Connect. Włącz je, aby powiązać ponownie.",
+  "d2c910e0836e278c": "Kupa Connect jest włączone, ale inne urządzenia nie mogą uzyskać dostępu do tego środowiska.",
+  "9a47588c399de1d5": "Kupa Connect jest włączone. Dostępność nie została jeszcze sprawdzona.",
+  "a0351bab9e6d9f56": "Kupa Connect jest poza synchronizacją. To środowisko jest powiązane tylko w celu publikowania aktywności agenta, więc inne urządzenia nie mogą się połączyć. Włącz Kupa Connect, aby to naprawić.",
+  "269ec2ec680c83a2": "To środowisko zostało usunięte z Kupa Connect. Uruchom `kupa connect link` na hoście, aby powiązać je ponownie.",
+  "7789f79a47f0a093": "Uruchom `kupa connect link` na hoście, a następnie uruchom tam ponownie Kupa Code.",
   "6e2e0ba1e1976ebf": "Zaloguj się, aby wysyłać aktywność do powiadomień mobilnych i Live Activities.",
-  "ca17332d83eb1bd3": "Wysyła aktywność do powiadomień mobilnych i Live Activities bez T3 Connect.",
+  "8a49840e1041ba3c": "Wysyła aktywność do powiadomień mobilnych i Live Activities bez Kupa Connect.",
   "d7034d415686736e": "Publikuj aktywność agenta do klientów mobilnych",
-  "27a7289166eacd48": "Przechowuj żądania webhooków do 24 godzin, gdy to środowisko jest offline, a następnie je dostarczaj. Wyłączone: T3 Connect tylko przekazuje żądania i nic nie przechowuje.",
+  "22a3eba6efbfe15c": "Przechowuj żądania webhooków do 24 godzin, gdy to środowisko jest offline, a następnie je dostarczaj. Wyłączone: Kupa Connect tylko przekazuje żądania i nic nie przechowuje.",
   "5f669fd5872b89f4": "Wstrzymuj żądania webhooków, gdy to środowisko jest offline",
-  "3d1d92c9a884cd2a": "Wymagaj zatwierdzenia nowych urządzeń T3 Connect",
+  "2003373134781fc9": "Wymagaj zatwierdzenia nowych urządzeń Kupa Connect",
   "3bcb3fc1a1c35db7": "Twoja sesja nie ma uprawnień do zarządzania dostępem.",
-  "02e1b594e2acb6ed": "T3 Connect",
+  "e6fe04f7d585a6a9": "Kupa Connect",
   "74e07ef595e2da40": "Aby edytować te ustawienia, sparuj to połączenie z uprawnieniami View relay i Manage relay.",
-  "381a8aa201ad37bb": "Kliknij „Dodaj środowisko”, aby sparować inne środowisko, albo połącz je z T3 Connect.",
+  "475567859403e857": "Kliknij „Dodaj środowisko”, aby sparować inne środowisko, albo połącz je z Kupa Connect.",
   "65bd4de1da736b95": "Kliknij „Dodaj środowisko”, aby sparować inne środowisko.",
   "579a261154e2db62": "Skopiuj adres URL MCP",
   "4a1e6124e121d54f": "Skopiuj Trace ID",
@@ -23015,7 +23006,7 @@
   "ef28651b439c7ef2": "Zapisane na tym urządzeniu. Wybierz Wszystkie projekty, aby to zmienić.",
   "4bec371d2bc40155": "Mieszane na wybranych środowiskach",
   "3e5dfaef8d5cc08a": "Nadpisane dla tego projektu",
-  "d8e7674da43f3186": "Dziedziczone z pliku t3.json repozytorium",
+  "0b6e4ed03bf0f8e3": "Dziedziczone z pliku kupa.json repozytorium",
   "c4477849dc0359c1": "Dziedziczone ze środowiska",
   "84fa83b8efce4497": ["Dziedziczone z ", ["environment"]],
   "c57cf74f4032f4ac": "Ustawione w środowisku",
@@ -23092,7 +23083,7 @@
   "87826b0c9c56666e": "ukryj wywołania narzędzi komendy edycje wyszukiwania dziennik pracy aktywność cichy czat zen tylko ostateczne odpowiedzi",
   "c5fe746ec731243f": "dostępność a11y czytnik ekranu nvda jaws voiceover orca narrator mowa ogłaszaj czytaj na głos wiadomości aktywność kroki",
   "6a6e92b79568d715": "dostępność a11y czytnik ekranu nvda jaws voiceover orca narrator tytuł okna tytuł karty alt tab pasek zadań status wątku kolejność praca zatwierdzenie",
-  "88a0f175a2ee5030": "beta udostępnianie gość zaproszenie link współpracownik oglądaj t3 connect tunel",
+  "ab0cf7c1eb89cd49": "beta udostępnianie gość zaproszenie link współpracownik oglądaj kupa connect tunel",
   "250a9fc4b7e8bbda": "beta przepływ pracy trwałe uruchomienia automatyzacja kroki harmonogram webhook folder",
   "ad9c3407cab83d7a": "workflow przepływ pracy historia retencja usuwanie stare pominięte uruchomienia webhook",
   "ab8f35e31aabf233": "beta kompaktuj kompaktowanie kontekst okno kontekstu podsumowanie przerwa codex claude pi opencode",
@@ -23144,7 +23135,7 @@
   "97da9f198299a802": "zrównoważony wydajność oszczędzanie baterii zaawansowane git fetch dostawca zdrowie odśwież host zasilanie monitor bezczynność zasady",
   "2daed4667c7dad3b": "domyślny obszar roboczy tryb szkic lokalny worktree",
   "bc2c491bd598d957": "Submoduły",
-  "8eebb69fcd317398": "git submoduł init rekurencyjny najwyższy poziom brak worktree t3.json",
+  "8aaa837e06099121": "git submoduł init rekurencyjny najwyższy poziom brak worktree kupa.json",
   "1e665270ce85b8a5": "Zaczynaj od zdalnego",
   "67470327cb21eb7f": "nowe worktree start zdalne origin najnowsze pobrane gałąź lokalna",
   "00c6864b8b2efc98": "Nowe projekty zaczynają się w",
@@ -23158,7 +23149,7 @@
   "d503b7b5c884e329": "generowane tytuły wątków prompt własny styl nazewnictwo zmień nazwę wygeneruj ponownie",
   "4a586e2689f2d497": "o programie sprawdź aktualizacje pobierz zainstaluj uaktualnij wydanie",
   "44d8a71d6a8af6ff": "kanał wydań stable najnowszy nightly przedpremierowy",
-  "57e546f4a6e5972e": "komenda t3",
+  "1b00649bab218f0d": "komenda kupa",
   "53950e7deed2d40e": "cli terminal shell ścieżka instalacja wiersz poleceń",
   "85f5f7c3376675f8": "Strona powitalna",
   "52cc0414cbdbfbcf": "onboarding konfiguracja pierwsze uruchomienie zaczynamy agenci import projekty",
@@ -23213,7 +23204,7 @@
   "6dcb9d27a381bc78": "pull request pr prowadzony przegląd przewodnik oprowadzanie beta eksperymentalne",
   "e8e2f9a0ecbe0493": "pull request pr prowadzony przegląd przewodnik skrót opiekun",
   "2188f8c4a49df39f": "pull request pr prowadzony przegląd przewodnik preferencje gust prompt własne",
-  "461a015c5a76d153": "komendy skrypty konfiguracja uruchom serwer dev checkout worktree t3.json import",
+  "9603241b08c035d4": "komendy skrypty konfiguracja uruchom serwer dev checkout worktree kupa.json import",
   "fa837fdbe5649031": "śledzone foldery multi repo obszar roboczy code-workspace przeskanuj ponownie dodaj folder",
   "56530cce23d87a06": "Ikona środowiska",
   "1101a5eddb2993e3": "maszyna glif panel boczny mac mini studio laptop pulpit serwer chmura vm",
@@ -23222,18 +23213,18 @@
   "9664d6196205ab00": "eksponuj backend zdalne parowanie lokalna maszyna interfejsy host restart",
   "e40a92cba662a890": "serve magicdns punkt końcowy zdalny bezpieczna sieć",
   "da569a02e37e8e7a": "windows subsystem linux dystrybucja drugi serwer projekty stop windows backend restart tylko wsl",
-  "8e35418e7d8df684": "zarządzany tunel chmura inne urządzenia zdalne tunele limit t3 chat",
+  "2d94e0994ee95932": "zarządzany tunel chmura inne urządzenia zdalne tunele limit",
   "cbd886a9eb4918dc": "URL MCP",
   "7d0153532b939385": "zewnętrzni agenci chatgpt claude codex hostowany bot oauth serwer adres kopiuj",
-  "837fdf5088c8882a": "t3 connect urządzenia zatwierdź odrzuć zaufanie cofnij kod parowania bezpieczeństwo konto",
+  "88f223b164cfc11a": "kupa connect urządzenia zatwierdź odrzuć zaufanie cofnij kod parowania bezpieczeństwo konto",
   "8ff171e5aaff7018": "Przechowuj webhooki w trybie offline",
-  "60669bf712200346": "webhook automatyzacje offline kolejka skrzynka t3 connect",
+  "7a35076066115223": "webhook automatyzacje offline kolejka skrzynka kupa connect",
   "2871d7ead7da3488": "mobilne powiadomienia push aktywności na żywo chmura tunel",
   "918229b38ab2c831": "Tunel podglądu",
   "f3ad6fb1c4a347e5": "localhost loopback przekazywanie portów otwórz na tym urządzeniu karty przeglądarki strumień bezpieczeństwo",
   "c9830652a255727f": "połączenia serwer backend lokalny zdalny dostęp administracyjne uprawnienia zakres parowanie linki kod qr autoryzowani klienci sesje cofnij punkt końcowy",
   "7a08bf5ecf7df3eb": "link peer inna maszyna vps agenci praca tam przekazanie kod parowania",
-  "e20f0878193be8ee": "dodaj sparuj backend host kod ssh konfiguracja agent tunel zapisany t3 connect",
+  "d6f409727047bcdd": "dodaj sparuj backend host kod ssh konfiguracja agent tunel zapisany kupa connect",
   "4bfcc5874edbfbc4": "Równoważenie obciążenia",
   "71d313d6073a3f20": "automatyczne maszyna środowisko zasoby cpu pamięć pojemność preferencja waga współdzielone projekty",
   "27c0cd860622936f": "Udostępnianie pull requestów",
@@ -25404,13 +25395,11 @@
   "2f27f3ecb9bf8c15": ["Środowisko nie mogło wydać kodu parowania: ", ["cause"]],
   "fdf05ae83a79abfe": "To środowisko nie jest już zapisane.",
   "515cd49a93147b17": "To urządzenie nie mogło podpisać żądania parowania.",
-  "1ed563e1ec14a8ef": "Sparuj ten adres, aby działał także bez T3 Connect. Host pokaże to urządzenie w sekcji Udostępnianie i dostęp.",
   "621b9cb6cfa5b290": "Sparuj bezpośrednio",
   "4d46008614db6682": "Połącz się z tym środowiskiem przez T3 Connect przed bezpośrednim parowaniem.",
   "fd86184c71c52672": "Zaktualizuj Kupa Code w tym środowisku, aby sparować bezpośrednio.",
   "392aee0f679754d8": "Wylogowano z T3 Connect podczas parowania.",
   "7277ba8fdbec9bf4": "sparowano bezpośrednio",
-  "cae9a2562d292fb2": "Usuwane po wylogowaniu z T3 Connect lub zmianie konta.",
   "d26940b4c84bc412": "Nie udało się sparować bezpośrednio",
   "cf60d69dc03bf548": "Podczas parowania ta trasa została zmieniona lub usunięta.",
   "7fb949a3145125c8": "Parowanie…",
@@ -25425,6 +25414,7 @@
   "33f48a29f21532b7": "Wątek: Otwórz w osobnym oknie",
   "4d8fc9313e363b2d": "Otwórz wątek w osobnym oknie z menu jego tytułu lub menu pod prawym przyciskiem myszy.",
   "d5955ff43dc976f4": "Osobne okna wątków",
+  "aececf10df7737c1": "Udostępnij wątek gościowi, który ogląda go na żywo w przeglądarce i wysyła wiadomości przez Ciebie zatwierdzane. Zaloguj się do Kupa Connect, aby korzystać z linków gości.",
   "0419a86dcbff1088": "beta popout odłącz pływające osobne wątek okno",
   "1157f537c401b4c1": "Pokaż subagentów",
   "812a2837be6f89a7": "Ten wątek nie ma jeszcze żadnych subagentów.",
@@ -25591,6 +25581,16 @@
   "66825eec862c9c1c": "Włącz tylko to, co chcesz wypróbować. Każdą z nich możesz później wyłączyć tutaj.",
   "454bb336dd9f898e": "Wróć",
   "0cba1f5dd57f69fe": "Rozumiem",
+  "1d1e2ccfd8a0d55f": [
+    "Udostępnij wątek gościowi, który ogląda go na żywo w przeglądarce i wysyła wiadomości przez Ciebie zatwierdzane. Wymaga Kupa Connect: zaloguj się i powiąż ten komputer w",
+    " ",
+    {
+      "t": "Link",
+      "i": 1,
+      "c": "Udostępnianie i dostęp"
+    },
+    ". Wyłączenie kończy wszystkie linki gości."
+  ],
   "7fb7ec3e37bcad13": "Nie udało się zapisać. Spróbuj ponownie.",
   "a1cf50ddc345b7f3": "Przeszukaj zarchiwizowane wątki",
   "7396d44bd1e6a2d7": "Wyczyść wyszukiwanie",

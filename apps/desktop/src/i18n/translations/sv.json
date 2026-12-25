@@ -49,47 +49,47 @@
   "5ff3718e62870f99": "Kupa Code använder Windows-backend för den här starten och försöker med WSL igen nästa gång appen startar.",
   "1d2cdba7f33a334f": "WSL-backend kunde inte starta",
   "2b365b3ec0f41097": "Faller tillbaka på Windows-backend så att Kupa Code kan öppnas. Aktivera WSL-backend igen i Inställningar > Delning och åtkomst när WSL-distributionen är åtgärdad.",
-  "4a7e7380e1d8f241": "En annan Kupa Code-server, till exempel bakgrundstjänsten, använder den här datakatalogen, eller så är en äldre bakgrundstjänst konfigurerad för den. Stoppa den servern eller prova `t3 update`. Om den äldre startaren inte kan uppdatera kör du `t3 service uninstall` och installerar eventuellt om med `t3 service install` från ett aktuellt CLI. Använd `npx t3@latest` om `t3` saknas eller är inaktuellt, och skicka med `--base-dir` med tjänstens Kupa-hemkatalog till varje kommando. Öppna sedan Kupa Code igen. Du kan också ange en separat T3CODE_HOME och parkoppla med servern som körs.",
-  "f406738dbcc9bc76": [
-    "En annan Kupa Code-server, till exempel bakgrundstjänsten, använder den här datakatalogen, eller så är en äldre bakgrundstjänst konfigurerad för den. Stoppa den servern eller prova `t3 update`. Om den äldre startaren inte kan uppdatera kör du `t3 service uninstall` och installerar eventuellt om med `t3 service install` från ett aktuellt CLI. Använd `npx t3@latest` om `t3` saknas eller är inaktuellt, och skicka med `",
+  "c0190127401b6036": "Another Kupa Code server, such as the background service, is using this data directory, or an older background service is set up for it. Stop that server or try `kupa update`. If the older launcher cannot update, run `kupa service uninstall` and optionally reinstall with `kupa service install` from a current CLI. Pass `--base-dir` with the service's Kupa home to each command. Then reopen Kupa Code. You can also pair with the running server.",
+  "8b59c6256a0e4b7a": [
+    "Another Kupa Code server, such as the background service, is using this data directory, or an older background service is set up for it. Stop that server or try `kupa update`. If the older launcher cannot update, run `kupa service uninstall` and optionally reinstall with `kupa service install` from a current CLI. Pass `",
     ["flag"],
-    "` till varje kommando. Öppna sedan Kupa Code igen. Du kan också ange en separat T3CODE_HOME och parkoppla med servern som körs."
+    "` to each command. Then reopen Kupa Code. You can also pair with the running server."
   ],
-  "e2c3440f3613b643": [
-    "Kupa Codes bakgrundstjänst använder den här Kupa-hemkatalogen (PID ",
+  "a1a4514bcc72968c": [
+    "The Kupa Code background service is using this Kupa home (PID ",
     ["pid"],
     ", port ",
     ["port"],
     ", version ",
     ["version"],
-    "). Stoppa den med `",
+    "). Stop it with `",
     ["command"],
-    "` och öppna Kupa Code igen. Du kan också ange en separat T3CODE_HOME och parkoppla med servern som körs."
+    "` and reopen Kupa Code. You can also pair with the running server."
   ],
-  "f9651d784a248690": [
-    "Kupa Codes bakgrundstjänst använder den här Kupa-hemkatalogen (PID ",
+  "1db24f284f14b130": [
+    "The Kupa Code background service is using this Kupa home (PID ",
     ["pid"],
     ", port ",
     ["port"],
-    "). Stoppa den med `",
+    "). Stop it with `",
     ["command"],
-    "` och öppna Kupa Code igen. Du kan också ange en separat T3CODE_HOME och parkoppla med servern som körs."
+    "` and reopen Kupa Code. You can also pair with the running server."
   ],
-  "83dbc1c8d8762cb6": [
-    "En annan Kupa Code-server (till exempel `t3 serve` eller en som startats över SSH) använder den här Kupa-hemkatalogen (PID ",
+  "80ce70cead62c1e1": [
+    "Another Kupa Code server (for example `kupa serve`, or one started over SSH) is using this Kupa home (PID ",
     ["pid"],
     ", port ",
     ["port"],
     ", version ",
     ["version"],
-    "). Om en Kupa Code-app på en annan dator startade den över SSH startar den appen om den: ta bort eller koppla från SSH-miljön där, eller avsluta appen. Stoppa sedan servern och öppna Kupa Code igen. Du kan också ange en separat T3CODE_HOME och parkoppla med servern som körs."
+    "). If a Kupa Code app on another machine started it over SSH, that app restarts it: remove or disconnect that SSH environment there, or quit that app. Then stop the server, and reopen Kupa Code. You can also pair with the running server."
   ],
-  "e4feb359effbe4eb": [
-    "En annan Kupa Code-server (till exempel `t3 serve` eller en som startats över SSH) använder den här Kupa-hemkatalogen (PID ",
+  "227a969866942d2f": [
+    "Another Kupa Code server (for example `kupa serve`, or one started over SSH) is using this Kupa home (PID ",
     ["pid"],
     ", port ",
     ["port"],
-    "). Om en Kupa Code-app på en annan dator startade den över SSH startar den appen om den: ta bort eller koppla från SSH-miljön där, eller avsluta appen. Stoppa sedan servern och öppna Kupa Code igen. Du kan också ange en separat T3CODE_HOME och parkoppla med servern som körs."
+    "). If a Kupa Code app on another machine started it over SSH, that app restarts it: remove or disconnect that SSH environment there, or quit that app. Then stop the server, and reopen Kupa Code. You can also pair with the running server."
   ],
   "8d0e24a49eef1cd1": "Kontrollera utvecklingsservern och försök igen.",
   "84da4a267b180590": "Bygg webbappen till den här mappen. Fönstret laddas om när index.html dyker upp.",

@@ -228,16 +228,16 @@ export const unknownHomeOwnerMessage = (baseDir: string | null): string =>
   baseDir === null
     ? m(
         msg(
-          "Another Kupa Code server, such as the background service, is using this data directory, or an older background service is set up for it. Stop that server or try `t3 update`. If the older launcher cannot update, run `t3 service uninstall` and optionally reinstall with `t3 service install` from a current CLI. Use `npx t3@latest` if `t3` is missing or outdated, and pass `--base-dir` with the service's Kupa home to each command. Then reopen Kupa Code. You can also set a separate T3CODE_HOME and pair with the running server.",
+          "Another Kupa Code server, such as the background service, is using this data directory, or an older background service is set up for it. Stop that server or try `kupa update`. If the older launcher cannot update, run `kupa service uninstall` and optionally reinstall with `kupa service install` from a current CLI. Pass `--base-dir` with the service's Kupa home to each command. Then reopen Kupa Code. You can also pair with the running server.",
         ),
       )
     : m(
-        msg`Another Kupa Code server, such as the background service, is using this data directory, or an older background service is set up for it. Stop that server or try \`t3 update\`. If the older launcher cannot update, run \`t3 service uninstall\` and optionally reinstall with \`t3 service install\` from a current CLI. Use \`npx t3@latest\` if \`t3\` is missing or outdated, and pass \`${{ flag: `--base-dir "${baseDir}"` }}\` to each command. Then reopen Kupa Code. You can also set a separate T3CODE_HOME and pair with the running server.`,
+        msg`Another Kupa Code server, such as the background service, is using this data directory, or an older background service is set up for it. Stop that server or try \`kupa update\`. If the older launcher cannot update, run \`kupa service uninstall\` and optionally reinstall with \`kupa service install\` from a current CLI. Pass \`${{ flag: `--base-dir "${baseDir}"` }}\` to each command. Then reopen Kupa Code. You can also pair with the running server.`,
       );
 
 /** `baseDir` is the T3 home itself, not its `userdata` state directory. */
 export const homeOwnedMessage = (owner: Option.Option<HomeOwner>, baseDir: string): string => {
-  const uninstallCommand = `t3 service uninstall --base-dir "${baseDir}"`;
+  const uninstallCommand = `kupa service uninstall --base-dir "${baseDir}"`;
   return Option.match(owner, {
     onNone: () => unknownHomeOwnerMessage(baseDir),
     onSome: (owner) => {
@@ -249,18 +249,18 @@ export const homeOwnedMessage = (owner: Option.Option<HomeOwner>, baseDir: strin
       if (owner.serviceManaged) {
         return owner.serverVersion
           ? m(
-              msg`The Kupa Code background service is using this Kupa home (PID ${{ pid: variables.pid }}, port ${{ port: variables.port }}, version ${{ version: variables.version }}). Stop it with \`${{ command: uninstallCommand }}\` and reopen Kupa Code. You can also set a separate T3CODE_HOME and pair with the running server.`,
+              msg`The Kupa Code background service is using this Kupa home (PID ${{ pid: variables.pid }}, port ${{ port: variables.port }}, version ${{ version: variables.version }}). Stop it with \`${{ command: uninstallCommand }}\` and reopen Kupa Code. You can also pair with the running server.`,
             )
           : m(
-              msg`The Kupa Code background service is using this Kupa home (PID ${{ pid: variables.pid }}, port ${{ port: variables.port }}). Stop it with \`${{ command: uninstallCommand }}\` and reopen Kupa Code. You can also set a separate T3CODE_HOME and pair with the running server.`,
+              msg`The Kupa Code background service is using this Kupa home (PID ${{ pid: variables.pid }}, port ${{ port: variables.port }}). Stop it with \`${{ command: uninstallCommand }}\` and reopen Kupa Code. You can also pair with the running server.`,
             );
       }
       return owner.serverVersion
         ? m(
-            msg`Another Kupa Code server (for example \`t3 serve\`, or one started over SSH) is using this Kupa home (PID ${{ pid: variables.pid }}, port ${{ port: variables.port }}, version ${{ version: variables.version }}). If a Kupa Code app on another machine started it over SSH, that app restarts it: remove or disconnect that SSH environment there, or quit that app. Then stop the server, and reopen Kupa Code. You can also set a separate T3CODE_HOME and pair with the running server.`,
+            msg`Another Kupa Code server (for example \`kupa serve\`, or one started over SSH) is using this Kupa home (PID ${{ pid: variables.pid }}, port ${{ port: variables.port }}, version ${{ version: variables.version }}). If a Kupa Code app on another machine started it over SSH, that app restarts it: remove or disconnect that SSH environment there, or quit that app. Then stop the server, and reopen Kupa Code. You can also pair with the running server.`,
           )
         : m(
-            msg`Another Kupa Code server (for example \`t3 serve\`, or one started over SSH) is using this Kupa home (PID ${{ pid: variables.pid }}, port ${{ port: variables.port }}). If a Kupa Code app on another machine started it over SSH, that app restarts it: remove or disconnect that SSH environment there, or quit that app. Then stop the server, and reopen Kupa Code. You can also set a separate T3CODE_HOME and pair with the running server.`,
+            msg`Another Kupa Code server (for example \`kupa serve\`, or one started over SSH) is using this Kupa home (PID ${{ pid: variables.pid }}, port ${{ port: variables.port }}). If a Kupa Code app on another machine started it over SSH, that app restarts it: remove or disconnect that SSH environment there, or quit that app. Then stop the server, and reopen Kupa Code. You can also pair with the running server.`,
           );
     },
   });

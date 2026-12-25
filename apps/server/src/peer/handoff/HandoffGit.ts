@@ -1,5 +1,6 @@
 import {
   MAX_HANDOFF_SUBAGENT_BRANCHES,
+  LEGACY_PROJECT_FILE_NAME,
   T3_PROJECT_FILE_NAME,
   VcsProcessTimeoutError,
   type WorktreeSubmodules,
@@ -78,7 +79,7 @@ export interface HandoffExtra {
 }
 
 /** Branches a move makes there for work that came from a subagent's own checkout. */
-export const MOVED_BRANCH_PREFIX = "t3code/moved/";
+export const MOVED_BRANCH_PREFIX = "kupa/moved/";
 
 /** `cwd` has no commit to hand off. */
 export class HandoffNotARepositoryError extends Schema.TaggedError<HandoffNotARepositoryError>()(
@@ -189,7 +190,7 @@ export class HandoffGit extends Context.Service<
       readonly branch: string | null;
       readonly tip: string;
       readonly snapshot: string;
-      /** Project's saved worktreeSubmodules setting; null falls back to repoRoot's HEAD:t3.json. */
+      /** Project's saved worktreeSubmodules setting; null falls back to repoRoot's HEAD:kupa.json. */
       readonly submodules?: WorktreeSubmodules | null | undefined;
       /** True when the move arrived over a non-full-access peer link. */
       readonly fenced?: boolean | undefined;
@@ -1561,6 +1562,13 @@ const make = Effect.gen(function* () {
             yield* git(repoRoot, ["show", `HEAD:${T3_PROJECT_FILE_NAME}`], {
               allowNonZeroExit: true,
             }).pipe(
+              Effect.filterOrElse(
+                (result) => result.exitCode === 0,
+                () =>
+                  git(repoRoot, ["show", `HEAD:${LEGACY_PROJECT_FILE_NAME}`], {
+                    allowNonZeroExit: true,
+                  }),
+              ),
               Effect.map((result) =>
                 result.exitCode === 0 && !result.stdoutTruncated
                   ? parseT3ProjectFile(result.stdout)

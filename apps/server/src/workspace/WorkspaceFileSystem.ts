@@ -11,6 +11,7 @@ import type {
   ProjectWriteFileInput,
   ProjectWriteFileResult,
 } from "@t3tools/contracts";
+import { LEGACY_PROJECT_FILE_NAME, T3_PROJECT_FILE_NAME } from "@t3tools/contracts";
 import { expandHomePath } from "@t3tools/provider-core/server/pathExpansion";
 import * as HostProcess from "@t3tools/shared/HostProcess";
 import { isNetworkPath } from "@t3tools/shared/path";
@@ -424,7 +425,14 @@ export const make = Effect.gen(function* () {
   const readFile: WorkspaceFileSystem["Service"]["readFile"] = Effect.fn(
     "WorkspaceFileSystem.readFile",
   )(function* (input) {
-    const target = yield* resolveReadTarget(input);
+    const requested = yield* resolveReadTarget(input);
+    const target =
+      requested.realTargetPath === null && input.relativePath === T3_PROJECT_FILE_NAME
+        ? {
+            ...(yield* resolveReadTarget({ ...input, relativePath: LEGACY_PROJECT_FILE_NAME })),
+            relativePath: requested.relativePath,
+          }
+        : requested;
     const absentResult = {
       relativePath: target.relativePath,
       contents: "",

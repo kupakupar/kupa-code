@@ -73,8 +73,8 @@ export function RelayClientInstallDialog() {
           </DialogTitle>
           <DialogDescription>
             {isInstalling
-              ? gt`Kupa Code is preparing this environment for secure access through T3 Connect.`
-              : gt`Kupa Code needs the relay client to make this environment available through T3 Connect.`}
+              ? gt`Kupa Code is preparing this environment for secure access through Kupa Connect.`
+              : gt`Kupa Code needs the relay client to make this environment available through Kupa Connect.`}
           </DialogDescription>
         </DialogHeader>
         <DialogPanel scrollFade={false}>
