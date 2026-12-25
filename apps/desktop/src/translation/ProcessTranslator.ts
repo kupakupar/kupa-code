@@ -88,7 +88,11 @@ export function translatedText(value: unknown, source: string): ProcessTranslati
     /[<>\x60]|\]\(/.test(text)
   )
     return failed;
-  const numbers = (s: string) => s.match(/\d+(?:\.\d+)*/g)?.join(" ");
+  const numbers = (s: string) =>
+    s
+      .match(/\d+(?:\.\d+)*/g)
+      ?.sort()
+      .join(" ");
   const omitted = (s: string) => /…|\.{3}/.test(s);
   if (numbers(source) !== numbers(text) || (omitted(text) && !omitted(source))) return failed;
   return { status: "translated", text: text.trim() };

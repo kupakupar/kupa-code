@@ -19,6 +19,15 @@ it("never presents a partial response, changed number or markup as a translation
   expect(result("正在执行 12……").status).toBe("failed");
   expect(result("正在执行 12 项检查。<img>").status).toBe("failed");
   expect(result("Running 12 checks.").status).toBe("failed");
+  const ratio = (content: string) =>
+    translatedText(
+      { choices: [{ message: { content }, finish_reason: "stop" }] },
+      "Failed 3 of 10 runs. Retry 3 on version 1.10.",
+    ).status;
+  expect(ratio("10 次中失败 3 次。在版本 1.10 上重试 3 次。")).toBe("translated");
+  expect(ratio("10 次中失败 3 次。在版本 1.10 上重试。")).toBe("failed");
+  expect(ratio("10 次中失败 3 次。在版本 1.1 上重试 3 次。")).toBe("failed");
+  expect(ratio("10 次中失败 3 次。在版本 1.10 上重试 10 次。")).toBe("failed");
 });
 
 it("starts lazily, coalesces identical visible segments, bounds work and drops the engine when idle", async () => {

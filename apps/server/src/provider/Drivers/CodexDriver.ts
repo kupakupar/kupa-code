@@ -579,6 +579,7 @@ export const CodexDriver: ProviderDriver<
       accentColor,
       enabled,
       snapshot,
+      ruleHome: { directory: homeLayout.sharedHomePath },
       snapshotForCwd,
       consumeResetCredit,
       auth,

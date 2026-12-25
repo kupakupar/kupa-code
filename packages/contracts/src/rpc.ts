@@ -321,6 +321,7 @@ import {
   OrchestrationV2DispatchCommandError,
   OrchestrationV2GetShellSnapshotError,
   OrchestrationV2CommandOutputError,
+  KupaThreadRules,
   OrchestrationV2GetThreadProjectionError,
   OrchestrationV2RpcSchemas,
   OrchestrationV2ThreadHistoryPage,
@@ -2399,6 +2400,12 @@ const WsOrchestrationV2SearchThreadStreamRpc = Rpc.make(
   },
 );
 
+const WsKupaThreadRulesRpc = Rpc.make(ORCHESTRATION_V2_WS_METHODS.kupaThreadRules, {
+  payload: Schema.Struct({ threadId: ThreadId }),
+  success: KupaThreadRules,
+  error: Schema.Union([OrchestrationV2GetThreadProjectionError, EnvironmentAuthorizationError]),
+});
+
 const WsKupaRequirementsRpc = Rpc.make(ORCHESTRATION_V2_WS_METHODS.kupaRequirements, {
   payload: KupaRequirementsScope,
   success: Schema.Array(KupaRequirement),
@@ -3055,6 +3062,7 @@ export const WsRpcGroup = RpcGroup.make(
   WsOrchestrationV2GetTurnItemRpc,
   WsOrchestrationV2GetTurnDiffRpc,
   WsOrchestrationV2GetFullThreadDiffRpc,
+  WsKupaThreadRulesRpc,
   WsKupaRequirementsRpc,
   WsUpdateKupaRequirementRpc,
   WsOrchestrationV2SearchThreadsRpc,

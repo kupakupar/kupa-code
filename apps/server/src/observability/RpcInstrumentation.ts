@@ -20,6 +20,7 @@ const RPC_AGGREGATES = {
   [ORCHESTRATION_V2_WS_METHODS.getTurnItem]: "orchestration",
   [ORCHESTRATION_V2_WS_METHODS.getTurnDiff]: "orchestration",
   [ORCHESTRATION_V2_WS_METHODS.getFullThreadDiff]: "orchestration",
+  [ORCHESTRATION_V2_WS_METHODS.kupaThreadRules]: "orchestration",
   [ORCHESTRATION_V2_WS_METHODS.kupaRequirements]: "orchestration",
   [ORCHESTRATION_V2_WS_METHODS.updateKupaRequirement]: "orchestration",
   [ORCHESTRATION_V2_WS_METHODS.searchThreads]: "orchestration",

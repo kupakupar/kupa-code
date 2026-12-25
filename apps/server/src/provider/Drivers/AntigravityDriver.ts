@@ -1337,6 +1337,7 @@ export const AntigravityDriver: ProviderDriver<
       accentColor,
       enabled,
       snapshot: provider.snapshot,
+      ruleHome: { directory: profileDirectory, sourceDirectory: path.join(userHome, ".gemini") },
       snapshotForCwd: (cwd) =>
         !enabled
           ? provider.snapshot.getSnapshot
