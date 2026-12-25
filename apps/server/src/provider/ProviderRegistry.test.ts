@@ -675,6 +675,28 @@ it.layer(
       }),
     );
 
+    it.effect("distinguishes an unread Codex route from a confirmed non-subscription route", () =>
+      Effect.gen(function* () {
+        const failure = "Codex did not answer the config request.";
+        const unread = yield* checkCodexProviderStatus(defaultCodexSettings, () =>
+          Effect.succeed(makeCodexProbeSnapshot({ nativeUsage: false, rateLimits: { failure } })),
+        );
+        assert.strictEqual(unread.status, "ready");
+        assert.deepStrictEqual(unread.usageLimits?.unavailable, {
+          reason: "probeFailed",
+          message: failure,
+        });
+        assert.deepStrictEqual(unread.usageLimits?.windows, []);
+        const external = yield* checkCodexProviderStatus(defaultCodexSettings, () =>
+          Effect.succeed(
+            makeCodexProbeSnapshot({ nativeUsage: false, endpoint: "https://example.invalid" }),
+          ),
+        );
+        assert.deepStrictEqual(external.usageLimits?.unavailable, { reason: "unsupported" });
+        assert.deepStrictEqual(external.usageLimits?.windows, []);
+      }),
+    );
+
     it.effect("returns unauthenticated when app-server requires OpenAI auth", () =>
       Effect.gen(function* () {
         const status = yield* checkCodexProviderStatus(defaultCodexSettings, () =>

@@ -2217,13 +2217,50 @@ it.layer(layerTest)("OrchestrationV2LayerLive", (it) => {
         assert.lengthOf(after.runs, 2);
         assert.equal(after.messages[1]?.groupId, groupId);
         const directId = MessageId.make("gm_88f95d31-b2c8-470f-aa13-fa998678d4a0.1");
-        const sourceRun = (yield* orchestrator.getThreadProjection(second)).runs[0]!;
+        const sourceProjection = yield* orchestrator.getThreadProjection(second);
+        const sourceRun = sourceProjection.runs[0]!;
+        const sourceScope = sourceProjection.checkpointScopes[0]!;
+        const checkpointId = CheckpointId.make("review:checkpoint");
         const assistant = MessageId.make("assistant:review");
         const responseId = TurnItemId.make("review:item");
         const now = yield* DateTime.now;
         const sink = yield* EventSink.EventSinkV2;
         yield* sink.write({
           events: [
+            {
+              id: EventId.make("review:checkpoint-event"),
+              type: "checkpoint.captured",
+              threadId: second,
+              runId: sourceRun.id,
+              occurredAt: now,
+              payload: {
+                id: checkpointId,
+                threadId: second,
+                scopeId: sourceScope.id,
+                runId: sourceRun.id,
+                nodeId: sourceScope.nodeId,
+                parentCheckpointId: null,
+                ordinalWithinScope: 1,
+                appRunOrdinal: 1,
+                ref: CheckpointRef.make("refs/kupa/review"),
+                status: "ready",
+                files: ["src/需求.ts", "../other/private", "C:\\outside.txt"].map((path) => ({
+                  path,
+                  kind: "modified",
+                  additions: 1,
+                  deletions: 0,
+                })),
+                capturedAt: now,
+              },
+            },
+            {
+              id: EventId.make("review:completed"),
+              type: "run.updated",
+              threadId: second,
+              runId: sourceRun.id,
+              occurredAt: now,
+              payload: { ...sourceRun, status: "completed", completedAt: now, checkpointId },
+            },
             {
               id: EventId.make("review:answer"),
               type: "message.updated",
@@ -2274,6 +2311,27 @@ it.layer(layerTest)("OrchestrationV2LayerLive", (it) => {
             },
           ],
         });
+        const [withFiles] = yield* requirements.list(scope);
+        assert.equal(withFiles?.status, "open");
+        assert.deepEqual(
+          withFiles?.deliveries.map((copy) => copy.files),
+          [[], ["src/需求.ts"], []],
+        );
+        const switchTree = (worktreePath: string | null) =>
+          orchestrator.dispatch({
+            type: "thread.metadata.update",
+            commandId: CommandId.make(worktreePath ? "review:move" : "review:return"),
+            threadId: second,
+            worktreePath,
+          });
+        yield* switchTree("/different-worktree");
+        const [moved] = yield* requirements.list(scope);
+        assert.deepEqual(
+          moved?.deliveries.map((copy) => copy.files),
+          [[], [], []],
+        );
+        assert.equal(moved?.deliveries[1]?.fileCount, 0);
+        yield* switchTree(null);
         const sourceCitation = {
           version: 1,
           environmentId: EnvironmentId.make("runtime-layer-test"),
