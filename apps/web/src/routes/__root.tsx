@@ -23,6 +23,7 @@ import { CustomSnoozeDialogHost, UseInAnotherAppDialogHost } from "../components
 import { AddProjectToMachineDialogHost } from "../components/AddProjectToMachineDialog";
 import { ThreadHandoffDialogHost } from "../components/chat/ThreadHandoffDialog";
 import { ThreadGroupDialogHost } from "../components/ThreadGroupDialog";
+import { AvatarDialogHost } from "~/kupa/shell/AvatarDialogHost";
 import { CreateGroupDialogHost } from "~/kupa/shell/CreateGroupDialogHost";
 import { ThreadPopoutHost } from "../components/ThreadPopoutHost";
 import { GuestShareDialogHost } from "../components/chat/GuestShareControls";
@@ -217,6 +218,7 @@ function RootRouteBranch() {
       <CustomSnoozeDialogHost />
       <ThreadGroupDialogHost />
       <CreateGroupDialogHost />
+      <AvatarDialogHost />
       <GuestShareDialogHost />
       <ThreadHandoffDialogHost />
       <ThreadWorkspaceDialogHost />

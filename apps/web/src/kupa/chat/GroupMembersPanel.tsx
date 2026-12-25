@@ -12,7 +12,13 @@ import type {
 } from "~/kupa/model/types";
 import { CommitInput, MemberField } from "~/kupa/chat/GroupMemberFields";
 import { GroupMemberSettings } from "~/kupa/chat/GroupMemberSettings";
-import { GroupMemberAvatar, GroupMemberStatusLabel, useMemberProvider } from "~/kupa/design/Avatar";
+import {
+  EditableAvatar,
+  GroupChatAvatar,
+  GroupMemberAvatar,
+  GroupMemberStatusLabel,
+  useMemberProvider,
+} from "~/kupa/design/Avatar";
 
 function MemberRow({ member, onOpen }: { member: GroupChatMember; onOpen: () => void }) {
   const provider = useMemberProvider(member);
@@ -112,7 +118,18 @@ export function GroupMembersPanel({
           />
         ) : (
           <>
-            <div className="p-4">
+            <div className="flex flex-col gap-4 p-4">
+              <div className="flex items-center gap-3">
+                <EditableAvatar
+                  owner={{ kind: "group", id: group.id, name: group.name }}
+                  label={gt`Change group picture`}
+                >
+                  <GroupChatAvatar group={group} />
+                </EditableAvatar>
+                <span className="kupa-label text-muted-foreground">
+                  <T>Click the picture to change it</T>
+                </span>
+              </div>
               <MemberField label={<T>Group name</T>}>
                 <CommitInput
                   key={group.name}

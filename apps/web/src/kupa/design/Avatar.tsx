@@ -1,12 +1,15 @@
 import { useAtomValue } from "@effect/atom-react";
-import { msg, type Msg, useMessages } from "gt-react";
-import { UserRoundIcon } from "lucide-react";
+import { msg, type Msg, useGT, useMessages } from "gt-react";
+import { CameraIcon, UserRoundIcon } from "lucide-react";
+import type { ReactNode } from "react";
 
 import { cn } from "~/lib/utils";
 import { deriveProviderInstanceEntries } from "~/providerInstances";
 import { providersIgnoringCheckedAtAtom } from "~/state/server";
 import { ProviderInstanceIcon } from "~/components/chat/ProviderInstanceIcon";
 import { ThreadGroupIcon } from "~/components/ProjectFavicon";
+import { editAvatar, useAvatarPicture } from "~/kupa/gateway/avatarStore";
+import type { AvatarOwner } from "~/kupa/model/avatar";
 import type { GroupChat, GroupChatMember, GroupMemberStatus } from "~/kupa/model/types";
 
 const TONES = [
@@ -52,6 +55,10 @@ export function useMemberProvider(member: GroupChatMember) {
   );
 }
 
+function AvatarPicture({ src }: { src: string }) {
+  return <img src={src} alt="" draggable={false} className="size-full object-cover" />;
+}
+
 export function GroupMemberAvatar({
   member,
   size = "md",
@@ -60,6 +67,11 @@ export function GroupMemberAvatar({
   size?: keyof typeof AVATAR_SIZES;
 }) {
   const provider = useMemberProvider(member);
+  const picture = useAvatarPicture({
+    kind: "agent",
+    id: member.thread.modelSelection.instanceId,
+    name: member.name,
+  });
   const classes = AVATAR_SIZES[size];
   return (
     <span
@@ -69,10 +81,12 @@ export function GroupMemberAvatar({
         "isolate flex shrink-0 items-center justify-center overflow-hidden font-medium text-foreground",
         classes.box,
         classes.text,
-        TONES[member.tone],
+        picture === undefined && TONES[member.tone],
       )}
     >
-      {provider === null ? (
+      {picture !== undefined ? (
+        <AvatarPicture src={picture} />
+      ) : provider === null ? (
         member.name.slice(0, 1).toUpperCase()
       ) : (
         <ProviderInstanceIcon
@@ -89,20 +103,61 @@ export function GroupMemberAvatar({
   );
 }
 
-/** T3 Code has no profile picture for its user, so this is a plain person glyph. */
-export function OwnAvatar() {
+/** A picture that opens its own editor. The camera over it says so on hover and focus. */
+export function EditableAvatar({
+  owner,
+  label,
+  children,
+}: {
+  owner: AvatarOwner;
+  label: string;
+  children: ReactNode;
+}) {
   return (
-    <span
-      aria-hidden
-      className="flex size-9 shrink-0 items-center justify-center rounded-md bg-(--group-avatar) text-muted-foreground"
+    <button
+      type="button"
+      aria-label={label}
+      onClick={() => editAvatar(owner)}
+      className="group/avatar relative isolate shrink-0 cursor-pointer overflow-hidden rounded-md outline-none"
     >
-      <UserRoundIcon className="size-5" />
-    </span>
+      {children}
+      <span
+        aria-hidden
+        className="absolute inset-0 z-10 flex items-center justify-center bg-black/45 text-white opacity-0 transition-opacity duration-150 group-hover/avatar:opacity-100 group-focus-visible/avatar:opacity-100"
+      >
+        <CameraIcon className="size-4" />
+      </span>
+    </button>
+  );
+}
+
+/** The user's own picture, a plain person glyph until they choose one. */
+export function OwnAvatar() {
+  const gt = useGT();
+  const picture = useAvatarPicture({ kind: "me" });
+  return (
+    <EditableAvatar owner={{ kind: "me" }} label={gt`Change your picture`}>
+      <span className="flex size-9 items-center justify-center bg-(--group-avatar) text-muted-foreground">
+        {picture === undefined ? (
+          <UserRoundIcon className="size-5" />
+        ) : (
+          <AvatarPicture src={picture} />
+        )}
+      </span>
+    </EditableAvatar>
   );
 }
 
 /** The group's own icon, or its first members in one tile. */
 export function GroupChatAvatar({ group }: { group: GroupChat }) {
+  const picture = useAvatarPicture({ kind: "group", id: group.id, name: group.name });
+  if (picture !== undefined) {
+    return (
+      <span aria-hidden className="size-9 shrink-0 overflow-hidden rounded-md">
+        <AvatarPicture src={picture} />
+      </span>
+    );
+  }
   if (group.group.icon) {
     return (
       <span

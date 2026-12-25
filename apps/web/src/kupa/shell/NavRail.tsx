@@ -6,13 +6,15 @@ import {
   SYSTEM_LANGUAGE,
 } from "@t3tools/client-runtime/locales";
 import { Link, useLocation, useNavigate } from "@tanstack/react-router";
-import { useGT } from "gt-react";
+import { useGT, useMessages } from "gt-react";
 import {
   ChartNoAxesColumnIcon,
   FolderIcon,
   LanguagesIcon,
   MessageSquareIcon,
+  MoonIcon,
   SettingsIcon,
+  SunIcon,
 } from "lucide-react";
 import type { ReactElement, ReactNode } from "react";
 
@@ -25,19 +27,11 @@ import { useLanguageChoice } from "~/i18n/useLanguageChoice";
 import { cn } from "~/lib/utils";
 import { hasMcpFailuresAtom } from "~/state/presentation";
 import { isAppModalPage, isSidebarUtilityPage } from "~/components/sidebar/mainAppLocation";
+import { notifyThemeSaveFailure } from "~/components/CommandPaletteThemeItems";
 import { Button } from "~/components/ui/button";
-import {
-  Menu,
-  MenuGroup,
-  MenuGroupLabel,
-  MenuPopup,
-  MenuRadioGroup,
-  MenuRadioItem,
-  MenuSeparator,
-  MenuTrigger,
-} from "~/components/ui/menu";
 import { SharedTooltipTrigger } from "~/components/ui/shared-tooltip";
 import { useSidebar } from "~/components/ui/sidebar";
+import { OwnAvatar } from "~/kupa/design/Avatar";
 import {
   showWorkbenchView,
   useWorkbenchStore,
@@ -65,44 +59,30 @@ function RailItem({
   );
 }
 
-function LanguageAndAppearanceMenu() {
+/** Shows the mode in use and switches to the other. Following the system is chosen in Settings. */
+function AppearanceToggle() {
   const gt = useGT();
-  const { language, chooseLanguage } = useLanguageChoice();
-  const { appearanceMode, setAppearanceMode } = useTheme();
-  const languageLabel = gt`Language`;
-  const systemLabel = gt`System`;
+  const m = useMessages();
+  const { resolvedTheme, setAppearanceMode } = useTheme();
+  const dark = resolvedTheme === "dark";
+  const label = dark ? gt`Switch to light mode` : gt`Switch to dark mode`;
+  const Icon = dark ? MoonIcon : SunIcon;
   return (
-    <Menu>
-      <MenuTrigger aria-label={languageLabel} title={languageLabel} variant="navRail">
-        <LanguagesIcon className="size-5.5" />
-      </MenuTrigger>
-      <MenuPopup side="right" align="end">
-        <MenuGroup>
-          <MenuGroupLabel>{languageLabel}</MenuGroupLabel>
-          <MenuRadioGroup value={language} onValueChange={(value: string) => chooseLanguage(value)}>
-            <MenuRadioItem value={DEFAULT_LANGUAGE}>
-              {nativeLanguageName(DEFAULT_LANGUAGE)}
-            </MenuRadioItem>
-            <MenuRadioItem value={DEFAULT_LOCALE}>
-              {nativeLanguageName(DEFAULT_LOCALE)}
-            </MenuRadioItem>
-            <MenuRadioItem value={SYSTEM_LANGUAGE}>{systemLabel}</MenuRadioItem>
-          </MenuRadioGroup>
-        </MenuGroup>
-        <MenuSeparator />
-        <MenuGroup>
-          <MenuGroupLabel>{gt`Appearance mode`}</MenuGroupLabel>
-          <MenuRadioGroup
-            value={appearanceMode}
-            onValueChange={(value: typeof appearanceMode) => setAppearanceMode(value)}
-          >
-            <MenuRadioItem value="system">{systemLabel}</MenuRadioItem>
-            <MenuRadioItem value="light">{gt`Light`}</MenuRadioItem>
-            <MenuRadioItem value="dark">{gt`Dark`}</MenuRadioItem>
-          </MenuRadioGroup>
-        </MenuGroup>
-      </MenuPopup>
-    </Menu>
+    <RailItem
+      label={label}
+      render={
+        <button
+          type="button"
+          aria-label={label}
+          className={cn(ITEM, IDLE_ITEM)}
+          onClick={() => {
+            if (!setAppearanceMode(dark ? "light" : "dark")) notifyThemeSaveFailure(m);
+          }}
+        />
+      }
+    >
+      <Icon className="size-5.5" />
+    </RailItem>
   );
 }
 
@@ -182,11 +162,9 @@ export function AppNavRail({ onShowList }: { onShowList: (view: WorkbenchView) =
       <div
         className={cn("h-(--workspace-topbar-height) w-full shrink-0", isElectron && "drag-region")}
       />
-      <img
-        src="/kupa-logo.png"
-        alt={APP_BASE_NAME}
-        className="mb-2 size-9 shrink-0 rounded-lg object-cover"
-      />
+      <div className="mb-2">
+        <OwnAvatar />
+      </div>
       {lists.map(({ view: list, label, Icon }) => {
         const active = !onAppPage && view === list;
         return (
@@ -226,7 +204,7 @@ export function AppNavRail({ onShowList }: { onShowList: (view: WorkbenchView) =
         </RailItem>
       )}
       <div className={cn("w-full flex-1", isElectron && "drag-region")} />
-      <LanguageAndAppearanceMenu />
+      <AppearanceToggle />
       <RailItem
         label={settingsLabel}
         render={

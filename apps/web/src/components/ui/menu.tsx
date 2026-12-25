@@ -19,22 +19,9 @@ function Menu<Payload>(props: MenuPrimitive.Root.Props<Payload>) {
   );
 }
 
-function MenuTrigger({
-  className,
-  children,
-  variant = "default",
-  ...props
-}: MenuPrimitive.Trigger.Props & { variant?: "default" | "navRail" }) {
+function MenuTrigger({ className, children, ...props }: MenuPrimitive.Trigger.Props) {
   return (
-    <MenuPrimitive.Trigger
-      className={cn(
-        variant === "navRail" &&
-          "relative flex size-10 cursor-pointer items-center justify-center rounded-lg text-muted-foreground outline-none hover:bg-accent hover:text-foreground focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring data-popup-open:bg-accent",
-        className,
-      )}
-      data-slot="menu-trigger"
-      {...props}
-    >
+    <MenuPrimitive.Trigger className={className} data-slot="menu-trigger" {...props}>
       {children}
     </MenuPrimitive.Trigger>
   );

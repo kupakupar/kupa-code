@@ -23,7 +23,12 @@ import { ThreadDetailsContext } from "~/components/chat/ThreadDetailsUsage";
 import { Button } from "~/components/ui/button";
 import type { GroupChatController, GroupChatMember } from "~/kupa/model/types";
 import { CommitInput, GroupMemberFields, MemberField } from "~/kupa/chat/GroupMemberFields";
-import { GroupMemberAvatar, GroupMemberStatusLabel, useMemberProvider } from "~/kupa/design/Avatar";
+import {
+  EditableAvatar,
+  GroupMemberAvatar,
+  GroupMemberStatusLabel,
+  useMemberProvider,
+} from "~/kupa/design/Avatar";
 
 function MemberContext({ threadRef }: { threadRef: ScopedThreadRef }) {
   const m = useMessages();
@@ -92,7 +97,16 @@ export function GroupMemberSettings({
   return (
     <div className="flex flex-col gap-5 p-4">
       <div className="flex items-center gap-3">
-        <GroupMemberAvatar member={member} />
+        <EditableAvatar
+          owner={{
+            kind: "agent",
+            id: thread.modelSelection.instanceId,
+            name: provider?.displayName ?? member.name,
+          }}
+          label={gt`Change this agent's picture`}
+        >
+          <GroupMemberAvatar member={member} />
+        </EditableAvatar>
         <div className="flex min-w-0 flex-1 flex-col items-start gap-0.5">
           {provider === null ? null : (
             <span className="max-w-full truncate text-sm">{provider.displayName}</span>

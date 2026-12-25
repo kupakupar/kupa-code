@@ -181,18 +181,26 @@ export function directChat(
   };
 }
 
-export type Conversation =
-  | { readonly kind: "group"; readonly key: string; readonly at: string; readonly group: GroupChat }
-  | {
-      readonly kind: "direct";
-      readonly key: string;
-      readonly at: string;
-      readonly chat: GroupChatMember;
-    };
+/** A group is pinned as a whole; a member pinned on its own in the project view does not count. */
+export const isGroupPinned = ({ members }: Pick<GroupChat, "members">) =>
+  members.every(({ thread }) => thread.pinnedAt != null);
+
+interface ConversationPlace {
+  readonly key: string;
+  readonly at: string;
+  readonly pinned: boolean;
+}
+
+export type Conversation = ConversationPlace &
+  (
+    | { readonly kind: "group"; readonly group: GroupChat }
+    | { readonly kind: "direct"; readonly chat: GroupChatMember }
+  );
 
 /**
- * Groups and the threads outside any group as one list, latest activity first. Snoozed threads,
- * subagents, and tasks shown under another thread stay in the project view.
+ * Groups and the threads outside any group as one list, pinned ones first and then by latest
+ * activity. Snoozed threads, subagents, and tasks shown under another thread stay in the project
+ * view.
  */
 export function deriveConversations(
   groups: ReadonlyArray<GroupChat>,
@@ -216,17 +224,29 @@ export function deriveConversations(
     )
     .map((thread): Conversation => {
       const chat = directChat(thread, options.connectedEnvironmentIds);
-      return { kind: "direct", key: chat.key, at: lastActivityAt(thread), chat };
+      return {
+        kind: "direct",
+        key: chat.key,
+        at: lastActivityAt(thread),
+        pinned: thread.pinnedAt != null,
+        chat,
+      };
     });
   return groups
     .map((group): Conversation => ({
       kind: "group",
       key: `group:${group.id}`,
       at: group.lastActivityAt,
+      pinned: isGroupPinned(group),
       group,
     }))
     .concat(direct)
-    .toSorted((a, b) => b.at.localeCompare(a.at) || a.key.localeCompare(b.key));
+    .toSorted(
+      (a, b) =>
+        Number(b.pinned) - Number(a.pinned) ||
+        b.at.localeCompare(a.at) ||
+        a.key.localeCompare(b.key),
+    );
 }
 
 /** Conversations whose name, or for a group a member's name, contains `query`. */

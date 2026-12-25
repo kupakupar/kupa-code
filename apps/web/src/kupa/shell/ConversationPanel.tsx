@@ -2,12 +2,14 @@ import { scopeProjectRef, scopeThreadRef } from "@t3tools/client-runtime/environ
 import { threadKey } from "@t3tools/client-runtime/state/entities";
 import type { EnvironmentProject } from "@t3tools/client-runtime/state/shell";
 import { resolveListedAncestorThreadRef } from "@t3tools/client-runtime/state/threads";
+import type { ContextMenuSource } from "@t3tools/contracts";
 import { useLocation, useNavigate } from "@tanstack/react-router";
 import { part, plural, useGT, useMessages } from "gt-react";
 import {
   FolderIcon,
   FolderPlusIcon,
   MessageSquarePlusIcon,
+  PinIcon,
   PlusIcon,
   SettingsIcon,
   SquarePenIcon,
@@ -17,6 +19,7 @@ import { type ReactNode, useState } from "react";
 
 import { isElectron } from "~/env";
 import { openCommandPalette } from "~/commandPaletteBus";
+import { contextMenuSourceOf, openContextMenuFromKeyboard } from "~/contextMenuSource";
 import { useComposerDraftStore } from "~/composerDraftStore";
 import { useNewThreadHandler } from "~/hooks/useHandleNewThread";
 import { useNowMinute } from "~/hooks/useNowMinute";
@@ -38,7 +41,9 @@ import {
   GroupMemberStatusLabel,
   useMemberProvider,
 } from "~/kupa/design/Avatar";
+import { useConversationMenus } from "~/kupa/gateway/useConversationMenus";
 import { useGroupChats, useGroupLatestMessage } from "~/kupa/gateway/useRooms";
+import { RenameChatDialog } from "~/kupa/shell/RenameChatDialog";
 import { useDraftTerminalLabels, useSidebarDrafts } from "~/components/sidebar/SidebarDraftBlock";
 import { SidebarHostPressureWarning } from "~/components/sidebar/SidebarHostPressureWarning";
 import { SidebarProviderUpdatePill } from "~/components/sidebar/SidebarProviderUpdatePill";
@@ -72,6 +77,11 @@ function previewText(group: GroupChat, preview: GroupMessagePreview): string {
   return name === undefined ? text : `${name}: ${text}`;
 }
 
+type OpenRowMenu = (place: {
+  readonly position: { readonly x: number; readonly y: number };
+  readonly source: ContextMenuSource;
+}) => void;
+
 function ConversationRow({
   avatar,
   title,
@@ -80,7 +90,9 @@ function ConversationRow({
   badge,
   selected,
   nested = false,
+  pinned = false,
   onSelect,
+  onMenu,
 }: {
   avatar: ReactNode;
   title: string;
@@ -90,19 +102,32 @@ function ConversationRow({
   selected: boolean;
   /** A group member's own chat, shown under its group while it is open. */
   nested?: boolean;
+  pinned?: boolean;
   onSelect: () => void;
+  onMenu: OpenRowMenu;
 }) {
   const m = useMessages();
+  const gt = useGT();
   const now = useNowMinute();
   return (
     <button
       type="button"
       aria-current={selected ? "page" : undefined}
       onClick={onSelect}
+      onContextMenu={(event) => {
+        event.preventDefault();
+        onMenu({
+          position: { x: event.clientX, y: event.clientY },
+          source: contextMenuSourceOf(event),
+        });
+      }}
+      onKeyDown={openContextMenuFromKeyboard}
       className={cn(
         "flex w-full cursor-pointer items-center gap-2.5 pe-3 text-start outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-inset",
         nested ? "h-13 ps-8" : "h-16 ps-3",
-        selected ? "bg-sidebar-row-active" : "hover:bg-sidebar-row-hover",
+        selected
+          ? "bg-sidebar-row-active"
+          : cn("hover:bg-sidebar-row-hover", pinned && "bg-sidebar-row-hover/60"),
       )}
     >
       {avatar}
@@ -111,6 +136,12 @@ function ConversationRow({
           <span className="min-w-0 flex-1 truncate text-sm" dir={textDirection(title)}>
             {title}
           </span>
+          {pinned ? (
+            <PinIcon
+              aria-label={gt`Pinned`}
+              className="size-3 shrink-0 self-center text-sidebar-muted-foreground"
+            />
+          ) : null}
           {at === undefined ? null : (
             <span className="shrink-0 text-2xs text-sidebar-muted-foreground">
               {formatRelativeTimeLabel(at, Date.parse(`${now}Z`), m)}
@@ -150,13 +181,17 @@ function UnreadBadge({ count }: { count: number }) {
 function GroupRow({
   group,
   selected,
+  pinned,
   previewed,
   onSelect,
+  onMenu,
 }: {
   group: GroupChat;
   selected: boolean;
+  pinned: boolean;
   previewed: boolean;
   onSelect: () => void;
+  onMenu: OpenRowMenu;
 }) {
   const gt = useGT();
   const preview = useGroupLatestMessage(group, previewed);
@@ -167,7 +202,9 @@ function GroupRow({
       title={group.name}
       at={group.lastActivityAt}
       selected={selected}
+      pinned={pinned}
       onSelect={onSelect}
+      onMenu={onMenu}
       subtitle={
         workingCount > 0
           ? gt`${plural(
@@ -210,14 +247,18 @@ function DirectRow({
   project,
   selected,
   nested = false,
+  pinned = false,
   onSelect,
+  onMenu,
 }: {
   chat: GroupChatMember;
   at?: string;
   project: EnvironmentProject | undefined;
   selected: boolean;
   nested?: boolean;
+  pinned?: boolean;
   onSelect: () => void;
+  onMenu: ReturnType<typeof useConversationMenus>["openChatMenu"];
 }) {
   const gt = useGT();
   const provider = useMemberProvider(chat);
@@ -228,7 +269,11 @@ function DirectRow({
       {...(at === undefined ? {} : { at })}
       selected={selected}
       nested={nested}
+      pinned={pinned}
       onSelect={onSelect}
+      onMenu={(place) =>
+        onMenu(chat, project?.workspaceRoot ?? null, provider?.displayName ?? null, place)
+      }
       subtitle={
         chat.status === "idle" || chat.status === "stopped" ? (
           [provider?.displayName, project?.isScratch ? undefined : project?.title]
@@ -247,10 +292,12 @@ function DraftRow({
   title,
   selected,
   onSelect,
+  onMenu,
 }: {
   title: string;
   selected: boolean;
   onSelect: () => void;
+  onMenu: OpenRowMenu;
 }) {
   const gt = useGT();
   return (
@@ -267,6 +314,7 @@ function DraftRow({
       subtitle={gt`Unsent draft`}
       selected={selected}
       onSelect={onSelect}
+      onMenu={onMenu}
     />
   );
 }
@@ -300,6 +348,8 @@ export function ConversationPanel() {
   const { groups, groupEnvironmentIds } = useGroupChats();
   const [query, setQuery] = useState("");
   const [limit, setLimit] = useState(PAGE_SIZE);
+  const [renaming, setRenaming] = useState<GroupChatMember | null>(null);
+  const menus = useConversationMenus({ onRename: setRenaming });
 
   // Settings and Usage open over a chat, which stays the selected one.
   const { shownTarget } = useShownThreadRouteTarget();
@@ -441,6 +491,7 @@ export function ConversationPanel() {
                   leavePanel();
                   void navigate({ to: "/draft/$draftId", params: { draftId } });
                 }}
+                onMenu={(place) => menus.openDraftMenu(draftId, place)}
               />
             </li>
           ))}
@@ -454,7 +505,9 @@ export function ConversationPanel() {
                     at={conversation.at}
                     project={projectOf(chat)}
                     selected={conversation.key === openKey}
+                    pinned={conversation.pinned}
                     onSelect={() => openChat(chat)}
+                    onMenu={menus.openChatMenu}
                   />
                 </li>
               );
@@ -466,7 +519,9 @@ export function ConversationPanel() {
                 <GroupRow
                   group={group}
                   selected={group.id === openGroupId}
+                  pinned={conversation.pinned}
                   previewed={previewedGroups.has(group.id)}
+                  onMenu={(place) => menus.openGroupMenu(group, place)}
                   onSelect={() => {
                     leavePanel();
                     void navigate({ to: "/groups", search: { group: group.id } });
@@ -479,6 +534,7 @@ export function ConversationPanel() {
                     selected
                     nested
                     onSelect={() => openChat(openMember)}
+                    onMenu={menus.openChatMenu}
                   />
                 )}
               </li>
@@ -492,6 +548,9 @@ export function ConversationPanel() {
             </li>
           ) : null}
         </ul>
+      )}
+      {renaming === null ? null : (
+        <RenameChatDialog chat={renaming} onClose={() => setRenaming(null)} />
       )}
       <PanelNotices />
       {/* The rail holds these wherever it is wide enough to show. */}
