@@ -61,57 +61,70 @@ const make = Effect.gen(function* () {
     // CROSS JOIN keeps the current run first. Unary + drops its TEXT affinity so
     // SQLite seeks the continuation index by source ID as well as thread.
     const rows = yield* sql<DeliveryRow>`
-      SELECT q.batch_id AS id, m.message_id AS messageId, m.thread_id AS threadId,
-        r.run_id AS runId, r.status, json_extract(r.payload_json, '$.queueHeld') AS held,
-        coalesce(json_array_length(c.payload_json, '$.files'), 0) AS fileCount,
-        (SELECT json_group_array(path) FROM (
-          SELECT json_extract(f.value, '$.path') AS path
-          FROM json_each(c.payload_json, '$.files') f
-          WHERE length(json_extract(f.value, '$.path')) BETWEEN 1 AND 512
-          LIMIT 16
-        )) AS paths
-      FROM (${source}) q
-      CROSS JOIN orchestration_v2_projection_messages m
-      CROSS JOIN orchestration_v2_projection_threads t ON t.thread_id = m.thread_id
-      LEFT JOIN projection_projects p ON p.project_id = t.project_id
-      LEFT JOIN orchestration_v2_projection_runs r ON r.thread_id = m.thread_id AND r.run_id = (
-        WITH RECURSIVE chain(run_id, ordinal, status) AS (
-          SELECT run_id, ordinal, status FROM orchestration_v2_projection_runs
-          WHERE run_id = m.run_id AND thread_id = m.thread_id
-          UNION ALL
-          SELECT n.run_id, n.ordinal, n.status FROM chain
-          CROSS JOIN orchestration_v2_projection_runs n INDEXED BY kupa_run_continuation_idx
-          WHERE chain.status IN ('cancelled', 'interrupted', 'failed', 'completed', 'waiting')
-            AND n.thread_id = m.thread_id AND n.ordinal > chain.ordinal
-            AND json_valid(n.payload_json) AND coalesce(
-              json_extract(n.payload_json, '$.restartContinuationOfRunId'),
-              json_extract(n.payload_json, '$.usageLimitContinuationOfRunId'),
-              json_extract(n.payload_json, '$.manualContinuationOfRunId')
-            ) = +chain.run_id
-        )
-        SELECT run_id FROM chain ORDER BY ordinal DESC LIMIT 1
+      WITH RECURSIVE chain(id, messageId, threadId, cwd, run_id, ordinal, status, held, checkpointId) AS (
+        SELECT q.batch_id, m.message_id, m.thread_id,
+          coalesce(json_extract(t.payload_json, '$.worktreePath'), p.workspace_root),
+          r.run_id, r.ordinal, r.status, json_extract(r.payload_json, '$.queueHeld'),
+          json_extract(r.payload_json, '$.checkpointId')
+        FROM (${source}) q
+        CROSS JOIN orchestration_v2_projection_messages m
+        CROSS JOIN orchestration_v2_projection_threads t ON t.thread_id = m.thread_id
+        LEFT JOIN projection_projects p ON p.project_id = t.project_id
+        LEFT JOIN orchestration_v2_projection_runs r ON r.thread_id = m.thread_id AND r.run_id = m.run_id
+        WHERE m.message_id >= 'gm_' || q.batch_id || '.' AND m.message_id < 'gm_' || q.batch_id || '/'
+          AND t.project_id = ${scope.projectId} AND p.deleted_at IS NULL
+          AND t.deleted_at IS NULL AND t.archived_at IS NULL
+          AND m.role = 'user' AND json_extract(m.payload_json, '$.createdBy') = 'user'
+          AND json_extract(m.payload_json, '$.groupId') = ${scope.groupId}
+          AND (
+            m.run_id IS NULL
+            OR r.status NOT IN ('cancelled', 'rolled_back')
+            -- Cut short after it started, not taken back before anyone read it.
+            OR (r.status = 'cancelled' AND json_extract(r.payload_json, '$.startedAt') IS NOT NULL)
+          )
+        UNION ALL
+        SELECT chain.id, chain.messageId, chain.threadId, chain.cwd, n.run_id, n.ordinal, n.status,
+          json_extract(n.payload_json, '$.queueHeld'), json_extract(n.payload_json, '$.checkpointId')
+        FROM chain
+        CROSS JOIN orchestration_v2_projection_runs n INDEXED BY kupa_run_continuation_idx
+        WHERE chain.status IN ('cancelled', 'interrupted', 'failed', 'completed', 'waiting')
+          AND n.thread_id = chain.threadId AND n.ordinal > chain.ordinal
+          AND json_valid(n.payload_json) AND coalesce(
+            json_extract(n.payload_json, '$.restartContinuationOfRunId'),
+            json_extract(n.payload_json, '$.usageLimitContinuationOfRunId'),
+            json_extract(n.payload_json, '$.manualContinuationOfRunId')
+          ) = +chain.run_id
+          AND (n.status <> 'cancelled' OR json_extract(n.payload_json, '$.startedAt') IS NOT NULL)
+      ), latest AS (
+        SELECT id, messageId, threadId, run_id, status, held, max(ordinal)
+        FROM chain GROUP BY messageId, threadId
+      ), paths AS (
+        SELECT a.messageId, a.threadId, json_extract(f.value, '$.path') AS path,
+          max(a.ordinal) AS lastChange
+        FROM chain a
+        CROSS JOIN orchestration_v2_projection_checkpoints c ON c.checkpoint_id = a.checkpointId
+          AND c.thread_id = a.threadId AND c.run_id = a.run_id AND c.status = 'ready'
+        CROSS JOIN orchestration_v2_projection_checkpoint_scopes s ON s.scope_id = c.scope_id
+          AND s.thread_id = a.threadId AND json_extract(s.payload_json, '$.cwd') = a.cwd
+        CROSS JOIN json_each(c.payload_json, '$.files') f
+        WHERE a.checkpointId IS NOT NULL AND length(json_extract(f.value, '$.path')) BETWEEN 1 AND 512
+          AND json_extract(f.value, '$.path') NOT GLOB '[a-zA-Z]:*' AND substr(json_extract(f.value, '$.path'), 1, 1) NOT IN ('/', char(92))
+          AND instr('/' || replace(json_extract(f.value, '$.path'), char(92), '/') || '/', '/../') = 0
+          AND instr(json_extract(f.value, '$.path'), char(0)) = 0 AND json_extract(f.value, '$.path') NOT GLOB ('*[' || char(1) || '-' || char(31) || char(127) || '-' || char(159) || ']*')
+        GROUP BY a.messageId, a.threadId, json_extract(f.value, '$.path')
+      ), ranked AS (
+        SELECT *, row_number() OVER (PARTITION BY messageId, threadId ORDER BY lastChange DESC, path) AS pos
+        FROM paths
+      ), files AS (
+        SELECT messageId, threadId, count(*) AS fileCount,
+          json_group_array(path ORDER BY pos) FILTER (WHERE pos <= 16) AS paths
+        FROM ranked GROUP BY messageId, threadId
       )
-      LEFT JOIN orchestration_v2_projection_checkpoints c
-        ON c.checkpoint_id = json_extract(r.payload_json, '$.checkpointId')
-        AND c.thread_id = r.thread_id AND c.run_id = r.run_id AND c.status = 'ready'
-        AND EXISTS (
-          SELECT 1 FROM orchestration_v2_projection_checkpoint_scopes s
-          WHERE s.scope_id = c.scope_id AND s.thread_id = t.thread_id
-            AND json_extract(s.payload_json, '$.cwd') =
-              coalesce(json_extract(t.payload_json, '$.worktreePath'), p.workspace_root)
-        )
-      WHERE m.message_id >= 'gm_' || q.batch_id || '.' AND m.message_id < 'gm_' || q.batch_id || '/'
-        AND t.project_id = ${scope.projectId} AND p.deleted_at IS NULL
-        AND t.deleted_at IS NULL AND t.archived_at IS NULL
-        AND m.role = 'user' AND json_extract(m.payload_json, '$.createdBy') = 'user'
-        AND json_extract(m.payload_json, '$.groupId') = ${scope.groupId}
-        AND (
-          m.run_id IS NULL
-          OR r.status NOT IN ('cancelled', 'rolled_back')
-          -- Cut short after it started, not taken back before anyone read it.
-          OR (r.status = 'cancelled' AND json_extract(r.payload_json, '$.startedAt') IS NOT NULL)
-        )
-      ORDER BY m.message_id
+      SELECT l.id, l.messageId, l.threadId, l.run_id AS runId, l.status, l.held,
+        coalesce(files.fileCount, 0) AS fileCount, coalesce(files.paths, '[]') AS paths
+      FROM latest l LEFT JOIN files USING(messageId, threadId)
+      WHERE l.status IS NULL OR l.status <> 'rolled_back'
+      ORDER BY l.messageId
     `;
     const visible = new Map<KupaRequirementDelivery["threadId"], boolean>();
     const grouped = new Map<string, KupaRequirementDelivery[]>();

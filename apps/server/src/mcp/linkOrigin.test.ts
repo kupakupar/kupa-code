@@ -11,6 +11,7 @@ import {
   type OrchestrationV2Run,
   type OrchestratorMcpGroupPeersResult,
   type OrchestratorMcpThreadSendResult,
+  type OrchestratorMcpThreadReadResult,
   type OrchestratorMcpThreadListResult,
   ProjectId,
   ProviderDriverKind,
@@ -711,6 +712,17 @@ it.layer(makeTestLayer())("work a link starts", (it) => {
           (yield* threads.getThreadProjection(higher)).messages.map((message) => message.id),
           [other.messageId],
         );
+        const itemId = (yield* threads.getThreadProjection(higher)).turnItems.find(
+          (item) => item.type === "user_message" && item.messageId === other.messageId,
+        )!.id;
+        const read = yield* call(agent, "t3_thread_read", { threadId: higher, itemId });
+        assert.isFalse(read.isError, JSON.stringify(read.content));
+        const items = (read.structuredContent as OrchestratorMcpThreadReadResult).items;
+        const handoff = items.find((item) => item.messageId === other.messageId);
+        assert.equal(handoff?.runId, other.runId);
+        assert.equal(handoff?.handoff?.runStatus, other.status);
+        assert.isString(handoff?.handoff?.receivedAt);
+        assert.isNull(handoff?.handoff?.completedAt);
 
         const resumed = {
           ...agent,

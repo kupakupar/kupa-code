@@ -84,7 +84,11 @@ import {
   mergeProviderInstanceEnvironment,
   withVendorCliInstallPath,
 } from "@t3tools/provider-core/server/instanceEnvironment";
-import { resolveCodexHomeLayout } from "../provider/Drivers/CodexHomeLayout.ts";
+import {
+  resolveCodexHomeLayout,
+  codexHomeEnvironment,
+  prepareIsolatedHome,
+} from "../provider/Drivers/CodexHomeLayout.ts";
 import { makeClaudeEnvironment } from "../provider/Drivers/ClaudeHome.ts";
 import type { deriveProviderInstanceConfigMap } from "../provider/ProviderInstanceRegistryHydration.ts";
 import * as ServerSettings from "../serverSettings.ts";
@@ -2103,10 +2107,18 @@ export const resolveProviderInstanceTerminalEnvironment = Effect.fn(
     const config = decodeCodexSettings(instance.config ?? {});
     if (Option.isSome(config)) {
       vendorCli = config.value.setupMode !== "managed";
-      const layout = yield* resolveCodexHomeLayout(config.value).pipe(
+      const layout = yield* resolveCodexHomeLayout(config.value, providerInstanceId).pipe(
         Effect.provideService(Path.Path, input.path),
       );
-      if (layout.effectiveHomePath)
+      if (layout.mode === "isolated") {
+        yield* prepareIsolatedHome(layout.sharedHomePath).pipe(
+          Effect.provideService(Path.Path, input.path),
+          Effect.mapError(
+            (cause) => new TerminalProviderEnvironmentError({ providerInstanceId, cause }),
+          ),
+        );
+        resolved = codexHomeEnvironment(layout, resolved);
+      } else if (layout.effectiveHomePath)
         resolved = { ...resolved, CODEX_HOME: layout.effectiveHomePath };
     }
   } else if (instance.driver === "claudeAgent") {

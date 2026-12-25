@@ -156,6 +156,7 @@ import {
 } from "../../provider/CodexMcpElicitation.ts";
 import {
   codexHomeLaunchArgs,
+  codexHomeEnvironment,
   materializeCodexShadowHome,
   resolveCodexHomeLayout,
 } from "../../provider/Drivers/CodexHomeLayout.ts";
@@ -2299,7 +2300,7 @@ export const createCodexAdapter = Effect.fn("CodexAdapter.createCodexAdapter")(f
   const idAllocator = yield* IdAllocator.IdAllocatorV2;
   const portDiscovery = yield* PortScanner.PortDiscovery;
   const serverConfig = yield* ServerConfig;
-  const homeLayout = yield* resolveCodexHomeLayout(config);
+  const homeLayout = yield* resolveCodexHomeLayout(config, instanceId);
 
   yield* materializeCodexShadowHome(homeLayout).pipe(
     Effect.mapError(
@@ -2307,7 +2308,10 @@ export const createCodexAdapter = Effect.fn("CodexAdapter.createCodexAdapter")(f
         new ProviderAdapterDriverCreateError({
           driver: CODEX_DRIVER_KIND,
           instanceId,
-          detail: "Failed to materialize the Codex shadow home.",
+          detail:
+            homeLayout.mode === "isolated"
+              ? cause.message
+              : "Failed to materialize the Codex shadow home.",
           cause,
         }),
     ),
@@ -2321,7 +2325,10 @@ export const createCodexAdapter = Effect.fn("CodexAdapter.createCodexAdapter")(f
     launchArgs: codexHomeLaunchArgs(yield* Path.Path, homeLayout, config.launchArgs),
   } satisfies CodexSettings;
 
-  const mergedEnvironment = yield* mergeProviderInstanceEnvironment(environment, hostEnvironment);
+  const mergedEnvironment = codexHomeEnvironment(
+    homeLayout,
+    yield* mergeProviderInstanceEnvironment(environment, hostEnvironment),
+  );
   return yield* makeCodexAdapter({
     instanceId,
     settings,

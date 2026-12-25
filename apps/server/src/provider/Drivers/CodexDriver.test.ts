@@ -124,6 +124,13 @@ const encodeCredentials = Schema.encodeEffect(Schema.fromJsonString(Schema.Unkno
 const fromTimer = <A, E, R>(effect: Effect.Effect<A, E, R>) =>
   effect.pipe(Effect.delay("1 millis"), Effect.forkChild);
 
+// A real codex.cmd on PATH wraps app-server in a single shell argument, hiding it from the fixture spawner.
+const watchedHomeConfig = (homePath: string) => ({
+  ...CodexDriver.defaultConfig(),
+  binaryPath: "codex-fixture.exe",
+  homePath,
+});
+
 const silentParentWatcher = (_path: string, ready: Deferred.Deferred<void>) =>
   Stream.unwrap(Deferred.succeed(ready, undefined).pipe(Effect.as(Stream.never)));
 
@@ -732,7 +739,7 @@ it.layer(layerTest)("CodexDriver", (it) => {
         displayName: "Codex auth watch",
         enabled: true,
         environment: [],
-        config: { ...CodexDriver.defaultConfig(), homePath: codexHome },
+        config: watchedHomeConfig(codexHome),
       }).pipe(
         // OS watchers can miss events written right after they start, so the test supplies them.
         Effect.provideService(FileSystem.FileSystem, {
@@ -788,7 +795,7 @@ it.layer(layerTest)("CodexDriver", (it) => {
         displayName: "Codex home change",
         enabled: true,
         environment: [],
-        config: { ...CodexDriver.defaultConfig(), homePath: codexHome },
+        config: watchedHomeConfig(codexHome),
       }).pipe(
         Effect.provideService(FileSystem.FileSystem, {
           ...fs,
@@ -852,7 +859,7 @@ it.layer(layerTest)("CodexDriver", (it) => {
         displayName: "Codex missing home",
         enabled: true,
         environment: [],
-        config: { ...CodexDriver.defaultConfig(), homePath: codexHome },
+        config: watchedHomeConfig(codexHome),
       }).pipe(
         Effect.provideService(CodexHomeParentWatcher, silentParentWatcher),
         Effect.provideService(FileSystem.FileSystem, {

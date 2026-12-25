@@ -22,6 +22,9 @@ export const isProviderDriverKind = Schema.is(ProviderDriverKind);
 export const ProviderInstanceId = slugSchema.pipe(Schema.brand("ProviderInstanceId"));
 export type ProviderInstanceId = typeof ProviderInstanceId.Type;
 
+export const KUPA_ISOLATED_CODEX_INSTANCE_ID = ProviderInstanceId.make("kupa-codex-isolated");
+export const KUPA_ISOLATED_CODEX_HOME = "~/.kupacode/codex-isolated";
+
 export const ProviderInstanceEnvironmentVariableName = TrimmedNonEmptyString.check(
   Schema.isMaxLength(ENVIRONMENT_VARIABLE_NAME_MAX_CHARS),
   Schema.isPattern(ENVIRONMENT_VARIABLE_NAME_PATTERN),

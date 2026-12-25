@@ -571,6 +571,7 @@ export const codexUsageReader: ProviderUsageReader<
       config.setupMode !== "managed" && !config.homePath.trim() && environmentHome
         ? { ...config, homePath: environmentHome }
         : config,
+      instanceId,
     );
     const sessionsDir = path.resolve(layout.sharedHomePath, "sessions");
     return [

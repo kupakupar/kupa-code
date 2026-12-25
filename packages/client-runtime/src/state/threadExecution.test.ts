@@ -1,5 +1,6 @@
 import {
   TurnItemId,
+  SESSION_OPEN_UNSENT_CODE,
   NodeId,
   MessageId,
   ProviderThreadId,
@@ -71,6 +72,62 @@ function run(id: string, ordinal: number, status: OrchestrationV2RunStatus) {
 }
 
 describe("thread execution presentation", () => {
+  it("offers one manual retry only for a confirmed unsent session open", () => {
+    const failed = {
+      ...run("open", 1, "failed"),
+      activeAttemptId: RunAttemptId.make("open-1"),
+      rootNodeId: NodeId.make("open-root"),
+    };
+    const attempt = {
+      id: failed.activeAttemptId,
+      runId: failed.id,
+      rootNodeId: failed.rootNodeId,
+      attemptOrdinal: 1,
+      status: "failed",
+      reason: "initial",
+      providerTurnId: null,
+    };
+    const failure = {
+      class: "provider_error",
+      code: SESSION_OPEN_UNSENT_CODE,
+      retryable: null,
+      message: "failed",
+    };
+    const item = {
+      type: "error",
+      status: "failed",
+      runId: failed.id,
+      nodeId: failed.rootNodeId,
+      threadId: failed.threadId,
+      providerTurnId: null,
+      updatedAt: now,
+      failure,
+    };
+    const projection = {
+      ...v2Projection,
+      runs: [failed],
+      attempts: [attempt],
+      turnItems: [item],
+      providerTurns: [],
+    } as unknown as typeof v2Projection;
+    expect(deriveResumableRunId(projection, null)).toBe(failed.id);
+    for (const override of [
+      { attempts: [] },
+      { attempts: [{ ...attempt, providerTurnId: ProviderTurnId.make("started") }] },
+      { providerTurns: [{ runAttemptId: attempt.id }] },
+      { turnItems: [{ ...item, failure: { ...failure, code: null } }] },
+      { turnItems: [{ ...item, failure: { ...failure, retryable: false } }] },
+      { runs: [failed, run("newer", 2, "running")] },
+    ]) {
+      expect(
+        deriveResumableRunId(
+          { ...projection, ...override } as unknown as typeof v2Projection,
+          null,
+        ),
+      ).toBeNull();
+    }
+  });
+
   it("derives the current root failure without inheriting errors from children or previous runs", () => {
     const failed = { ...run("limited", 1, "failed"), rootNodeId: NodeId.make("root") };
     const item = {

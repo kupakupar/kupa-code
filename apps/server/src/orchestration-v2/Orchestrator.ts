@@ -1,4 +1,5 @@
 import { graphemeSegmenter } from "../utils/graphemePrefix.ts";
+import { unsentSessionOpenFailure } from "@t3tools/shared/orchestrationV2ManualContinuation";
 
 import type {
   OrchestrationV2ThreadLinkMetadata,
@@ -8441,10 +8442,21 @@ const makeOrchestrator = Effect.fn("orchestrationV2.Orchestrator.layer")(functio
     if (command.manualContinuationOfRunId !== undefined) {
       const source = projection.runs.find((run) => run.id === command.manualContinuationOfRunId);
       const limited = latestRootProviderFailure(source ?? null, projection.turnItems);
+      const unsent = source && unsentSessionOpenFailure(source, projection);
+      const retryOpen =
+        unsent !== undefined &&
+        projection.messages.some(
+          (message) =>
+            message.id === unsent.userMessageId &&
+            message.threadId === command.threadId &&
+            message.role === "user" &&
+            message.runId === unsent.id,
+        );
       if (
         command.dispatchMode.type !== "start_immediately" ||
         source === undefined ||
         (source.status !== "interrupted" &&
+          !retryOpen &&
           !(source.status === "failed" && limited?.class === "usage_limit")) ||
         latestExecutedRun(projection.runs)?.id !== source.id ||
         projection.thread.archivedAt !== null ||

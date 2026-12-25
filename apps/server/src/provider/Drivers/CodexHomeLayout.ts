@@ -1,7 +1,13 @@
 // oxlint-disable-next-line effecttsgo/node-builtin-import -- Effect's symlink has no type argument, and Windows needs a junction to link without elevation.
 import * as NodeFSP from "node:fs/promises";
 
-import { ProviderDriverKind, type CodexSettings } from "@t3tools/contracts";
+import {
+  KUPA_ISOLATED_CODEX_INSTANCE_ID,
+  KUPA_ISOLATED_CODEX_HOME,
+  ProviderDriverKind,
+  type CodexSettings,
+  type ProviderInstanceId,
+} from "@t3tools/contracts";
 import * as Effect from "effect/Effect";
 import * as FileSystem from "effect/FileSystem";
 import * as Path from "effect/Path";
@@ -12,7 +18,7 @@ import { expandHomePath } from "@t3tools/provider-core/server/pathExpansion";
 import * as HostProcess from "@t3tools/shared/HostProcess";
 
 export interface CodexHomeLayout {
-  readonly mode: "direct" | "authOverlay";
+  readonly mode: "direct" | "authOverlay" | "isolated";
   readonly sharedHomePath: string;
   readonly effectiveHomePath: string | undefined;
   readonly continuationKey: string;
@@ -59,9 +65,19 @@ function resolveHomePath(path: Path.Path, home: string, value: string | undefine
 
 export const resolveCodexHomeLayout = Effect.fn("resolveCodexHomeLayout")(function* (
   config: CodexSettings,
+  instanceId?: ProviderInstanceId,
 ): Effect.fn.Return<CodexHomeLayout, never, Path.Path> {
   const path = yield* Path.Path;
   const home = yield* HostProcess.HomeDirectory;
+  if (instanceId === KUPA_ISOLATED_CODEX_INSTANCE_ID) {
+    const isolated = resolveHomePath(path, home, KUPA_ISOLATED_CODEX_HOME);
+    return {
+      mode: "isolated",
+      sharedHomePath: isolated,
+      effectiveHomePath: isolated,
+      continuationKey: "codex:isolated:" + isolated,
+    };
+  }
   const sharedHomePath = resolveHomePath(path, home, config.homePath);
   const shadowHomePath = config.shadowHomePath.trim();
   if (shadowHomePath.length === 0) {
@@ -90,6 +106,11 @@ const quoteCliArg = (value: string) => `"${value.replace(/["\\$`]/g, "\\$&")}"`;
 
 export function codexHomeLaunchArgs(path: Path.Path, layout: CodexHomeLayout, launchArgs: string) {
   const homePath = layout.effectiveHomePath;
+  if (layout.mode === "isolated" && homePath !== undefined) {
+    // sqlite_home in config.toml takes precedence over CODEX_SQLITE_HOME.
+    const option = "-c " + quoteCliArg("sqlite_home=" + JSON.stringify(homePath));
+    return launchArgs.length ? launchArgs + " " + option : option;
+  }
   if (layout.mode !== "authOverlay" || homePath === undefined) return launchArgs;
   const source = path.join(homePath, ".tmp", "bundled-marketplaces", BUNDLED_MARKETPLACE);
   const setting = `marketplaces.${BUNDLED_MARKETPLACE}.source=${JSON.stringify(source)}`;
@@ -97,6 +118,66 @@ export function codexHomeLaunchArgs(path: Path.Path, layout: CodexHomeLayout, la
   // User launch args come last so an explicit source still wins.
   return launchArgs.length > 0 ? `${override} ${launchArgs}` : override;
 }
+
+export function codexHomeEnvironment(
+  layout: CodexHomeLayout,
+  environment: NodeJS.ProcessEnv,
+): NodeJS.ProcessEnv {
+  if (layout.mode !== "isolated") return environment;
+  const env = { ...environment };
+  for (const key of Object.keys(env)) {
+    if (
+      [
+        "CODEX_HOME",
+        "CODEX_SQLITE_HOME",
+        "CODEX_API_KEY",
+        "OPENAI_API_KEY",
+        "T3CODE_CODEX_LAUNCH_ARGS",
+      ].includes(key.toUpperCase())
+    )
+      // Effect spawns probes with extendEnv. An explicit undefined also removes the host's value.
+      env[key] = undefined;
+  }
+  return { ...env, CODEX_HOME: layout.sharedHomePath, CODEX_SQLITE_HOME: layout.sharedHomePath };
+}
+
+export class CodexIsolationError extends Schema.TaggedError<CodexIsolationError>()(
+  "CodexIsolationError",
+  {},
+) {
+  override get message() {
+    return "无法安全打开 Codex 独立会话目录。请检查目录权限及链接，保留现有数据。";
+  }
+}
+
+export const prepareIsolatedHome = Effect.fn("CodexHomeLayout.prepareIsolatedHome")(function* (
+  home: string,
+) {
+  const path = yield* Path.Path;
+  yield* Effect.tryPromise({
+    try: async () => {
+      // Never adopt a populated overlay. Its session and database links may point into the native app.
+      for (const dir of [path.dirname(home), home]) {
+        await NodeFSP.mkdir(dir, { recursive: true, mode: 0o700 });
+        if (!(await NodeFSP.lstat(dir)).isDirectory()) throw new CodexIsolationError();
+      }
+      const marker = ".kupa-isolated-v1";
+      const entries = await NodeFSP.readdir(home, { withFileTypes: true });
+      if (!entries.length) {
+        await NodeFSP.writeFile(path.join(home, marker), "1\n", { mode: 0o600, flag: "wx" });
+        return;
+      }
+      if (!entries.some((entry) => entry.name === marker && entry.isFile()))
+        throw new CodexIsolationError();
+      for (const entry of entries) {
+        if (entry.isSymbolicLink()) throw new CodexIsolationError();
+        if (entry.isFile() && (await NodeFSP.lstat(path.join(home, entry.name))).nlink > 1)
+          throw new CodexIsolationError();
+      }
+    },
+    catch: () => new CodexIsolationError(),
+  });
+});
 
 const CodexShadowHomeContext = {
   sharedHomePath: Schema.String,
@@ -157,6 +238,7 @@ export class CodexShadowHomePrivateEntrySymlinkError extends Schema.TaggedError<
 }
 
 export const CodexShadowHomeError = Schema.Union([
+  CodexIsolationError,
   CodexShadowHomeFileSystemError,
   CodexShadowHomePathConflictError,
   CodexShadowHomeEntryConflictError,
@@ -394,6 +476,7 @@ const ensureShadowAuthIsPrivate = Effect.fn("CodexHomeLayout.ensureShadowAuthIsP
 export const materializeCodexShadowHome = Effect.fn("materializeCodexShadowHome")(function* (
   layout: CodexHomeLayout,
 ) {
+  if (layout.mode === "isolated") return yield* prepareIsolatedHome(layout.sharedHomePath);
   if (layout.mode !== "authOverlay") return;
   const effectiveHomePath = layout.effectiveHomePath;
   if (!effectiveHomePath) return;
