@@ -140,21 +140,29 @@ const make = Effect.gen(function* () {
   const update = Effect.fn("KupaRequirements.update")(
     function* (input: UpdateKupaRequirementInput) {
       const { projectId, groupId, id, status, title, expectedRevision } = input;
+      const key = sql`project_id = ${projectId} AND group_id = ${groupId} AND batch_id = ${id}`;
+      // A member can disappear between opening the menu and stopping tracking.
+      // An exact revision can remove only this marker, without disclosing any hidden data.
+      if (status === "removed" && expectedRevision !== null) {
+        const removed = yield* sql`
+          DELETE FROM kupa_requirements WHERE ${key} AND revision = ${expectedRevision}
+          RETURNING batch_id`;
+        if (removed.length) return;
+      }
       if (!(yield* deliveries(input, id)).has(id)) {
         return yield* new KupaRequirementError({ reason: "sourceUnavailable" });
       }
-      const key = sql`project_id = ${projectId} AND group_id = ${groupId} AND batch_id = ${id}`;
       const [current] = yield* sql<Pick<RequirementRow, "status" | "title" | "revision">>`
       SELECT status, title, revision FROM kupa_requirements WHERE ${key}
     `;
       if (current?.status === status && current.title === title) return;
       if (!current && status === "removed") return;
-      if ((current?.revision ?? null) !== expectedRevision || (!current && status !== "open")) {
+      if (
+        status === "removed" ||
+        (current?.revision ?? null) !== expectedRevision ||
+        (!current && status !== "open")
+      ) {
         return yield* new KupaRequirementError({ reason: "conflict" });
-      }
-      if (status === "removed") {
-        yield* sql`DELETE FROM kupa_requirements WHERE ${key}`;
-        return;
       }
       const revision = yield* random.uuidV4();
       const now = DateTime.formatIso(yield* DateTime.now);
@@ -166,7 +174,9 @@ const make = Effect.gen(function* () {
       const [count] = yield* sql<{ readonly total: number }>`
       SELECT count(*) AS total FROM kupa_requirements
       WHERE project_id = ${projectId} AND group_id = ${groupId}`;
-      if (count && count.total >= maxTracked) {
+      // Archive and rejoin keep the user's decision. Only visible batches consume
+      // admission slots, even if a restore temporarily brings back more than the limit.
+      if (count && count.total >= maxTracked && (yield* deliveries(input)).size >= maxTracked) {
         return yield* new KupaRequirementError({ reason: "limit" });
       }
       yield* sql`INSERT INTO kupa_requirements
