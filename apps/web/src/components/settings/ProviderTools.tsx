@@ -41,9 +41,8 @@ import { Spinner } from "../ui/spinner";
 import { Switch } from "../ui/switch";
 import { Toggle, ToggleGroup } from "../ui/toggle-group";
 import { toastManager } from "../ui/toast";
+import type { ProviderDetailTab } from "./providerDetailTabs";
 import { SettingsRow, SettingsSection } from "./settingsLayout";
-
-export type ProviderDetailTab = "general" | "models" | "mcp" | "skills" | "commands";
 
 /** What one agent's settings are divided into. Its own tools are only known while it is on. */
 export function ProviderDetailTabs({

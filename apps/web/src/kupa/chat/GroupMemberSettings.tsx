@@ -24,12 +24,15 @@ import { Button } from "~/components/ui/button";
 import { isMemberRunning } from "~/kupa/model/rooms";
 import type { GroupChatController, GroupChatMember } from "~/kupa/model/types";
 import { CommitInput, GroupMemberFields, MemberField } from "~/kupa/chat/GroupMemberFields";
+import { MemberProgress } from "~/kupa/chat/MemberProgress";
 import {
   EditableAvatar,
   GroupMemberAvatar,
   GroupMemberStatusLabel,
   useMemberProvider,
 } from "~/kupa/design/Avatar";
+import { ThreadRules } from "~/kupa/workbench/ThreadRules";
+import { ThreadTools } from "~/kupa/workbench/ThreadTools";
 
 function MemberContext({ threadRef }: { threadRef: ScopedThreadRef }) {
   const m = useMessages();
@@ -96,69 +99,90 @@ export function GroupMemberSettings({
   const started = threadHasStarted(thread);
   const running = isMemberRunning(member);
   return (
-    <div className="flex flex-col gap-5 p-4">
-      <div className="flex items-center gap-3">
-        <EditableAvatar
-          owner={{
-            kind: "agent",
-            id: thread.modelSelection.instanceId,
-            name: provider?.displayName ?? member.name,
-          }}
-          label={gt`Change this agent's picture`}
-        >
-          <GroupMemberAvatar member={member} />
-        </EditableAvatar>
-        <div className="flex min-w-0 flex-1 flex-col items-start gap-0.5">
-          {provider === null ? null : (
-            <span className="max-w-full truncate text-sm">{provider.displayName}</span>
-          )}
-          <GroupMemberStatusLabel status={status} />
+    <div className="flex flex-col">
+      <div className="flex flex-col gap-5 p-4">
+        <div className="flex items-center gap-3">
+          <EditableAvatar
+            owner={{
+              kind: "agent",
+              id: thread.modelSelection.instanceId,
+              name: provider?.displayName ?? member.name,
+            }}
+            label={gt`Change this agent's picture`}
+          >
+            <GroupMemberAvatar member={member} />
+          </EditableAvatar>
+          <div className="flex min-w-0 flex-1 flex-col items-start gap-0.5">
+            {provider === null ? null : (
+              <span className="max-w-full truncate text-sm">{provider.displayName}</span>
+            )}
+            <GroupMemberStatusLabel status={status} />
+          </div>
+          <Button
+            size="sm"
+            render={
+              <Link to="/$environmentId/$threadId" params={buildThreadRouteParams(threadRef)} />
+            }
+          >
+            <MessageSquareIcon />
+            <T>Open chat</T>
+          </Button>
         </div>
+        {canOperate ? null : (
+          <p className="text-xs text-muted-foreground">
+            <T>You can view this member but not change it.</T>
+          </p>
+        )}
+        <MemberProgress member={member} />
+        <MemberField label={<T context="what a group member is called">Name</T>}>
+          <CommitInput
+            key={thread.title}
+            label={gt`Member name`}
+            value={thread.title}
+            disabled={disabled}
+            onCommit={(name) => controller.updateMember(member, { name })}
+          />
+        </MemberField>
+        <GroupMemberFields
+          environmentId={threadRef.environmentId}
+          project={project}
+          cwd={thread.worktreePath ?? project?.workspaceRoot ?? null}
+          selection={thread.modelSelection}
+          runtimeMode={thread.runtimeMode}
+          lockInstance={started}
+          disabled={disabled}
+          onSelectionChange={(modelSelection) =>
+            void controller.updateMember(member, { modelSelection })
+          }
+          onRuntimeModeChange={(runtimeMode) =>
+            void controller.updateMember(member, { runtimeMode })
+          }
+        />
+        {started ? (
+          <p className="text-xs text-muted-foreground">
+            <T>To move this session to another provider, switch it in its original thread.</T>
+          </p>
+        ) : null}
+        <MemberContext threadRef={threadRef} />
+      </div>
+      <div className="border-y py-1">
+        <ThreadRules threadRef={threadRef} />
+        <ThreadTools threadRef={threadRef} />
+      </div>
+      <div className="flex flex-col items-stretch gap-2 p-4">
         <Button
           size="sm"
+          variant="outline"
           render={
-            <Link to="/$environmentId/$threadId" params={buildThreadRouteParams(threadRef)} />
+            <Link
+              to="/settings/providers"
+              search={{
+                environmentId: threadRef.environmentId,
+                instanceId: thread.modelSelection.instanceId,
+              }}
+            />
           }
         >
-          <MessageSquareIcon />
-          <T>Open chat</T>
-        </Button>
-      </div>
-      {canOperate ? null : (
-        <p className="text-xs text-muted-foreground">
-          <T>You can view this member but not change it.</T>
-        </p>
-      )}
-      <MemberField label={<T context="what a group member is called">Name</T>}>
-        <CommitInput
-          key={thread.title}
-          label={gt`Member name`}
-          value={thread.title}
-          disabled={disabled}
-          onCommit={(name) => controller.updateMember(member, { name })}
-        />
-      </MemberField>
-      <GroupMemberFields
-        environmentId={threadRef.environmentId}
-        project={project}
-        cwd={thread.worktreePath ?? project?.workspaceRoot ?? null}
-        selection={thread.modelSelection}
-        runtimeMode={thread.runtimeMode}
-        lockInstance={started}
-        disabled={disabled}
-        onSelectionChange={(modelSelection) =>
-          void controller.updateMember(member, { modelSelection })
-        }
-        onRuntimeModeChange={(runtimeMode) => void controller.updateMember(member, { runtimeMode })}
-      />
-      {started ? (
-        <p className="text-xs text-muted-foreground">
-          <T>To move this session to another provider, switch it in its original thread.</T>
-        </p>
-      ) : null}
-      <MemberContext threadRef={threadRef} />
-      <div className="flex flex-col items-stretch gap-2 border-t pt-4">
-        <Button size="sm" variant="outline" render={<Link to="/settings/providers" />}>
           <SettingsIcon />
           <T>Provider and CLI settings</T>
         </Button>

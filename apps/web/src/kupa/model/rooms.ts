@@ -110,13 +110,16 @@ const RUNNING: ReadonlySet<string | undefined> = new Set([
   "waiting",
 ]);
 
+export const isThreadRunning = (
+  thread: Pick<EnvironmentThreadShell, "runtime" | "pendingSubagentRequest">,
+) => RUNNING.has(thread.runtime?.status) || Boolean(thread.pendingSubagentRequest);
+
 /**
  * Whether the member has a run to stop. Status cannot tell: a question outlives the run that asked
  * it, so a member can wait for an answer with nothing running.
  */
 export const isMemberRunning = ({ status, thread }: Pick<GroupChatMember, "status" | "thread">) =>
-  status !== "offline" &&
-  (RUNNING.has(thread.runtime?.status) || Boolean(thread.pendingSubagentRequest));
+  status !== "offline" && isThreadRunning(thread);
 
 function toneHash(key: string): number {
   let hash = 0;

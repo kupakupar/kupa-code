@@ -187,8 +187,8 @@ export const makeThreadRulesQuery = Effect.gen(function* () {
   }: {
     readonly threadId: ThreadId;
   }): Effect.fn.Return<KupaThreadRules, OrchestrationV2GetThreadProjectionError> {
-    const { thread, providerThreads } = yield* threads
-      .getThreadRecords(threadId, ["providerThreads"])
+    const { thread, providerSessions, providerThreads } = yield* threads
+      .getThreadRecords(threadId, ["providerSessions", "providerThreads"])
       .pipe(
         Effect.mapError(
           (cause) =>
@@ -217,7 +217,9 @@ export const makeThreadRulesQuery = Effect.gen(function* () {
         pt.appThreadId === threadId &&
         pt.providerInstanceId === providerInstanceId &&
         pt.driver === instance.driverKind &&
-        (pt.status === "active" || pt.status === "idle"),
+        (pt.status === "active" || pt.status === "idle") &&
+        // Detaching is recorded before the process lets go, so the runtime can still hold old evidence.
+        providerSessions.some((session) => session.id === pt.providerSessionId),
     );
     let evidence: NativeInstructionSources | undefined;
     if (active?.providerSessionId && active.nativeThreadRef?.nativeId) {

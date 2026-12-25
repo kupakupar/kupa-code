@@ -76,11 +76,11 @@ import { AcpSessionManagementSection } from "./AcpSessionManagementSection";
 import { FoldedSettingsSection } from "./FoldedSettingsSection";
 import {
   ProviderCommandsSection,
-  type ProviderDetailTab,
   ProviderDetailTabs,
   ProviderMcpSection,
   ProviderSkillsSection,
 } from "./ProviderTools";
+import type { ProviderDetailTab } from "./providerDetailTabs";
 import { ISOLATED_CODEX_FIXED_FIELDS } from "./CodexSessionsSection";
 import { readCodexSetupMode } from "./CodexSetupSection.logic";
 import {
@@ -781,6 +781,8 @@ interface ProviderInstanceCardProps {
   readonly mode: "list" | "editor";
   readonly selected?: boolean | undefined;
   readonly onSelect?: (() => void) | undefined;
+  /** The tab a link asked for. Read once, when the card opens. */
+  readonly startTab?: ProviderDetailTab | undefined;
   readonly readOnly?: boolean | undefined;
   readonly canWriteSettings?: boolean;
   readonly onUpdate: (nextInstance: ProviderInstanceConfig) => Promise<boolean>;
@@ -880,10 +882,11 @@ export function ProviderInstanceCard({
   acpProjects = EMPTY_ACP_PROJECTS,
   secretSources = NO_SECRET_SOURCES,
   projectOverride,
+  startTab = "general",
 }: ProviderInstanceCardProps) {
   const gt = useGT();
   const m = useMessages();
-  const [tab, setTab] = useState<ProviderDetailTab>("general");
+  const [tab, setTab] = useState<ProviderDetailTab>(startTab);
   const enabled = projectOverride?.effectiveEnabled ?? resolveProviderInstanceEnabled(instance);
   const effectiveProvider = liveProvider && { ...liveProvider, enabled };
   const compatibility = enabled ? liveProvider?.compatibilityAdvisory : undefined;

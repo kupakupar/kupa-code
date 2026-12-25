@@ -2,7 +2,6 @@ import { useAtomValue } from "@effect/atom-react";
 import { thrownErrorMessage } from "@t3tools/client-runtime/errors";
 import {
   type AtomCommandResult,
-  isAtomCommandInterrupted,
   squashAtomCommandFailure,
 } from "@t3tools/client-runtime/state/runtime";
 import {
@@ -20,7 +19,7 @@ import { useGT, useMessages } from "gt-react";
 import { useEffect, useEffectEvent, useState } from "react";
 
 import { useSetThreadGroups } from "~/components/ThreadGroupDialog";
-import { stackedThreadToast, toastManager } from "~/components/ui/toast";
+import { toastManager } from "~/components/ui/toast";
 import { useMarkThreadVisited } from "~/hooks/useThreadActions";
 import { useFormattingLocale } from "~/i18n/I18nProvider";
 import { newThreadId, randomUUID } from "~/lib/utils";
@@ -79,14 +78,13 @@ import {
   threadGroupName,
   threadKey,
 } from "./upstream";
+import { type CommandFailure, useFailureToast } from "./useFailureToast";
 import { useNameList } from "./useNameList";
 
 const isDispatchRefusal = Schema.is(OrchestrationV2DispatchCommandError);
 /** Long enough for the server's copy of a sent message to reach the timeline. */
 const SENT_COPY_LINGER_MS = 15_000;
 const NOTHING: ReadonlyArray<never> = [];
-
-type Failure = Extract<AtomCommandResult<unknown, unknown>, { readonly _tag: "Failure" }>;
 
 /** The groups alone, for views that list them and send nothing. */
 export function useGroupChats(): Pick<
@@ -110,6 +108,7 @@ export function useGroupChatController(): GroupChatController {
   const gt = useGT();
   const nameList = useNameList();
   const m = useMessages();
+  const report = useFailureToast();
   const { groups, groupEnvironmentIds, loading } = useGroupChats();
   const setThreadGroups = useSetThreadGroups();
   const createThread = useOrchestrationCommand(threadEnvironment.create, { reportFailure: false });
@@ -140,24 +139,11 @@ export function useGroupChatController(): GroupChatController {
     reportFailure: false,
   });
 
-  const report = (title: string, failure: Failure) => {
-    if (isAtomCommandInterrupted(failure)) return;
-    toastManager.add(
-      stackedThreadToast({
-        type: "error",
-        title,
-        description:
-          thrownErrorMessage(squashAtomCommandFailure(failure), m) ??
-          gt`Check the connection and try again.`,
-      }),
-    );
-  };
-
   const succeeded = (
     title: string,
     results: ReadonlyArray<AtomCommandResult<unknown, unknown>>,
   ) => {
-    const failure = results.find((result): result is Failure => result._tag === "Failure");
+    const failure = results.find((result): result is CommandFailure => result._tag === "Failure");
     if (failure !== undefined) report(title, failure);
     return failure === undefined;
   };
