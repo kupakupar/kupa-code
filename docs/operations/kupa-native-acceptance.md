@@ -27,4 +27,5 @@
 - 只对已公开、可见的英文自然语言按完成段落送译。开关、原文对照及复制均由客户端控制。代码、命令、路径、专名、引用、链接、原始错误及工具输入输出须保留。用包含数字、否定、风险、代码和多级 Markdown 的样本逐段核对，确认翻译失败或截断不会替换原文，模型上下文和持久化事件不变。
 - 记录首段、热调用、缓存命中、峰值内存与显存。对相同输入并发请求只做一次推理。检查译文只作纯文本显示。关闭桌面或空闲后检查专用进程释放。对照[性能验收](./kupa-performance.md)分别测量关闭和开启翻译，官方网络等待单列。
 - 普通 HTML 和 SVG 默认禁止脚本。受控展示只允许应用内置且哈希匹配的桥接脚本。验证全屏退出与返回。自有项目需要脚本时，经明确操作打开独立交互预览。按 [Electron 安全指南](https://www.electronjs.org/docs/latest/tutorial/security)验证无宿主桥、文件访问、凭据、跨窗口导航、默认出网或权限授予。缺少隔离能力时保持静态。
+- 核查[沙箱自身导航](https://html.spec.whatwg.org/multipage/browsing-the-web.html#allowed-to-navigate)时，用合成页面分别尝试改变当前页地址、重定向和子框架导航。仅设置 `sandbox="allow-scripts"` 和 `connect-src 'none'` 仍允许页面导航自身。必须由独立宿主在请求发出前同时限制[导航](https://www.electronjs.org/docs/latest/api/web-contents#event-will-frame-navigate)及[资源请求](https://www.electronjs.org/docs/latest/api/web-request)，并实测本地探针无请求、无 WebRTC 流量。禁止用 `Origin: null` 判断调用方身份，禁止给普通签名资源开放脚本权限或跨目录访问。
 - 用自制样本对比两帧像素来核对 CSS、SVG、SMIL 与动图。检查按钮真实改变页面、源码切换、图片缩放、音视频播放时间、暂停、拖动、音量和适用的全屏，返回后状态保持。未知格式提供明确提示与打开或下载入口。只看截图、响应码或扩展名不能判定通过。
