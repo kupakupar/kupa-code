@@ -6404,7 +6404,7 @@
     ["port"],
     " roda em outra máquina, e o encaminhamento de portas não está disponível para ela agora."
   ],
-  "fe1dd442722d35a9": "Não foi possível ler o estado do vínculo com o T3 Connect.",
+  "397387823c32b380": "Não foi possível ler o estado do vínculo com o Kupa Connect.",
   "1bd3d2043eeca3bf": "Não foi possível abrir o armazenamento da chave DPoP.",
   "2921b05cd53a6a10": "Não foi possível ler a chave DPoP.",
   "5794512fbf5eb6cb": "Não foi possível gravar a chave DPoP.",
@@ -6438,8 +6438,8 @@
     "Não foi possível ler o estado do vínculo do ambiente com a nuvem: ",
     ["detail"]
   ],
-  "f99a177868fc0817": "Não foi possível verificar o T3 Connect.",
-  "06a651fec1e45057": ["Não foi possível verificar o T3 Connect: ", ["detail"]],
+  "3408bb465b4d51c5": "Não foi possível verificar o Kupa Connect.",
+  "9bfe63a8eb74d208": ["Não foi possível verificar o Kupa Connect: ", ["detail"]],
   "b2c710b504122c28": "Não foi possível atualizar as preferências de nuvem do ambiente.",
   "8a14edbbeff4ced8": [
     "Não foi possível atualizar as preferências de nuvem do ambiente: ",
@@ -6447,26 +6447,26 @@
   ],
   "fdbd1c065b321168": "Não foi possível desvincular o ambiente da nuvem.",
   "c95c7a4b64686703": ["Não foi possível desvincular o ambiente da nuvem: ", ["detail"]],
-  "df6ab8940d546eec": "Desconectado localmente, mas o T3 Connect não confirmou a remoção deste ambiente",
+  "b9ace450548f03d1": "Desconectado localmente, mas o Kupa Connect não confirmou a remoção deste ambiente",
   "49976d69bc531856": [["name"], " não está configurado."],
   "8644905e6409f91f": [["url"], " falhou"],
   "f8df23da823ee450": "Não foi possível obter a prova de vínculo do ambiente.",
   "0bb9f236205a2fd7": ["Não foi possível obter a prova de vínculo do ambiente: ", ["detail"]],
   "e2899c8054fbb173": "Não foi possível configurar o acesso do ambiente ao relay.",
   "c378c8beacc25fb8": ["Não foi possível configurar o acesso do ambiente ao relay: ", ["detail"]],
-  "e8ff40bafb2c5f3f": "O T3 Connect atingiu o tempo limite. Tente novamente.",
-  "a5caf3bdb8b7f889": "Não foi possível acessar o T3 Connect. Verifique sua rede.",
-  "f8dffda1d3226be0": "O T3 Connect não está disponível. Tente novamente.",
-  "23b3f2a1a09d7f81": "Não foi possível atualizar o acesso ao T3 Connect.",
+  "98a3c0151b5bca4e": "O Kupa Connect atingiu o tempo limite. Tente novamente.",
+  "5976cadc34d34efa": "Não foi possível acessar o Kupa Connect. Verifique sua rede.",
+  "c19c5776afdbf537": "O Kupa Connect não está disponível. Tente novamente.",
+  "22f94058291ba079": "Não foi possível atualizar o acesso ao Kupa Connect.",
   "385a9f8ad88f5675": [["message"], " ID de rastreamento: ", ["traceId"]],
-  "ebd5f3f3d85b74f5": "Não foi possível atualizar o T3 Connect",
+  "65c9be634fd75d6b": "Não foi possível atualizar o Kupa Connect",
   "2ca15ba9ec14d00b": "Copiar ID de rastreamento",
   "a5f88f29cfa6eec8": "Escolha um ambiente primeiro.",
-  "1bd57949b37ef271": "Esta conexão precisa de permissão para ver e gerenciar as configurações do T3 Connect.",
-  "5bc460c4c96a778f": "Aguarde até que as configurações atuais do T3 Connect possam ser lidas.",
-  "835eef455a42162d": "Desconectado aqui, mas o T3 Connect ainda o lista. Remova-o em Conta.",
-  "05b23bfec4b2894d": "Entre no T3 Connect antes de ativar isto.",
-  "36d30c17a8318d98": "Esta conexão precisa da permissão para configurar o relay antes de configurar o T3 Connect.",
+  "ddbc721d7e360015": "Esta conexão precisa de permissão para ver e gerenciar as configurações do Kupa Connect.",
+  "502ad0f2c4986015": "Aguarde até que as configurações atuais do Kupa Connect possam ser lidas.",
+  "d9345328f3888ea7": "Desconectado aqui, mas o Kupa Connect ainda o lista. Remova-o em Conta.",
+  "fb95a7214da71c2e": "Entre no Kupa Connect antes de ativar isto.",
+  "9850d03cf390413b": "Esta conexão precisa da permissão para configurar o relay antes de configurar o Kupa Connect.",
   "4dab407e4b5bb516": "Escolha uma pasta na outra máquina.",
   "36ece9a6a959f73c": "Não foi possível iniciar o clone.",
   "26ae99e654c28a70": "Esta máquina",
@@ -7534,7 +7534,7 @@
   "6e30afb274560bad": [["action"], " (", ["shortcut"], ")"],
   "f1dbe77128fab63a": ["Não foi possível importar ", ["name"], "."],
   "4cd9e3c9e76dcc21": "Falha ao importar a ação.",
-  "3988622e7c9694b3": "Importar",
+  "f690fd288fd5b06c": "Importar",
   "3245c3d5a462059a": ["Editar ", ["name"]],
   "4c40c9be772c27e6": "Adicionar script do projeto",
   "f551cf1d56d50a62": "Adicionar ação",
@@ -7899,7 +7899,7 @@
   "ec8df24926ead85a": ["Falha ao atualizar ", ["serverLabel"]],
   "29a18fcd5f9d57b0": [["serverLabel"], " atualizado"],
   "4b827101f8a6eebf": ["App para desktop reaberto na versão ", ["version"], "."],
-  "a3bb3a0a88263cca": ["Reconectado em t3@", ["version"], "."],
+  "8cd9e39822e96a5a": ["Reconectado em Kupa Code ", ["version"], "."],
   "90d7f42565532a9d": "A API da área de transferência não está disponível ao copiar o comando de atualização.",
   "a44c52a5872e5f6a": "Falha ao copiar o comando de atualização para a área de transferência.",
   "d301890d58e8e79d": "A API da área de transferência não está disponível ao copiar o comando de reinicialização.",
@@ -7912,19 +7912,19 @@
   "4b615738deb70c94": "Atualizar tudo",
   "fcd997c4fbc229c5": "Comando de atualização copiado",
   "8b21f11b7c0996f8": "Comando de reinício copiado",
-  "9aebed060b7e8b35": [
+  "663a096d19b450e3": [
     "Execute `",
     ["command"],
     "` em ",
     ["serverLabel"],
-    " e reinicie o t3 com as opções de sempre."
+    " e reinicie o Kupa Code com as opções de sempre."
   ],
-  "966bdcf0e0beaf09": [
-    "Pare o t3 em ",
+  "a39b690bf9daeedd": [
+    "Pare o Kupa Code em ",
     ["serverLabel"],
     " e reinicie com `",
     ["command"],
-    "` usando o mesmo subcomando e as mesmas opções. Isso não atualiza um comando t3 instalado."
+    "` usando o mesmo subcomando e as mesmas opções. Isso não atualiza um comando kupa instalado."
   ],
   "bb3c0629dd10fa7b": "Não foi possível copiar o comando de atualização",
   "641e1629ac8cb259": [
@@ -8563,7 +8563,7 @@
   "f49a87f1d9610d58": "Executado quando uma thread em worktree começa e quando a pasta dela é restaurada",
   "98afc858aabb8604": "Executado quando o worktree de uma thread é removido",
   "7e8476e7306acabe": "Permitir que este projeto execute seus comandos de worktree?",
-  "eb50e9faa38ad9eb": [
+  "4d7b2d97bbb9be60": [
     {
       "i": 1,
       "v": "v"
@@ -8572,7 +8572,7 @@
     {
       "t": "code",
       "i": 2,
-      "c": "t3.json"
+      "c": "kupa.json"
     },
     ". Eles são executados na máquina deste ambiente com as suas permissões, fora de qualquer sandbox de agente. Você será perguntado de novo sempre que o texto deles mudar."
   ],
@@ -8819,8 +8819,8 @@
     ["appVersion"],
     " e tente novamente."
   ],
-  "c491de1edb2de01a": "Entre no T3 Connect para conectar este ambiente.",
-  "1ffd2114f5398807": "A sessão do T3 Connect não está disponível.",
+  "660ad3faa261785b": "Entre no Kupa Connect para conectar este ambiente.",
+  "4f6710dbc72c7551": "A sessão do Kupa Connect não está disponível.",
   "584160a2f4e6cbc8": ["Não foi possível carregar a credencial principal do desktop: ", ["cause"]],
   "a35015b99f6767d7": "Ambientes SSH só estão disponíveis no app para desktop.",
   "56bf3393b6277ba5": ["Não foi possível desconectar o ambiente SSH: ", ["cause"]],
@@ -9293,8 +9293,8 @@
   "1b97c33e42a717f1": "O ambiente do rascunho não está disponível para limpar a transcrição.",
   "1db011556ef33d67": "A transcrição original foi adicionada.",
   "6efe47ed9a984825": "Falha ao limpar a transcrição",
-  "148bdf408bc16284": "O comando t3 não está disponível.",
-  "1fd1fd941607f813": "Falha ao carregar o estado do comando t3.",
+  "60f87b938e91bbc4": "O comando kupa não está disponível.",
+  "d00e495683f8b74d": "Falha ao carregar o estado do comando t3.",
   "9b0bc9933df21dd0": "O acesso à rede do desktop não está disponível.",
   "cd762e21e23327b2": "Falha ao carregar o estado de exposição do servidor do desktop.",
   "fdc822182cb2f080": "Falha ao carregar os endpoints anunciados do desktop.",
@@ -9338,12 +9338,12 @@
   "47ab21883dc618d5": "Abra esta página em uma janela própria",
   "9da717fbc5b08a6d": "Para sua segurança, logins de agentes não podem ser aprovados dentro de outro site.",
   "292e4d639a9c548c": "Não foi possível carregar o login",
-  "a8a2b3f10923f3d5": "O login do T3 Connect não carregou. Verifique sua conexão e tente novamente.",
+  "be6ca49394ebee68": "O login do Kupa Connect não carregou. Verifique sua conexão e tente novamente.",
   "8083855caa76e0e9": "Login do agente",
-  "d932b7ebd3eaf0d5": "Conectando ao T3 Connect",
+  "c803430417e16676": "Conectando ao Kupa Connect",
   "c676da8becd21c5a": "Um momento enquanto sua conta carrega.",
   "d6c43dfe20214413": "Entre para aprovar",
-  "28febb238a1a8954": "Entre no T3 Connect com a conta à qual este ambiente está vinculado.",
+  "a16f61db4c1ef010": "Entre no Kupa Connect com a conta à qual este ambiente está vinculado.",
   "f1002e7e5d33605c": "Usar um código de login",
   "5913b58cf86d9b58": "Usar outra conta",
   "cbb0ab0547a749c5": "Somente leitura",
@@ -9430,13 +9430,13 @@
   ],
   "c54cc9c75db9dc58": "Aprove apenas um login que você acabou de iniciar.",
   "e9f4b93c4ec30453": "Código de login",
-  "c885cf59f4ab1e3c": [
+  "b311216ccdeece7a": [
     "Obtenha um em Usar o Kupa Code em outro app (MCP), Configurações → Compartilhamento ou com",
     " ",
     {
       "t": "code",
       "i": 1,
-      "c": "t3 auth pairing create"
+      "c": "kupa auth pairing create"
     },
     " nesta máquina."
   ],
@@ -11854,11 +11854,11 @@
   "5f22769ea6e0ca23": "Clientes móveis",
   "e3fdf96d0915cc82": "Dispositivos móveis que recebem notificações dos seus ambientes.",
   "fe4e834cd36123fe": "Nenhum cliente móvel",
-  "77a61eb640be727f": "Instale o Kupa Code no seu celular e entre no T3 Connect para receber notificações push e Live Activities.",
+  "25790575b825931a": "Instale o Kupa Code no seu celular e entre no Kupa Connect para receber notificações push e Live Activities.",
   "de111af2fe5653a6": "Não foi possível carregar os clientes móveis",
-  "789f6d23627d33da": "Configurações do T3 Connect",
-  "095fd3460c161958": "Ele não está mais na sua conta do T3 Connect.",
-  "fba00de8e861f8c1": "Configurações do T3 Connect",
+  "45ea6a3bb04e8dba": "Configurações do Kupa Connect",
+  "9d4de9f062d0e0e1": "Ele não está mais na sua conta do Kupa Connect.",
+  "4e9cb58e91a24761": "Configurações do Kupa Connect",
   "9bcc27e193d36027": [
     "Remover ",
     {
@@ -11868,8 +11868,8 @@
     " deste dispositivo?"
   ],
   "e4881cc289fa945c": "Isso esquece o pareamento, as credenciais e as threads em cache dele aqui.",
-  "eb464eca3db75e1b": [
-    "Ele continua na sua conta do T3 Connect e mantém o espaço de host. Cancele o registro em",
+  "27a8cbc5c28d5613": [
+    "Ele continua na sua conta do Kupa Connect e mantém o espaço de host. Cancele o registro em",
     " ",
     {
       "i": 1,
@@ -11877,8 +11877,8 @@
     },
     " para liberá-lo."
   ],
-  "2addce828118b02b": [
-    "Isso não altera sua conta do T3 Connect. Para cancelar o registro lá, use",
+  "2a1801ed8e00789f": [
+    "Isso não altera sua conta do Kupa Connect. Para cancelar o registro lá, use",
     " ",
     {
       "i": 1,
@@ -11887,8 +11887,8 @@
     "."
   ],
   "3bd17825c03a079e": "Remover deste dispositivo",
-  "16a86ee8ddca9ea4": [
-    "Vincule uma conta paga do T3 Chat para ter mais túneis do T3 Connect: até ",
+  "7f945074790aa1bc": [
+    "Vincule uma conta paga do T3 Chat para ter mais túneis do Kupa Connect: até ",
     ["pro"],
     " com o Pro e ",
     ["premier"],
@@ -11939,7 +11939,7 @@
     "para ter mais túneis"
   ],
   "c62b030942233a2e": "Não foi possível carregar o vínculo com o T3 Chat",
-  "2b1386a3500f4e07": "Este servidor do T3 Connect não permite vincular o T3 Chat.",
+  "48b0b63e9ab7d839": "Este servidor do Kupa Connect não permite vincular o T3 Chat.",
   "ac298836b1483a1a": [
     "Confirme no",
     " ",
@@ -11950,8 +11950,8 @@
     },
     " e selecione Atualizar."
   ],
-  "cf09d31e268af127": "Tentar o T3 Connect novamente",
-  "6fa695d3a822bb9e": "Entrar no T3 Connect",
+  "788a7ceef9e9f5c8": "Tentar o Kupa Connect novamente",
+  "631052010afa9ac6": "Entrar no Kupa Connect",
   "e6c774f715d65012": "Data do vínculo indisponível",
   "94faa9bf76c95da8": ["Vinculado em ", ["date"]],
   "d72c13c30407b66f": "Túnel gerenciado",
@@ -11960,7 +11960,7 @@
   "531e92cd18322177": "Cancelando o registro…",
   "69ab232e17f6e4b2": "Cancelar registro",
   "5edb5dd2581f34f0": "Registro do servidor cancelado",
-  "e9942aa9c39c7e16": "O acesso ao T3 Connect foi revogado e um espaço de host está disponível agora.",
+  "febd77324287748c": "O acesso ao Kupa Connect foi revogado e um espaço de host está disponível agora.",
   "899d14ca4313cbfc": "Não foi possível cancelar o registro do servidor.",
   "c99e8d1021a90ea8": "Não foi possível cancelar o registro do servidor",
   "e8205a3b0f0edb04": "Ambientes registrados na sua conta. As conexões deste dispositivo são gerenciadas nas Configurações.",
@@ -11974,25 +11974,24 @@
     },
     "” será removido desta conta."
   ],
-  "f5dfd8cd69fc27fd": "O acesso ao T3 Connect será revogado, os túneis gerenciados serão removidos e um espaço de host ficará disponível. As conexões locais nos seus dispositivos não mudam.",
+  "5555ac122e738392": "O acesso ao Kupa Connect será revogado, os túneis gerenciados serão removidos e um espaço de host ficará disponível. As conexões locais nos seus dispositivos não mudam.",
   "7364ee75aca1673d": "Fazer upgrade no T3 Chat",
-  "aba7671e39196e96": "Não foi possível carregar os ambientes do T3 Connect",
+  "7d6df9abc55bcc3c": "Não foi possível carregar os ambientes do Kupa Connect",
   "6e9c36110fff2893": "Carregando ambientes…",
-  "9a436356fa2081b5": "Nenhum ambiente do T3 Connect",
+  "c6e96bc7587c4fd5": "Nenhum ambiente do Kupa Connect",
   "a781423e2493c002": "Vincule um ambiente pelas Configurações locais dele para disponibilizá-lo pelo T3 Connect.",
   "48beca36dbecf6fa": "Não foi possível iniciar o vínculo",
   "242daa80a976a113": "Não foi possível desvincular o T3 Chat",
-  "afae21a9147c094f": "Rota do T3 Connect adicionada",
   "3012aa4f77a3c1cb": "Ambiente adicionado",
-  "156c6b6e6375a621": [
+  "032507e792e5c857": [
     ["environment"],
-    " usa o T3 Connect como alternativa quando as outras rotas estão inacessíveis."
+    " usa o Kupa Connect como alternativa quando as outras rotas estão inacessíveis."
   ],
-  "a6a6f858f8f062a2": ["Conectando a ", ["environment"], " pelo T3 Connect."],
-  "a66adbf37d8ff53b": "Não foi possível conectar o ambiente do T3 Connect.",
+  "c3695e6b91b84035": ["Conectando a ", ["environment"], " pelo Kupa Connect."],
+  "f9f812d7dff70d8f": "Não foi possível conectar o ambiente do Kupa Connect.",
   "2b8428279389cdb2": "Não foi possível conectar o ambiente",
   "a96f5ab812199261": "Parece que você está offline.",
-  "8085d385a04ac120": "Salvo sem o T3 Connect",
+  "1a841bb92ceb1fa4": "Salvo sem o Kupa Connect",
   "3f8d665962f5a2a4": "Não adicionado",
   "129078f5268de503": "Relay online",
   "05ef30f104d234b1": "Relay offline",
@@ -12007,24 +12006,24 @@
   "c246e33dafd359cc": "Adicionar",
   "6e9c8c936d00accd": "Pedido de autorização",
   "574d77de110f6229": "Este link de conexão está incompleto",
-  "44a4ac4b96c80f53": "Falta o pedido de autorização no link. Execute `t3 connect` de novo no terminal e abra a URL recém-exibida.",
+  "b6fe021309aa7beb": "Falta o pedido de autorização no link. Execute `kupa connect` de novo no terminal e abra a URL recém-exibida.",
   "07f8d431b51259fc": "Autorização pelo navegador",
   "4875506ed308b0d1": "Conectando seu terminal",
-  "1bde34f41322fad2": "Redirecionando para autorizar o T3 Connect no seu CLI…",
-  "b46b0a7d4c171cdd": "Entre para continuar autorizando o T3 Connect no seu CLI.",
+  "ed99de1614179fb2": "Redirecionando para autorizar o Kupa Connect no seu CLI…",
+  "383135f2bdc3405a": "Entre para continuar autorizando o Kupa Connect no seu CLI.",
   "b3a5fbbe45a4bf16": "Publicar",
   "08f25beb431e8577": "Conectar dispositivos",
-  "b0ad338a0a19ec63": "T3 Connect ativado",
-  "550072068803281e": "Este ambiente está disponível para seus outros dispositivos pelo T3 Connect.",
+  "f1251bfead088789": "Kupa Connect ativado",
+  "cd7ae55c8df6f961": "Este ambiente está disponível para seus outros dispositivos pelo Kupa Connect.",
   "383fb443fa6bb964": "Este ambiente publica a atividade dos agentes nos seus clientes móveis.",
-  "0dfb79192e603a95": "Configurar o T3 Connect",
+  "f98a6b2b8353ed5b": "Configurar o Kupa Connect",
   "087be4f220cd9c0d": "Ativando…",
   "f60a8d6d329437a6": "Publicar este ambiente",
-  "f2b1b2f5a90c10f5": "Disponibiliza este ambiente para seus outros dispositivos pelo T3 Connect.",
+  "c20e62100ec0b2f8": "Disponibiliza este ambiente para seus outros dispositivos pelo Kupa Connect.",
   "33a5b339776a29de": "Publicar atividade dos agentes",
   "61b9f342dda10bd9": "Envia a atividade deste ambiente aos seus clientes móveis para notificações push e Live Activities.",
   "597e777d938cc3f1": "Exigir aprovação para novos dispositivos",
-  "24cb12984b89efcc": "Dispositivos que entram na sua conta do T3 Connect aguardam até que alguém já conectado aqui os aprove.",
+  "3aec04998bc32b64": "Dispositivos que entram na sua conta do Kupa Connect aguardam até que alguém já conectado aqui os aprove.",
   "830c0d59f168e295": "Conecte seus dispositivos em rede. Publique este ambiente e conecte os demais, tudo em um só lugar.",
   "caaf2ca5395728f5": "Não mostrar novamente",
   "fb4516dffeebe159": "Concluído",
@@ -12037,8 +12036,8 @@
   "cc1b93a186ef9ecd": "Validando o executável",
   "3d8d39f959fa89d0": "Ativando a instalação",
   "3b60fb128c3c1e17": "Instalar o cliente do relay?",
-  "66d3870bc3b565e2": "O Kupa Code está preparando este ambiente para acesso seguro pelo T3 Connect.",
-  "bf790dcea829899b": "O Kupa Code precisa do cliente do relay para disponibilizar este ambiente pelo T3 Connect.",
+  "c796d72cb91ce259": "O Kupa Code está preparando este ambiente para acesso seguro pelo Kupa Connect.",
+  "14b62f08c5f5cf2c": "O Kupa Code precisa do cliente do relay para disponibilizar este ambiente pelo Kupa Connect.",
   "6ea64dac7a097177": [["step"], " de ", ["total"]],
   "8ad71d41ce8a808e": "Progresso da instalação do cliente do relay",
   "df32fd84a24840f8": "Mantenha o Kupa Code aberto enquanto o cliente do relay é instalado.",
@@ -12073,7 +12072,7 @@
     " túneis."
   ],
   "72ed38b42795f9db": [["used"], " de ", ["limit"], " túneis em uso"],
-  "40dbbd6107c419b3": "Túneis do T3 Connect em uso",
+  "433ca827018a0b53": "Túneis do Kupa Connect em uso",
   "be7772d0ebb06b2d": "Mude para o Tailscale ou ganhe mais túneis vinculando sua assinatura do T3 Chat (desculpe!)",
   "a774184c3c531c9b": "Mude para o Tailscale ou ganhe mais túneis fazendo upgrade da sua assinatura do T3 Chat (desculpe!)",
   "a9a310f1ecb28055": "Mude para o Tailscale ou cancele o registro de um ambiente que você não usa mais (desculpe!)",
@@ -12083,6 +12082,7 @@
   "923433741e1c10a2": "Conectado",
   "55deb73d09aefc3a": "Aguardando aprovação…",
   "54749e4dbf685fcb": "Reconectando…",
+  "bfbe4c7c4623d8a7": "Rota do Kupa Connect adicionada",
   "98d972592024c01a": "Não foi possível abrir o link",
   "66c2203e8ec53f5e": "Não foi possível adicionar o backend",
   "54012076139dd46f": "Falha ao adicionar o backend.",
@@ -13030,7 +13030,7 @@
   "e97ae06dbdd1bb66": "Acesso",
   "11940688ec3a7047": "Conectar",
   "f5ccb1b5c018dcf4": "Conecte-se a um ambiente primeiro.",
-  "035b7343f23df8b2": "O T3 Connect não está disponível nesta versão.",
+  "50274c9ee9af9024": "O Kupa Connect não está disponível nesta versão.",
   "3086b6040d9dca6a": "O que o app pode fazer?",
   "b3ef59c48894e675": ["O que ", ["app"], " pode fazer?"],
   "d3be0244005cb3ff": "Executa comandos e edita arquivos sem perguntar",
@@ -13040,16 +13040,16 @@
     "."
   ],
   "cf4ca2ac7999d102": ["Este dispositivo não pode conceder isso em ", ["environment"], "."],
-  "c93c25f45e6809ae": ["O T3 Connect de ", ["environment"], " está offline"],
-  "9a99e1e22d33fb41": ["Não é possível verificar o T3 Connect em ", ["environment"]],
-  "e1c4765720caf75a": "Entrar no T3 Connect",
+  "2455d5d583de1a92": ["O Kupa Connect de ", ["environment"], " está offline"],
+  "e065df8d7c25ee53": ["Não é possível verificar o Kupa Connect em ", ["environment"]],
+  "854152479184d95e": "Entrar no Kupa Connect",
   "4f22714726648d59": [
     "Apps como Poke e Claude rodam na nuvem. Eles precisam de um endereço público para acessar ",
     ["environment"],
     "."
   ],
-  "411a35d2618dc960": [
-    "O T3 Connect dá esse endereço a ",
+  "b33f02b5e0081340": [
+    "O Kupa Connect dá esse endereço a ",
     ["environment"],
     ". Cada app ainda precisa da sua aprovação."
   ],
@@ -13057,7 +13057,7 @@
   "98d57fb6c5ecdbd7": ["Atualize o Kupa Code em ", ["environment"]],
   "77270e69fabec88c": ["Este dispositivo precisa da permissão Ver relay em ", ["environment"], "."],
   "a9698336bd4db2c3": ["Correção: ", ["fix"]],
-  "36416b5a3acb3ea3": ["Ativar o T3 Connect em ", ["environment"]],
+  "5d90622ac5c7f87b": ["Ativar o Kupa Connect em ", ["environment"]],
   "764176096fdf8d5b": [
     ["environment"],
     " ganha um endereço https público, sem configurar o roteador."
@@ -13065,11 +13065,11 @@
   "8997cba2abc2b94f": "Só os apps que você aprovar podem usá-lo. Você pode desativá-lo nas Configurações.",
   "e0ba31a8b02bd1a8": "Ativar",
   "92fb7ae87f357ba8": "Gerenciar túneis",
-  "f035d15b725e7af5": "Quando o app abrir a página de login, escolha o que ele pode fazer e aprove com sua conta do T3 Connect.",
-  "815797a8ec35954c": [
+  "b5f3d59d3efa8534": "Quando o app abrir a página de login, escolha o que ele pode fazer e aprove com sua conta do Kupa Connect.",
+  "98ac8eb30aac834e": [
     "Quando ",
     ["app"],
-    " abrir a página de login, escolha o que ele pode fazer e aprove com sua conta do T3 Connect."
+    " abrir a página de login, escolha o que ele pode fazer e aprove com sua conta do Kupa Connect."
   ],
   "c9891dc3d7c338f5": "URL",
   "1f2cb8dd96ddd135": "Mensagem",
@@ -13094,8 +13094,8 @@
   "a25aa3b0fd78e5ae": ["Copiar ", ["label"]],
   "af036929f69c9eca": ["Vinculado: ", ["environments"]],
   "9ec433045537acfc": "Verificar novamente",
-  "88f60e3d23ebcdd8": "Verificando o T3 Connect…",
-  "5492129175e04f8d": "Sua conta do T3 Connect está sem túneis.",
+  "b1ec41b30db0e04c": "Verificando o Kupa Connect…",
+  "2cf79d21f79e3eb1": "Sua conta do Kupa Connect está sem túneis.",
   "ba487cec715cd8c2": [
     "Reinicie o Kupa Code em ",
     {
@@ -13138,15 +13138,15 @@
   "6241613a3f318352": "Abra a Control UI, depois + e Plugins, e escolha Add MCP server.",
   "32d4f2bfe10b233d": "Cole a URL e escolha Streamable HTTP e OAuth.",
   "5788fa069068d1f3": "Selecione Sign in para ele em Settings → MCP.",
-  "b1452506ac0b94fd": "Adicione t3code em mcp_servers no ~/.hermes/config.yaml, com a URL e auth: oauth.",
-  "42134b796d771b20": "Execute hermes mcp login t3code.",
+  "09a180e65c141a6f": "Adicione kupa-code em mcp_servers no ~/.hermes/config.yaml, com a URL e auth: oauth.",
+  "87cf730c35505477": "Execute hermes mcp login kupa-code.",
   "6ab787ab74ebe25a": "Em um host remoto, cole a URL final de volta quando solicitado.",
   "e6f1128f8a926ccc": "Adicione um servidor MCP remoto com OAuth.",
   "40c30cb1f107e528": ["Copiar URL e abrir ", ["app"]],
   "aad799ddb3be5d22": "URL copiada",
   "066001599b487d19": ["Copiar mensagem e abrir ", ["app"]],
   "f4b1dbf0f214c2f8": "Mensagem copiada",
-  "1049e069e412a33c": "Não foi possível acessar o T3 Connect.",
+  "6814fc4d3c436e8f": "Não foi possível acessar o Kupa Connect.",
   "78a3e2dfa09aa9e0": "Esta mídia não está disponível. Tente reabrir a pré-visualização.",
   "8d312dd412580772": "Reconecte-se a este ambiente e tente novamente.",
   "8a46b319e4725444": "Não é possível copiar a imagem. Use uma conexão segura no navegador ou salve a imagem.",
@@ -13445,7 +13445,7 @@
     "neste terminal."
   ],
   "9d9b9624c7bd95df": "Outras pastas",
-  "cf0f6af764c149e2": [
+  "67f503c87383fc2a": [
     "Adicionado a ",
     {
       "i": 1,
@@ -13456,16 +13456,16 @@
     {
       "t": "code",
       "i": 2,
-      "c": "t3"
+      "c": "kupa"
     },
     "."
   ],
-  "aa11fcec9c893353": [
+  "808dbe8edbf67ef7": [
     "Use ",
     {
       "t": "code",
       "i": 1,
-      "c": "t3"
+      "c": "kupa"
     },
     " em qualquer terminal. Adiciona uma linha a",
     " ",
@@ -15838,18 +15838,18 @@
   "5cfe84c84ebab779": ["Conectar a ", ["environment"]],
   "92d06a062c5b5236": "Adicionar ambiente",
   "57523972fdd8efe5": "Pareie esta máquina novamente por outro endereço, como o nome dela no Tailscale. Ele se junta às rotas existentes em vez de adicionar uma segunda máquina.",
-  "063bcb497a48e505": [
+  "24c345866f09a1d6": [
     "Crie um código de pareamento em ",
     ["environment"],
-    ", em Configurações → Compartilhamento e acesso ou com `t3 auth pairing create`, e insira-o aqui."
+    ", em Configurações → Compartilhamento e acesso ou com `kupa auth pairing create`, e insira-o aqui."
   ],
   "b8202934a70c3f04": "Parear outro ambiente com este cliente.",
   "6376c778fad07067": "Informe o host do backend e um código de pareamento.",
   "b9ef8b708adba03c": "Usa a configuração SSH local, o agent e túneis para o backend.",
   "e147ee6a5a38e6cd": "Host",
   "5e11277c0af743da": "Cole uma URL de pareamento completa aqui para preencher os dois campos automaticamente.",
-  "4573320c3e8ab4b7": "Esta máquina está na sua conta do T3 Connect. Use-a como rota alternativa.",
-  "7a790e431eace2aa": "Adicionar T3 Connect",
+  "1a35ff760134fe5b": "Esta máquina está na sua conta do Kupa Connect. Use-a como rota alternativa.",
+  "28704631e048051a": "Adicionar Kupa Connect",
   "5cb52026e1ff75f1": "Host ou alias SSH",
   "41f365a84e96f8ec": "Carregando hosts…",
   "1c39480bc32ff60c": [
@@ -16374,16 +16374,16 @@
       "v": "v"
     }
   ],
-  "e2965944edd98775": "Não foi possível instalar o t3",
-  "53d25c6a8148e181": "Não foi possível remover o t3",
-  "c5e4d388ae5d901d": "Não foi possível adicionar o t3 ao PATH",
-  "4dc927515e53ed62": [
-    "Outro t3 em ",
+  "aeefeac8df621fc5": "Não foi possível instalar o kupa",
+  "3b7465ba1df03bd1": "Não foi possível remover o kupa",
+  "0315718d2daa1d3b": "Não foi possível adicionar o kupa ao PATH",
+  "82a014cd648b0061": [
+    "Outro kupa em ",
     ["path"],
     " roda primeiro em um novo terminal. Remova-o para usar o do Kupa Code."
   ],
-  "2f008962a016007c": [
-    "Execute o CLI do Kupa Code como `t3` em qualquer terminal no WSL (",
+  "cc7af3c402a9b202": [
+    "Execute o CLI do Kupa Code como `kupa` em qualquer terminal no WSL (",
     ["distro"],
     ")."
   ],
@@ -16394,14 +16394,14 @@
     ["path"],
     ". Abra um novo terminal do WSL para usá-lo."
   ],
-  "b5de56eab5cea1d8": [
+  "657afdb6ec004b37": [
     "Instalado no WSL (",
     ["distro"],
     ") em ",
     ["path"],
-    ", que ainda não está no seu PATH. Adicione a pasta dele ao PATH para executar `t3`."
+    ", que ainda não está no seu PATH. Adicione a pasta dele ao PATH para executar `kupa`."
   ],
-  "38b742b12f735b51": "Execute o CLI do Kupa Code como `t3` em qualquer terminal.",
+  "e03918bf6c446a96": "Execute o CLI do Kupa Code como `kupa` em qualquer terminal.",
   "497204e7b2dfae2d": ["Instalado em ", ["path"], ". Abra um novo terminal para usá-lo."],
   "08a21c563e58a6e1": [
     "Instalado em ",
@@ -16411,13 +16411,13 @@
     ". Abra um novo terminal para usá-lo."
   ],
   "0f4950bf5da43e32": ["Instalado em ", ["path"], ", que ainda não está no seu PATH."],
-  "06d1d1d6663b2bf2": [
+  "47732910f243fb4a": [
     "Instalado em ",
     ["path"],
-    ", que ainda não está no seu PATH. Adicione a pasta dele ao PATH para executar `t3`."
+    ", que ainda não está no seu PATH. Adicione a pasta dele ao PATH para executar `kupa`."
   ],
-  "9fcba6ab75be131d": "Remover",
-  "5a7141d30e272792": "Instalar",
+  "fdf54240cbb24d4e": "Remover",
+  "301cb133f14de831": "Instalar",
   "73076e4b1abe7154": "Modelo do OpenRouter",
   "3dd684fce2f7fd48": "Pesquisar modelos de transcrição",
   "d6a83a50104ff552": "Não foi possível salvar esta alteração. Verifique sua conexão e tente novamente.",
@@ -16593,7 +16593,7 @@
   "c4e68ca143d1cb28": "Trocar de conta",
   "d356add77d113720": "Desconectar",
   "ad6392ce4488c5dc": "Usar o CLI existente",
-  "a7c971fa72a5be93": "Dispositivos do T3 Connect",
+  "d9b47f252d98576e": "Dispositivos do Kupa Connect",
   "9cadf972da80c2d7": ["Revogar ", ["name"], "?"],
   "495adccdce09ec07": "Não foi possível revogar o dispositivo",
   "485d8d60c22f0aaa": [
@@ -16624,7 +16624,7 @@
       "v": "v"
     }
   ],
-  "220872060b083701": "Nenhum dispositivo se conectou pelo T3 Connect ainda.",
+  "07a91368766bdc8d": "Nenhum dispositivo se conectou pelo Kupa Connect ainda.",
   "4de11659532e840c": "Falhou",
   "1bd6cbce8aeaade3": "Não verificado",
   "7c40c7c6662797ee": "A API da área de transferência não está disponível ao copiar o diagnóstico da conexão.",
@@ -16757,7 +16757,7 @@
   "320abbac2c297ca3": "Ativar o acesso à rede?",
   "e3f8e8aa11137a18": "Desativar o acesso à rede?",
   "f578722a2baa81f5": "Permita que seus outros dispositivos se conectem ao Kupa Code pela rede. Pareie os dispositivos para dar acesso a eles. O Kupa Code será reiniciado.",
-  "21b1f7ad5c9834d9": "Os dispositivos conectados pela sua rede local serão desconectados. Os túneis existentes, como T3 Connect ou Tailscale HTTPS, continuam funcionando. O Kupa Code será reiniciado.",
+  "ac5c0669310f5bb0": "Os dispositivos conectados pela sua rede local serão desconectados. Os túneis existentes, como Kupa Connect ou Tailscale HTTPS, continuam funcionando. O Kupa Code será reiniciado.",
   "cbe80eca0e698d0a": "Reiniciar e ativar",
   "2628614d596fcd69": "Reiniciar e desativar",
   "a2d5eb6f5a1d67ea": "Desativar o WSL e voltar para o Windows?",
@@ -17113,7 +17113,9 @@
   "ead3fcfb887f845b": "Adicionar rota",
   "cc0b642bad761dcd": "Em uso",
   "9270e2da9105b813": "Login recusado",
+  "dc173460f945826d": "Removido quando você sai do Kupa Connect ou troca de conta.",
   "191fa21f1cfda1ef": "O host recusou o login deste dispositivo. Pareie este endereço novamente com Adicionar rota.",
+  "2eb12cc7b3ee40b2": "Pareie este endereço para que ele continue funcionando sem o Kupa Connect. O host lista este dispositivo em Compartilhamento e acesso.",
   "219bc3612d646a01": "Remover rota",
   "e2095f820dbc3072": ["via ", ["route"]],
   "b6c07ff58fac32f9": "Este navegador",
@@ -17212,9 +17214,9 @@
       }
     ]
   ],
-  "63227b6956602b1e": [
+  "97d6a51ba1227ad6": [
     ["label"],
-    ", na sua conta do T3 Connect, não adicionada a este app. ",
+    ", na sua conta do Kupa Connect, não adicionada a este app. ",
     ["status"]
   ],
   "386326d53cb75a3d": [["status"], ". Vínculos desconhecidos"],
@@ -17717,7 +17719,6 @@
   "ce10c93218c1a0df": "Tinge um grupo de threads e suas threads com a cor do ícone do grupo.",
   "76d55f86413808ad": "Fundo com a cor do grupo",
   "0fe6e693462795bc": "beta grupo threads tom cor fundo destaque barra lateral tint colour background",
-  "53d1365efb943e75": "Compartilhe uma thread com um convidado que a acompanha ao vivo no navegador e envia mensagens que você aprova. Entre no T3 Connect para usar links de convidado.",
   "8d64869059ad6f90": "Links de convidado",
   "ac89fb8861b720b9": "Execute workflows de várias etapas a partir de arquivos na pasta workflows da pasta Kupa deste servidor. Abra-os pela paleta de comandos. Enquanto estiver desativado, nada dessa pasta é executado; as execuções aguardam até que seja ativado novamente.",
   "1c1929d5704758d3": "Ambientes vinculados",
@@ -17734,16 +17735,6 @@
   "a9a30551ce8c448f": "Hosts de dispositivos Simlock",
   "2d7b99c29bf67c49": "No Mac, clona novos worktrees a partir de um checkout em cache na pasta Kupa home em vez de gravar cada arquivo. Usa o checkout normal do Git quando não consegue. Desativar exclui o cache.",
   "eaa192350a5a77de": "Checkout rápido de worktree",
-  "ec7623deed751c05": [
-    "Compartilhe uma thread com um convidado que a acompanha ao vivo no navegador e envia mensagens que você aprova. Requer T3 Connect: entre e vincule esta máquina em",
-    " ",
-    {
-      "t": "Link",
-      "i": 1,
-      "c": "Compartilhamento"
-    },
-    ". Desativar encerra todos os links de convidado."
-  ],
   "d56e8ef40cc54df7": [
     "Permite que o painel Dispositivo reserve simuladores e emuladores do seu próprio pool",
     " ",
@@ -17862,7 +17853,7 @@
     ["target"],
     " com acesso total, então obtém o código de pareamento. Nenhum código para colar."
   ],
-  "d7417ba9f3a49bf5": "Em Compartilhamento e acesso de lá, ou t3 pair",
+  "444263ea16fb5747": "Em Compartilhamento e acesso de lá, ou kupa pair",
   "6cb06b0b48367329": ["Vincular também ", ["target"], " de volta a ", ["source"]],
   "0af6c0790a164197": [
     "Os agentes de ",
@@ -18036,12 +18027,12 @@
   "eafd7a8385a152ce": "Roda no checkout ou na worktree de cada projeto, com um atalho opcional.",
   "fc15ae821dce55c3": "Roda neste checkout ou na worktree dele, com um atalho opcional.",
   "35d8256c1b3e02ba": "Adicionar",
+  "a0ea93936c728a1d": "kupa.json é inválido",
+  "e4d6061aa732b76d": "Existe um kupa.json neste checkout, mas ele não pode ser analisado, então todas as ações e ícones que ele declara são ignorados. Verifique a sintaxe JSON e os valores dos ícones.",
   "ad1f1aefc728e522": "Ações diferentes entre checkouts",
   "05cca2c86b13b183": "Restrinja a seleção acima a um checkout para editar a lista dele. Adicionar uma ação aqui a adiciona a todos os checkouts selecionados.",
-  "90e03ca401b2b7cc": "t3.json é inválido",
-  "29095c755b4a1320": "Existe um t3.json neste checkout, mas ele não pode ser analisado, então todas as ações e ícones que ele declara são ignorados. Verifique a sintaxe JSON e os valores dos ícones.",
   "df4cf566c6d08a4b": "Importar scripts",
-  "2aaeffe4fe3d29d7": "Importar do t3.json",
+  "f87597db7121aac7": "Importar do kupa.json",
   "84f1752d64c3152e": "Adiciona as ações declaradas por este checkout sem editá-las antes.",
   "7802c1a28d81ded4": "Este provedor não está disponível neste ambiente.",
   "ac497701853768ee": [["provider"], " está desativado."],
@@ -18057,7 +18048,7 @@
   "0f9de8001f153304": "Automático (misto)",
   "3ce0179b0a9e5c69": "Nenhum provedor disponível",
   "aee9e20e0eff89be": "Onde as novas threads deste projeto começam.",
-  "fe36b9c792852ca1": "Onde as novas threads começam. Os projetos e o t3.json deles podem substituir isso.",
+  "20c2df1a4a0ae552": "Onde as novas threads começam. Os projetos e o kupa.json deles podem substituir isso.",
   "7e8a1d4610743a59": "Redefinir o workspace padrão para o padrão",
   "8a0d63098b57730b": "Workspace padrão",
   "8c7ad7f810c97e18": "Indisponível",
@@ -18088,7 +18079,7 @@
   "2d16a9e7dc76fa4f": "Método de merge padrão de pull requests",
   "6654edf7c3238f59": "Último selecionado",
   "79f4de2e5f7f5a95": "Como os novos worktrees deste projeto preenchem os submódulos git.",
-  "f57d3bd76279358a": "Como os novos worktrees preenchem os submódulos git. Os projetos e o t3.json deles podem substituir isso.",
+  "ee4d12b3a17df182": "Como os novos worktrees preenchem os submódulos git. Os projetos e o kupa.json deles podem substituir isso.",
   "cd0d6666e9f8a577": "Redefinir os submódulos de worktrees para o padrão",
   "c6cf90f7bf8cd51f": "Submódulos do worktree",
   "2c2b437431e4cd1d": "Nenhum provedor disponível",
@@ -18202,12 +18193,12 @@
   "010aab97503c9cb2": "Não foi possível revogar a aprovação",
   "4a9a62174b3b0632": ["Revogar a aprovação do comando ", ["kind"]],
   "6bf1a44aeca7a170": ["Aprovar o comando ", ["kind"]],
-  "f206891e124c77b0": [
+  "5ed1df353b57e19c": [
     "O ",
     {
       "t": "code",
       "i": 1,
-      "c": "t3.json"
+      "c": "kupa.json"
     },
     " deste projeto prepara as threads em worktree com comandos próprios. Eles são executados na máquina deste ambiente com as suas permissões e somente como aprovados aqui: um comando cujo texto muda precisa de aprovação de novo."
   ],
@@ -18749,7 +18740,7 @@
   ],
   "e3f32bcf2e8f7f4e": "Bytes lógicos por operação",
   "e6dcfe99de7ace4d": "Os contadores nativos identificam qual processo está lendo ou gravando. Estes contadores no nível do aplicativo identificam operações conhecidas do Kupa para que picos de processos possam ser correlacionados com caminhos específicos de persistência e log.",
-  "e3349eb2353ee27c": "A aprovação de novos dispositivos está desativada, então um dispositivo revogado conectado à sua conta T3 Connect pode se conectar novamente sozinho.",
+  "a8fb3e72518ea81a": "A aprovação de novos dispositivos está desativada, então um dispositivo revogado conectado à sua conta Kupa Connect pode se conectar novamente sozinho.",
   "080160002915c666": "Exigir aprovação para novos dispositivos",
   "73dd0f86f5363431": "O dispositivo precisa ser aprovado aqui antes de poder se conectar novamente.",
   "7df42b68a7c35187": ["Reconectando: ", ["error"]],
@@ -18757,7 +18748,10 @@
   "217b8df0fc8e3f8c": "A API da área de transferência não está disponível ao copiar a URL do MCP.",
   "1cd9f4b9279781b9": "Falha ao copiar a URL do MCP para a área de transferência.",
   "874677ba5dd6e121": "URL do MCP copiada",
-  "1c2db511899e1153": ["Adicione-a a um agente, ex.: claude mcp add --transport http t3 ", ["url"]],
+  "32d89091458a48ff": [
+    "Adicione-a a um agente, ex.: claude mcp add --transport http kupa ",
+    ["url"]
+  ],
   "2fb402f2177b704f": "Não foi possível copiar a URL do MCP",
   "98bf1d8f67015315": "Não foi possível copiar o ID do trace",
   "5e7f506d8ccf54bb": "Reiniciando",
@@ -18787,45 +18781,45 @@
     "Túnel conectado. Forneça esta URL a um agente hospedado, como o ChatGPT: ",
     ["url"]
   ],
-  "eda6494582f84615": [
-    "O T3 Connect está inacessível no momento. Um agente hospedado poderá usar esta URL quando o túnel se recuperar: ",
+  "88e75121479a3314": [
+    "O Kupa Connect está inacessível no momento. Um agente hospedado poderá usar esta URL quando o túnel se recuperar: ",
     ["url"]
   ],
   "1172f362d3063199": ["Forneça esta URL a um agente hospedado, como o ChatGPT: ", ["url"]],
   "f43cde9caafdd870": ["Forneça esta URL a um agente em execução nesta máquina: ", ["url"]],
   "b1c1013f48732aec": ["Forneça esta URL a um agente que possa acessar este ambiente: ", ["url"]],
-  "b8f44a763ace96d3": "Ativar T3 Connect",
-  "fc5549cab6822df0": "Sua sessão não tem permissão para gerenciar o acesso ao T3 Connect.",
-  "9b086ada248a0cfa": "T3 Connect vinculado",
-  "74d6d38817869b6c": "Túnel do T3 Connect desativado",
-  "7ef07a30b9120e57": "T3 Connect desvinculado",
-  "9ce3c5d5f38998ec": "Este ambiente está disponível pelo T3 Connect.",
+  "0218014942133d7f": "Ativar Kupa Connect",
+  "eb2c08c11c8f53db": "Sua sessão não tem permissão para gerenciar o acesso ao Kupa Connect.",
+  "af76c0c9def09ce8": "Kupa Connect vinculado",
+  "d861eddfb5f0ab5d": "Túnel do Kupa Connect desativado",
+  "a9727ffb565d2394": "Kupa Connect desvinculado",
+  "b3963d533e76836b": "Este ambiente está disponível pelo Kupa Connect.",
   "5fe066e3511629ad": "O túnel gerenciado foi removido. A publicação da atividade dos agentes continua ativada.",
-  "6268eb400821094a": "Este ambiente não está mais disponível pelo T3 Connect.",
+  "767db6d697c6829f": "Este ambiente não está mais disponível pelo Kupa Connect.",
   "5039c51daa949346": "Atividade dos agentes ativada",
   "bb7518996f4e5b4a": "Atividade dos agentes desativada",
   "1dd3bbf9648270cd": "Este ambiente vai parar de publicar a atividade dos agentes.",
   "9e1e1979787e6e67": "Webhooks retidos enquanto offline",
   "2cab47bc07d1607d": "Webhooks não são mais retidos",
-  "f871334ad1caf132": "O T3 Connect guarda as requisições de webhook por até 24 horas enquanto este ambiente está offline.",
+  "c98a2434c9470dd3": "O Kupa Connect guarda as requisições de webhook por até 24 horas enquanto este ambiente está offline.",
   "286fdd2dd3d73246": "As requisições a um ambiente offline agora falham. O que já foi retido ainda é entregue.",
-  "edb54d5ea6d50d9e": "Entre para disponibilizar este ambiente aos seus outros dispositivos pelo T3 Connect.",
-  "4f96b56e5ee2e4dc": "Este ambiente foi removido do T3 Connect. Ative-o para vinculá-lo novamente.",
-  "ab9e1df2e5b6ad0b": "O T3 Connect está ativado, mas outros dispositivos não conseguem acessar este ambiente.",
-  "62af7bbbac72b205": "O T3 Connect está ativado. A acessibilidade ainda não foi verificada.",
-  "fecead165d17a845": "O T3 Connect está dessincronizado. Este ambiente está vinculado só para publicar a atividade dos agentes, então outros dispositivos não podem se conectar. Ative o T3 Connect para corrigir.",
-  "96c9afd98d0a44c0": "Este ambiente foi removido do T3 Connect. Execute `t3 connect link` no host para vinculá-lo novamente.",
-  "4031d01aaefbaf1f": "Execute `t3 connect link` no host e depois reinicie o Kupa Code lá.",
+  "c06580b20bcba9c0": "Entre para disponibilizar este ambiente aos seus outros dispositivos pelo Kupa Connect.",
+  "05442ff5e445f795": "Este ambiente foi removido do Kupa Connect. Ative-o para vinculá-lo novamente.",
+  "d2c910e0836e278c": "O Kupa Connect está ativado, mas outros dispositivos não conseguem acessar este ambiente.",
+  "9a47588c399de1d5": "O Kupa Connect está ativado. A acessibilidade ainda não foi verificada.",
+  "a0351bab9e6d9f56": "O Kupa Connect está dessincronizado. Este ambiente está vinculado só para publicar a atividade dos agentes, então outros dispositivos não podem se conectar. Ative o Kupa Connect para corrigir.",
+  "269ec2ec680c83a2": "Este ambiente foi removido do Kupa Connect. Execute `kupa connect link` no host para vinculá-lo novamente.",
+  "7789f79a47f0a093": "Execute `kupa connect link` no host e depois reinicie o Kupa Code lá.",
   "6e2e0ba1e1976ebf": "Entre para enviar a atividade às notificações móveis e às Live Activities.",
-  "ca17332d83eb1bd3": "Envia a atividade às notificações móveis e às Live Activities sem o T3 Connect.",
+  "8a49840e1041ba3c": "Envia a atividade às notificações móveis e às Live Activities sem o Kupa Connect.",
   "d7034d415686736e": "Publicar a atividade dos agentes nos clientes móveis",
-  "27a7289166eacd48": "Guarda as requisições de webhook por até 24 horas enquanto este ambiente está offline e as entrega depois. Desativado: o T3 Connect só encaminha as requisições e não armazena nada.",
+  "22a3eba6efbfe15c": "Guarda as requisições de webhook por até 24 horas enquanto este ambiente está offline e as entrega depois. Desativado: o Kupa Connect só encaminha as requisições e não armazena nada.",
   "5f669fd5872b89f4": "Reter requisições de webhook enquanto este ambiente está offline",
-  "3d1d92c9a884cd2a": "Exigir aprovação de novos dispositivos do T3 Connect",
+  "2003373134781fc9": "Exigir aprovação de novos dispositivos do Kupa Connect",
   "3bcb3fc1a1c35db7": "Sua sessão não tem permissão para gerenciar o acesso.",
-  "02e1b594e2acb6ed": "T3 Connect",
+  "e6fe04f7d585a6a9": "Kupa Connect",
   "74e07ef595e2da40": "Para editar estas configurações, pareie esta conexão com as permissões View relay e Manage relay.",
-  "381a8aa201ad37bb": "Clique em “Adicionar ambiente” para parear outro ambiente ou conecte um pelo T3 Connect.",
+  "475567859403e857": "Clique em “Adicionar ambiente” para parear outro ambiente ou conecte um pelo Kupa Connect.",
   "65bd4de1da736b95": "Clique em “Adicionar ambiente” para parear outro ambiente.",
   "579a261154e2db62": "Copiar URL do MCP",
   "4a1e6124e121d54f": "Copiar ID de rastreamento",
@@ -21489,7 +21483,7 @@
   "ef28651b439c7ef2": "Salvo neste dispositivo. Selecione Todos os projetos para alterar.",
   "4bec371d2bc40155": "Misto entre os ambientes selecionados",
   "3e5dfaef8d5cc08a": "Substituído neste projeto",
-  "d8e7674da43f3186": "Herdado do t3.json do repositório",
+  "0b6e4ed03bf0f8e3": "Herdado do kupa.json do repositório",
   "c4477849dc0359c1": "Herdado do ambiente",
   "84fa83b8efce4497": ["Herdado de ", ["environment"]],
   "c57cf74f4032f4ac": "Definido no ambiente",
@@ -21566,7 +21560,7 @@
   "87826b0c9c56666e": "ocultar chamadas de ferramentas comandos edições pesquisas registro de trabalho atividade chat silencioso zen só respostas finais",
   "c5fe746ec731243f": "acessibilidade a11y leitor de tela nvda jaws voiceover orca narrador fala anunciar ler em voz alta mensagens atividade etapas",
   "6a6e92b79568d715": "acessibilidade a11y leitor de tela nvda jaws voiceover orca narrador título da janela título da aba alt tab barra de tarefas status da thread ordem trabalhando aprovação",
-  "88a0f175a2ee5030": "beta compartilhar convidado convite link colega acompanhar t3 connect túnel",
+  "ab0cf7c1eb89cd49": "beta compartilhar convidado convite link colega acompanhar kupa connect túnel",
   "250a9fc4b7e8bbda": "beta workflow execuções duráveis automação etapas agendamento webhook pasta",
   "ad9c3407cab83d7a": "workflow histórico retenção excluir antigas execuções ignoradas webhook history retention skipped runs",
   "ab8f35e31aabf233": "beta compactar compactação contexto janela de contexto resumir pausa codex claude pi opencode",
@@ -21618,7 +21612,7 @@
   "97da9f198299a802": "equilibrado desempenho economia de bateria avançado git fetch verificação de provedores atualizar host energia monitor política de ociosidade",
   "2daed4667c7dad3b": "workspace padrão modo rascunho local worktree",
   "bc2c491bd598d957": "Submódulos",
-  "8eebb69fcd317398": "git submódulo init recursivo nível superior nenhum worktree t3.json",
+  "8aaa837e06099121": "git submódulo init recursivo nível superior nenhum worktree kupa.json",
   "1e665270ce85b8a5": "Iniciar a partir do remoto",
   "67470327cb21eb7f": "novos worktrees começar remoto origin mais recente branch buscado local",
   "00c6864b8b2efc98": "Adicionar projeto começa em",
@@ -21632,7 +21626,7 @@
   "d503b7b5c884e329": "títulos gerados de threads prompt estilo personalizado nomenclatura renomear gerar novamente",
   "4a586e2689f2d497": "sobre verificar atualizações baixar instalar atualizar versão",
   "44d8a71d6a8af6ff": "canal de versões estável latest nightly pré-lançamento",
-  "57e546f4a6e5972e": "Comando t3",
+  "1b00649bab218f0d": "Comando kupa",
   "53950e7deed2d40e": "cli terminal shell path instalar linha de comando",
   "85f5f7c3376675f8": "Página de boas-vindas",
   "52cc0414cbdbfbcf": "integração configuração primeira execução primeiros passos agentes importar projetos",
@@ -21687,7 +21681,7 @@
   "6dcb9d27a381bc78": "pull request pr revisão guiada guia tour beta experimental",
   "e8e2f9a0ecbe0493": "pull request pr revisão guiada guia resumo mantenedor",
   "2188f8c4a49df39f": "pull request pr revisão guiada guia preferências gosto prompt personalizado",
-  "461a015c5a76d153": "comandos scripts setup executar servidor dev checkout worktree t3.json importar",
+  "9603241b08c035d4": "comandos scripts setup executar servidor dev checkout worktree kupa.json importar",
   "fa837fdbe5649031": "pastas rastreadas multi repo workspace code-workspace reescanear adicionar pasta",
   "56530cce23d87a06": "Ícone do ambiente",
   "1101a5eddb2993e3": "máquina glifo barra lateral mac mini studio notebook desktop servidor nuvem vm",
@@ -21696,18 +21690,18 @@
   "9664d6196205ab00": "expor backend remoto pareamento máquina local interfaces host reiniciar",
   "e40a92cba662a890": "serve magicdns endpoint remoto seguro rede",
   "da569a02e37e8e7a": "windows subsystem linux distro segundo servidor projetos parar backend do windows reiniciar só wsl",
-  "8e35418e7d8df684": "túnel gerenciado nuvem outros dispositivos remoto túneis limite t3 chat",
+  "2d94e0994ee95932": "túnel gerenciado nuvem outros dispositivos remoto túneis limite",
   "cbd886a9eb4918dc": "URL do MCP",
   "7d0153532b939385": "agentes externos chatgpt claude codex hospedado bot oauth servidor endereço copiar",
-  "837fdf5088c8882a": "t3 connect dispositivos aprovar negar confiar revogar código de pareamento segurança conta",
+  "88f223b164cfc11a": "kupa connect dispositivos aprovar negar confiar revogar código de pareamento segurança conta",
   "8ff171e5aaff7018": "Reter webhooks enquanto offline",
-  "60669bf712200346": "webhook automações offline fila caixa de correio t3 connect",
+  "7a35076066115223": "webhook automações offline fila caixa de correio kupa connect",
   "2871d7ead7da3488": "celular notificações push live activities nuvem túnel",
   "918229b38ab2c831": "Túnel de pré-visualização",
   "f3ad6fb1c4a347e5": "localhost loopback encaminhamento de portas abrir neste dispositivo abas navegador transmitir segurança port forwarding",
   "c9830652a255727f": "conexões servidor backend local remoto acesso administrativo permissões escopo links de pareamento código qr clientes autorizados sessões revogar endpoint",
   "7a08bf5ecf7df3eb": "vincular par outra máquina vps agentes trabalham lá transferir código de pareamento",
-  "e20f0878193be8ee": "adicionar parear backend host código ssh config agente túnel salvo t3 connect",
+  "d6f409727047bcdd": "adicionar parear backend host código ssh config agente túnel salvo kupa connect",
   "4bfcc5874edbfbc4": "Balanceamento de carga",
   "71d313d6073a3f20": "automático máquina ambiente recursos cpu memória capacidade preferência peso projetos compartilhados",
   "27c0cd860622936f": "Compartilhamento de pull requests",
@@ -23727,13 +23721,11 @@
   "2f27f3ecb9bf8c15": ["O ambiente não conseguiu emitir um código de pareamento: ", ["cause"]],
   "fdf05ae83a79abfe": "Este ambiente não está mais salvo.",
   "515cd49a93147b17": "Este dispositivo não conseguiu assinar a solicitação de pareamento.",
-  "1ed563e1ec14a8ef": "Pareie este endereço para que ele continue funcionando sem o T3 Connect. O host lista este dispositivo em Compartilhamento e acesso.",
   "621b9cb6cfa5b290": "Parear diretamente",
   "4d46008614db6682": "Conecte-se a este ambiente pelo T3 Connect antes de parear diretamente.",
   "fd86184c71c52672": "Atualize o Kupa Code neste ambiente para parear diretamente.",
   "392aee0f679754d8": "Você saiu do T3 Connect durante o pareamento.",
   "7277ba8fdbec9bf4": "pareado diretamente",
-  "cae9a2562d292fb2": "Removido quando você sai do T3 Connect ou troca de conta.",
   "d26940b4c84bc412": "Não foi possível parear diretamente",
   "cf60d69dc03bf548": "Esta rota foi alterada ou removida durante o pareamento.",
   "7fb949a3145125c8": "Pareando…",
@@ -23748,6 +23740,7 @@
   "33f48a29f21532b7": "Thread: abrir em janela separada",
   "4d8fc9313e363b2d": "Abra uma thread em sua própria janela pelo menu do título ou pelo menu do botão direito.",
   "d5955ff43dc976f4": "Janelas destacadas de thread",
+  "aececf10df7737c1": "Compartilhe uma thread com um convidado que a acompanha ao vivo no navegador e envia mensagens que você aprova. Entre no Kupa Connect para usar links de convidado.",
   "0419a86dcbff1088": "beta popout destacar flutuante independente thread janela",
   "1157f537c401b4c1": "Mostrar subagentes",
   "812a2837be6f89a7": "Esta conversa ainda não tem subagentes.",
@@ -23915,6 +23908,16 @@
   "66825eec862c9c1c": "Ative apenas o que você quiser testar. Você pode desativar qualquer um deles aqui depois.",
   "454bb336dd9f898e": "Voltar",
   "0cba1f5dd57f69fe": "Entendi",
+  "1d1e2ccfd8a0d55f": [
+    "Compartilhe uma thread com um convidado que a acompanha ao vivo no navegador e envia mensagens que você aprova. Requer Kupa Connect: entre e vincule esta máquina em",
+    " ",
+    {
+      "t": "Link",
+      "i": 1,
+      "c": "Compartilhamento"
+    },
+    ". Desativar encerra todos os links de convidado."
+  ],
   "7fb7ec3e37bcad13": "Não foi possível salvar. Tente novamente.",
   "a1cf50ddc345b7f3": "Pesquisar threads arquivadas",
   "7396d44bd1e6a2d7": "Limpar pesquisa",

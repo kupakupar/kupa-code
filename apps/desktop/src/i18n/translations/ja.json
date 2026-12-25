@@ -49,47 +49,47 @@
   "5ff3718e62870f99": "今回の起動では Windows バックエンドを使用し、次回アプリの起動時に WSL を再試行します。",
   "1d2cdba7f33a334f": "WSL バックエンドを起動できませんでした",
   "2b365b3ec0f41097": "Kupa Code を開けるように Windows バックエンドに切り替えます。WSL ディストリビューションを修正したら、設定 > 共有とアクセスで WSL バックエンドを再度有効にしてください。",
-  "4a7e7380e1d8f241": "バックグラウンドサービスなどの別の Kupa Code サーバーがこのデータディレクトリを使用しているか、古いバックグラウンドサービスがこのディレクトリ用に設定されています。そのサーバーを停止するか、`t3 update` を試してください。古いランチャーが更新できない場合は、`t3 service uninstall` を実行し、必要に応じて最新の CLI から `t3 service install` で再インストールしてください。`t3` がない、または古い場合は `npx t3@latest` を使い、各コマンドにサービスの Kupa ホームを指定した `--base-dir` を渡してください。その後、Kupa Code を開き直してください。別の T3CODE_HOME を設定して、実行中のサーバーとペアリングすることもできます。",
-  "f406738dbcc9bc76": [
-    "バックグラウンドサービスなどの別の Kupa Code サーバーがこのデータディレクトリを使用しているか、古いバックグラウンドサービスがこのディレクトリ用に設定されています。そのサーバーを停止するか、`t3 update` を試してください。古いランチャーが更新できない場合は、`t3 service uninstall` を実行し、必要に応じて最新の CLI から `t3 service install` で再インストールしてください。`t3` がない、または古い場合は `npx t3@latest` を使い、各コマンドに `",
+  "c0190127401b6036": "Another Kupa Code server, such as the background service, is using this data directory, or an older background service is set up for it. Stop that server or try `kupa update`. If the older launcher cannot update, run `kupa service uninstall` and optionally reinstall with `kupa service install` from a current CLI. Pass `--base-dir` with the service's Kupa home to each command. Then reopen Kupa Code. You can also pair with the running server.",
+  "8b59c6256a0e4b7a": [
+    "Another Kupa Code server, such as the background service, is using this data directory, or an older background service is set up for it. Stop that server or try `kupa update`. If the older launcher cannot update, run `kupa service uninstall` and optionally reinstall with `kupa service install` from a current CLI. Pass `",
     ["flag"],
-    "` を渡してください。その後、Kupa Code を開き直してください。別の T3CODE_HOME を設定して、実行中のサーバーとペアリングすることもできます。"
+    "` to each command. Then reopen Kupa Code. You can also pair with the running server."
   ],
-  "e2c3440f3613b643": [
-    "Kupa Code のバックグラウンドサービスがこの Kupa ホームを使用しています (PID ",
+  "a1a4514bcc72968c": [
+    "The Kupa Code background service is using this Kupa home (PID ",
     ["pid"],
-    "、ポート ",
+    ", port ",
     ["port"],
-    "、バージョン ",
+    ", version ",
     ["version"],
-    ")。`",
+    "). Stop it with `",
     ["command"],
-    "` で停止し、Kupa Code を開き直してください。別の T3CODE_HOME を設定して、実行中のサーバーとペアリングすることもできます。"
+    "` and reopen Kupa Code. You can also pair with the running server."
   ],
-  "f9651d784a248690": [
-    "Kupa Code のバックグラウンドサービスがこの Kupa ホームを使用しています (PID ",
+  "1db24f284f14b130": [
+    "The Kupa Code background service is using this Kupa home (PID ",
     ["pid"],
-    "、ポート ",
+    ", port ",
     ["port"],
-    ")。`",
+    "). Stop it with `",
     ["command"],
-    "` で停止し、Kupa Code を開き直してください。別の T3CODE_HOME を設定して、実行中のサーバーとペアリングすることもできます。"
+    "` and reopen Kupa Code. You can also pair with the running server."
   ],
-  "83dbc1c8d8762cb6": [
-    "別の Kupa Code サーバー (`t3 serve` や SSH 経由で起動したものなど) がこの Kupa ホームを使用しています (PID ",
+  "80ce70cead62c1e1": [
+    "Another Kupa Code server (for example `kupa serve`, or one started over SSH) is using this Kupa home (PID ",
     ["pid"],
-    "、ポート ",
+    ", port ",
     ["port"],
-    "、バージョン ",
+    ", version ",
     ["version"],
-    ")。別のマシンの Kupa Code アプリが SSH 経由で起動した場合、そのアプリが再起動します。そのアプリで SSH 環境を削除するか切断するか、アプリを終了してください。その後サーバーを停止し、Kupa Code を開き直してください。別の T3CODE_HOME を設定して、実行中のサーバーとペアリングすることもできます。"
+    "). If a Kupa Code app on another machine started it over SSH, that app restarts it: remove or disconnect that SSH environment there, or quit that app. Then stop the server, and reopen Kupa Code. You can also pair with the running server."
   ],
-  "e4feb359effbe4eb": [
-    "別の Kupa Code サーバー (`t3 serve` や SSH 経由で起動したものなど) がこの Kupa ホームを使用しています (PID ",
+  "227a969866942d2f": [
+    "Another Kupa Code server (for example `kupa serve`, or one started over SSH) is using this Kupa home (PID ",
     ["pid"],
-    "、ポート ",
+    ", port ",
     ["port"],
-    ")。別のマシンの Kupa Code アプリが SSH 経由で起動した場合、そのアプリが再起動します。そのアプリで SSH 環境を削除するか切断するか、アプリを終了してください。その後サーバーを停止し、Kupa Code を開き直してください。別の T3CODE_HOME を設定して、実行中のサーバーとペアリングすることもできます。"
+    "). If a Kupa Code app on another machine started it over SSH, that app restarts it: remove or disconnect that SSH environment there, or quit that app. Then stop the server, and reopen Kupa Code. You can also pair with the running server."
   ],
   "8d0e24a49eef1cd1": "開発サーバーを確認してから、もう一度お試しください。",
   "84da4a267b180590": "このフォルダーに Web アプリをビルドしてください。index.html が現れるとウィンドウが再読み込みされます。",

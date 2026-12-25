@@ -6,11 +6,10 @@ import * as Option from "effect/Option";
 import * as Path from "effect/Path";
 import * as Ref from "effect/Ref";
 
-import * as ElectronProtocol from "../electron/ElectronProtocol.ts";
 import { readChromiumLocalStorage } from "./chromiumLocalStorage.ts";
 import * as DesktopEnvironment from "./DesktopEnvironment.ts";
 
-/** Reads the V1 profile without opening it in Chromium, even while V1 runs. */
+/** Carries drafts and settings from the origin this app used before its scheme was renamed. */
 export class DesktopLegacyLocalStorage extends Context.Service<
   DesktopLegacyLocalStorage,
   {
@@ -20,85 +19,92 @@ export class DesktopLegacyLocalStorage extends Context.Service<
   }
 >()("@t3tools/desktop/app/DesktopLegacyLocalStorage") {}
 
-const MARKER_FILE_NAME = "v1-local-storage-imported";
-const V1_PROFILE_NAMES = ["T3 Code (Alpha)", "t3code"];
+const MARKER_FILE_NAME = "renderer-origin-imported";
+const LEGACY_PARTITION_PREFIX = "t3code-preview-";
+const LEGACY_ORIGIN = "t3code://app";
+// Rebuildable caches only; Chromium never opens them again under the new origin.
+const LEGACY_INDEXED_DB = ["t3code_app_0.indexeddb.leveldb", "t3code_app_0.indexeddb.blob"];
 
 const make = Effect.gen(function* () {
   const environment = yield* DesktopEnvironment.DesktopEnvironment;
   const fs = yield* FileSystem.FileSystem;
   const path = yield* Path.Path;
   const items = yield* Ref.make(Option.none<Readonly<Record<string, string>>>());
-  const markerPath = yield* Ref.make(Option.none<string>());
+  const profile = yield* Ref.make(Option.none<string>());
 
-  /** Newest file mtime in a directory; appending to a log leaves the directory's own mtime alone. */
-  const newestFileMtime = Effect.fn("DesktopLegacyLocalStorage.newestFileMtime")(
-    function* (directory: string) {
-      let newest = 0;
-      for (const name of yield* fs.readDirectory(directory)) {
-        const info = yield* fs.stat(path.join(directory, name)).pipe(Effect.option);
-        if (Option.isNone(info)) continue;
-        const mtime = Option.match(info.value.mtime, {
-          onNone: () => 0,
-          onSome: (date) => date.getTime(),
-        });
-        newest = Math.max(newest, mtime);
-      }
-      return newest;
-    },
-    (effect, _directory) => effect.pipe(Effect.option),
-  );
-
-  const findV1LocalStorage = Effect.gen(function* () {
-    let newest: { readonly directory: string; readonly mtime: number } | null = null;
-    for (const name of V1_PROFILE_NAMES) {
-      const directory = path.join(environment.appDataDirectory, name, "Local Storage", "leveldb");
-      const mtime = yield* newestFileMtime(directory);
-      if (Option.isNone(mtime)) continue;
-      if (newest === null || mtime.value > newest.mtime) newest = { directory, mtime: mtime.value };
-    }
-    return newest?.directory ?? null;
+  const complete = Effect.gen(function* () {
+    const userDataPath = yield* Ref.get(profile);
+    if (Option.isNone(userDataPath)) return;
+    yield* fs.writeFileString(path.join(userDataPath.value, MARKER_FILE_NAME), "").pipe(
+      Effect.andThen(
+        Effect.forEach(LEGACY_INDEXED_DB, (name) =>
+          fs.remove(path.join(userDataPath.value, "IndexedDB", name), {
+            recursive: true,
+            force: true,
+          }),
+        ),
+      ),
+      Effect.catch((error) =>
+        Effect.logWarning("Could not finish the Local Storage import", error),
+      ),
+    );
   });
 
-  const writeMarker = Effect.gen(function* () {
-    const marker = yield* Ref.get(markerPath);
-    if (Option.isNone(marker)) return;
-    yield* fs
-      .writeFileString(marker.value, "")
-      .pipe(
-        Effect.catch((error) =>
-          Effect.logWarning("Could not record the V1 Local Storage import", error),
-        ),
+  /** Runs before any window, so Chromium has not opened these browser profiles yet. */
+  const renamePartitions = Effect.fn("desktop.legacyLocalStorage.renamePartitions")(function* (
+    userDataPath: string,
+  ) {
+    const directory = path.join(userDataPath, "Partitions");
+    const names = yield* fs.readDirectory(directory).pipe(Effect.orElseSucceed(() => []));
+    for (const name of names) {
+      if (!name.startsWith(LEGACY_PARTITION_PREFIX)) continue;
+      const profile = path.join(
+        directory,
+        `kupacode-preview-${name.slice(LEGACY_PARTITION_PREFIX.length)}`,
       );
+      if (yield* fs.exists(profile).pipe(Effect.orElseSucceed(() => true))) continue;
+      const approvals = "certificate-approvals.json";
+      yield* fs.rename(path.join(directory, name), profile).pipe(
+        Effect.andThen(
+          fs
+            .rename(
+              path.join(profile, `t3code-${approvals}`),
+              path.join(profile, `kupacode-${approvals}`),
+            )
+            .pipe(Effect.catchReason("PlatformError", "NotFound", () => Effect.void)),
+        ),
+        Effect.catch((error) => Effect.logWarning("Could not rename a browser profile", error)),
+      );
+    }
   });
 
   const load = Effect.fn("desktop.legacyLocalStorage.load")(function* (userDataPath: string) {
     if (environment.isDevelopment) return;
     const marker = path.join(userDataPath, MARKER_FILE_NAME);
     if (yield* fs.exists(marker).pipe(Effect.orElseSucceed(() => true))) return;
-    yield* Ref.set(markerPath, Option.some(marker));
-    const directory = yield* findV1LocalStorage;
-    if (directory === null) return yield* writeMarker;
-    const origin = ElectronProtocol.getDesktopUrl(false).replace(/\/$/, "");
-    const read = yield* readChromiumLocalStorage(directory, origin).pipe(
+    yield* Ref.set(profile, Option.some(userDataPath));
+    yield* renamePartitions(userDataPath);
+    const directory = path.join(userDataPath, "Local Storage", "leveldb");
+    if (!(yield* fs.exists(directory).pipe(Effect.orElseSucceed(() => true)))) {
+      return yield* complete;
+    }
+    const read = yield* readChromiumLocalStorage(directory, LEGACY_ORIGIN).pipe(
       Effect.provideService(FileSystem.FileSystem, fs),
       Effect.provideService(Path.Path, path),
       Effect.tapError((error) =>
-        Effect.logWarning("Could not read V1 Local Storage; will retry next launch", error),
+        Effect.logWarning("Could not read the previous Local Storage; will retry", error),
       ),
       Effect.option,
     );
     if (Option.isNone(read)) return;
-    yield* Effect.logInfo("V1 Local Storage ready to import", {
-      directory,
-      keys: read.value.size,
-    });
+    yield* Effect.logInfo("Previous Local Storage ready to import", { keys: read.value.size });
     yield* Ref.set(items, Option.some(Object.fromEntries(read.value)));
   });
 
   return DesktopLegacyLocalStorage.of({
     load,
     take: Ref.getAndSet(items, Option.none()),
-    complete: writeMarker,
+    complete,
   });
 });
 

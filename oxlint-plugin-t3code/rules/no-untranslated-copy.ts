@@ -112,7 +112,7 @@ const PROPER_NOUNS = [
   "Kupa Code",
   "Kupa",
   "T3 Code",
-  "T3 Connect",
+  "Kupa Connect",
   "T3 Chat",
   "GitHub",
   "GitLab",

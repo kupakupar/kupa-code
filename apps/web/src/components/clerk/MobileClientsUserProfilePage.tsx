@@ -111,8 +111,8 @@ function EmptyMobileClients() {
         </EmptyTitle>
         <EmptyDescription>
           <T>
-            Install Kupa Code on your phone and sign in to T3 Connect to get push notifications and
-            Live Activities.
+            Install Kupa Code on your phone and sign in to Kupa Connect to get push notifications
+            and Live Activities.
           </T>
         </EmptyDescription>
       </EmptyHeader>

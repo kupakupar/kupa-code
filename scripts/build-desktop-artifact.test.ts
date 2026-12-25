@@ -128,7 +128,7 @@ const makeWindowsPayloadFixture = Effect.fn("test.makeWindowsPayloadFixture")(fu
     );
   }
   yield* fs.writeFileString(
-    path.join(resourcesDir, "resource-monitor/t3-resource-monitor.exe"),
+    path.join(resourcesDir, "resource-monitor/kupa-resource-monitor.exe"),
     "monitor",
   );
   const appExecutableName = "t3code.exe";

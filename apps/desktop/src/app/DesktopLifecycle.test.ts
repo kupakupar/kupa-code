@@ -269,8 +269,8 @@ describe("DesktopLifecycle", () => {
         Effect.provideService(HostProcess.Arguments, [
           "/opt/Kupa Code/t3code",
           "--no-sandbox",
-          "T3CODE://pair?token=spent",
-          "t3code://new?prompt=hello",
+          "KUPACODE://pair?token=spent",
+          "kupacode://new?prompt=hello",
         ]),
       );
 
