@@ -43,7 +43,7 @@ import {
   pinnedRuntimePaths,
   prunePinnedRuntimes,
 } from "./pinnedRuntime.ts";
-import { bootServiceProgramOf, bootServiceUnitPath } from "./bootService.ts";
+import { bootServiceProgramOf, bootServiceUnitPaths } from "./bootService.ts";
 import { runStagedServicePreflight } from "./servicePreflight.ts";
 import * as ServiceLauncherClient from "./serviceLauncherClient.ts";
 import {
@@ -97,20 +97,18 @@ export const pruneRuntimes = Effect.fn("cloud.server_self_update.prune")(functio
   if (!input.managed && executablePath !== entryPath && executablePath !== realEntryPath) {
     return [];
   }
-  const unitPath = yield* bootServiceUnitPath();
-  // A stopped service's unit still names the launcher runtime it will start.
-  const unit =
-    unitPath === undefined
-      ? Option.none<string>()
-      : yield* fs.readFile(unitPath).pipe(Effect.map(decodeServiceUnit), Effect.option);
-  const program = Option.flatMapNullishOr(unit, bootServiceProgramOf);
-  // The unit may name it through another spelling of a symlinked T3 home.
-  const references = Option.isNone(program)
-    ? []
-    : [
+  // Even a stopped service can still pin its launcher, including before the rename.
+  const references: string[] = [];
+  for (const unitPath of yield* bootServiceUnitPaths()) {
+    const unit = yield* fs.readFile(unitPath).pipe(Effect.map(decodeServiceUnit), Effect.option);
+    const program = Option.flatMapNullishOr(unit, bootServiceProgramOf);
+    if (Option.isSome(program)) {
+      references.push(
         program.value,
         yield* fs.realPath(program.value).pipe(Effect.orElseSucceed(() => program.value)),
-      ];
+      );
+    }
+  }
   const removed = yield* prunePinnedRuntimes({
     baseDir: input.baseDir,
     keep: input.staged === undefined ? [packageJson.version] : [packageJson.version, input.staged],

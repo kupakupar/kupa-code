@@ -291,42 +291,44 @@ it.layer(NodeServices.layer)("kupa update launcher", (it) => {
     }).pipe(Effect.scoped, Effect.provideService(HostProcess.Platform, "linux")),
   );
 
-  it.effect("repoints a recorded Windows launcher outside PATH", () =>
-    Effect.gen(function* () {
-      const fs = yield* FileSystem.FileSystem;
-      const path = yield* Path.Path;
-      const root = yield* fs.makeTempDirectoryScoped();
-      const baseDir = path.join(root, "home");
-      const runtimeDir = path.join(baseDir, "runtime");
-      const launcher = path.join(root, "custom bin", "kupa.cmd");
-      const launchedAs = path.join(runtimeDir, "versions", "1.0.0", "t3.exe");
-      const targetEntryPath = path.join(runtimeDir, "versions", "2.0.0", "t3.exe");
-      yield* fs.makeDirectory(runtimeDir, { recursive: true });
-      yield* fs.makeDirectory(path.dirname(launcher), { recursive: true });
-      yield* fs.writeFileString(launcher, `@echo off\r\n"${launchedAs}" %*`);
-      yield* fs.writeFileString(path.join(runtimeDir, "launchers"), `${launcher}\r\n`);
-      // The shim on PATH runs the same runtime and moves with it.
-      const onPath = path.join(root, "path bin", "kupa.cmd");
-      yield* fs.makeDirectory(path.dirname(onPath), { recursive: true });
-      yield* fs.writeFileString(onPath, `@echo off\r\n"${launchedAs}" %*`);
-      // An edited shim is the user's own wrapper.
-      const wrapper = path.join(root, "wrapper bin", "kupa.cmd");
-      const wrapped = `@echo off\r\nset T3_FLAG=1\r\n"${launchedAs}" %*`;
-      yield* fs.makeDirectory(path.dirname(wrapper), { recursive: true });
-      yield* fs.writeFileString(wrapper, wrapped);
+  it.effect.each(["kupa.cmd", "t3.cmd"])(
+    "repoints a recorded Windows launcher outside PATH (%s)",
+    (name) =>
+      Effect.gen(function* () {
+        const fs = yield* FileSystem.FileSystem;
+        const path = yield* Path.Path;
+        const root = yield* fs.makeTempDirectoryScoped();
+        const baseDir = path.join(root, "home");
+        const runtimeDir = path.join(baseDir, "runtime");
+        const launcher = path.join(root, "custom bin", name);
+        const launchedAs = path.join(runtimeDir, "versions", "1.0.0", "t3.exe");
+        const targetEntryPath = path.join(runtimeDir, "versions", "2.0.0", "t3.exe");
+        yield* fs.makeDirectory(runtimeDir, { recursive: true });
+        yield* fs.makeDirectory(path.dirname(launcher), { recursive: true });
+        yield* fs.writeFileString(launcher, `@echo off\r\n"${launchedAs}" %*`);
+        yield* fs.writeFileString(path.join(runtimeDir, "launchers"), `${launcher}\r\n`);
+        // The shim on PATH runs the same runtime and moves with it.
+        const onPath = path.join(root, "path bin", name);
+        yield* fs.makeDirectory(path.dirname(onPath), { recursive: true });
+        yield* fs.writeFileString(onPath, `@echo off\r\n"${launchedAs}" %*`);
+        // An edited shim is the user's own wrapper.
+        const wrapper = path.join(root, "wrapper bin", name);
+        const wrapped = `@echo off\r\nset T3_FLAG=1\r\n"${launchedAs}" %*`;
+        yield* fs.makeDirectory(path.dirname(wrapper), { recursive: true });
+        yield* fs.writeFileString(wrapper, wrapped);
 
-      const repointed = yield* repointLauncher({ launchedAs, baseDir, targetEntryPath }).pipe(
-        Effect.provideService(HostProcess.Environment, {
-          PATH: `${path.dirname(wrapper)};${path.dirname(onPath)}`,
-        }),
-      );
+        const repointed = yield* repointLauncher({ launchedAs, baseDir, targetEntryPath }).pipe(
+          Effect.provideService(HostProcess.Environment, {
+            PATH: `${path.dirname(wrapper)};${path.dirname(onPath)}`,
+          }),
+        );
 
-      assert.equal(Option.getOrUndefined(repointed), onPath);
-      for (const shim of [launcher, onPath]) {
-        assert.equal(yield* fs.readFileString(shim), `@echo off\r\n"${targetEntryPath}" %*`);
-      }
-      assert.equal(yield* fs.readFileString(wrapper), wrapped);
-    }).pipe(Effect.scoped, Effect.provideService(HostProcess.Platform, "win32")),
+        assert.equal(Option.getOrUndefined(repointed), onPath);
+        for (const shim of [launcher, onPath]) {
+          assert.equal(yield* fs.readFileString(shim), `@echo off\r\n"${targetEntryPath}" %*`);
+        }
+        assert.equal(yield* fs.readFileString(wrapper), wrapped);
+      }).pipe(Effect.scoped, Effect.provideService(HostProcess.Platform, "win32")),
   );
 
   it.effect.skipIf(HostProcess.Platform.defaultValue() === "win32")(

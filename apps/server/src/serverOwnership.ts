@@ -1,3 +1,4 @@
+import { serviceRegistrations, type ServiceRegistration } from "./cloud/serviceRegistration.ts";
 // oxlint-disable effecttsgo/node-builtin-import -- The ownership lock is a native SQLite handle held for the server's lifetime.
 import * as NodeFS from "node:fs";
 import * as NodePath from "node:path";
@@ -13,12 +14,7 @@ import * as Option from "effect/Option";
 import * as Runtime from "effect/Runtime";
 import * as Schema from "effect/Schema";
 
-import {
-  BOOT_SERVICE_LAUNCHD_LABEL,
-  BOOT_SERVICE_PLIST_FILE,
-  BOOT_SERVICE_UNIT_FILE,
-  bootServiceBaseDirOf,
-} from "./cloud/bootService.ts";
+import { bootServiceBaseDirOf } from "./cloud/bootService.ts";
 import { ServiceLauncherHostProcess } from "./cloud/serviceLauncherClient.ts";
 import {
   SERVICE_LAUNCHER_CONTEXT_ENV,
@@ -113,83 +109,99 @@ const legacyOwnerIsLive = Effect.fn("legacyOwnerIsLive")(function* (
 });
 
 // Unreadable configuration or an unavailable manager allows startup.
-const bootServiceForStateDir = Effect.fn("bootServiceForStateDir")(
-  function* (stateDir: string) {
-    const env = yield* HostProcess.Environment;
-    if (
-      (yield* ServiceLauncherHostProcess).connected &&
-      env[SERVICE_LAUNCHER_CONTEXT_ENV] !== undefined
-    ) {
-      return undefined;
-    }
-    const platform = yield* HostProcess.Platform;
-    const uid = yield* HostProcess.UserId;
-    if (platform !== "linux" && (platform !== "darwin" || uid === undefined)) return undefined;
+const bootServiceForStateDir = Effect.fn("bootServiceForStateDir")(function* (stateDir: string) {
+  const env = yield* HostProcess.Environment;
+  if (
+    (yield* ServiceLauncherHostProcess).connected &&
+    env[SERVICE_LAUNCHER_CONTEXT_ENV] !== undefined
+  ) {
+    return undefined;
+  }
+  const platform = yield* HostProcess.Platform;
+  const uid = yield* HostProcess.UserId;
+  if (platform !== "linux" && (platform !== "darwin" || uid === undefined)) return undefined;
 
-    const homeDir = yield* HostProcess.HomeDirectory;
-    const fs = yield* FileSystem.FileSystem;
-    const runner = yield* ProcessRunner.ProcessRunner;
-    const unitPath =
-      platform === "darwin"
-        ? NodePath.join(homeDir, "Library", "LaunchAgents", BOOT_SERVICE_PLIST_FILE)
-        : NodePath.join(homeDir, ".config", "systemd", "user", BOOT_SERVICE_UNIT_FILE);
-    const baseDir = bootServiceBaseDirOf(yield* fs.readFileString(unitPath));
-    if (baseDir === undefined) return undefined;
-    const serviceDir = NodePath.join(baseDir, "userdata");
-    if (
-      serviceDir !== stateDir &&
-      (yield* fs.realPath(serviceDir)) !== (yield* fs.realPath(stateDir))
-    ) {
-      return undefined;
-    }
-    if (!(yield* fs.exists(NodePath.join(baseDir, "runtime", SERVICE_STATE_FILE)))) {
-      return undefined;
-    }
-    // An SSH session without a login shell may not have the user bus in its environment.
-    const userManagerEnv =
-      platform === "linux" &&
-      !env.XDG_RUNTIME_DIR &&
-      uid !== undefined &&
-      !(uid === 0 && env.SUDO_USER)
-        ? { XDG_RUNTIME_DIR: `/run/user/${uid}` }
-        : undefined;
-    const run = (command: string, args: ReadonlyArray<string>) =>
-      runner.run({
-        command,
-        args,
-        env: userManagerEnv,
-        timeout: Duration.seconds(5),
-        maxOutputBytes: 65_536,
-      });
-    let loaded: boolean;
-    if (platform === "darwin") {
-      loaded =
-        (yield* run("launchctl", ["print", `gui/${uid}/${BOOT_SERVICE_LAUNCHD_LABEL}`])).code === 0;
-      if (!loaded) {
-        const disabled = yield* run("launchctl", ["print-disabled", `gui/${uid}`]);
-        // Older macOS versions print `true` instead of `disabled`.
-        if (
-          disabled.code !== 0 ||
-          disabled.stdout.includes(`"${BOOT_SERVICE_LAUNCHD_LABEL}" => disabled`) ||
-          disabled.stdout.includes(`"${BOOT_SERVICE_LAUNCHD_LABEL}" => true`)
-        )
-          return undefined;
+  const homeDir = yield* HostProcess.HomeDirectory;
+  const fs = yield* FileSystem.FileSystem;
+  const runner = yield* ProcessRunner.ProcessRunner;
+  const inspect = Effect.fn("inspectRegisteredService")(
+    function* (registration: ServiceRegistration) {
+      const unitPath =
+        platform === "darwin"
+          ? NodePath.join(homeDir, "Library", "LaunchAgents", registration.plist)
+          : NodePath.join(
+              env.XDG_CONFIG_HOME && NodePath.isAbsolute(env.XDG_CONFIG_HOME)
+                ? env.XDG_CONFIG_HOME
+                : NodePath.join(homeDir, ".config"),
+              "systemd",
+              "user",
+              registration.unit,
+            );
+      const baseDir = bootServiceBaseDirOf(yield* fs.readFileString(unitPath));
+      if (baseDir === undefined) return undefined;
+      const serviceDir = NodePath.join(baseDir, "userdata");
+      if (
+        serviceDir !== stateDir &&
+        (yield* fs.realPath(serviceDir)) !== (yield* fs.realPath(stateDir))
+      ) {
+        return undefined;
       }
-    } else {
-      const active = yield* run("systemctl", ["--user", "is-active", BOOT_SERVICE_UNIT_FILE]);
-      // A restarting unit is activating. A stopping launcher can still be finishing its backup.
-      loaded =
-        active.code === 0 ||
-        (active.code === 3 && ["activating", "deactivating"].includes(active.stdout.trim()));
-      if (!loaded) {
-        const enabled = yield* run("systemctl", ["--user", "is-enabled", BOOT_SERVICE_UNIT_FILE]);
-        if (enabled.code !== 0 || enabled.stdout.trim() !== "enabled") return undefined;
+      if (!(yield* fs.exists(NodePath.join(baseDir, "runtime", SERVICE_STATE_FILE)))) {
+        return undefined;
       }
-    }
-    return { baseDir, loaded };
-  },
-  Effect.orElseSucceed(() => undefined),
-);
+      // An SSH session without a login shell may not have the user bus in its environment.
+      const userManagerEnv =
+        platform === "linux" &&
+        !env.XDG_RUNTIME_DIR &&
+        uid !== undefined &&
+        !(uid === 0 && env.SUDO_USER)
+          ? { XDG_RUNTIME_DIR: `/run/user/${uid}` }
+          : undefined;
+      const run = (command: string, args: ReadonlyArray<string>) =>
+        runner.run({
+          command,
+          args,
+          env: userManagerEnv,
+          timeout: Duration.seconds(5),
+          maxOutputBytes: 65_536,
+        });
+      let loaded: boolean;
+      if (platform === "darwin") {
+        loaded =
+          (yield* run("launchctl", ["print", `gui/${uid}/${registration.label}`])).code === 0;
+        if (!loaded) {
+          const disabled = yield* run("launchctl", ["print-disabled", `gui/${uid}`]);
+          // Older macOS versions print `true` instead of `disabled`.
+          if (
+            disabled.code !== 0 ||
+            disabled.stdout.includes(`"${registration.label}" => disabled`) ||
+            disabled.stdout.includes(`"${registration.label}" => true`)
+          )
+            return undefined;
+        }
+      } else {
+        const active = yield* run("systemctl", ["--user", "is-active", registration.unit]);
+        // A restarting unit is activating. A stopping launcher can still be finishing its backup.
+        loaded =
+          active.code === 0 ||
+          (active.code === 3 && ["activating", "deactivating"].includes(active.stdout.trim()));
+        if (!loaded) {
+          const enabled = yield* run("systemctl", ["--user", "is-enabled", registration.unit]);
+          if (enabled.code !== 0 || enabled.stdout.trim() !== "enabled") return undefined;
+        }
+      }
+      return { baseDir, loaded };
+    },
+    Effect.orElseSucceed(() => undefined),
+  );
+  let scheduled;
+  for (const registration of serviceRegistrations) {
+    const service = yield* inspect(registration);
+    if (service?.loaded) return service;
+    scheduled ??= service;
+  }
+  return scheduled;
+});
 
 const checkBootService = Effect.fn("checkBootService")(
   function* (service: { readonly baseDir: string; readonly loaded: boolean } | undefined) {

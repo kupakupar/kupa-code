@@ -31,9 +31,12 @@ const AGENTS_PARENT_SLICE = "app-kupacode.slice";
 // below logind's 33% per-user task limit, leaving forks for the server.
 const AGENTS_PARENT_PROPERTIES = ["CPUWeight=10", "IOWeight=10", "TasksMax=25%"];
 
-export function ownedAgentSlice(stateDir: string): string {
+export function ownedAgentSlice(
+  stateDir: string,
+  product: "kupacode" | "t3code" = "kupacode",
+): string {
   const hash = NodeCrypto.createHash("sha256").update(stateDir).digest("hex").slice(0, 12);
-  return `app-kupacode-agents-${hash}.slice`;
+  return `app-${product}-agents-${hash}.slice`;
 }
 
 const GiB = 1024 ** 3;
@@ -191,12 +194,13 @@ export const make = Effect.gen(function* () {
   // session never work in the same worktree.
   const stopLeftoverAgents = Effect.fn("agentScope.stopLeftoverAgents")(function* (
     systemctl: string,
+    slice: string,
   ) {
     if (hasOtherLiveOwner) return;
     const shown = yield* run(systemctl, [
       "--user",
       "show",
-      ownedSlice,
+      slice,
       "--property=ActiveState,ControlGroup",
     ]);
     if (shown._tag === "None") return;
@@ -205,13 +209,13 @@ export const make = Effect.gen(function* () {
     const controlGroup = values.get("ControlGroup") ?? "";
     const events = controlGroup ? yield* readCgroupFile(controlGroup, "cgroup.events") : "";
     if (parseCgroupCounter(events, "populated") === 0) return;
-    yield* Effect.logWarning("Stopping agents left by a previous server", { slice: ownedSlice });
+    yield* Effect.logWarning("Stopping agents left by a previous server", { slice });
     const stopped = yield* runner
-      .run({ command: systemctl, args: ["--user", "stop", ownedSlice], timeout: "30 seconds" })
+      .run({ command: systemctl, args: ["--user", "stop", slice], timeout: "30 seconds" })
       .pipe(Effect.option);
     if (stopped._tag === "None" || stopped.value.code !== 0) {
       yield* Effect.logWarning("Could not stop agents left by a previous server", {
-        slice: ownedSlice,
+        slice,
         stderr: stopped._tag === "Some" ? stopped.value.stderr.trim() : undefined,
       });
     }
@@ -230,7 +234,8 @@ export const make = Effect.gen(function* () {
         yield* Effect.logInfo("Agent scopes are off: systemd-run or systemctl not found");
         return undefined;
       }
-      yield* stopLeftoverAgents(systemctl);
+      yield* stopLeftoverAgents(systemctl, ownedSlice);
+      yield* stopLeftoverAgents(systemctl, ownedAgentSlice(stateDir, "t3code"));
       const probe = (options: ReadonlyArray<string>) =>
         run(systemdRun, [
           "--user",

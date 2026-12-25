@@ -7,10 +7,15 @@ import * as ChildProcess from "effect/process/ChildProcess";
 import * as ChildProcessSpawner from "effect/process/ChildProcessSpawner";
 
 import * as ProcessRunner from "../processRunner.ts";
-import { BOOT_SERVICE_UNIT_FILE } from "./bootService.ts";
+import {
+  kupaRegistration,
+  legacyRegistration,
+  type ServiceRegistration,
+} from "./serviceRegistration.ts";
 import { RESTORE_OOMD_WATCH_SCRIPT } from "./userManagerOom.ts";
 
-const PROTECT_DROP_IN = "90-kupacode-protect.conf";
+export const protectionRegistration = (unit: string) =>
+  unit === legacyRegistration.unit ? legacyRegistration : kupaRegistration;
 const SYSTEM_UNIT_DIR = "/etc/systemd/system";
 export const REMOTE_ACCESS_UNITS = ["tailscaled.service", "ssh.service", "sshd.service"];
 
@@ -28,6 +33,7 @@ export interface DropIn {
 }
 
 export interface ProtectionPlan {
+  readonly registration: ServiceRegistration;
   readonly systemUnitDir: string;
   /** Written through sudo. */
   readonly system: ReadonlyArray<DropIn>;
@@ -42,6 +48,7 @@ export interface ProtectionPlan {
 }
 
 const dropIn = (
+  registration: ServiceRegistration,
   directory: string,
   unit: string,
   section: string,
@@ -49,7 +56,7 @@ const dropIn = (
   shared = false,
 ): DropIn => ({
   unit,
-  path: `${directory}/${unit}.d/${PROTECT_DROP_IN}`,
+  path: `${directory}/${unit}.d/${registration.protection}`,
   contents: [`[${section}]`, ...properties, ""].join("\n"),
   ...(shared ? { shared } : {}),
 });
@@ -62,18 +69,21 @@ export function protectionPlan(input: {
   readonly uid: number;
   readonly userUnitDir: string;
   readonly remoteAccessUnits: ReadonlyArray<string>;
+  readonly registration?: ServiceRegistration;
   readonly systemUnitDir?: string;
 }): ProtectionPlan {
+  const registration = input.registration ?? kupaRegistration;
   const manager = `user@${input.uid}.service`;
   const remote = input.remoteAccessUnits;
   const systemUnitDir = input.systemUnitDir ?? SYSTEM_UNIT_DIR;
   const system = (unit: string, section: string, properties: ReadonlyArray<string>) =>
-    dropIn(systemUnitDir, unit, section, properties);
+    dropIn(registration, systemUnitDir, unit, section, properties);
   const shared = (unit: string, section: string, properties: ReadonlyArray<string>) =>
-    dropIn(systemUnitDir, unit, section, properties, true);
+    dropIn(registration, systemUnitDir, unit, section, properties, true);
   const user = (unit: string, section: string, properties: ReadonlyArray<string>) =>
-    dropIn(input.userUnitDir, unit, section, properties);
+    dropIn(registration, input.userUnitDir, unit, section, properties);
   return {
+    registration,
     systemUnitDir,
     system: [
       shared("user.slice", "Slice", [USER_CHAIN_LOW]),
@@ -84,13 +94,13 @@ export function protectionPlan(input: {
     ],
     managerDefaults: {
       unit: "user.conf",
-      path: `${input.userUnitDir.replace(/\/user$/, "")}/user.conf.d/${PROTECT_DROP_IN}`,
+      path: `${input.userUnitDir.replace(/\/user$/, "")}/user.conf.d/${registration.protection}`,
       contents: "[Manager]\nDefaultOOMScoreAdjust=200\n",
     },
     user: [
       user("app.slice", "Slice", ["MemoryLow=1536M"]),
       user("init.scope", "Scope", ["MemoryLow=256M"]),
-      user(BOOT_SERVICE_UNIT_FILE, "Service", [PROTECTED_OOM_SCORE]),
+      user(registration.unit, "Service", [PROTECTED_OOM_SCORE]),
     ],
     oomUnits: [manager, ...remote],
   };
@@ -120,7 +130,7 @@ export function renderPrivilegedScript(plan: ProtectionPlan, mode: "apply" | "un
     }
   } else {
     remove(plan.system.filter((dropIn) => dropIn.shared !== true));
-    const otherUsers = `${quoteShell(plan.systemUnitDir)}/user@*.service.d/${PROTECT_DROP_IN}`;
+    const otherUsers = `${quoteShell(plan.systemUnitDir)}/user@*.service.d/${plan.registration.protection}`;
     lines.push(`set -- ${otherUsers}`, 'if [ ! -e "$1" ]; then');
     remove(
       plan.system.filter((dropIn) => dropIn.shared === true),
@@ -288,6 +298,20 @@ export const removeProtection = Effect.fn("ServiceProtection.remove")(function* 
   yield* reloadUserManager;
 });
 
+// An uninstall removes the unit first. Only a matching user-local service drop-in
+// identifies abandoned protection, never the host-wide files shared by other users.
+export const protectionAfterUninstall = Effect.fn("ServiceProtection.afterUninstall")(function* (
+  userUnitDir: string,
+) {
+  const fs = yield* FileSystem.FileSystem;
+  const path = yield* Path.Path;
+  for (const registration of [kupaRegistration, legacyRegistration]) {
+    const file = path.join(userUnitDir, `${registration.unit}.d`, registration.protection);
+    if (yield* fs.exists(file).pipe(Effect.mapError(userSettingsError))) return registration;
+  }
+  return kupaRegistration;
+});
+
 /** The plan narrowed to drop-ins that exist, for undo. */
 export const installedProtection = Effect.fn("ServiceProtection.installed")(function* (
   plan: ProtectionPlan,
@@ -326,13 +350,16 @@ export interface ServiceProtectionState {
 }
 
 /** Reads what the kernel applies to the running service, whoever configured it. */
-export const readProtection = Effect.fn("ServiceProtection.read")(function* (userUnitDir: string) {
+export const readProtection = Effect.fn("ServiceProtection.read")(function* (
+  userUnitDir: string,
+  registration: ServiceRegistration,
+) {
   const fs = yield* FileSystem.FileSystem;
   const path = yield* Path.Path;
   const shown = yield* run("read the service's cgroup", "systemctl", [
     "--user",
     "show",
-    BOOT_SERVICE_UNIT_FILE,
+    registration.unit,
     "--property=ControlGroup,MainPID",
   ]).pipe(Effect.option);
   if (Option.isNone(shown)) return undefined;
@@ -361,7 +388,7 @@ export const readProtection = Effect.fn("ServiceProtection.read")(function* (use
     unprotected,
     oomScoreAdj: score === "" ? undefined : Number(score),
     setByProtect: yield* fs
-      .exists(path.join(userUnitDir, `${BOOT_SERVICE_UNIT_FILE}.d`, PROTECT_DROP_IN))
+      .exists(path.join(userUnitDir, `${registration.unit}.d`, registration.protection))
       .pipe(Effect.orElseSucceed(() => false)),
   } satisfies ServiceProtectionState;
 });

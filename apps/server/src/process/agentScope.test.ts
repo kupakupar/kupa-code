@@ -92,6 +92,7 @@ const withFakeSystemd = <A, E>(
     const { stateDir } = yield* ServerConfig.ServerConfig;
     if (leftovers) {
       units.set(ownedAgentSlice(stateDir), { activeState: "active", result: "success" });
+      units.set(ownedAgentSlice(stateDir, "t3code"), { activeState: "active", result: "success" });
     }
     const scope = yield* make.pipe(
       Effect.provideService(ProviderProcesses.ProviderProcesses, { hasOtherLiveOwner: liveOwner }),
@@ -309,7 +310,10 @@ describe("AgentScope service", () => {
     withFakeSystemd(
       ({ scope, calls, stateDir }) =>
         Effect.gen(function* () {
-          expect(stopsOf(calls)).toEqual([["--user", "stop", ownedAgentSlice(stateDir)]]);
+          expect(stopsOf(calls)).toEqual([
+            ["--user", "stop", ownedAgentSlice(stateDir)],
+            ["--user", "stop", ownedAgentSlice(stateDir, "t3code")],
+          ]);
           const agent = yield* scope.wrap({ command: "agent", args: [], name: "t", threadId: "a" });
           expect(sliceOf(agent)).toBe(ownedAgentSlice(stateDir));
           expect(agent.args).toContain("--property=TimeoutStopSec=10s");
@@ -321,7 +325,7 @@ describe("AgentScope service", () => {
           });
           expect(sliceOf(terminal)).toBe("app-kupacode-agents.slice");
           expect(terminal.args).toContain("--no-ask-password");
-          expect(stopsOf(calls)).toHaveLength(1);
+          expect(stopsOf(calls)).toHaveLength(2);
         }),
       { leftovers: true },
     ),

@@ -248,6 +248,32 @@ it.effect("ignores launcher context inherited without an IPC channel", () =>
 );
 
 it.layer(NodeServices.layer)("self-update launchers", (it) => {
+  it.effect("repoints a recorded legacy POSIX launcher alongside a current command", () =>
+    Effect.gen(function* () {
+      const fs = yield* FileSystem.FileSystem;
+      const path = yield* Path.Path;
+      const root = yield* fs.makeTempDirectoryScoped();
+      const baseDir = path.join(root, "home");
+      const exe = (version: string) => path.join(baseDir, "runtime", "versions", version, "t3");
+      const recorded = path.join(root, "recorded", "t3");
+      const current = path.join(root, "bin", "kupa");
+      for (const script of [recorded, current]) {
+        yield* fs.makeDirectory(path.dirname(script), { recursive: true });
+        yield* fs.writeFileString(script, posixLauncherScript(exe("1.0.0")));
+      }
+      yield* fs.makeDirectory(path.join(baseDir, "runtime"), { recursive: true });
+      yield* fs.writeFileString(path.join(baseDir, "runtime", "launchers"), recorded);
+      yield* ServiceLauncherClient.repointLaunchers({ baseDir, targetVersion: "2.0.0" }).pipe(
+        Effect.provideService(HostProcess.Environment, {
+          T3CODE_INSTALL_BIN_DIR: path.dirname(current),
+        }),
+        Effect.provideService(HostProcess.Platform, "linux"),
+      );
+      for (const launcher of [recorded, current])
+        assert.equal(yield* fs.readFileString(launcher), posixLauncherScript(exe("2.0.0")));
+    }),
+  );
+
   it.effect(
     "updates custom install and PATH launchers, including versions older than fromVersion",
     () =>
@@ -312,7 +338,7 @@ it.layer(NodeServices.layer)("self-update launchers", (it) => {
   );
 
   // regression: #45698 an update from the app left the Windows kupa.cmd shim on the old runtime
-  it.effect("moves the Windows kupa.cmd shim the installer wrote to the new runtime", () =>
+  it.effect("updates recorded and unrecorded Windows shims without rewriting other homes", () =>
     Effect.gen(function* () {
       const fs = yield* FileSystem.FileSystem;
       const path = yield* Path.Path;
@@ -320,13 +346,23 @@ it.layer(NodeServices.layer)("self-update launchers", (it) => {
       const baseDir = path.join(root, ".t3");
       const exe = (version: string) => path.join(baseDir, "runtime/versions", version, "t3.exe");
       const shim = path.join(root, ".local/bin/kupa.cmd");
+      const legacy = path.join(root, ".local/bin/t3.cmd");
+      const recorded = path.join(root, "t3.cmd");
+      const foreign = path.join(root, "other/t3.cmd");
       for (const file of [exe("1.0.0"), exe("2.0.0")]) {
         yield* fs.makeDirectory(path.dirname(file), { recursive: true });
         yield* fs.writeFileString(file, "");
       }
       yield* fs.makeDirectory(path.dirname(shim), { recursive: true });
       yield* fs.writeFileString(shim, `@echo off\r\n"${exe("1.0.0")}" %*`);
-      yield* fs.writeFileString(path.join(baseDir, "runtime/launchers"), `${shim}\n`);
+      for (const old of [legacy, recorded]) yield* fs.copyFile(shim, old);
+      yield* fs.makeDirectory(path.dirname(foreign), { recursive: true });
+      const untouched = `@echo off\r\n"${path.join(root, "other/runtime/versions/1.0.0/t3.exe")}" %*`;
+      yield* fs.writeFileString(foreign, untouched);
+      yield* fs.writeFileString(
+        path.join(baseDir, "runtime/launchers"),
+        [shim, recorded, foreign].join("\n"),
+      );
 
       yield* ServiceLauncherClient.repointLaunchers({ baseDir, targetVersion: "2.0.0" }).pipe(
         Effect.provideService(HostProcess.Environment, {
@@ -336,7 +372,9 @@ it.layer(NodeServices.layer)("self-update launchers", (it) => {
         }),
       );
 
-      assert.equal(yield* fs.readFileString(shim), `@echo off\r\n"${exe("2.0.0")}" %*`);
+      assert.equal(yield* fs.readFileString(foreign), untouched);
+      for (const launcher of [shim, legacy, recorded])
+        assert.equal(yield* fs.readFileString(launcher), `@echo off\r\n"${exe("2.0.0")}" %*`);
     }).pipe(Effect.provideService(HostProcess.Platform, "win32")),
   );
 

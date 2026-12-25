@@ -118,6 +118,8 @@ it.layer(layerTest)("kupa uninstall command", (it) => {
         const launcher = path.join(binDir, "kupa");
         yield* fs.makeDirectory(binDir, { recursive: true });
         yield* fs.symlink(installed, launcher);
+        const legacy = path.join(binDir, "t3");
+        yield* fs.symlink(installed, legacy);
         const bootServiceLayer = BootService.layer({
           baseDir,
           logsDir: path.join(baseDir, "userdata", "logs"),
@@ -149,6 +151,7 @@ it.layer(layerTest)("kupa uninstall command", (it) => {
         assert.isFalse(yield* fs.exists(path.join(baseDir, "runtime")));
         assert.isFalse(yield* fs.exists(path.join(baseDir, "userdata")));
         assert.isFalse(yield* fs.readLink(launcher).pipe(Effect.isSuccess));
+        assert.isFalse(yield* fs.readLink(legacy).pipe(Effect.isSuccess));
       }),
   );
 });

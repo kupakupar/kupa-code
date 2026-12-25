@@ -23,6 +23,7 @@ import * as ServerRuntimeState from "./serverRuntimeState.ts";
 const startBesideBootService = Effect.fn("test.startBesideBootService")(function* (input: {
   readonly platform: "darwin" | "linux";
   readonly outputs: Readonly<Record<string, { readonly code: number; readonly stdout?: string }>>;
+  readonly legacy?: boolean;
   readonly unitServesOtherHome?: boolean;
   readonly restartPending?: boolean;
   readonly pendingUpdateProtocol?: SupportedLauncherProtocol;
@@ -85,11 +86,22 @@ const startBesideBootService = Effect.fn("test.startBesideBootService")(function
   const [unitPath, unit] =
     input.platform === "darwin"
       ? [
-          path.join(root, "Library", "LaunchAgents", "local.kupacode.service.plist"),
+          path.join(
+            root,
+            "Library",
+            "LaunchAgents",
+            input.legacy ? "com.t3tools.t3code.service.plist" : "local.kupacode.service.plist",
+          ),
           renderBootServicePlist(plan, { homeDir: root, environmentPath: "" }),
         ]
       : [
-          path.join(root, ".config", "systemd", "user", "kupacode.service"),
+          path.join(
+            root,
+            ".config",
+            "systemd",
+            "user",
+            input.legacy ? "t3code.service" : "kupacode.service",
+          ),
           renderBootServiceUnit(plan),
         ];
   yield* fs.makeDirectory(path.dirname(unitPath), { recursive: true });
@@ -252,6 +264,22 @@ describe("server ownership", () => {
   );
 
   describe("beside an installed boot service", () => {
+    it.effect.each(["linux", "darwin"] as const)(
+      "keeps a pending legacy service update exclusive on %s",
+      (platform) =>
+        Effect.gen(function* () {
+          const { result } = yield* startBesideBootService({
+            platform,
+            legacy: true,
+            activeVersion: "0.1.14",
+            pendingUpdateProtocol: SERVICE_LAUNCHER_PROTOCOL,
+            outputs: { "systemctl is-active": { code: 0 }, "launchctl print": { code: 0 } },
+          });
+          assert.equal(result._tag, "Failure");
+          if (result._tag === "Failure")
+            assert.equal(result.failure._tag, "BootServiceUpdatingError");
+        }).pipe(Effect.provide(Layer.mergeAll(NodeServices.layer, NodeCrypto.layer))),
+    );
     it.effect.each([3, SERVICE_LAUNCHER_PROTOCOL] as const)(
       "reserves the home between children during a protocol %i update",
       (pendingUpdateProtocol) =>
