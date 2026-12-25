@@ -159,6 +159,7 @@ import * as EnvironmentTheme from "./environmentTheme.ts";
 import * as HomeWidgets from "./homeWidgets.ts";
 import * as Keybindings from "./keybindings.ts";
 import * as ExternalLauncher from "./process/externalLauncher.ts";
+import { makeThreadRulesQuery } from "./orchestration-v2/KupaThreadRules.ts";
 import * as ThreadManagementService from "./orchestration-v2/ThreadManagementService.ts";
 import * as ThreadViewers from "./orchestration-v2/ThreadViewers.ts";
 import * as CommandOutputHub from "./orchestration-v2/CommandOutputHub.ts";
@@ -3363,6 +3364,7 @@ const layerWsRpc = (
         const managedFolders = yield* ManagedProjectFolders.ManagedProjectFolders;
         const threadWorkspace = yield* ThreadWorkspaceService.ThreadWorkspaceService;
         const threadSearch = yield* ThreadSearch.ThreadSearch;
+        const threadRules = yield* makeThreadRulesQuery;
         const requirements = yield* KupaRequirements.KupaRequirements;
 
         const providerSessionsV2 = yield* ProviderSessionManager.ProviderSessionManagerV2;
@@ -3683,6 +3685,7 @@ const layerWsRpc = (
                 Effect.map((resolved) => threadManagement.searchThreadStream(resolved)),
               ),
             ).pipe(Stream.mapError((cause) => new OrchestrationV2SearchThreadError({ cause }))),
+          [ORCHESTRATION_V2_WS_METHODS.kupaThreadRules]: threadRules,
           [ORCHESTRATION_V2_WS_METHODS.kupaRequirements]: (input) => requirements.list(input),
           [ORCHESTRATION_V2_WS_METHODS.updateKupaRequirement]: (input) =>
             requirements.update(input),

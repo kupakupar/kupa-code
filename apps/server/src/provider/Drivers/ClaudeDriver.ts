@@ -564,6 +564,7 @@ export const ClaudeDriver: ProviderDriver<ClaudeSettings, ClaudeDriverEnv, Path.
           Effect.orElseSucceed(() => []),
           Effect.provideService(HostProcess.HomeDirectory, homeDirectory),
         ),
+      ruleHome: { directory: configDir },
       snapshotForCwd: (cwd: string) =>
         snapshot.getSnapshot.pipe(
           Effect.flatMap((machineSnapshot) =>

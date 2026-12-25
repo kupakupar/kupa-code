@@ -407,6 +407,7 @@ export const makeManagedCodexProvider = Effect.fn("makeManagedCodexProvider")(fu
     textGeneration,
     investigatesCheckout: true,
     auth: runtime.auth.controller,
+    ruleHome: { directory: runtime.homeLayout.sharedHomePath },
     snapshotForCwd: (cwd: string) =>
       enabled
         ? resolveRuntime.pipe(

@@ -854,6 +854,11 @@ export type ProviderAdapterSubagentOutcome = {
   readonly result: OrchestrationV2Subagent["result"];
 };
 
+export type NativeInstructionSources = ReadonlyMap<
+  string,
+  { readonly requestedAtMs: number; readonly reportedAtMs: number }
+>;
+
 export interface ProviderAdapterSessionRuntime {
   readonly instanceId: ProviderInstanceId;
   readonly driver: ProviderDriverKind;
@@ -863,6 +868,7 @@ export interface ProviderAdapterSessionRuntime {
   readonly canResumeAfterRestart?: boolean;
   /** How long an idle session stays open, when the provider does useful work while idle. */
   readonly idleTimeoutMs?: number;
+  readonly instructionSources?: (nativeThreadId: string) => NativeInstructionSources | undefined;
   /** A running session may outlive the login whose allowance it reports. */
   readonly isUsageLoginCurrent?: (retryLogin?: ServerProviderAuth) => boolean;
   readonly events: Stream.Stream<ProviderAdapterEvent, ProviderAdapterError>;

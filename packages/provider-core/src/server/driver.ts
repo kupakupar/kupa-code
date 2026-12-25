@@ -48,6 +48,8 @@ export interface ProviderInstance {
   readonly displayName: string | undefined;
   readonly accentColor?: string | undefined;
   readonly enabled: boolean;
+  /** Resolved by the live driver, including custom profiles. Never serialized in provider listings. */
+  readonly ruleHome?: { readonly directory: string; readonly sourceDirectory?: string };
   readonly snapshot: ManagedServerProvider;
   readonly snapshotForCwd?: (
     cwd: string,

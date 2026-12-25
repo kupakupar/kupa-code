@@ -126,6 +126,7 @@ it.layer(Layer.mergeAll(NodeServices.layer, NodeCrypto.layer))("ServerEnvironmen
           mode === "web" ? undefined : "desktop-managed",
         );
         expect(descriptor.capabilities).toMatchObject({
+          kupaThreadRules: true,
           kupaRequirements: true,
           settledWorktreeCleanup: true,
           storageCleanupRun: true,

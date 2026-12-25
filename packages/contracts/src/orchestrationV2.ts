@@ -4440,6 +4440,7 @@ export const ORCHESTRATION_V2_WS_METHODS = {
   dispatchCommand: "orchestration.dispatchCommand",
   getTurnDiff: "orchestration.getTurnDiff",
   getFullThreadDiff: "orchestration.getFullThreadDiff",
+  kupaThreadRules: "kupa.thread.rules",
   kupaRequirements: "kupa.requirements.list",
   updateKupaRequirement: "kupa.requirements.update",
   searchThreads: "orchestration.searchThreads",
@@ -4961,6 +4962,26 @@ export class OrchestrationV2DispatchCommandError extends Schema.TaggedError<Orch
     cause: Schema.optional(Schema.Defect()),
   },
 ) {}
+
+export const KupaThreadRule = Schema.Struct({
+  scope: Schema.Literals(["global", "project"]),
+  origin: Schema.Literals(["native", "source"]),
+  path: Schema.String,
+  exists: Schema.NullOr(Schema.Boolean),
+  modifiedAt: Schema.NullOr(IsoDateTime),
+  status: Schema.Literals(["loaded", "pendingRestart", "unknown"]),
+  reportedAt: Schema.NullOr(IsoDateTime),
+});
+export type KupaThreadRule = typeof KupaThreadRule.Type;
+
+export const KupaThreadRules = Schema.Struct({
+  threadId: ThreadId,
+  providerInstanceId: ProviderInstanceId,
+  driver: Schema.NullOr(ProviderDriverKind),
+  availability: Schema.Literals(["available", "partial", "unsupported", "unavailable"]),
+  files: Schema.Array(KupaThreadRule),
+});
+export type KupaThreadRules = typeof KupaThreadRules.Type;
 
 export class OrchestrationV2GetThreadProjectionError extends Schema.TaggedError<OrchestrationV2GetThreadProjectionError>()(
   "OrchestrationV2GetThreadProjectionError",

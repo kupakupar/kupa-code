@@ -2987,6 +2987,36 @@ describe("CodexAdapter compaction, hooks, audio, effort & thread resume", () => 
       }).pipe(Effect.scoped, Effect.provide(layerAdapterTest)),
   );
 
+  it.effect("keeps reported rules scoped to a loaded native thread and drops stale evidence", () =>
+    Effect.gen(function* () {
+      const paths = ["/synthetic/AGENTS.md"];
+      const { harness, thread, controller, nativeThreadId } = yield* openCodexHarness({
+        scenario: "codex-instruction-sources",
+        client: {
+          onRequest: (method, _params, _ctrl, fallback) =>
+            method === "thread/start"
+              ? fallback().pipe(
+                  Effect.map((response) => {
+                    if (!response || typeof response !== "object") return response;
+                    return { ...response, instructionSources: paths };
+                  }),
+                )
+              : fallback(),
+        },
+      });
+      const sources = harness.session.instructionSources!;
+      assert.deepEqual(Array.from(sources(nativeThreadId())!.keys()), paths);
+      assert.isUndefined(sources("different-thread"));
+      yield* thread.resume();
+      assert.isUndefined(sources(nativeThreadId()));
+      const second = yield* harness.ensureThread({ threadId: ThreadId.make("rules-second") });
+      const threadId = second.currentProviderThread().nativeThreadRef!.nativeId!;
+      assert.deepEqual(Array.from(sources(threadId)!.keys()), paths);
+      yield* controller.emitNotification("thread/closed", { threadId });
+      assert.isUndefined(sources(threadId));
+    }).pipe(Effect.scoped, Effect.provide(layerAdapterTest)),
+  );
+
   it.effect("resumes a provider thread without requesting history and reports startup phases", () =>
     Effect.gen(function* () {
       const { harness, thread, controller, nativeThreadId } = yield* openCodexHarness({

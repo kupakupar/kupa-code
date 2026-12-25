@@ -263,6 +263,7 @@ export const make = Effect.gen(function* () {
       projectProviderInstanceOverrides: true,
       threadSnooze: true,
       threadForceStop: true,
+      kupaThreadRules: true,
       kupaRequirements: true,
       hostPressure: true,
       environmentThemes: true,

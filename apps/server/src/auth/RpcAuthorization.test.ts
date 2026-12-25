@@ -47,6 +47,9 @@ describe("RPC authorization scopes", () => {
   });
 
   it("separates reading group requirements from changing acceptance decisions", () => {
+    expect(requiredScopeForRpcMethod(ORCHESTRATION_V2_WS_METHODS.kupaThreadRules)).toBe(
+      AuthFilesystemReadScope,
+    );
     expect(requiredScopeForRpcMethod(ORCHESTRATION_V2_WS_METHODS.kupaRequirements)).toBe(
       AuthOrchestrationReadScope,
     );
