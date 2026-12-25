@@ -8517,6 +8517,8 @@
     " and restart Kupa Code?\n\nAny running tasks will be interrupted. Make sure you're ready before continuing."
   ],
   "c52378cd2e757da6": "Install update and restart Kupa Code?\n\nAny running tasks will be interrupted. Make sure you're ready before continuing.",
+  "d06f0d9adc9a3ae6": ["More: ", ["more"]],
+  "242e0290ed8060d1": ["Tasks still running: ", ["count"]],
   "592fa6b64e637926": "Automatic updates are not available in this build.",
   "21f3082feec7a4a3": "Updates unavailable",
   "785d723afe13e35d": "Check for updates",
@@ -12267,6 +12269,7 @@
   "7b05d792ad825483": "This folder is empty.",
   "0a698dff05246810": "This table is empty.",
   "a52678523d189f7b": "This database has no readable tables.",
+  "8546e90d2ab38134": "Static preview: animations play, but scripts are off, so buttons and other interactive parts do not respond.",
   "dc130f597f72f7fb": "Static preview: scripts are off, so animated or interactive parts do not work here.",
   "5af1d8a43682b5da": "Opening the page in your browser runs its scripts.",
   "848822d3afa775b2": "Decrease reading size",
@@ -23913,6 +23916,59 @@
   "15a26434f5e76347": ["Workbench of ", ["name"], ". Change member"],
   "cd029c2eb61a27fe": "Whose workbench",
   "2262f3d12fdc495a": "Back to the group chat",
+  "5e2cc9b9fd12db9a": "Allow internet access for this run",
+  "edf187b78d9b6308": "Opening the page…",
+  "5d4127f1dc5dca98": "Not running",
+  "387628d9f07a1247": "The page is not responding. It is stopped after a minute.",
+  "8640796b530008a8": "The file has changed since this page started.",
+  "0f4bf067e3c3157e": "Running on its own, with internet access",
+  "414a238518af449e": "Running on its own, offline",
+  "4a981a4576f664bb": "Go offline",
+  "384b4122525e3c01": "Allow internet",
+  "bd90fd96c98e9c6f": "Restart",
+  "6569184a463c9da0": "The file is no longer there.",
+  "dc66597d182a13c8": "The file could not be read. Restart to try again.",
+  "2e97cbecb7767d31": "This page cannot be run from where it is stored.",
+  "31241414d25ede21": "Let this page use the internet?",
+  "e3720c4be0769d3f": "Its scripts could send out anything on the page. This computer and its local network stay out of reach. The page restarts, and the permission ends with this run.",
+  "44a92d9abde9e1ef": [
+    "Its scripts could send out anything they can read, which includes the web files in",
+    " ",
+    {
+      "i": 1,
+      "v": "v"
+    },
+    ". This computer and its local network stay out of reach. The page restarts, and the permission ends with this run."
+  ],
+  "eabb8b81ba33e6ae": "Allow for this run",
+  "963a9e04bf235303": "Stopped: the page used too much memory.",
+  "d5541eff1fe4c787": "Stopped: the page did not respond for a minute.",
+  "a19c57b6e530f3fd": "Stopped: the page crashed.",
+  "b11219164d60a732": "Stopped: another page was started.",
+  "349ddc5c7a750b3a": [
+    "Errors: ",
+    {
+      "i": 1,
+      "v": "v"
+    }
+  ],
+  "a983a29c53d9d15e": "Errors from the page",
+  "22933ee21f8e0a09": "Copy all",
+  "08719b992430c064": "Internet request",
+  "32b37b58491c872b": "Leaving the page",
+  "da601de1f9429444": "New window",
+  "bf2d0b558ba2f5ff": "Permission",
+  "3e09a891dce63e41": "File it may not read",
+  "99a2da096011eebd": "File not found",
+  "fad4a00265c312d8": [
+    "Blocked: ",
+    {
+      "i": 1,
+      "v": "v"
+    }
+  ],
+  "cf97a46dcf853057": "What the page could not do",
+  "db37fd7e46b00fc6": "Run page",
   "75d8b70af9f8c967": "Group chats",
   "d5c9f2f5f9c2b2dc": "Ready",
   "edf5044ab06383db": "Queued",

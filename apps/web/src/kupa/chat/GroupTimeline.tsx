@@ -8,7 +8,6 @@ import {
   CircleAlertIcon,
   CircleStopIcon,
   EllipsisIcon,
-  FileIcon,
   FoldVerticalIcon,
   ListChecksIcon,
   PencilIcon,
@@ -29,16 +28,25 @@ import {
 } from "react";
 import { flushSync } from "react-dom";
 
-import { useAssetUrls } from "~/assets/assetUrls";
+import { filePreviewKind } from "@t3tools/shared/filePreview";
+import { voiceMessageDuration } from "@t3tools/shared/speech";
+import { useAssetUrlRefresh, useAssetUrls, useAssetUrlState } from "~/assets/assetUrls";
 import ChatMarkdown from "~/components/ChatMarkdown";
 import { ExpandedImageDialog } from "~/components/chat/ExpandedImageDialog";
-import type { ExpandedImagePreview } from "~/components/chat/ExpandedImagePreview";
+import {
+  buildAttachmentVideoAsset,
+  buildAttachmentVideoPreview,
+  type ExpandedImagePreview,
+} from "~/components/chat/ExpandedImagePreview";
 import { HtmlRenderFrame } from "~/components/chat/HtmlRenderFrame";
 import { workEntryDisplayLabel } from "~/components/chat/MessagesTimeline.logic";
 import { markdownPlainText } from "~/components/chat/timelineMinimapItems";
 import { TimelineRowActivityCtx, TimelineRowCtx } from "~/components/chat/timelineRowContext";
+import { PierreEntryIcon } from "~/components/chat/PierreEntryIcon";
 import { WorkGroupSection } from "~/components/chat/TimelineWorkGroupRows";
 import { UserMessageContextReferenceChip } from "~/components/chat/UserMessageContextChips";
+import { InlineAudioPreview } from "~/components/files/InlineAudioPreview";
+import { MediaVideoPlayer } from "~/components/media/MediaVideoPlayer";
 import { Button } from "~/components/ui/button";
 import { Collapsible, CollapsiblePanel, CollapsibleTrigger } from "~/components/ui/collapsible";
 import { SharedTooltipTrigger } from "~/components/ui/shared-tooltip";
@@ -48,11 +56,18 @@ import { useNowMinute } from "~/hooks/useNowMinute";
 import { usePrimarySettings } from "~/hooks/useSettings";
 import { useFormattingLocale } from "~/i18n/I18nProvider";
 import { asKnownContextRecord } from "~/lib/composerContextRecords";
+import { useTheme } from "~/hooks/useTheme";
 import { cn } from "~/lib/utils";
 import { textDirection } from "~/textDirection";
 import { buildThreadRouteParams } from "~/threadRoutes";
 import { formatDateTimeTimestamp, formatShortTimestamp } from "~/timestampFormat";
-import { type ChatAttachment, isFileAttachment, isImageAttachment } from "~/types";
+import {
+  type ChatAttachment,
+  type ChatFileAttachment,
+  isFileAttachment,
+  isImageAttachment,
+  isVideoAttachment,
+} from "~/types";
 import { GroupMemberAvatar, OwnAvatar } from "../design/Avatar";
 import { ChatBubble } from "../design/Bubble";
 import { ContextMenuRegion } from "../design/ContextMenu";
@@ -148,18 +163,28 @@ function TimeLabel({ at }: { at: string }) {
 interface AttachmentsProps {
   readonly member: GroupChatMember;
   readonly attachments: ReadonlyArray<ChatAttachment>;
+  /** Sent by the user, so they line up on the right under the message. */
+  readonly own?: boolean;
 }
 
 function Attachments(props: AttachmentsProps) {
   return props.attachments.length === 0 ? null : <AttachmentList {...props} />;
 }
 
-function AttachmentList({ member, attachments }: AttachmentsProps) {
+const isPlayableVideo = (attachment: ChatAttachment): attachment is ChatFileAttachment =>
+  isFileAttachment(attachment) &&
+  attachment.downloadable !== false &&
+  isVideoAttachment(attachment);
+
+function AttachmentList({ member, attachments, own }: AttachmentsProps) {
   const gt = useGT();
   const { expandImages, openAttachment } = useCommands();
   const environmentId: EnvironmentId = member.threadRef.environmentId;
   const images = attachments.filter(isImageAttachment);
-  const files = attachments.filter((attachment) => !isImageAttachment(attachment));
+  const videos = attachments.filter(isPlayableVideo);
+  const files = attachments.filter(
+    (attachment) => !isImageAttachment(attachment) && !isPlayableVideo(attachment),
+  );
   const urls = useAssetUrls(
     environmentId,
     images.map((image) => ({
@@ -180,7 +205,7 @@ function AttachmentList({ member, attachments }: AttachmentsProps) {
       index,
     });
   return (
-    <div className="flex max-w-full flex-wrap items-end gap-2">
+    <div className={cn("flex max-w-full flex-wrap items-end gap-2", own && "justify-end")}>
       {images.map((image, index) => {
         const url = urls[index];
         return url ? (
@@ -197,34 +222,93 @@ function AttachmentList({ member, attachments }: AttachmentsProps) {
           <FileChip key={image.id} name={image.name} />
         );
       })}
-      {files.map((file) => (
-        <FileChip
-          key={file.id}
-          name={file.name}
-          onOpen={isFileAttachment(file) ? () => openAttachment(member, file) : undefined}
-        />
+      {videos.map((file) => (
+        <VideoAttachment key={file.id} environmentId={environmentId} file={file} />
       ))}
+      {images.length + videos.length > 0 && files.length > 0 ? (
+        <span aria-hidden className="basis-full" />
+      ) : null}
+      {files.map((file) => {
+        if (!isFileAttachment(file)) return <FileChip key={file.id} name={file.name} />;
+        const open = () => openAttachment(member, file);
+        if (file.downloadable === false || filePreviewKind(file) !== "audio") {
+          return <FileChip key={file.id} name={file.name} onOpen={open} />;
+        }
+        return (
+          <span key={file.id} className={ATTACHMENT_CHIP}>
+            <InlineAudioPreview
+              name={file.name}
+              voiceDuration={voiceMessageDuration(file)}
+              environmentId={environmentId}
+              resource={{
+                _tag: "attachment",
+                attachmentId: file.id,
+                fileName: file.name,
+                mimeType: file.mimeType,
+                disposition: "inline",
+              }}
+              onOpen={open}
+            />
+          </span>
+        );
+      })}
     </div>
   );
 }
 
+function VideoAttachment({
+  environmentId,
+  file,
+}: {
+  environmentId: EnvironmentId;
+  file: ChatFileAttachment;
+}) {
+  const { expandImages } = useCommands();
+  // Row updates rebuild the attachment, so the URL follows only the fields it is made from.
+  const { id, mimeType, name } = file;
+  const asset = buildAttachmentVideoAsset(environmentId, { id, mimeType, name });
+  const { resource } = asset;
+  const url = useAssetUrlState(environmentId, resource);
+  const refresh = useAssetUrlRefresh(environmentId, resource);
+  const src = url._tag === "Success" ? url.url : null;
+  return (
+    <MediaVideoPlayer
+      src={src}
+      sourceFailed={url._tag === "Failure"}
+      label={name}
+      preload="visible"
+      onOpen={() => {
+        const preview = buildAttachmentVideoPreview(environmentId, file);
+        if (preview) expandImages(preview);
+      }}
+      className="block aspect-video w-80 max-w-full overflow-hidden rounded-md"
+      videoClassName="aspect-auto size-full"
+      stateClassName="aspect-auto min-h-full bg-black text-white"
+      onRetry={refresh}
+      actionsSource={{ kind: "video", name, src, asset }}
+    />
+  );
+}
+
+const ATTACHMENT_CHIP =
+  "kupa-label inline-flex max-w-full items-center gap-2 rounded-md border bg-card px-3 py-2 text-card-foreground";
+
 function FileChip({ name, onOpen }: { name: string; onOpen?: (() => void) | undefined }) {
+  const { resolvedTheme } = useTheme();
   const content = (
     <>
-      <FileIcon aria-hidden className="size-4 shrink-0 text-muted-foreground" />
+      <PierreEntryIcon pathValue={name} kind="file" theme={resolvedTheme} className="size-4" />
       <span className="truncate">{name}</span>
     </>
   );
-  const className =
-    "kupa-label inline-flex max-w-full items-center gap-2 rounded-md border bg-card px-3 py-2 text-card-foreground";
   return onOpen === undefined ? (
-    <span className={className}>{content}</span>
+    <span className={ATTACHMENT_CHIP}>{content}</span>
   ) : (
     <button
       type="button"
       onClick={onOpen}
       className={cn(
-        className,
+        ATTACHMENT_CHIP,
         "cursor-pointer outline-none hover:bg-accent focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-inset",
       )}
     >
@@ -704,7 +788,7 @@ function Message({
       )}
       {quote === null ? null : <QuotedMessage quote={quote} />}
       {recipient === undefined ? null : (
-        <Attachments member={recipient} attachments={item.attachments} />
+        <Attachments own member={recipient} attachments={item.attachments} />
       )}
       {item.localImages.length === 0 ? null : (
         <div className="flex max-w-full flex-wrap justify-end gap-2 opacity-70">

@@ -8690,6 +8690,8 @@
     " e reiniciar o Kupa Code?\n\nAs tarefas em execução serão interrompidas. Verifique se está tudo pronto antes de continuar."
   ],
   "c52378cd2e757da6": "Instalar a atualização e reiniciar o Kupa Code?\n\nAs tarefas em execução serão interrompidas. Verifique se está tudo pronto antes de continuar.",
+  "d06f0d9adc9a3ae6": ["Mais: ", ["more"]],
+  "242e0290ed8060d1": ["Tarefas em execução: ", ["count"]],
   "592fa6b64e637926": "Atualizações automáticas não estão disponíveis nesta versão.",
   "21f3082feec7a4a3": "Atualizações indisponíveis",
   "785d723afe13e35d": "Verificar atualizações",
@@ -12489,6 +12491,7 @@
   "7b05d792ad825483": "Esta pasta está vazia.",
   "0a698dff05246810": "Esta tabela está vazia.",
   "a52678523d189f7b": "Este banco de dados não tem tabelas legíveis.",
+  "8546e90d2ab38134": "Prévia estática: as animações são exibidas, mas os scripts estão desativados, então botões e outras partes interativas não respondem.",
   "dc130f597f72f7fb": "Pré-visualização estática: os scripts estão desativados, então partes animadas ou interativas não funcionam aqui.",
   "5af1d8a43682b5da": "Ao abrir a página no navegador, os scripts dela são executados.",
   "848822d3afa775b2": "Diminuir tamanho de leitura",
@@ -19134,6 +19137,58 @@
   "15a26434f5e76347": ["Bancada de ", ["name"], ". Trocar de membro"],
   "cd029c2eb61a27fe": "De quem é a bancada",
   "2262f3d12fdc495a": "Voltar ao chat do grupo",
+  "5e2cc9b9fd12db9a": "Permitir acesso à internet nesta execução",
+  "edf187b78d9b6308": "Abrindo a página…",
+  "5d4127f1dc5dca98": "Não está em execução",
+  "387628d9f07a1247": "A página não está respondendo. Será interrompida após um minuto.",
+  "8640796b530008a8": "O arquivo mudou desde que esta página foi iniciada.",
+  "0f4bf067e3c3157e": "Em execução isolada, com acesso à internet",
+  "414a238518af449e": "Em execução isolada, offline",
+  "4a981a4576f664bb": "Ficar offline",
+  "384b4122525e3c01": "Permitir internet",
+  "bd90fd96c98e9c6f": "Reiniciar",
+  "6569184a463c9da0": "O arquivo não está mais lá.",
+  "dc66597d182a13c8": "Não foi possível ler o arquivo. Reinicie para tentar de novo.",
+  "2e97cbecb7767d31": "Esta página não pode ser executada de onde está armazenada.",
+  "31241414d25ede21": "Permitir que esta página use a internet?",
+  "e3720c4be0769d3f": "Os scripts poderiam enviar qualquer coisa da página. Este computador e a rede local continuam fora de alcance. A página reinicia, e a permissão termina com esta execução.",
+  "44a92d9abde9e1ef": [
+    "Os scripts poderiam enviar tudo o que conseguem ler, inclusive os arquivos web em ",
+    {
+      "i": 1,
+      "v": "v"
+    },
+    ". Este computador e a rede local continuam fora de alcance. A página reinicia, e a permissão termina com esta execução."
+  ],
+  "eabb8b81ba33e6ae": "Permitir nesta execução",
+  "963a9e04bf235303": "Interrompida: a página usou memória demais.",
+  "d5541eff1fe4c787": "Interrompida: a página não respondeu por um minuto.",
+  "a19c57b6e530f3fd": "Interrompida: a página travou.",
+  "b11219164d60a732": "Interrompida: outra página foi iniciada.",
+  "349ddc5c7a750b3a": [
+    "Erros: ",
+    {
+      "i": 1,
+      "v": "v"
+    }
+  ],
+  "a983a29c53d9d15e": "Erros da página",
+  "22933ee21f8e0a09": "Copiar tudo",
+  "08719b992430c064": "Solicitação à internet",
+  "32b37b58491c872b": "Sair da página",
+  "da601de1f9429444": "Nova janela",
+  "bf2d0b558ba2f5ff": "Permissão",
+  "3e09a891dce63e41": "Arquivo que ela não pode ler",
+  "99a2da096011eebd": "Arquivo não encontrado",
+  "fad4a00265c312d8": [
+    "Bloqueado: ",
+    {
+      "i": 1,
+      "v": "v"
+    }
+  ],
+  "cf97a46dcf853057": "O que a página não pôde fazer",
+  "db37fd7e46b00fc6": "Executar página",
   "75d8b70af9f8c967": "Conversas em grupo",
   "d5c9f2f5f9c2b2dc": "Pronto",
   "edf5044ab06383db": "Na fila",

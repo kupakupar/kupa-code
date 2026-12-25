@@ -18,6 +18,7 @@ import {
   filterConversations,
   groupMessageId,
   insertMention,
+  isMemberRunning,
   isSentToGroup,
   latestActiveMember,
   latestGroupMessage,
@@ -82,6 +83,34 @@ describe("deriveGroupChats", () => {
     const group = deriveGroupChats(threads, [environmentId])[0]!;
     expect(group.members.map((member) => member.status)).toEqual(["needs-approval", "needs-input"]);
     expect(group.attentionCount).toBe(2);
+  });
+});
+
+describe("isMemberRunning", () => {
+  it("has nothing to stop when a question outlived its run", () => {
+    const thread = {
+      ...makeThreadFixture({ environmentId, id: ThreadId.make("asks") }),
+      group: { id: "group-1", name: "Launch" },
+      hasPendingUserInput: true,
+    };
+    const member = (status: "cancelled" | "waiting") => {
+      const runtime = {
+        status,
+        activeRunId: null,
+        activityStartedAt: undefined,
+        providerInstanceId: thread.providerInstanceId,
+        providerName: null,
+        lastError: null,
+        lastErrorClass: null,
+        lastErrorCode: null,
+        usageLimitResetAt: null,
+        updatedAt: thread.createdAt,
+      };
+      return deriveGroupChats([{ ...thread, runtime }], [environmentId])[0]!.members[0]!;
+    };
+    expect(member("cancelled").status).toBe("needs-input");
+    expect(isMemberRunning(member("cancelled"))).toBe(false);
+    expect(isMemberRunning(member("waiting"))).toBe(true);
   });
 });
 

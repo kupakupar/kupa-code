@@ -12,6 +12,7 @@ import * as Scope from "effect/Scope";
 import * as Electron from "electron";
 
 import type { CustomFrontendSource } from "../app/DesktopCustomFrontend.ts";
+import { RUN_PAGE_SCHEME } from "../runPage/RunPagePolicy.ts";
 import { unavailableHtml } from "../window/DesktopFrontendPages.ts";
 import { proxyRequest } from "./FrontendServer.ts";
 
@@ -111,8 +112,9 @@ function withContentSecurityPolicy(response: Response, policy: string): Response
   });
 }
 
-// Must run synchronously before Electron emits ready.
-function registerDesktopSchemePrivilegesSync(): void {
+// Must run synchronously before Electron emits ready. Page processes learn only the last list
+// registered, so run this again after anything else that registers schemes.
+export function registerDesktopSchemePrivilegesSync(): void {
   Electron.protocol.registerSchemesAsPrivileged([
     {
       scheme: DESKTOP_PRODUCTION_SCHEME,
@@ -128,6 +130,17 @@ function registerDesktopSchemePrivilegesSync(): void {
     },
     {
       scheme: DESKTOP_DEVELOPMENT_SCHEME,
+      privileges: {
+        standard: true,
+        secure: true,
+        supportFetchAPI: true,
+        corsEnabled: true,
+        stream: true,
+      },
+    },
+    {
+      // Handled only by the run page sessions; the app's own session has no handler for it.
+      scheme: RUN_PAGE_SCHEME,
       privileges: {
         standard: true,
         secure: true,

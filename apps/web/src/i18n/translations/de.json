@@ -8713,6 +8713,8 @@
     " installieren und Kupa Code neu starten?\n\nLaufende Aufgaben werden unterbrochen. Stelle sicher, dass du bereit bist, bevor du fortfährst."
   ],
   "c52378cd2e757da6": "Update installieren und Kupa Code neu starten?\n\nLaufende Aufgaben werden unterbrochen. Stelle sicher, dass du bereit bist, bevor du fortfährst.",
+  "d06f0d9adc9a3ae6": ["Weitere: ", ["more"]],
+  "242e0290ed8060d1": ["Noch laufende Aufgaben: ", ["count"]],
   "592fa6b64e637926": "Automatische Updates sind in diesem Build nicht verfügbar.",
   "21f3082feec7a4a3": "Updates nicht verfügbar",
   "785d723afe13e35d": "Nach Updates suchen",
@@ -12578,6 +12580,7 @@
   "7b05d792ad825483": "Dieser Ordner ist leer.",
   "0a698dff05246810": "Diese Tabelle ist leer.",
   "a52678523d189f7b": "Diese Datenbank hat keine lesbaren Tabellen.",
+  "8546e90d2ab38134": "Statische Vorschau: Animationen laufen, aber Skripte sind aus, daher reagieren Schaltflächen und andere interaktive Teile nicht.",
   "dc130f597f72f7fb": "Statische Vorschau: Skripte sind deaktiviert, daher funktionieren animierte oder interaktive Teile hier nicht.",
   "5af1d8a43682b5da": "Wenn du die Seite im Browser öffnest, werden ihre Skripte ausgeführt.",
   "848822d3afa775b2": "Lesegröße verringern",
@@ -19162,6 +19165,58 @@
   "15a26434f5e76347": ["Werkbank von ", ["name"], ". Mitglied wechseln"],
   "cd029c2eb61a27fe": "Wessen Werkbank",
   "2262f3d12fdc495a": "Zurück zum Gruppenchat",
+  "5e2cc9b9fd12db9a": "Internetzugriff für diese Ausführung erlauben",
+  "edf187b78d9b6308": "Seite wird geöffnet …",
+  "5d4127f1dc5dca98": "Läuft nicht",
+  "387628d9f07a1247": "Die Seite reagiert nicht. Nach einer Minute wird sie beendet.",
+  "8640796b530008a8": "Die Datei wurde geändert, seit diese Seite gestartet wurde.",
+  "0f4bf067e3c3157e": "Läuft abgeschottet, mit Internetzugriff",
+  "414a238518af449e": "Läuft abgeschottet, offline",
+  "4a981a4576f664bb": "Offline gehen",
+  "384b4122525e3c01": "Internet erlauben",
+  "bd90fd96c98e9c6f": "Neu starten",
+  "6569184a463c9da0": "Die Datei ist nicht mehr vorhanden.",
+  "dc66597d182a13c8": "Die Datei konnte nicht gelesen werden. Starte neu, um es erneut zu versuchen.",
+  "2e97cbecb7767d31": "Diese Seite kann von ihrem Speicherort aus nicht ausgeführt werden.",
+  "31241414d25ede21": "Darf diese Seite das Internet nutzen?",
+  "e3720c4be0769d3f": "Ihre Skripte könnten alles auf der Seite nach außen senden. Dieser Computer und sein lokales Netzwerk bleiben unerreichbar. Die Seite startet neu, und die Erlaubnis endet mit dieser Ausführung.",
+  "44a92d9abde9e1ef": [
+    "Ihre Skripte könnten alles nach außen senden, was sie lesen können, auch die Webdateien in ",
+    {
+      "i": 1,
+      "v": "v"
+    },
+    ". Dieser Computer und sein lokales Netzwerk bleiben unerreichbar. Die Seite startet neu, und die Erlaubnis endet mit dieser Ausführung."
+  ],
+  "eabb8b81ba33e6ae": "Für diese Ausführung erlauben",
+  "963a9e04bf235303": "Beendet: Die Seite hat zu viel Arbeitsspeicher verbraucht.",
+  "d5541eff1fe4c787": "Beendet: Die Seite hat eine Minute lang nicht reagiert.",
+  "a19c57b6e530f3fd": "Beendet: Die Seite ist abgestürzt.",
+  "b11219164d60a732": "Beendet: Eine andere Seite wurde gestartet.",
+  "349ddc5c7a750b3a": [
+    "Fehler: ",
+    {
+      "i": 1,
+      "v": "v"
+    }
+  ],
+  "a983a29c53d9d15e": "Fehler der Seite",
+  "22933ee21f8e0a09": "Alles kopieren",
+  "08719b992430c064": "Internetanfrage",
+  "32b37b58491c872b": "Verlassen der Seite",
+  "da601de1f9429444": "Neues Fenster",
+  "bf2d0b558ba2f5ff": "Berechtigung",
+  "3e09a891dce63e41": "Datei, die sie nicht lesen darf",
+  "99a2da096011eebd": "Datei nicht gefunden",
+  "fad4a00265c312d8": [
+    "Blockiert: ",
+    {
+      "i": 1,
+      "v": "v"
+    }
+  ],
+  "cf97a46dcf853057": "Was die Seite nicht tun durfte",
+  "db37fd7e46b00fc6": "Seite ausführen",
   "75d8b70af9f8c967": "Gruppenchats",
   "d5c9f2f5f9c2b2dc": "Bereit",
   "edf5044ab06383db": "In Warteschlange",

@@ -1,0 +1,330 @@
+import type { RunPageBlocked, RunPageStatus } from "@t3tools/contracts";
+import { T, useGT, Var } from "gt-react";
+import {
+  CircleAlertIcon,
+  GlobeIcon,
+  PlayIcon,
+  RotateCwIcon,
+  ShieldIcon,
+  SquareIcon,
+  WifiOffIcon,
+} from "lucide-react";
+import { type ReactNode, useState } from "react";
+
+import {
+  AlertDialog,
+  AlertDialogClose,
+  AlertDialogDescription,
+  AlertDialogFooter,
+  AlertDialogHeader,
+  AlertDialogPopup,
+  AlertDialogTitle,
+} from "~/components/ui/alert-dialog";
+import { Button } from "~/components/ui/button";
+import { Popover, PopoverPopup, PopoverTitle, PopoverTrigger } from "~/components/ui/popover";
+import { Spinner } from "~/components/ui/spinner";
+import { writeTextToClipboard } from "~/hooks/useCopyToClipboard";
+import { readLocalApi } from "~/localApi";
+
+import { rememberRunning, type RunnablePage, useRunningPage } from "../gateway/runPage";
+
+/**
+ * A page with its scripts on, in a process of its own: no app, no accounts, no other files, and no
+ * internet until the user allows it for this run.
+ */
+export function RunPage({
+  page,
+  revision,
+  onStop,
+}: {
+  page: RunnablePage;
+  /** Changes when the file does, so a running page can say it is out of date. */
+  revision: string;
+  onStop: () => void;
+}) {
+  const [run, setRun] = useState({ count: 0, network: false, revision });
+  return (
+    <Running
+      key={run.count}
+      page={page}
+      network={run.network}
+      isOutdated={run.revision !== revision}
+      onRestart={(network) => setRun({ count: run.count + 1, network, revision })}
+      onStop={() => {
+        rememberRunning(page.id, false);
+        onStop();
+      }}
+    />
+  );
+}
+
+function Running({
+  page,
+  network,
+  isOutdated,
+  onRestart,
+  onStop,
+}: {
+  page: RunnablePage;
+  network: boolean;
+  isOutdated: boolean;
+  onRestart: (network: boolean) => void;
+  onStop: () => void;
+}) {
+  const gt = useGT();
+  const running = useRunningPage(page, network);
+  const [isAsking, setAsking] = useState(false);
+  const report = running.status === "open" ? running.report : null;
+  const isStopped = report?.state === "stopped";
+  const folder = running.status === "open" ? running.opened.folder : null;
+  return (
+    <div className="flex min-h-0 flex-1 flex-col" data-run-page={report?.state ?? running.status}>
+      <div className="flex shrink-0 flex-wrap items-center gap-x-1 gap-y-1 border-b px-3 py-1.5 text-xs">
+        <span className="mr-auto min-w-0 py-0.5 text-muted-foreground" role="status">
+          {running.status === "opening" ? (
+            <T>Opening the page…</T>
+          ) : running.status === "failed" || isStopped ? (
+            <T>Not running</T>
+          ) : report?.state === "stuck" ? (
+            <span className="text-warning-foreground">
+              <T>The page is not responding. It is stopped after a minute.</T>
+            </span>
+          ) : isOutdated ? (
+            <T>The file has changed since this page started.</T>
+          ) : network ? (
+            <T>Running on its own, with internet access</T>
+          ) : (
+            <T>Running on its own, offline</T>
+          )}
+        </span>
+        {report === null ? null : (
+          <>
+            <Errors errors={report.errors} />
+            <Blocked blocked={report.blocked} />
+          </>
+        )}
+        <Button
+          size="xs"
+          variant="ghost-muted"
+          onClick={() => (network ? onRestart(false) : setAsking(true))}
+        >
+          {network ? <WifiOffIcon /> : <GlobeIcon />}
+          {network ? <T>Go offline</T> : <T>Allow internet</T>}
+        </Button>
+        <Button
+          size="xs"
+          variant={isOutdated && !isStopped ? "outline" : "ghost-muted"}
+          onClick={() => onRestart(network)}
+        >
+          <RotateCwIcon />
+          <T>Restart</T>
+        </Button>
+        <Button size="xs" variant="outline" onClick={onStop}>
+          <SquareIcon />
+          <T>Stop</T>
+        </Button>
+      </div>
+      {running.status === "opening" ? (
+        <Notice>
+          <Spinner size="lg" />
+        </Notice>
+      ) : running.status === "failed" ? (
+        <Notice>
+          {running.reason === "missing" ? (
+            <T>The file is no longer there.</T>
+          ) : running.reason === "unreadable" ? (
+            <T>The file could not be read. Restart to try again.</T>
+          ) : (
+            <T>This page cannot be run from where it is stored.</T>
+          )}
+        </Notice>
+      ) : isStopped ? (
+        <Notice>
+          <StopReason reason={report.reason} />
+        </Notice>
+      ) : (
+        <div className="relative min-h-0 flex-1 bg-white">
+          <webview
+            key={running.opened.id}
+            // Lets a new window reach the desktop app, which refuses it and says so. Without this it
+            // vanishes. React drops boolean values for attributes it does not know.
+            {...({ allowpopups: "true" } as unknown as { readonly allowpopups?: boolean })}
+            src={running.opened.url}
+            partition={running.opened.partition}
+            aria-label={page.name}
+            className="absolute inset-0 flex size-full"
+          />
+        </div>
+      )}
+      <AlertDialog open={isAsking} onOpenChange={setAsking}>
+        <AlertDialogPopup>
+          <AlertDialogHeader>
+            <AlertDialogTitle>
+              <T>Let this page use the internet?</T>
+            </AlertDialogTitle>
+            <AlertDialogDescription>
+              {folder === null ? (
+                <T>
+                  Its scripts could send out anything on the page. This computer and its local
+                  network stay out of reach. The page restarts, and the permission ends with this
+                  run.
+                </T>
+              ) : (
+                <T>
+                  Its scripts could send out anything they can read, which includes the web files in{" "}
+                  <Var>
+                    <code className="font-medium break-all">{folder}</code>
+                  </Var>
+                  . This computer and its local network stay out of reach. The page restarts, and
+                  the permission ends with this run.
+                </T>
+              )}
+            </AlertDialogDescription>
+          </AlertDialogHeader>
+          <AlertDialogFooter>
+            <AlertDialogClose render={<Button variant="outline" />}>
+              <T>Cancel</T>
+            </AlertDialogClose>
+            <Button
+              aria-label={gt`Allow internet access for this run`}
+              onClick={() => onRestart(true)}
+            >
+              <T>Allow for this run</T>
+            </Button>
+          </AlertDialogFooter>
+        </AlertDialogPopup>
+      </AlertDialog>
+    </div>
+  );
+}
+
+function Notice({ children }: { children: ReactNode }) {
+  return (
+    <div className="flex min-h-0 flex-1 items-center justify-center px-6 text-center text-sm text-muted-foreground">
+      {children}
+    </div>
+  );
+}
+
+function StopReason({ reason }: { reason: RunPageStatus["reason"] }) {
+  switch (reason) {
+    case "memory":
+      return <T>Stopped: the page used too much memory.</T>;
+    case "stuck":
+      return <T>Stopped: the page did not respond for a minute.</T>;
+    case "crashed":
+      return <T>Stopped: the page crashed.</T>;
+    case "closed":
+    case null:
+      return <T>Stopped: another page was started.</T>;
+  }
+}
+
+function Errors({ errors }: { errors: RunPageStatus["errors"] }) {
+  if (errors.length === 0) return null;
+  return (
+    <Popover>
+      <PopoverTrigger render={<Button size="xs" variant="ghost-warning" />}>
+        <CircleAlertIcon />
+        <T>
+          Errors: <Var>{errors.length}</Var>
+        </T>
+      </PopoverTrigger>
+      <PopoverPopup width="lg" align="end">
+        <div className="flex items-center justify-between gap-3">
+          <PopoverTitle>
+            <T>Errors from the page</T>
+          </PopoverTitle>
+          <Button
+            size="xs"
+            variant="outline"
+            onClick={() => void writeTextToClipboard(errors.join("\n"))}
+          >
+            <T>Copy all</T>
+          </Button>
+        </div>
+        <ul className="mt-2 max-h-64 space-y-1.5 overflow-y-auto font-mono text-xs">
+          {errors.map((error, index) => (
+            // oxlint-disable-next-line react/no-array-index-key -- the list only grows, and a page may repeat an error
+            <li key={index} className="break-words whitespace-pre-wrap">
+              {error}
+            </li>
+          ))}
+        </ul>
+      </PopoverPopup>
+    </Popover>
+  );
+}
+
+function BlockedKind({ kind }: { kind: RunPageBlocked["kind"] }) {
+  switch (kind) {
+    case "network":
+      return <T>Internet request</T>;
+    case "navigation":
+      return <T>Leaving the page</T>;
+    case "popup":
+      return <T>New window</T>;
+    case "download":
+      return <T>Download</T>;
+    case "permission":
+      return <T>Permission</T>;
+    case "file":
+      return <T>File it may not read</T>;
+    case "missing":
+      return <T>File not found</T>;
+  }
+}
+
+function Blocked({ blocked }: { blocked: RunPageStatus["blocked"] }) {
+  if (blocked.length === 0) return null;
+  return (
+    <Popover>
+      <PopoverTrigger render={<Button size="xs" variant="ghost-muted" />}>
+        <ShieldIcon />
+        <T>
+          Blocked: <Var>{blocked.length}</Var>
+        </T>
+      </PopoverTrigger>
+      <PopoverPopup width="lg" align="end">
+        <PopoverTitle>
+          <T>What the page could not do</T>
+        </PopoverTitle>
+        <ul className="mt-2 max-h-64 space-y-2 overflow-y-auto text-xs">
+          {blocked.map(({ kind, target }) => (
+            <li key={`${kind}:${target}`}>
+              <span className="text-muted-foreground">
+                <BlockedKind kind={kind} />
+              </span>
+              <span className="block font-mono break-all">{target}</span>
+              {(kind === "popup" || kind === "navigation") && /^https?:/i.test(target) ? (
+                <Button
+                  size="micro"
+                  variant="outline"
+                  onClick={() => void readLocalApi()?.shell.openExternal(target)}
+                >
+                  <T>Open in browser</T>
+                </Button>
+              ) : null}
+            </li>
+          ))}
+        </ul>
+      </PopoverPopup>
+    </Popover>
+  );
+}
+
+export function RunPageButton({ page, onRun }: { page: RunnablePage; onRun: () => void }) {
+  return (
+    <Button
+      size="xs"
+      variant="outline"
+      onClick={() => {
+        rememberRunning(page.id, true);
+        onRun();
+      }}
+    >
+      <PlayIcon />
+      <T>Run page</T>
+    </Button>
+  );
+}

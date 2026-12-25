@@ -46,6 +46,7 @@ import {
 import { trackHostComposition } from "../preview/GuestInput.ts";
 import * as PreviewManager from "../preview/Manager.ts";
 import * as PreviewPasskeys from "../preview/Passkeys.ts";
+import * as RunPageHost from "../runPage/RunPageHost.ts";
 import * as DesktopAppSettings from "../settings/DesktopAppSettings.ts";
 import * as DesktopClientSettings from "../settings/DesktopClientSettings.ts";
 import * as ElectronApp from "../electron/ElectronApp.ts";
@@ -660,6 +661,10 @@ export const make = Effect.gen(function* () {
       void trackHostComposition(window.webContents).catch(() => {});
     });
     window.webContents.on("will-attach-webview", (event, webPreferences, params) => {
+      if (RunPageHost.isRunPagePartition(params.partition)) {
+        if (!RunPageHost.admitRunPage(webPreferences, params)) event.preventDefault();
+        return;
+      }
       if (
         typeof params.partition !== "string" ||
         !previewManager.isBrowserPartition(params.partition)
@@ -825,6 +830,7 @@ export const make = Effect.gen(function* () {
     };
     installContextMenu(window, window.webContents);
     window.webContents.on("did-attach-webview", (_event, contents) => {
+      if (RunPageHost.adoptRunPage(contents)) return;
       installContextMenu(window, contents, true);
       void runPromise(previewManager.prepareWebview(contents));
     });
@@ -888,6 +894,8 @@ export const make = Effect.gen(function* () {
       }
     });
 
+    const quitWouldAsk = () =>
+      Ref.getUnsafe(desktopState.runningTasks).length > 0 && !Ref.getUnsafe(desktopState.quitting);
     const quitShortcutHandler = makeQuitShortcutHandler({
       platform: environment.platform,
       getMode: () =>
@@ -907,6 +915,7 @@ export const make = Effect.gen(function* () {
       },
       // Hold focus until shortcut release so remaining repeats cannot reach the next app.
       concealWindow: () => {
+        if (quitWouldAsk()) return;
         concealPendingQuitWindow(window);
         for (const popout of threadPopouts.values()) {
           concealPendingQuitWindow(popout);
@@ -1043,8 +1052,13 @@ export const make = Effect.gen(function* () {
     window.on("move", scheduleBoundsPersist);
     window.on("maximize", scheduleBoundsPersist);
     window.on("unmaximize", scheduleBoundsPersist);
-    window.on("close", () => {
+    window.on("close", (event) => {
       runFork(flushBoundsPersist);
+      // Closing this window quits the app here, and the quit asks before it interrupts tasks.
+      if (environment.platform !== "darwin" && quitWouldAsk()) {
+        event.preventDefault();
+        void runPromise(electronApp.quit);
+      }
     });
 
     if (environment.platform === "darwin") {

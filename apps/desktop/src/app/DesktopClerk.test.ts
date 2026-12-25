@@ -18,17 +18,27 @@ afterAll(() => {
   NodeFS.rmSync(clerkStateDir, { recursive: true, force: true });
 });
 
-const { createClerkBridgeMock, requestSingleInstanceLockMock, storageAdapter, storageMock } =
-  vi.hoisted(() => ({
-    createClerkBridgeMock: vi.fn(),
-    requestSingleInstanceLockMock: vi.fn((_additionalData?: Record<string, unknown>) => true),
-    storageAdapter: {
-      getItem: vi.fn(),
-      setItem: vi.fn(),
-      removeItem: vi.fn(),
-    },
-    storageMock: vi.fn(),
-  }));
+const {
+  createClerkBridgeMock,
+  registerSchemesMock,
+  requestSingleInstanceLockMock,
+  storageAdapter,
+  storageMock,
+} = vi.hoisted(() => ({
+  createClerkBridgeMock: vi.fn(),
+  registerSchemesMock: vi.fn(),
+  requestSingleInstanceLockMock: vi.fn((_additionalData?: Record<string, unknown>) => true),
+  storageAdapter: {
+    getItem: vi.fn(),
+    setItem: vi.fn(),
+    removeItem: vi.fn(),
+  },
+  storageMock: vi.fn(),
+}));
+
+vi.mock("electron", () => ({
+  protocol: { registerSchemesAsPrivileged: registerSchemesMock },
+}));
 
 vi.mock("@clerk/electron", () => ({
   createClerkBridge: createClerkBridgeMock,
@@ -140,19 +150,19 @@ describe("DesktopClerk", () => {
       name: "packaged macOS",
       isDevelopment: false,
       platform: "darwin" as const,
-      userData: "/tmp/app-data/t3code-v2",
+      userData: "/tmp/app-data/kupacode-v1",
     },
     {
       name: "packaged Windows",
       isDevelopment: false,
       platform: "win32" as const,
-      userData: "/tmp/app-data/t3code-v2",
+      userData: "/tmp/app-data/kupacode-v1",
     },
     {
       name: "development",
       isDevelopment: true,
       platform: "win32" as const,
-      userData: "/tmp/app-data/t3code-dev",
+      userData: "/tmp/app-data/kupacode-dev",
     },
   ])(
     "creates the bridge before startup can yield to the event loop ($name)",
@@ -172,6 +182,11 @@ describe("DesktopClerk", () => {
         ),
       );
 
+      // The bridge registers its own scheme, which drops every other one from page processes.
+      assert.isAbove(
+        registerSchemesMock.mock.invocationCallOrder.at(-1) ?? 0,
+        createClerkBridgeMock.mock.invocationCallOrder[0] ?? Infinity,
+      );
       assert.deepEqual(events, [
         `setPath:userData:${userData}`,
         "requestSingleInstanceLock",
@@ -352,7 +367,7 @@ describe("DesktopClerk", () => {
 
         assert.isTrue(Exit.hasInterrupts(exit));
         assert.deepEqual(events, [
-          "setPath:userData:/tmp/app-data/t3code-v2",
+          "setPath:userData:/tmp/app-data/kupacode-v1",
           "requestSingleInstanceLock",
           "quit",
         ]);

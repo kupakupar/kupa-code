@@ -1,4 +1,6 @@
 import { startFileDrag } from "./methods/fileDrag.ts";
+import { closeRunPage, openRunPage, readRunPage } from "./methods/runPage.ts";
+import { setRunningTasks } from "./methods/runningTasks.ts";
 import {
   ProcessTranslationRequest,
   ProcessTranslationResult,
@@ -240,6 +242,10 @@ export const installDesktopIpcHandlers = Effect.fn("desktop.ipc.installHandlers"
       handler: ({ id }) => Effect.sync(() => translator.cancel(id)),
     }),
   );
+  yield* ipc.handle(setRunningTasks);
+  yield* ipc.handle(openRunPage);
+  yield* ipc.handle(readRunPage);
+  yield* ipc.handle(closeRunPage);
   yield* ipc.handle(readMedia);
   yield* ipc.handle(writeClipboardPng);
   yield* ipc.handle(receiveProviderAuthCallback);

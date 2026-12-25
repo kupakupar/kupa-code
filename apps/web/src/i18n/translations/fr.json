@@ -8709,6 +8709,8 @@
     " et redémarrer Kupa Code ?\n\nToutes les tâches en cours seront interrompues. Assurez-vous d’être prêt avant de continuer."
   ],
   "c52378cd2e757da6": "Installer la mise à jour et redémarrer Kupa Code ?\n\nToutes les tâches en cours seront interrompues. Assurez-vous d’être prêt avant de continuer.",
+  "d06f0d9adc9a3ae6": ["Autres : ", ["more"]],
+  "242e0290ed8060d1": ["Tâches en cours : ", ["count"]],
   "592fa6b64e637926": "Les mises à jour automatiques ne sont pas disponibles dans cette version.",
   "21f3082feec7a4a3": "Mises à jour indisponibles",
   "785d723afe13e35d": "Rechercher des mises à jour",
@@ -12535,6 +12537,7 @@
   "7b05d792ad825483": "Ce dossier est vide.",
   "0a698dff05246810": "Cette table est vide.",
   "a52678523d189f7b": "Cette base de données n’a aucune table lisible.",
+  "8546e90d2ab38134": "Aperçu statique : les animations sont lues, mais les scripts sont désactivés ; les boutons et autres éléments interactifs ne répondent pas.",
   "dc130f597f72f7fb": "Aperçu statique : les scripts sont désactivés, les éléments animés ou interactifs ne fonctionnent donc pas ici.",
   "5af1d8a43682b5da": "L’ouverture de la page dans votre navigateur exécute ses scripts.",
   "848822d3afa775b2": "Réduire la taille de lecture",
@@ -19201,6 +19204,58 @@
   "15a26434f5e76347": ["Atelier de ", ["name"], ". Changer de membre"],
   "cd029c2eb61a27fe": "Atelier de quel membre",
   "2262f3d12fdc495a": "Revenir à la discussion de groupe",
+  "5e2cc9b9fd12db9a": "Autoriser l’accès à internet pour cette exécution",
+  "edf187b78d9b6308": "Ouverture de la page…",
+  "5d4127f1dc5dca98": "Pas en cours d’exécution",
+  "387628d9f07a1247": "La page ne répond pas. Elle sera arrêtée au bout d’une minute.",
+  "8640796b530008a8": "Le fichier a changé depuis le démarrage de cette page.",
+  "0f4bf067e3c3157e": "Exécution isolée, avec accès à internet",
+  "414a238518af449e": "Exécution isolée, hors ligne",
+  "4a981a4576f664bb": "Passer hors ligne",
+  "384b4122525e3c01": "Autoriser internet",
+  "bd90fd96c98e9c6f": "Redémarrer",
+  "6569184a463c9da0": "Le fichier n’est plus là.",
+  "dc66597d182a13c8": "Impossible de lire le fichier. Redémarrez pour réessayer.",
+  "2e97cbecb7767d31": "Cette page ne peut pas être exécutée depuis son emplacement.",
+  "31241414d25ede21": "Autoriser cette page à utiliser internet ?",
+  "e3720c4be0769d3f": "Ses scripts pourraient envoyer tout ce qui se trouve sur la page. Cet ordinateur et son réseau local restent hors de portée. La page redémarre et l’autorisation prend fin avec cette exécution.",
+  "44a92d9abde9e1ef": [
+    "Ses scripts pourraient envoyer tout ce qu’ils peuvent lire, y compris les fichiers web de ",
+    {
+      "i": 1,
+      "v": "v"
+    },
+    ". Cet ordinateur et son réseau local restent hors de portée. La page redémarre et l’autorisation prend fin avec cette exécution."
+  ],
+  "eabb8b81ba33e6ae": "Autoriser pour cette exécution",
+  "963a9e04bf235303": "Arrêtée : la page utilisait trop de mémoire.",
+  "d5541eff1fe4c787": "Arrêtée : la page n’a pas répondu pendant une minute.",
+  "a19c57b6e530f3fd": "Arrêtée : la page a planté.",
+  "b11219164d60a732": "Arrêtée : une autre page a été lancée.",
+  "349ddc5c7a750b3a": [
+    "Erreurs : ",
+    {
+      "i": 1,
+      "v": "v"
+    }
+  ],
+  "a983a29c53d9d15e": "Erreurs de la page",
+  "22933ee21f8e0a09": "Tout copier",
+  "08719b992430c064": "Requête internet",
+  "32b37b58491c872b": "Quitter la page",
+  "da601de1f9429444": "Nouvelle fenêtre",
+  "bf2d0b558ba2f5ff": "Autorisation",
+  "3e09a891dce63e41": "Fichier qu’elle ne peut pas lire",
+  "99a2da096011eebd": "Fichier introuvable",
+  "fad4a00265c312d8": [
+    "Bloqué : ",
+    {
+      "i": 1,
+      "v": "v"
+    }
+  ],
+  "cf97a46dcf853057": "Ce que la page n’a pas pu faire",
+  "db37fd7e46b00fc6": "Exécuter la page",
   "75d8b70af9f8c967": "Discussions de groupe",
   "d5c9f2f5f9c2b2dc": "Prêt",
   "edf5044ab06383db": "En attente",

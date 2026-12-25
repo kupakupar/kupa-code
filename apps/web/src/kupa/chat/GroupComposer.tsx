@@ -61,6 +61,7 @@ import {
   activeMentionQuery,
   EVERYONE_MENTION,
   insertMention,
+  isMemberRunning,
   resolveRecipients,
 } from "../model/rooms";
 import {
@@ -216,9 +217,7 @@ export function GroupComposer({
         reachable.some(({ threadRef }) => ids[threadRef.environmentId] === undefined)),
   );
   const environmentIds = [...new Set(operable.map(({ threadRef }) => threadRef.environmentId))];
-  const working = operable.filter(
-    ({ status }) => status === "working" || status === "needs-approval" || status === "needs-input",
-  );
+  const working = operable.filter(isMemberRunning);
   const reachesWorking = reachable.some((member) => working.includes(member));
   const tooLong = withQuote(quote, text).length > PROVIDER_SEND_TURN_MAX_INPUT_CHARS;
   const canSend =

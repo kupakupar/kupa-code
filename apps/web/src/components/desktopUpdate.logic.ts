@@ -209,12 +209,15 @@ export function getDesktopUpdateCardTitle(
   return getDesktopUpdateButtonTooltip(state, resolve);
 }
 
+const NAMED_RUNNING_TASKS = 6;
+
 export function getDesktopUpdateInstallConfirmationMessage(
   state: Pick<DesktopUpdateState, "availableVersion" | "downloadedVersion">,
   resolve: MessageResolver = mSource,
+  runningTasks: ReadonlyArray<string> = [],
 ): string {
   const version = state.downloadedVersion ?? state.availableVersion;
-  return version
+  const question = version
     ? resolve(
         msg`Install update ${{ version }} and restart Kupa Code?
 
@@ -225,6 +228,16 @@ Any running tasks will be interrupted. Make sure you're ready before continuing.
           "Install update and restart Kupa Code?\n\nAny running tasks will be interrupted. Make sure you're ready before continuing.",
         ),
       );
+  if (runningTasks.length === 0) return question;
+  const named = runningTasks.slice(0, NAMED_RUNNING_TASKS).map((name) => `• ${name}`);
+  const more = runningTasks.length - named.length;
+  if (more > 0) named.push(resolve(msg`More: ${{ more: String(more) }}`));
+  return [
+    question,
+    "",
+    resolve(msg`Tasks still running: ${{ count: String(runningTasks.length) }}`),
+    ...named,
+  ].join("\n");
 }
 
 export function getDesktopUpdateActionError(

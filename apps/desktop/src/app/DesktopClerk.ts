@@ -108,7 +108,7 @@ const decodeLaunchInstanceMetadata = Schema.decodeUnknownOption(
 );
 
 function createDesktopClerkBridge(tokenDirectory: string, isDevelopment: boolean) {
-  return createClerkBridge({
+  const bridge = createClerkBridge({
     storage: storage({ path: tokenDirectory }),
     manageSingleInstanceLock: false,
     passkeys: true,
@@ -117,6 +117,8 @@ function createDesktopClerkBridge(tokenDirectory: string, isDevelopment: boolean
       host: ElectronProtocol.DESKTOP_HOST,
     },
   });
+  ElectronProtocol.registerDesktopSchemePrivilegesSync();
+  return bridge;
 }
 
 // Matches devSupervisedLaunchFlag in apps/desktop/scripts/dev-electron.mjs.

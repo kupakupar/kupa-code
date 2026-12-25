@@ -389,6 +389,12 @@ export function AttachmentFilePreview(props: {
   const extension =
     dotIndex > 0 && dotIndex < basename.length - 1 ? basename.slice(dotIndex + 1) : null;
 
+  const fileKey = props.file
+    ? blobKey(props.file)
+    : props.asset && "attachmentId" in props.asset
+      ? `${props.asset.environmentId}:${props.asset.attachmentId}`
+      : undefined;
+
   const body = failure ? (
     <FileSurfaceFailure
       message={failure}
@@ -477,15 +483,16 @@ export function AttachmentFilePreview(props: {
       threadRef={props.threadRef}
       // Each mount signs or creates a new URL, so the URL cannot identify the file across visits.
       // A draft keeps its Blob key after upload, so finishing the upload does not reload the PDF.
-      documentKey={
-        kind !== "pdf"
-          ? undefined
-          : props.file
-            ? blobKey(props.file)
-            : props.asset && "attachmentId" in props.asset
-              ? `${props.asset.environmentId}:${props.asset.attachmentId}`
-              : undefined
-      }
+      documentKey={kind === "pdf" ? fileKey : undefined}
+      runnable={{
+        id: fileKey ?? url,
+        name: basename,
+        load: async () => {
+          const response = await fetch(url);
+          if (!response.ok) throw new Error(`The page answered ${response.status}`);
+          return { kind: "text", name: basename, text: await response.text() };
+        },
+      }}
     />
   ) : kind === "audio" && browserCanPlayAudio(props) ? (
     <AudioPreview src={url} name={props.name} onError={() => setError(gt`Unable to load audio.`)} />
@@ -526,12 +533,20 @@ export function AttachmentFilePreview(props: {
           <T>Save it to open in an app that supports this format.</T>
         )}
       </p>
-      {revealLabel ? (
-        <Button variant="outline" size="sm" className="mt-3" onClick={reveal}>
-          <FolderOpenIcon />
-          {revealLabel}
-        </Button>
-      ) : null}
+      <div className="mt-3 flex flex-wrap justify-center gap-2">
+        {revealLabel ? (
+          <Button variant="outline" size="sm" onClick={reveal}>
+            <FolderOpenIcon />
+            {revealLabel}
+          </Button>
+        ) : null}
+        {url ? (
+          <Button variant="outline" size="sm" disabled={saving} onClick={save}>
+            <DownloadIcon />
+            {saving ? gt`Preparing file…` : gt`Save file`}
+          </Button>
+        ) : null}
+      </div>
     </div>
   );
 

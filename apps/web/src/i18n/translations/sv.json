@@ -8608,6 +8608,8 @@
     " och starta om Kupa Code?\n\nPågående uppgifter avbryts. Se till att du är redo innan du fortsätter."
   ],
   "c52378cd2e757da6": "Installera uppdateringen och starta om Kupa Code?\n\nPågående uppgifter avbryts. Se till att du är redo innan du fortsätter.",
+  "d06f0d9adc9a3ae6": ["Fler: ", ["more"]],
+  "242e0290ed8060d1": ["Uppgifter som körs: ", ["count"]],
   "592fa6b64e637926": "Automatiska uppdateringar är inte tillgängliga i den här versionen.",
   "21f3082feec7a4a3": "Uppdateringar är inte tillgängliga",
   "785d723afe13e35d": "Sök efter uppdateringar",
@@ -12401,6 +12403,7 @@
   "7b05d792ad825483": "Den här mappen är tom.",
   "0a698dff05246810": "Den här tabellen är tom.",
   "a52678523d189f7b": "Den här databasen har inga läsbara tabeller.",
+  "8546e90d2ab38134": "Statisk förhandsvisning: animationer spelas upp, men skript är av, så knappar och andra interaktiva delar svarar inte.",
   "dc130f597f72f7fb": "Statisk förhandsvisning: skript är avstängda, så animerade och interaktiva delar fungerar inte här.",
   "5af1d8a43682b5da": "När sidan öppnas i webbläsaren körs dess skript.",
   "848822d3afa775b2": "Minska textstorleken för läsning",
@@ -18997,6 +19000,58 @@
   "15a26434f5e76347": ["Arbetsbänk för ", ["name"], ". Byt medlem"],
   "cd029c2eb61a27fe": "Vems arbetsbänk",
   "2262f3d12fdc495a": "Tillbaka till gruppchatten",
+  "5e2cc9b9fd12db9a": "Tillåt internetåtkomst för den här körningen",
+  "edf187b78d9b6308": "Öppnar sidan …",
+  "5d4127f1dc5dca98": "Körs inte",
+  "387628d9f07a1247": "Sidan svarar inte. Den stoppas efter en minut.",
+  "8640796b530008a8": "Filen har ändrats sedan sidan startade.",
+  "0f4bf067e3c3157e": "Körs avskilt, med internetåtkomst",
+  "414a238518af449e": "Körs avskilt, offline",
+  "4a981a4576f664bb": "Koppla från",
+  "384b4122525e3c01": "Tillåt internet",
+  "bd90fd96c98e9c6f": "Starta om",
+  "6569184a463c9da0": "Filen finns inte längre kvar.",
+  "dc66597d182a13c8": "Filen kunde inte läsas. Starta om för att försöka igen.",
+  "2e97cbecb7767d31": "Sidan kan inte köras där den är sparad.",
+  "31241414d25ede21": "Låta sidan använda internet?",
+  "e3720c4be0769d3f": "Skripten kan skicka ut allt på sidan. Den här datorn och dess lokala nätverk förblir utom räckhåll. Sidan startas om och tillåtelsen upphör med den här körningen.",
+  "44a92d9abde9e1ef": [
+    "Skripten kan skicka ut allt de kan läsa, vilket omfattar webbfilerna i ",
+    {
+      "i": 1,
+      "v": "v"
+    },
+    ". Den här datorn och dess lokala nätverk förblir utom räckhåll. Sidan startas om och tillåtelsen upphör med den här körningen."
+  ],
+  "eabb8b81ba33e6ae": "Tillåt för den här körningen",
+  "963a9e04bf235303": "Stoppad: sidan använde för mycket minne.",
+  "d5541eff1fe4c787": "Stoppad: sidan svarade inte på en minut.",
+  "a19c57b6e530f3fd": "Stoppad: sidan kraschade.",
+  "b11219164d60a732": "Stoppad: en annan sida startades.",
+  "349ddc5c7a750b3a": [
+    "Fel: ",
+    {
+      "i": 1,
+      "v": "v"
+    }
+  ],
+  "a983a29c53d9d15e": "Fel från sidan",
+  "22933ee21f8e0a09": "Kopiera allt",
+  "08719b992430c064": "Internetförfrågan",
+  "32b37b58491c872b": "Lämna sidan",
+  "da601de1f9429444": "Nytt fönster",
+  "bf2d0b558ba2f5ff": "Behörighet",
+  "3e09a891dce63e41": "Fil den inte får läsa",
+  "99a2da096011eebd": "Filen hittades inte",
+  "fad4a00265c312d8": [
+    "Blockerat: ",
+    {
+      "i": 1,
+      "v": "v"
+    }
+  ],
+  "cf97a46dcf853057": "Vad sidan inte kunde göra",
+  "db37fd7e46b00fc6": "Kör sidan",
   "75d8b70af9f8c967": "Gruppchattar",
   "d5c9f2f5f9c2b2dc": "Redo",
   "edf5044ab06383db": "I kö",

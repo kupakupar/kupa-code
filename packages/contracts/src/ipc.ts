@@ -1205,7 +1205,67 @@ export const ProcessTranslationBatchResult = Schema.Array(
 ).check(Schema.isMaxLength(8));
 export type ProcessTranslationBatchResult = typeof ProcessTranslationBatchResult.Type;
 
+/** A page to run with its scripts on, apart from the app. Text pages have no files beside them. */
+export const RunPageInput = Schema.Struct({
+  source: Schema.Union([
+    Schema.Struct({
+      kind: Schema.Literal("file"),
+      path: Schema.String.check(Schema.isMinLength(1), Schema.isMaxLength(4096)),
+    }),
+    Schema.Struct({
+      kind: Schema.Literal("text"),
+      name: Schema.String.check(Schema.isMinLength(1), Schema.isMaxLength(512)),
+      text: Schema.String.check(Schema.isMaxLength(8 * 1024 * 1024)),
+    }),
+  ]),
+  /** Public addresses only. This computer and its local network stay out of reach either way. */
+  network: Schema.Boolean,
+});
+export type RunPageInput = typeof RunPageInput.Type;
+
+export const RunPageResult = Schema.Union([
+  Schema.Struct({
+    status: Schema.Literal("ready"),
+    id: Schema.String,
+    url: Schema.String,
+    partition: Schema.String,
+    /** The folder whose web files the page can read; null when it runs alone. */
+    folder: Schema.NullOr(Schema.String),
+  }),
+  Schema.Struct({ status: Schema.Literals(["missing", "unsupported"]) }),
+]);
+export type RunPageResult = typeof RunPageResult.Type;
+
+export const RunPageBlocked = Schema.Struct({
+  kind: Schema.Literals([
+    "network",
+    "navigation",
+    "popup",
+    "download",
+    "permission",
+    "file",
+    "missing",
+  ]),
+  target: Schema.String,
+});
+export type RunPageBlocked = typeof RunPageBlocked.Type;
+
+export const RunPageStatus = Schema.Struct({
+  state: Schema.Literals(["running", "stuck", "stopped"]),
+  reason: Schema.NullOr(Schema.Literals(["closed", "crashed", "memory", "stuck"])),
+  memoryMb: Schema.Number,
+  blocked: Schema.Array(RunPageBlocked),
+  errors: Schema.Array(Schema.String),
+});
+export type RunPageStatus = typeof RunPageStatus.Type;
+
 export interface DesktopBridge {
+  /** Tells the app which tasks a quit would interrupt, so it can ask first. */
+  setRunningTasks?: (names: ReadonlyArray<string>) => Promise<void>;
+  /** Runs one page at a time; opening another ends the last. */
+  openRunPage?: (input: RunPageInput) => Promise<RunPageResult>;
+  readRunPage?: (id: string) => Promise<RunPageStatus>;
+  closeRunPage?: (id: string) => Promise<void>;
   getProcessTranslationStatus?: () => Promise<ProcessTranslationStatus>;
   configureProcessTranslation?: (input: ProcessTranslationSettings) => Promise<void>;
   translateProcessBatch?: (

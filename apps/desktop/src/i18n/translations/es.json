@@ -21,6 +21,11 @@
   "be9c862bf6362cf6": "Introduce la ruta completa de una carpeta de compilación que contenga index.html.",
   "2fcf62b16083c240": "No se pudo guardar la preferencia de interfaz",
   "e65bbe9fcd576a10": "Aceptar",
+  "d06f0d9adc9a3ae6": ["Más: ", ["more"]],
+  "242e0290ed8060d1": ["Tareas en ejecución: ", ["count"]],
+  "b471c7b5ecd776f0": "Al salir se detienen. Lo que han hecho hasta ahora se conserva y puedes continuar más tarde.",
+  "34cb58056543f882": "Minimizar y seguir ejecutando",
+  "15be658ab424712f": "Salir de todos modos",
   "0d4569fb5cff90e0": "Buscando una versión más reciente…",
   "be924a534cb8ecc5": [
     "La versión ",

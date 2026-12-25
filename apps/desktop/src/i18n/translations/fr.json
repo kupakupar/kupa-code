@@ -21,6 +21,11 @@
   "be9c862bf6362cf6": "Saisissez le chemin complet du dossier de compilation contenant index.html.",
   "2fcf62b16083c240": "Impossible d’enregistrer le choix de l’interface",
   "e65bbe9fcd576a10": "OK",
+  "d06f0d9adc9a3ae6": ["Autres : ", ["more"]],
+  "242e0290ed8060d1": ["Tâches en cours : ", ["count"]],
+  "b471c7b5ecd776f0": "Quitter les arrête. Ce qu’elles ont déjà fait est conservé et vous pourrez reprendre plus tard.",
+  "34cb58056543f882": "Réduire et laisser tourner",
+  "15be658ab424712f": "Quitter quand même",
   "0d4569fb5cff90e0": "Recherche d’une version plus récente…",
   "be924a534cb8ecc5": [
     "La version ",

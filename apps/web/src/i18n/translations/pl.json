@@ -9602,6 +9602,8 @@
     " i ponownie uruchomić Kupa Code?\n\nWszelkie uruchomione zadania zostaną przerwane. Upewnij się, że jesteś gotowy, zanim kontynuujesz."
   ],
   "c52378cd2e757da6": "Zainstalować aktualizację i ponownie uruchomić Kupa Code?\n\nWszelkie uruchomione zadania zostaną przerwane. Upewnij się, że jesteś gotowy, zanim kontynuujesz.",
+  "d06f0d9adc9a3ae6": ["Więcej: ", ["more"]],
+  "242e0290ed8060d1": ["Zadania w toku: ", ["count"]],
   "592fa6b64e637926": "Automatyczne aktualizacje nie są dostępne w tej wersji.",
   "21f3082feec7a4a3": "Aktualizacje niedostępne",
   "785d723afe13e35d": "Sprawdź aktualizacje",
@@ -13544,6 +13546,7 @@
   "7b05d792ad825483": "Ten folder jest pusty.",
   "0a698dff05246810": "Ta tabela jest pusta.",
   "a52678523d189f7b": "Ta baza danych nie ma czytelnych tabel.",
+  "8546e90d2ab38134": "Podgląd statyczny: animacje działają, ale skrypty są wyłączone, więc przyciski i inne elementy interaktywne nie reagują.",
   "dc130f597f72f7fb": "Podgląd statyczny: skrypty są wyłączone, więc animacje i elementy interaktywne tu nie działają.",
   "5af1d8a43682b5da": "Po otwarciu strony w przeglądarce jej skrypty zostaną uruchomione.",
   "848822d3afa775b2": "Zmniejsz rozmiar czytania",
@@ -20586,6 +20589,58 @@
   "15a26434f5e76347": ["Warsztat: ", ["name"], ". Zmień członka"],
   "cd029c2eb61a27fe": "Czyj warsztat",
   "2262f3d12fdc495a": "Wróć do czatu grupy",
+  "5e2cc9b9fd12db9a": "Zezwól na dostęp do internetu w tym uruchomieniu",
+  "edf187b78d9b6308": "Otwieranie strony…",
+  "5d4127f1dc5dca98": "Nie działa",
+  "387628d9f07a1247": "Strona nie odpowiada. Zostanie zatrzymana po minucie.",
+  "8640796b530008a8": "Plik zmienił się od uruchomienia tej strony.",
+  "0f4bf067e3c3157e": "Działa w izolacji, z dostępem do internetu",
+  "414a238518af449e": "Działa w izolacji, offline",
+  "4a981a4576f664bb": "Przejdź offline",
+  "384b4122525e3c01": "Zezwól na internet",
+  "bd90fd96c98e9c6f": "Uruchom ponownie",
+  "6569184a463c9da0": "Pliku już tam nie ma.",
+  "dc66597d182a13c8": "Nie udało się odczytać pliku. Uruchom ponownie, aby spróbować jeszcze raz.",
+  "2e97cbecb7767d31": "Tej strony nie można uruchomić z miejsca, w którym jest zapisana.",
+  "31241414d25ede21": "Zezwolić tej stronie na korzystanie z internetu?",
+  "e3720c4be0769d3f": "Jej skrypty mogłyby wysłać wszystko, co jest na stronie. Ten komputer i jego sieć lokalna pozostają niedostępne. Strona uruchomi się ponownie, a zgoda wygaśnie wraz z tym uruchomieniem.",
+  "44a92d9abde9e1ef": [
+    "Jej skrypty mogłyby wysłać wszystko, co potrafią odczytać, w tym pliki internetowe z folderu ",
+    {
+      "i": 1,
+      "v": "v"
+    },
+    ". Ten komputer i jego sieć lokalna pozostają niedostępne. Strona uruchomi się ponownie, a zgoda wygaśnie wraz z tym uruchomieniem."
+  ],
+  "eabb8b81ba33e6ae": "Zezwól na to uruchomienie",
+  "963a9e04bf235303": "Zatrzymano: strona zużyła za dużo pamięci.",
+  "d5541eff1fe4c787": "Zatrzymano: strona nie odpowiadała przez minutę.",
+  "a19c57b6e530f3fd": "Zatrzymano: strona uległa awarii.",
+  "b11219164d60a732": "Zatrzymano: uruchomiono inną stronę.",
+  "349ddc5c7a750b3a": [
+    "Błędy: ",
+    {
+      "i": 1,
+      "v": "v"
+    }
+  ],
+  "a983a29c53d9d15e": "Błędy strony",
+  "22933ee21f8e0a09": "Kopiuj wszystko",
+  "08719b992430c064": "Żądanie internetowe",
+  "32b37b58491c872b": "Opuszczenie strony",
+  "da601de1f9429444": "Nowe okno",
+  "bf2d0b558ba2f5ff": "Uprawnienie",
+  "3e09a891dce63e41": "Plik, którego nie może odczytać",
+  "99a2da096011eebd": "Nie znaleziono pliku",
+  "fad4a00265c312d8": [
+    "Zablokowano: ",
+    {
+      "i": 1,
+      "v": "v"
+    }
+  ],
+  "cf97a46dcf853057": "Czego strona nie mogła zrobić",
+  "db37fd7e46b00fc6": "Uruchom stronę",
   "75d8b70af9f8c967": "Czaty grupowe",
   "d5c9f2f5f9c2b2dc": "Gotowy",
   "edf5044ab06383db": "W kolejce",

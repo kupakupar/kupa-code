@@ -11,6 +11,7 @@ import * as HostProcess from "@t3tools/shared/HostProcess";
 import type * as Electron from "electron";
 
 import * as ElectronApp from "../electron/ElectronApp.ts";
+import * as ElectronDialog from "../electron/ElectronDialog.ts";
 import * as ElectronTheme from "../electron/ElectronTheme.ts";
 import * as ElectronWindow from "../electron/ElectronWindow.ts";
 import * as DesktopEnvironment from "./DesktopEnvironment.ts";
@@ -68,11 +69,25 @@ const layerElectronTheme = Layer.succeed(ElectronTheme.ElectronTheme, {
   onUpdated: () => Effect.void,
 });
 
+function layerElectronDialog(
+  ask: (options: Electron.MessageBoxOptions) => Effect.Effect<number> = () =>
+    Effect.die("unexpected message box"),
+) {
+  return Layer.succeed(ElectronDialog.ElectronDialog, {
+    pickFolder: () => Effect.die("unexpected folder picker"),
+    pickFiles: () => Effect.die("unexpected file picker"),
+    showMessageBox: (options) =>
+      ask(options).pipe(Effect.map((response) => ({ response, checkboxChecked: false }))),
+    showMessageBoxSync: () => Effect.die("unexpected message box"),
+    showErrorBox: () => Effect.die("unexpected error box"),
+  });
+}
+
 function layerElectronWindow(destroyAll: Effect.Effect<void> = Effect.void) {
   return Layer.succeed(ElectronWindow.ElectronWindow, {
     create: () => Effect.die("unexpected window creation"),
     main: Effect.die("unexpected main window read"),
-    currentMainOrFirst: Effect.die("unexpected current window read"),
+    currentMainOrFirst: Effect.succeedNone,
     focusedMainOrFirst: Effect.die("unexpected focused window read"),
     setMain: () => Effect.void,
     clearMain: () => Effect.void,
@@ -127,6 +142,7 @@ describe("DesktopLifecycle", () => {
       const layer = DesktopLifecycle.layer.pipe(
         Layer.provideMerge(layerElectronApp(appListeners)),
         Layer.provideMerge(layerElectronTheme),
+        Layer.provideMerge(layerElectronDialog()),
         Layer.provideMerge(
           layerElectronWindow(
             Effect.sync(() => {
@@ -206,6 +222,7 @@ describe("DesktopLifecycle", () => {
       const layer = DesktopLifecycle.layer.pipe(
         Layer.provideMerge(layerElectronApp(appListeners, quit)),
         Layer.provideMerge(layerElectronTheme),
+        Layer.provideMerge(layerElectronDialog()),
         Layer.provideMerge(layerElectronWindow(destroyAll)),
         Layer.provideMerge(layerDesktopWindow({ flushMainWindowBounds })),
         Layer.provideMerge(layerEnvironment),
@@ -251,6 +268,7 @@ describe("DesktopLifecycle", () => {
           ),
         ),
         Layer.provideMerge(layerElectronTheme),
+        Layer.provideMerge(layerElectronDialog()),
         Layer.provideMerge(layerElectronWindow()),
         Layer.provideMerge(layerDesktopWindow()),
         Layer.provideMerge(layerEnvironment),
@@ -293,6 +311,7 @@ describe("DesktopLifecycle", () => {
       const layer = DesktopLifecycle.layer.pipe(
         Layer.provideMerge(layerElectronApp(appListeners, Effect.void, exit)),
         Layer.provideMerge(layerElectronTheme),
+        Layer.provideMerge(layerElectronDialog()),
         Layer.provideMerge(layerElectronWindow()),
         Layer.provideMerge(layerDesktopWindow()),
         Layer.provideMerge(layerEnvironment),
@@ -327,6 +346,68 @@ describe("DesktopLifecycle", () => {
 
           assert.deepEqual(exitCodes, [0]);
           assert.equal(prevented, 4);
+        }),
+      ).pipe(Effect.provide(layer));
+    }),
+  );
+
+  it.effect("asks before a quit interrupts running tasks", () =>
+    Effect.gen(function* () {
+      const appListeners = new Map<string, (...args: readonly unknown[]) => void>();
+      const quitRequested = yield* Deferred.make<void>();
+      const answers = [yield* Deferred.make<number>(), yield* Deferred.make<number>()];
+      const asked: Electron.MessageBoxOptions[] = [];
+      let destroyed = 0;
+      const layerEnvironment = Layer.succeed(DesktopEnvironment.DesktopEnvironment, {
+        platform: "win32",
+        isDevelopment: false,
+      } as DesktopEnvironment.DesktopEnvironment["Service"]);
+      const layer = DesktopLifecycle.layer.pipe(
+        Layer.provideMerge(
+          layerElectronApp(
+            appListeners,
+            Deferred.succeed(quitRequested, undefined).pipe(Effect.asVoid),
+          ),
+        ),
+        Layer.provideMerge(layerElectronTheme),
+        Layer.provideMerge(
+          layerElectronDialog((options) => Deferred.await(answers[asked.push(options) - 1]!)),
+        ),
+        Layer.provideMerge(
+          layerElectronWindow(
+            Effect.sync(() => {
+              destroyed += 1;
+            }),
+          ),
+        ),
+        Layer.provideMerge(layerDesktopWindow()),
+        Layer.provideMerge(layerEnvironment),
+        Layer.provideMerge(DesktopShutdown.layer),
+        Layer.provideMerge(DesktopState.layer),
+      );
+
+      yield* Effect.scoped(
+        Effect.gen(function* () {
+          const state = yield* DesktopState.DesktopState;
+          yield* (yield* DesktopShutdown.DesktopShutdown).markComplete;
+          yield* (yield* DesktopLifecycle.DesktopLifecycle).register;
+          yield* Ref.set(state.runningTasks, ["Refactor · Codex", "Tests"]);
+
+          const event = { preventDefault: () => undefined } as Electron.Event;
+          appListeners.get("before-quit")?.(event);
+          appListeners.get("before-quit")?.(event);
+          assert.equal(asked.length, 1, "a repeated quit must not stack a second question");
+          assert.include(asked[0]?.detail, "Refactor · Codex");
+          yield* Deferred.succeed(answers[0]!, asked[0]!.cancelId!);
+          yield* Effect.promise(() => Promise.resolve());
+          assert.isFalse(yield* Ref.get(state.quitting));
+          assert.equal(destroyed, 0);
+
+          appListeners.get("before-quit")?.(event);
+          assert.equal(asked.length, 2);
+          yield* Deferred.succeed(answers[1]!, 1);
+          yield* Deferred.await(quitRequested);
+          assert.equal(destroyed, 1);
         }),
       ).pipe(Effect.provide(layer));
     }),

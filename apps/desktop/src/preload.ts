@@ -286,6 +286,10 @@ contextBridge.exposeInMainWorld("desktopBridge", {
   cancelProviderAuthCallback: (url: string) =>
     ipcRenderer.invoke(IpcChannels.CANCEL_PROVIDER_AUTH_CALLBACK_CHANNEL, url),
   startFileDrag: (input) => ipcRenderer.invoke(IpcChannels.START_FILE_DRAG_CHANNEL, input),
+  setRunningTasks: (names) => ipcRenderer.invoke(IpcChannels.SET_RUNNING_TASKS_CHANNEL, names),
+  openRunPage: (input) => ipcRenderer.invoke(IpcChannels.OPEN_RUN_PAGE_CHANNEL, input),
+  readRunPage: (id) => ipcRenderer.invoke(IpcChannels.READ_RUN_PAGE_CHANNEL, id),
+  closeRunPage: (id) => ipcRenderer.invoke(IpcChannels.CLOSE_RUN_PAGE_CHANNEL, id),
   translateProcess: (input) => ipcRenderer.invoke(IpcChannels.TRANSLATE_PROCESS_CHANNEL, input),
   getProcessTranslationStatus: () =>
     ipcRenderer.invoke(IpcChannels.GET_PROCESS_TRANSLATION_STATUS_CHANNEL),

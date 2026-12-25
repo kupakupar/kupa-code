@@ -15,6 +15,7 @@ import { useMediaQuery } from "../../hooks/useMediaQuery";
 import { cn } from "../../lib/utils";
 import { ensureLocalApi } from "../../localApi";
 import { useDesktopUpdateState } from "../../state/desktopUpdate";
+import { readRunningTaskNames } from "~/kupa/gateway/runningTasks";
 import { usePrimaryManagedPolicy } from "../../state/managedPolicy";
 import { stackedThreadToast, toastManager } from "../ui/toast";
 import {
@@ -216,7 +217,7 @@ export async function confirmAndInstallLocalUpdate(
   const m = await getMessages();
   try {
     const confirmed = await ensureLocalApi().dialogs.confirm(
-      getDesktopUpdateInstallConfirmationMessage(state, m),
+      getDesktopUpdateInstallConfirmationMessage(state, m, readRunningTaskNames()),
       { initialFocus: "confirm" },
     );
     if (!confirmed) return;

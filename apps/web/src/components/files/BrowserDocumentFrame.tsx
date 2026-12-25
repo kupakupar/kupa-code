@@ -52,6 +52,8 @@ import { useOpenChangeRequestLink } from "~/lib/openPullRequestLink";
 import { useOwnerWindow } from "~/lib/ownerWindow";
 import { readLocalApi } from "~/localApi";
 import { cn } from "~/lib/utils";
+import { canRunPages, type RunnablePage, wasLeftRunning } from "~/kupa/gateway/runPage";
+import { RunPage, RunPageButton } from "~/kupa/workbench/RunPage";
 import { primaryServerKeybindingsAtom, serverEnvironment } from "~/state/server";
 
 /**
@@ -174,6 +176,8 @@ export function BrowserDocumentFrame(props: {
   readonly pdfActions?: ReactNode;
   /** Opens an HTML file in the user's own browser; absent where the file is on another computer. */
   readonly onOpenInBrowser?: (() => void) | undefined;
+  /** Lets the desktop app run an HTML file's scripts, apart from the app. */
+  readonly runnable?: RunnablePage | undefined;
 }) {
   const key = props.documentKey ?? props.src;
   return props.pdf ? (
@@ -201,6 +205,7 @@ export function BrowserDocumentFrame(props: {
       src={props.src}
       title={props.title}
       onOpenInBrowser={props.onOpenInBrowser}
+      runnable={props.runnable}
     />
   );
 }
@@ -208,18 +213,28 @@ export function BrowserDocumentFrame(props: {
 /** Says why a page can look unfinished, and where its scripts can run instead. */
 function HtmlFileDocument({
   onOpenInBrowser,
+  runnable,
   ...page
 }: {
   readonly documentKey: string;
   readonly src: string;
   readonly title: string;
   readonly onOpenInBrowser: (() => void) | undefined;
+  readonly runnable: RunnablePage | undefined;
 }) {
+  const canRun = runnable !== undefined && canRunPages();
+  const [isRunning, setRunning] = useState(() => canRun && wasLeftRunning(runnable.id));
+  if (canRun && isRunning) {
+    return <RunPage page={runnable} revision={page.documentKey} onStop={() => setRunning(false)} />;
+  }
   return (
     <div className="flex min-h-0 flex-1 flex-col">
       <div className="flex shrink-0 flex-wrap items-center gap-x-3 gap-y-1 border-b px-3 py-1.5 text-xs text-muted-foreground">
-        <span className="min-w-0 flex-1">
-          <T>Static preview: scripts are off, so animated or interactive parts do not work here.</T>
+        <span className="min-w-0 grow basis-56">
+          <T>
+            Static preview: animations play, but scripts are off, so buttons and other interactive
+            parts do not respond.
+          </T>
           {onOpenInBrowser === undefined ? null : (
             <>
               {" "}
@@ -227,6 +242,7 @@ function HtmlFileDocument({
             </>
           )}
         </span>
+        {canRun ? <RunPageButton page={runnable} onRun={() => setRunning(true)} /> : null}
         {onOpenInBrowser === undefined ? null : (
           <Button size="xs" variant="outline" onClick={onOpenInBrowser}>
             <ExternalLinkIcon />

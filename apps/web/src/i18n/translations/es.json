@@ -8666,6 +8666,8 @@
     " y reiniciar Kupa Code?\n\nSe interrumpirán las tareas en curso. Asegúrate de estar listo antes de continuar."
   ],
   "c52378cd2e757da6": "¿Instalar la actualización y reiniciar Kupa Code?\n\nSe interrumpirán las tareas en curso. Asegúrate de estar listo antes de continuar.",
+  "d06f0d9adc9a3ae6": ["Más: ", ["more"]],
+  "242e0290ed8060d1": ["Tareas en ejecución: ", ["count"]],
   "592fa6b64e637926": "Las actualizaciones automáticas no están disponibles en esta compilación.",
   "21f3082feec7a4a3": "Actualizaciones no disponibles",
   "785d723afe13e35d": "Buscar actualizaciones",
@@ -12459,6 +12461,7 @@
   "7b05d792ad825483": "Esta carpeta está vacía.",
   "0a698dff05246810": "Esta tabla está vacía.",
   "a52678523d189f7b": "Esta base de datos no tiene tablas legibles.",
+  "8546e90d2ab38134": "Vista previa estática: las animaciones se reproducen, pero los scripts están desactivados, así que los botones y demás partes interactivas no responden.",
   "dc130f597f72f7fb": "Vista previa estática: los scripts están desactivados, así que las partes animadas o interactivas no funcionan aquí.",
   "5af1d8a43682b5da": "Al abrir la página en tu navegador se ejecutan sus scripts.",
   "848822d3afa775b2": "Reducir el tamaño de lectura",
@@ -19111,6 +19114,58 @@
   "15a26434f5e76347": ["Mesa de trabajo de ", ["name"], ". Cambiar de miembro"],
   "cd029c2eb61a27fe": "De quién es la mesa de trabajo",
   "2262f3d12fdc495a": "Volver al chat del grupo",
+  "5e2cc9b9fd12db9a": "Permitir el acceso a internet en esta ejecución",
+  "edf187b78d9b6308": "Abriendo la página…",
+  "5d4127f1dc5dca98": "No se está ejecutando",
+  "387628d9f07a1247": "La página no responde. Se detendrá tras un minuto.",
+  "8640796b530008a8": "El archivo ha cambiado desde que se inició esta página.",
+  "0f4bf067e3c3157e": "En ejecución aislada, con acceso a internet",
+  "414a238518af449e": "En ejecución aislada, sin conexión",
+  "4a981a4576f664bb": "Desconectar",
+  "384b4122525e3c01": "Permitir internet",
+  "bd90fd96c98e9c6f": "Reiniciar",
+  "6569184a463c9da0": "El archivo ya no está ahí.",
+  "dc66597d182a13c8": "No se pudo leer el archivo. Reinicia para volver a intentarlo.",
+  "2e97cbecb7767d31": "Esta página no se puede ejecutar desde donde está guardada.",
+  "31241414d25ede21": "¿Permitir que esta página use internet?",
+  "e3720c4be0769d3f": "Sus scripts podrían enviar cualquier cosa de la página. Este equipo y su red local siguen fuera de su alcance. La página se reinicia y el permiso termina con esta ejecución.",
+  "44a92d9abde9e1ef": [
+    "Sus scripts podrían enviar todo lo que pueden leer, incluidos los archivos web de ",
+    {
+      "i": 1,
+      "v": "v"
+    },
+    ". Este equipo y su red local siguen fuera de su alcance. La página se reinicia y el permiso termina con esta ejecución."
+  ],
+  "eabb8b81ba33e6ae": "Permitir en esta ejecución",
+  "963a9e04bf235303": "Detenida: la página usó demasiada memoria.",
+  "d5541eff1fe4c787": "Detenida: la página no respondió durante un minuto.",
+  "a19c57b6e530f3fd": "Detenida: la página falló.",
+  "b11219164d60a732": "Detenida: se inició otra página.",
+  "349ddc5c7a750b3a": [
+    "Errores: ",
+    {
+      "i": 1,
+      "v": "v"
+    }
+  ],
+  "a983a29c53d9d15e": "Errores de la página",
+  "22933ee21f8e0a09": "Copiar todo",
+  "08719b992430c064": "Solicitud a internet",
+  "32b37b58491c872b": "Salir de la página",
+  "da601de1f9429444": "Ventana nueva",
+  "bf2d0b558ba2f5ff": "Permiso",
+  "3e09a891dce63e41": "Archivo que no puede leer",
+  "99a2da096011eebd": "Archivo no encontrado",
+  "fad4a00265c312d8": [
+    "Bloqueado: ",
+    {
+      "i": 1,
+      "v": "v"
+    }
+  ],
+  "cf97a46dcf853057": "Lo que la página no pudo hacer",
+  "db37fd7e46b00fc6": "Ejecutar página",
   "75d8b70af9f8c967": "Chats de grupo",
   "d5c9f2f5f9c2b2dc": "Listo",
   "edf5044ab06383db": "En cola",

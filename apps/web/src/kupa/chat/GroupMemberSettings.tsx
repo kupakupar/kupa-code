@@ -21,6 +21,7 @@ import { buildThreadRouteParams } from "~/threadRoutes";
 import { formatContextWindowCompactionMessage } from "~/components/chat/compaction.logic";
 import { ThreadDetailsContext } from "~/components/chat/ThreadDetailsUsage";
 import { Button } from "~/components/ui/button";
+import { isMemberRunning } from "~/kupa/model/rooms";
 import type { GroupChatController, GroupChatMember } from "~/kupa/model/types";
 import { CommitInput, GroupMemberFields, MemberField } from "~/kupa/chat/GroupMemberFields";
 import {
@@ -93,7 +94,7 @@ export function GroupMemberSettings({
     ) ?? null;
   const disabled = !canOperate || status === "offline";
   const started = threadHasStarted(thread);
-  const running = status === "working" || status === "needs-approval" || status === "needs-input";
+  const running = isMemberRunning(member);
   return (
     <div className="flex flex-col gap-5 p-4">
       <div className="flex items-center gap-3">

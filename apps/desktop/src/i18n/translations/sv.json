@@ -21,6 +21,11 @@
   "be9c862bf6362cf6": "Ange hela sökvägen till en byggmapp med index.html.",
   "2fcf62b16083c240": "Det gick inte att spara valet av gränssnitt",
   "e65bbe9fcd576a10": "OK",
+  "d06f0d9adc9a3ae6": ["Fler: ", ["more"]],
+  "242e0290ed8060d1": ["Uppgifter som körs: ", ["count"]],
+  "b471c7b5ecd776f0": "De stoppas när du avslutar. Det som redan är gjort sparas och du kan fortsätta senare.",
+  "34cb58056543f882": "Minimera och fortsätt köra",
+  "15be658ab424712f": "Avsluta ändå",
   "0d4569fb5cff90e0": "Söker efter en nyare version…",
   "be924a534cb8ecc5": [
     "Version ",

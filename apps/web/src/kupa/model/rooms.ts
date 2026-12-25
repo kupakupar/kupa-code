@@ -103,6 +103,21 @@ function groupMemberStatus(
   return "idle";
 }
 
+const RUNNING: ReadonlySet<string | undefined> = new Set([
+  "preparing",
+  "starting",
+  "running",
+  "waiting",
+]);
+
+/**
+ * Whether the member has a run to stop. Status cannot tell: a question outlives the run that asked
+ * it, so a member can wait for an answer with nothing running.
+ */
+export const isMemberRunning = ({ status, thread }: Pick<GroupChatMember, "status" | "thread">) =>
+  status !== "offline" &&
+  (RUNNING.has(thread.runtime?.status) || Boolean(thread.pendingSubagentRequest));
+
 function toneHash(key: string): number {
   let hash = 0;
   for (let index = 0; index < key.length; index += 1) {
