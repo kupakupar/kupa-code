@@ -35,6 +35,7 @@ import { useV2ItemSupport } from "../../state/v2ItemSupport";
 import { TimelineRowCtx, TimelineRowActivityCtx, type TimelineRow } from "./timelineRowContext";
 import { MESSAGE_HEADING_LEVEL, MessageAuthorHeading } from "./TimelineRowParts";
 import { SharedTooltipTrigger } from "../ui/shared-tooltip";
+import { ProcessText } from "~/kupa/chat/ProcessText";
 import { ChatBubble } from "~/kupa/design/Bubble";
 import { ChatAvatar } from "~/kupa/shell/ChatIdentity";
 
@@ -69,50 +70,60 @@ export function AssistantTimelineRow({ row }: { row: Extract<TimelineRow, { kind
                 void reading.then(() => toastReadAloudError(readAloudId, gt`Could not read aloud`));
             }}
           >
-            <AssistantCitationSource
-              messageId={row.message.id}
-              {...(ctx.threadRef ? { threadRef: ctx.threadRef } : {})}
-              itemKey={row.id}
-              request={ctx.citationRequest}
-              listRef={ctx.listRef}
+            <ProcessText
+              id={row.id}
+              text={messageText}
+              isStreaming={row.message.streaming}
+              automatic={row.isProgress === true}
             >
-              <ChatMarkdown
-                text={messageText}
-                renderInsights
-                previewMarkdownFences
-                cwd={ctx.markdownCwd}
-                agentDirectories={() => {
-                  const { threadRef, markdownCwd } = ctx;
-                  const reply = row.projectedItem;
-                  if (!threadRef || !reply || !markdownCwd) return [];
-                  const items = readThreadTurnItems(threadRef);
-                  const visited = agentWorkingDirectories(items, reply, markdownCwd);
-                  return [
-                    () => visited,
-                    async () =>
-                      agentDelegateWorktrees(
-                        items,
-                        reply,
-                        [markdownCwd, ...visited],
-                        await readEnvironmentThreadsWithFamily(
-                          threadRef.environmentId,
-                          reply.sourceThreadId,
-                        ),
-                      ),
-                  ];
-                }}
-                threadRef={ctx.threadRef ?? undefined}
-                isStreaming={Boolean(row.message.streaming)}
-                streamingId={row.message.id}
-                lineBreaks={shouldPreserveAssistantLineBreaks(messageText)}
-                skills={ctx.skills}
-                headingLevelOffset={MESSAGE_HEADING_LEVEL}
-                onUseArtifactTemplate={ctx.onUseArtifactTemplate}
-                onRunShellCommand={ctx.onRunShellCommand}
-                onImageExpand={ctx.onImageExpand}
-                mediaSizes={row.message.mediaSizes}
-              />
-            </AssistantCitationSource>
+              {(shown, isTranslated) => (
+                <AssistantCitationSource
+                  messageId={row.message.id}
+                  {...(ctx.threadRef ? { threadRef: ctx.threadRef } : {})}
+                  itemKey={row.id}
+                  request={ctx.citationRequest}
+                  isTranslated={isTranslated}
+                  listRef={ctx.listRef}
+                >
+                  <ChatMarkdown
+                    text={shown}
+                    renderInsights
+                    previewMarkdownFences
+                    cwd={ctx.markdownCwd}
+                    agentDirectories={() => {
+                      const { threadRef, markdownCwd } = ctx;
+                      const reply = row.projectedItem;
+                      if (!threadRef || !reply || !markdownCwd) return [];
+                      const items = readThreadTurnItems(threadRef);
+                      const visited = agentWorkingDirectories(items, reply, markdownCwd);
+                      return [
+                        () => visited,
+                        async () =>
+                          agentDelegateWorktrees(
+                            items,
+                            reply,
+                            [markdownCwd, ...visited],
+                            await readEnvironmentThreadsWithFamily(
+                              threadRef.environmentId,
+                              reply.sourceThreadId,
+                            ),
+                          ),
+                      ];
+                    }}
+                    threadRef={ctx.threadRef ?? undefined}
+                    isStreaming={Boolean(row.message.streaming)}
+                    streamingId={row.message.id}
+                    lineBreaks={shouldPreserveAssistantLineBreaks(messageText)}
+                    skills={ctx.skills}
+                    headingLevelOffset={MESSAGE_HEADING_LEVEL}
+                    onUseArtifactTemplate={ctx.onUseArtifactTemplate}
+                    onRunShellCommand={ctx.onRunShellCommand}
+                    onImageExpand={ctx.onImageExpand}
+                    mediaSizes={row.message.mediaSizes}
+                  />
+                </AssistantCitationSource>
+              )}
+            </ProcessText>
           </div>
         </ChatBubble>
       )}

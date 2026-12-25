@@ -2034,7 +2034,8 @@ code {
 
 /* Chat markdown rendering */
 
-.chat-markdown > :first-child {
+.chat-markdown > :first-child,
+.chat-markdown > blockquote:first-child > :first-child {
   margin-top: 0;
 }
 

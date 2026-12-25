@@ -985,6 +985,26 @@ const SETTINGS_SEARCH_ITEMS = [
     ],
   },
   {
+    id: "translate-process",
+    title: msg("Translate agents' progress"),
+    to: "/settings/chat",
+    searchTerms: [
+      msg("translation chinese english thoughts thinking reasoning progress local model language"),
+    ],
+  },
+  {
+    id: "translation-view",
+    title: msg("Show translations as"),
+    to: "/settings/chat",
+    searchTerms: [msg("translation original compare side by side bilingual")],
+  },
+  {
+    id: "translation-threads",
+    title: msg("Processor use for translation"),
+    to: "/settings/chat",
+    searchTerms: [msg("translation cpu gpu threads memory local model performance license")],
+  },
+  {
     id: "side-thread-open-target",
     title: msg("Open subagents and side chats in"),
     to: "/settings/chat",

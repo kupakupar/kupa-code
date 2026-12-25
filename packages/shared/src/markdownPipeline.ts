@@ -605,6 +605,11 @@ export function chatMarkdownImageSources(markdown: string): Array<string> {
   return sources;
 }
 
+/** The tree a chat message is read as, with every position in the original text. */
+export function parseChatMarkdown(markdown: string): Root {
+  return (imageSourceProcessor ??= createImageSourceProcessor()).parse(markdown);
+}
+
 // Preserve original UTF-16 offsets. Translating rendered Markdown or serializing the tree
 // would change escapes, code fences, reference links and table delimiters.
 export function chatMarkdownProseRanges(markdown: string) {

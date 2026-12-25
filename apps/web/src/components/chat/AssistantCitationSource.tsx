@@ -361,6 +361,7 @@ export function AssistantCitationSource({
   itemKey,
   request,
   listRef,
+  isTranslated = false,
   children,
 }: {
   messageId: MessageId;
@@ -368,6 +369,8 @@ export function AssistantCitationSource({
   itemKey: string;
   request: AssistantCitationTarget | null;
   listRef: RefObject<LegendListRef | null>;
+  /** A citation must hold the agent's own words, so a translation offers none. */
+  isTranslated?: boolean;
   children: ReactNode;
 }) {
   const m = useMessages();
@@ -385,7 +388,7 @@ export function AssistantCitationSource({
       ref={rootRef}
       tabIndex={-1}
       className="outline-none"
-      data-assistant-citation-source={messageId}
+      data-assistant-citation-source={isTranslated ? undefined : messageId}
       data-assistant-citation-environment={threadRef?.environmentId}
       data-assistant-citation-thread={threadRef?.threadId}
     >

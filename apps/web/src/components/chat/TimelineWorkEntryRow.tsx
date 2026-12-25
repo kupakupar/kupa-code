@@ -65,6 +65,8 @@ import { useLinkedEnvironments } from "../../state/peerLinks";
 import { useEnvironmentQuerySelector } from "../../state/query";
 import { useTurnItemDetail } from "../../state/queries";
 import { workEntryDisplayLabel, workEntryReadOutput } from "./MessagesTimeline.logic";
+import { ProcessText } from "~/kupa/chat/ProcessText";
+import { useTranslatedOpening } from "~/kupa/gateway/processTranslation";
 import { cn } from "~/lib/utils";
 import { textDirection } from "~/textDirection";
 import type { MessageResolver } from "~/i18n/messages";
@@ -313,19 +315,23 @@ function ReasoningTraceEntry({
   return (
     <>
       {text ? (
-        <ChatMarkdown
-          className="text-foreground"
-          text={text}
-          cwd={ctx.markdownCwd}
-          threadRef={ctx.threadRef ?? undefined}
-          skills={ctx.skills}
-          isStreaming={isStreaming}
-          streamingId={entry.id}
-          headingLevelOffset={MESSAGE_HEADING_LEVEL}
-          onUseArtifactTemplate={ctx.onUseArtifactTemplate}
-          onImageExpand={ctx.onImageExpand}
-          lineBreaks
-        />
+        <ProcessText id={entry.id} text={text} isStreaming={isStreaming}>
+          {(shown) => (
+            <ChatMarkdown
+              className="text-foreground"
+              text={shown}
+              cwd={ctx.markdownCwd}
+              threadRef={ctx.threadRef ?? undefined}
+              skills={ctx.skills}
+              isStreaming={isStreaming}
+              streamingId={entry.id}
+              headingLevelOffset={MESSAGE_HEADING_LEVEL}
+              onUseArtifactTemplate={ctx.onUseArtifactTemplate}
+              onImageExpand={ctx.onImageExpand}
+              lineBreaks
+            />
+          )}
+        </ProcessText>
       ) : null}
       {pending || error || unavailable ? (
         <TurnItemDetailStatus pending={pending} error={error} unavailable={unavailable} />
@@ -447,6 +453,10 @@ function WorkEntryLogRow(props: WorkEntryRowProps) {
     syncLayout();
   };
   const isReasoning = workEntry.itemType === "reasoning";
+  const translatedOpening = useTranslatedOpening(
+    isReasoning && !expanded ? (workEntry.detail ?? "") : "",
+    workEntry.toolLifecycleStatus === "inProgress",
+  );
   const questionHeading = workEntry.questionAnswer
     ? getQuestionTextPreview(workEntry.questionAnswer)
     : "";
@@ -777,7 +787,9 @@ function WorkEntryLogRow(props: WorkEntryRowProps) {
               {isReasoning && !expanded ? (
                 <ChatMarkdown
                   inline
-                  text={sliceThoughtPreviewSource(workEntry.detail ?? previewText)}
+                  text={
+                    translatedOpening ?? sliceThoughtPreviewSource(workEntry.detail ?? previewText)
+                  }
                   cwd={ctx.markdownCwd}
                   parseRawHtml={false}
                   extensions={

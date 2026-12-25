@@ -452,6 +452,24 @@ function nativeKind(
  * The members' own timelines as one, in time order. Copies of one group message become a single
  * bubble, and a member's consecutive tool calls a single row.
  */
+/** The replies a member went on working after, so they are not its answer. */
+function progressReplies(entries: ReadonlyArray<TimelineEntry>): ReadonlySet<string> {
+  const progress = new Set<string>();
+  const latest = new Map<string, string>();
+  for (const entry of entries) {
+    if (entry.kind !== "message" || entry.message.role !== "assistant") continue;
+    const item = entry.projectedItem?.item;
+    const phase = item?.type === "assistant_message" ? item.phase : undefined;
+    if (phase === "commentary") progress.add(entry.id);
+    else if (phase === undefined && entry.message.runId) {
+      const earlier = latest.get(entry.message.runId);
+      if (earlier !== undefined) progress.add(earlier);
+      latest.set(entry.message.runId, entry.id);
+    }
+  }
+  return progress;
+}
+
 export function mergeGroupTimeline(
   timelines: ReadonlyArray<GroupMemberTimeline>,
   local: {
@@ -516,6 +534,7 @@ export function mergeGroupTimeline(
 
   for (const { member, entries, queued } of timelines) {
     const memberKey = member.key;
+    const progress = progressReplies(entries);
     let sortAt = "";
     let work: WorkLogEntry[] | null = null;
     for (const entry of entries) {
@@ -605,6 +624,7 @@ export function mergeGroupTimeline(
           itemId: entry.projectedItem?.item.id,
           text: message.text,
           streaming: message.streaming,
+          isProgress: progress.has(entry.id),
           attachments: message.attachments ?? [],
         },
       });

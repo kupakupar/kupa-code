@@ -736,6 +736,8 @@ type MessagesTimelineRowContent =
       /** The footer moved to an assistant-meta row below this run's trailing rows. */
       assistantMetaBelow?: boolean;
       suppressEmptyResponse?: boolean;
+      /** Said on the way to the answer, not as the answer. */
+      isProgress?: boolean;
       showAssistantCopyButton: boolean;
       assistantCopyStreaming: boolean;
       revertTurnCount?: number | undefined;
@@ -877,6 +879,19 @@ function deriveTerminalAssistantMessageIds(timelineEntries: ReadonlyArray<Timeli
   }
 
   return new Set(lastAssistantMessageIdByResponseKey.values());
+}
+
+function isProgressMessage(
+  { message, projectedItem }: Extract<TimelineEntry, { kind: "message" }>,
+  terminalAssistantMessageIds: ReadonlySet<string>,
+): boolean {
+  if (message.role !== "assistant" || projectedItem?.item.type !== "assistant_message")
+    return false;
+  const { phase, delivery } = projectedItem.item;
+  return (
+    phase === "commentary" ||
+    (phase === undefined && delivery !== "async" && !terminalAssistantMessageIds.has(message.id))
+  );
 }
 
 interface TurnFold {
@@ -2844,6 +2859,7 @@ export function deriveMessagesTimelineRows(
         timelineEntry.message.role === "assistant" &&
         timelineEntry.message.runId != null &&
         embeddedResultRunIds.has(timelineEntry.message.runId),
+      isProgress: isProgressMessage(timelineEntry, terminalAssistantMessageIds),
       showAssistantCopyButton: showAssistantMeta,
       assistantCopyStreaming: timelineEntry.message.streaming || assistantResponseStillInProgress,
       revertTurnCount:
@@ -3474,6 +3490,7 @@ function isRowUnchanged(a: MessagesTimelineRow, b: MessagesTimelineRow): boolean
         a.showAssistantMeta === bm.showAssistantMeta &&
         a.assistantMetaBelow === bm.assistantMetaBelow &&
         a.suppressEmptyResponse === bm.suppressEmptyResponse &&
+        a.isProgress === bm.isProgress &&
         a.showAssistantCopyButton === bm.showAssistantCopyButton &&
         a.assistantCopyStreaming === bm.assistantCopyStreaming &&
         a.revertTurnCount === bm.revertTurnCount &&

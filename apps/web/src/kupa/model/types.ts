@@ -114,6 +114,8 @@ export type GroupTimelineItem =
       readonly itemId: string | undefined;
       readonly text: string;
       readonly streaming: boolean;
+      /** Said on the way to the answer, not as the answer. */
+      readonly isProgress: boolean;
       readonly attachments: ReadonlyArray<ChatAttachment>;
     }
   | {

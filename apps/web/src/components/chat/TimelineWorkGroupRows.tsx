@@ -38,6 +38,7 @@ import {
 import { Popover, PopoverPopup, PopoverTrigger } from "../ui/popover";
 import { Spinner } from "../ui/spinner";
 import { WorktreeSetupCard } from "./WorktreeSetupCard";
+import { useTranslatedOpening } from "~/kupa/gateway/processTranslation";
 import { cn } from "~/lib/utils";
 import { type TimestampFormat } from "@t3tools/contracts/settings";
 import {
@@ -686,17 +687,21 @@ export function LiveWorkEntryTimelineRow({
   const label = liveWorkEntryLabel(row.entry, ctx.workspaceRoot, row.active, m, ctx.windowsHost);
   const threadLabel = threadReadLabel(label, row.entry, threadTarget, m);
 
+  const thoughtLine =
+    row.thought && !row.expanded
+      ? liveThoughtLine(sliceThoughtPreviewSource(row.thought.detail ?? ""))
+      : "";
+  const thoughtIsStatus = thoughtLine !== "" && row.entry === row.thought;
+  const liveThought =
+    thoughtLine !== "" ? row.thought : row.entry.itemType === "reasoning" ? row.entry : undefined;
+  const translatedOpening = useTranslatedOpening(liveThought?.detail ?? "", row.active);
+
   const item = row.entry.projectedItem?.item;
   const pendingApproval =
     item?.type === "approval_request" ? ctx.pendingApprovals.get(item.requestId) : undefined;
   if (pendingApproval) return <TimelinePendingApprovalRow approval={pendingApproval} />;
 
   const failed = workEntryDisplayIndicatesToolFailure(row.entry);
-  const thoughtLine =
-    row.thought && !row.expanded
-      ? liveThoughtLine(sliceThoughtPreviewSource(row.thought.detail ?? ""))
-      : "";
-  const thoughtIsStatus = thoughtLine !== "" && row.entry === row.thought;
 
   return (
     <button
@@ -729,7 +734,7 @@ export function LiveWorkEntryTimelineRow({
             <span className="line-clamp-4">
               <ChatMarkdown
                 inline
-                text={escapeAsterisksOutsideMath(thoughtLine)}
+                text={translatedOpening ?? escapeAsterisksOutsideMath(thoughtLine)}
                 cwd={ctx.markdownCwd}
                 parseRawHtml={false}
                 extensions={thoughtPreviewMarkdown(gt`Thought`, "text")}
@@ -750,7 +755,7 @@ export function LiveWorkEntryTimelineRow({
           ) : row.entry.itemType === "reasoning" ? (
             <ChatMarkdown
               inline
-              text={sliceThoughtPreviewSource(row.entry.detail ?? label)}
+              text={translatedOpening ?? sliceThoughtPreviewSource(row.entry.detail ?? label)}
               cwd={ctx.markdownCwd}
               parseRawHtml={false}
               extensions={

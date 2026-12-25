@@ -3,6 +3,7 @@ import {
   AtSignIcon,
   CopyIcon,
   EyeOffIcon,
+  LanguagesIcon,
   ListTodoIcon,
   MessageSquareIcon,
   PencilIcon,
@@ -14,11 +15,17 @@ import {
 import { useState } from "react";
 
 import type { ContextMenuAction } from "../design/ContextMenu";
+import {
+  showTranslation,
+  useTranslationOffered,
+  useTranslationStore,
+} from "../gateway/processTranslation";
 import { plainNotes } from "../model/notes";
 import { splitPeerReviewDisplay } from "../model/peerReview";
 import { type Quote, quotedSource, quoteExcerpt, splitQuote } from "../model/quote";
 import { requirementTitle } from "../model/requirements";
 import { hasUndelivered, itemText } from "../model/rooms";
+import { needsTranslation } from "../model/translation";
 import type { GroupChatMember, GroupMemberKey, GroupTimelineItem } from "../model/types";
 
 export interface MessageCommands {
@@ -63,6 +70,9 @@ export function useMessageActions({
   commands: MessageCommands;
 }) {
   const gt = useGT();
+  const translationOffered = useTranslationOffered();
+  const translates = useTranslationStore(({ enabled }) => enabled) && translationOffered;
+  const choices = useTranslationStore((state) => state.choices);
   const [target, setTarget] = useState<{ itemId: string; selection: string } | null>(null);
   const item = items.find(({ id }) => id === target?.itemId);
 
@@ -109,6 +119,17 @@ export function useMessageActions({
             },
             author,
           ),
+      });
+    }
+    if (translates && current.kind === "reply" && needsTranslation(whole)) {
+      const translated =
+        (choices.get(current.id) ?? (current.isProgress ? "translated" : "original")) ===
+        "translated";
+      actions.push({
+        key: "translate",
+        label: translated ? gt`Show original` : gt`Show translation`,
+        icon: LanguagesIcon,
+        onSelect: () => showTranslation(current.id, translated ? "original" : "translated"),
       });
     }
     if (author !== null && commands.canOperate) {

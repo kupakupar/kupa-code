@@ -77,8 +77,10 @@ import type {
   SessionNotice,
 } from "../model/types";
 import { RequirementTag } from "./GroupRequirements";
+import { ProcessText } from "./ProcessText";
 import { leaveTimeline, type TimelineView, timelineView } from "./timelineView";
 import { type MessageCommands, useMessageActions } from "./useMessageActions";
+import { useTranslatedOpening } from "../gateway/processTranslation";
 import { useNameList } from "../gateway/useNameList";
 
 type ItemOf<Kind extends GroupTimelineItem["kind"]> = Extract<GroupTimelineItem, { kind: Kind }>;
@@ -357,17 +359,26 @@ function Reply({
     <MemberRow member={member}>
       {text === "" ? null : (
         <ChatBubble>
-          <Foldable
-            startOpen={unfolded.get(item.id) ?? (newest || item.streaming)}
-            onOpenChange={(open) => unfolded.set(item.id, open)}
+          <ProcessText
+            id={item.id}
+            text={text}
+            isStreaming={item.streaming}
+            automatic={item.isProgress}
           >
-            <MemberMarkdown
-              member={member}
-              text={text}
-              isStreaming={item.streaming}
-              streamingId={item.id}
-            />
-          </Foldable>
+            {(shown) => (
+              <Foldable
+                startOpen={unfolded.get(item.id) ?? (newest || item.streaming)}
+                onOpenChange={(open) => unfolded.set(item.id, open)}
+              >
+                <MemberMarkdown
+                  member={member}
+                  text={shown}
+                  isStreaming={item.streaming}
+                  streamingId={item.id}
+                />
+              </Foldable>
+            )}
+          </ProcessText>
         </ChatBubble>
       )}
       <Attachments member={member} attachments={item.attachments} />
@@ -449,6 +460,10 @@ function Activity({ item, member }: { item: ItemOf<"activity">; member: GroupCha
   const latest = entries.at(-1);
   const failed = entries.filter((entry) => entry.tone === "error").length;
   const folder = useMemberFolders()(member);
+  const thought = useTranslatedOpening(
+    latest?.itemType === "reasoning" ? (latest.detail ?? "") : "",
+    latest?.toolLifecycleStatus === "inProgress",
+  );
   return (
     <Collapsible
       defaultOpen={unfolded.get(item.id) ?? false}
@@ -470,7 +485,11 @@ function Activity({ item, member }: { item: ItemOf<"activity">; member: GroupCha
           )}`}
         </span>
         <span className="min-w-0 truncate">
-          {latest ? workEntryDisplayLabel(latest, folder, m) : null}
+          {thought !== null
+            ? markdownPlainText(thought)
+            : latest
+              ? workEntryDisplayLabel(latest, folder, m)
+              : null}
         </span>
         {failed > 0 ? (
           <span className="shrink-0 text-destructive">{gt`${{ count: failed }} failed`}</span>

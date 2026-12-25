@@ -137,6 +137,7 @@ import { AdvancedSettings } from "./AdvancedSettings";
 import { PullRequestLinksOpenInAppSetting } from "./IntegrationsSettings";
 import { StorageCleanupSections } from "./StorageSettings";
 import { UpdateTrackSwitchDialog } from "./UpdateTrackSwitchDialog";
+import { TranslationSection } from "./TranslationSection";
 import { environmentIdsKey } from "~/state/environmentAtomList";
 import { environmentSessionStatesAtom } from "~/state/session";
 import { useCheckProviderUpdates } from "../ProviderUpdatesAction";
@@ -1466,6 +1467,8 @@ export function ChatSettingsPanel() {
           }
         />
       </SettingsSection>
+
+      <TranslationSection />
 
       <SettingsSection id="side-threads" title={gt`Subagents and side chats`}>
         <SettingsRow
