@@ -204,6 +204,16 @@ export function createOrchestrationEnvironmentAtoms<R, E>(
       label: "environment-data:orchestration:stop-workflow",
       tag: ORCHESTRATION_V2_WS_METHODS.stopWorkflow,
     }),
+    kupaRequirements: createEnvironmentRpcQueryAtomFamily(runtime, {
+      label: "environment-data:kupa:requirements",
+      tag: ORCHESTRATION_V2_WS_METHODS.kupaRequirements,
+      staleTimeMs: 0,
+      idleTtlMs: 0,
+    }),
+    updateKupaRequirement: createEnvironmentRpcCommand(runtime, {
+      label: "environment-data:kupa:update-requirement",
+      tag: ORCHESTRATION_V2_WS_METHODS.updateKupaRequirement,
+    }),
     forceStopThread: createEnvironmentRpcCommand(runtime, {
       label: "environment-data:orchestration:force-stop-thread",
       tag: ORCHESTRATION_V2_WS_METHODS.forceStopThread,

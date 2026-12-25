@@ -106,6 +106,7 @@ import * as RuntimeLayer from "./runtimeLayer.ts";
 import { shellStreamItemFromThreadShell } from "./ShellStream.ts";
 import * as ThreadManagementService from "./ThreadManagementService.ts";
 import * as ThreadMessageIntake from "./ThreadMessageIntake.ts";
+import * as KupaRequirements from "../collaboration/KupaRequirements.ts";
 import * as ManagedProjectFolders from "../project/ManagedProjectFolders.ts";
 import * as ThreadWorkspaceService from "../project/ThreadWorkspaceService.ts";
 import * as ScheduledTaskService from "../scheduledTasks/ScheduledTaskService.ts";
@@ -412,7 +413,7 @@ const layerTest = Layer.mergeAll(
   Layer.provide(layerProjectServiceTest),
   Layer.provide(McpSessionRegistryTestkit.layer),
   Layer.provide(McpProviderSessions.layer),
-  Layer.provide(SqlitePersistence.layerMemory),
+  Layer.provideMerge(SqlitePersistence.layerMemory),
   Layer.provide(layerCheckpointStoreTest),
   Layer.provide(layerServerConfig),
   Layer.provideMerge(ServerSettings.layerTest()),
@@ -2051,6 +2052,26 @@ it.layer(layerTest)("OrchestrationV2LayerLive", (it) => {
           );
         };
         const accepted = yield* send;
+        const scope = { projectId: ProjectId.make("runtime-group-retry-project"), groupId };
+        const track = {
+          ...scope,
+          id: messageId.slice(3, -2),
+          title: groupSend.text,
+          status: "open",
+          expectedRevision: null,
+        } as const;
+        const load = KupaRequirements.KupaRequirements.pipe(
+          Effect.provide(KupaRequirements.layer.pipe(Layer.provide(NodeCrypto.layer))),
+        );
+        const requirements = yield* load;
+        yield* requirements.update(track);
+        const [first] = yield* requirements.list(scope);
+        assert.isDefined(first);
+        assert.lengthOf(first!.deliveries, 1);
+        assert.equal(first!.deliveries[0]?.messageId, messageId);
+        assert.isNotNull(first!.deliveries[0]?.runId);
+        assert.equal(first!.deliveries[0]?.fileCount, 0);
+        assert.deepEqual(first!.deliveries[0]?.files, []);
         yield* deliver(second, 2, 0);
         assert.instanceOf(
           yield* deliver(third, 3, 0).pipe(Effect.flip),
@@ -2063,6 +2084,66 @@ it.layer(layerTest)("OrchestrationV2LayerLive", (it) => {
           Orchestrator.OrchestratorDispatchError,
         );
         yield* deliver(third, 3, 1);
+        const resumed = yield* load;
+        yield* resumed.update(track);
+        const tracked = yield* resumed.list(scope);
+        assert.lengthOf(tracked, 1);
+        assert.equal(tracked[0]?.revision, first!.revision);
+        assert.deepEqual(
+          tracked[0]?.deliveries.map((part) => part.threadId),
+          [threadId, second, third],
+        );
+        for (const outside of [
+          { ...scope, projectId: ProjectId.make("other-project") },
+          { ...scope, groupId: "other-group" },
+        ]) {
+          assert.isEmpty(yield* resumed.list(outside));
+          assert.equal(
+            (yield* resumed.update({ ...track, ...outside }).pipe(Effect.flip)).reason,
+            "sourceUnavailable",
+          );
+        }
+        const directory = yield* (yield* FileSystem.FileSystem).makeTempDirectoryScoped({
+          prefix: "kupa-requirements-",
+        });
+        const dbPath = (yield* Path.Path).join(directory, "statev2.sqlite");
+        const sql = yield* SqlClient.SqlClient;
+        yield* sql`VACUUM INTO ${dbPath}`;
+        const open = () =>
+          KupaRequirements.layer.pipe(
+            Layer.provide(ProjectionStore.layer),
+            Layer.provide(SqlitePersistence.layerFromPath(dbPath)),
+            Layer.provide(NodeCrypto.layer),
+          );
+        const onDisk = Effect.gen(function* () {
+          const service = yield* KupaRequirements.KupaRequirements;
+          return yield* service.list(scope);
+        });
+        assert.deepEqual(yield* onDisk.pipe(Effect.provide(open())), tracked);
+        const accept = { ...track, status: "accepted", expectedRevision: first!.revision } as const;
+        yield* Effect.flatMap(KupaRequirements.KupaRequirements, (service) =>
+          service.update(accept),
+        ).pipe(Effect.provide(open()));
+        assert.equal((yield* onDisk.pipe(Effect.provide(open())))[0]?.status, "accepted");
+        yield* resumed.update(accept);
+        yield* resumed.update(accept);
+        const [done] = yield* requirements.list(scope);
+        assert.equal(done?.status, "accepted");
+        assert.notEqual(done?.revision, first!.revision);
+        assert.equal(
+          (yield* requirements.update({ ...accept, status: "removed" }).pipe(Effect.flip)).reason,
+          "conflict",
+        );
+        yield* resumed.update({ ...track, expectedRevision: done!.revision });
+        const [reopened] = yield* requirements.list(scope);
+        assert.equal(reopened?.status, "open");
+        yield* resumed.update({
+          ...track,
+          expectedRevision: reopened!.revision,
+          status: "removed",
+        });
+        assert.isEmpty(yield* requirements.list(scope));
+        yield* requirements.update(track);
         for (const id of [second, third]) {
           const copy = yield* orchestrator.getThreadProjection(id);
           assert.lengthOf(copy.messages, 1);
@@ -2270,6 +2351,10 @@ it.layer(layerTest)("OrchestrationV2LayerLive", (it) => {
           group: null,
           expectedGroup: { id: groupId, name: "Review" },
         });
+        assert.deepEqual(
+          (yield* requirements.list(scope))[0]?.deliveries.map((copy) => copy.threadId),
+          [threadId, third],
+        );
         assert.instanceOf(
           yield* direct(0).pipe(Effect.flip),
           Orchestrator.OrchestratorDispatchError,
@@ -2303,6 +2388,10 @@ it.layer(layerTest)("OrchestrationV2LayerLive", (it) => {
             },
           ],
         });
+        assert.deepEqual(
+          (yield* requirements.list(scope))[0]?.deliveries.map((copy) => copy.threadId),
+          [threadId, third],
+        );
         const cancelledId = MessageId.make("gm_cde27973-522c-43d0-9501-5fd38386f39d.0");
         assert.instanceOf(
           yield* orchestrator
