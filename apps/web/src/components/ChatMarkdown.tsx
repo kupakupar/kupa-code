@@ -247,7 +247,12 @@ import { MarkdownExternalLinkContent } from "./chat/MarkdownExternalLink";
 import { MarkdownFileLink } from "./chat/MarkdownFileLink";
 import { canUseMarkdownFileShellActions } from "./chat/MarkdownFileLink.logic";
 import { handleMarkdownFragmentClick } from "./chat/markdownFragments";
-import { hastHasText, hastPlainTextDeep, plainHastText } from "./chat/markdownHast.logic";
+import {
+  hastHasText,
+  hastPlainTextDeep,
+  plainHastText,
+  readableCellWidth,
+} from "./chat/markdownHast.logic";
 import {
   extractCodeBlock,
   extractFenceLanguage,
@@ -1566,18 +1571,18 @@ const CHAT_MARKDOWN_COMPONENTS = {
       </li>
     );
   },
-  th: function MarkdownTableHeaderCell({ node: _node, children, ...props }) {
+  th: function MarkdownTableHeaderCell({ node, children, style, ...props }) {
     const { skills, threadRef, environmentId } = use(ChatMarkdownRendererContext);
     return (
-      <th {...props}>
+      <th {...props} style={{ ...style, minWidth: readableCellWidth(node) }}>
         {renderSkillInlineMarkdownChildren(children, skills, threadRef, environmentId)}
       </th>
     );
   },
-  td: function MarkdownTableCell({ node: _node, children, ...props }) {
+  td: function MarkdownTableCell({ node, children, style, ...props }) {
     const { skills, threadRef, environmentId } = use(ChatMarkdownRendererContext);
     return (
-      <td {...props}>
+      <td {...props} style={{ ...style, minWidth: readableCellWidth(node) }}>
         {renderSkillInlineMarkdownChildren(children, skills, threadRef, environmentId)}
       </td>
     );

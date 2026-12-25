@@ -198,7 +198,7 @@ describe("mergeGroupTimeline", () => {
 });
 
 describe("messages only this app knows about", () => {
-  const shared = "0ca31581-177a-43f1-84ac-de9ad26b4719";
+  const shared = "11111111-2222-4333-8444-555555555555";
   const [first, second] = groupOf("Claude", "Codex").members;
   const outgoing = outgoingMessage({
     id: shared,

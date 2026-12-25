@@ -2267,7 +2267,7 @@ function FilePreviewPanelContent({
           ) : null}
         </div>
         {showExplorer ? (
-          <FileExplorerPane resizable={Boolean(previewPath)}>
+          <FileExplorerPane resizable={Boolean(previewPath)} defaultWidthFraction={0.35}>
             <div
               className="contents"
               onClick={focusEditorOnTreeRowClickOrEnter}

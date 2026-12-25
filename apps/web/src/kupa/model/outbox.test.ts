@@ -10,7 +10,7 @@ import {
 } from "./outbox";
 
 const sent = outgoingMessage({
-  id: "0ca31581-177a-43f1-84ac-de9ad26b4719",
+  id: "11111111-2222-4333-8444-555555555555",
   groupId: "group-1",
   text: "hi",
   images: [],

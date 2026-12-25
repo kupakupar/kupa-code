@@ -40,3 +40,17 @@ export function hastHasText(node: unknown): boolean {
   }
   return "children" in node && Array.isArray(node.children) && node.children.some(hastHasText);
 }
+
+const CJK = /[\u3040-\u30ff\u3400-\u9fff\uf900-\ufaff]/g;
+
+/**
+ * A line of Chinese or Japanese may break after any character, so the browser lets such a column
+ * shrink to one. This keeps a label whole and a sentence at a readable width; the table scrolls.
+ */
+export function readableCellWidth(cell: unknown): string | undefined {
+  const text = hastPlainTextDeep(cell).trim();
+  const cjk = text.match(CJK)?.length ?? 0;
+  if (cjk === 0) return undefined;
+  const width = cjk + (text.length - cjk) / 2;
+  return `calc(${Math.min(width, width > 40 ? 16 : 8)}em + 1.5rem)`;
+}
