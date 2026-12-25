@@ -1141,7 +1141,77 @@ export const ProcessTranslationResult = Schema.Union([
 ]);
 export type ProcessTranslationResult = typeof ProcessTranslationResult.Type;
 
+export const ProcessTranslationSettings = Schema.Struct({
+  enabled: Schema.Boolean,
+  threads: Schema.Literals([1, 2]),
+});
+export type ProcessTranslationSettings = typeof ProcessTranslationSettings.Type;
+
+export const ProcessTranslationStatus = Schema.Struct({
+  ...ProcessTranslationSettings.fields,
+  state: Schema.Literals([
+    "disabled",
+    "unsupported",
+    "missing",
+    "unverified",
+    "lowMemory",
+    "ready",
+    "running",
+    "failed",
+  ]),
+  engine: Schema.Literal("llama.cpp b13559"),
+  engineLicense: Schema.Literal("MIT"),
+  model: Schema.Literal("Hy-MT3-1.8B Q4_K_M"),
+  modelLicense: Schema.Literal("Apache-2.0"),
+  device: Schema.Literal("cpu"),
+});
+export type ProcessTranslationStatus = typeof ProcessTranslationStatus.Type;
+
+export const ProcessTranslationCancel = Schema.Struct({
+  id: TrimmedNonEmptyString.check(Schema.isMaxLength(96)),
+});
+export const ProcessTranslationBatch = Schema.Struct({
+  ...ProcessTranslationCancel.fields,
+  segments: Schema.Array(Schema.String.check(Schema.isMaxLength(4096))).check(
+    Schema.isMinLength(1),
+    Schema.isMaxLength(8),
+  ),
+  protectedTerms: Schema.optionalKey(
+    Schema.Array(TrimmedNonEmptyString.check(Schema.isMaxLength(80))).check(Schema.isMaxLength(32)),
+  ),
+});
+export type ProcessTranslationBatch = typeof ProcessTranslationBatch.Type;
+
+export const ProcessTranslationBatchResult = Schema.Array(
+  Schema.Struct({
+    status: Schema.Literals([
+      "translated",
+      "unchanged",
+      "cancelled",
+      "busy",
+      "unsupported",
+      "failed",
+      "unavailable",
+    ]),
+    // UTF-16 ranges in the original segment. Replacements are plain text, never executable Markdown.
+    spans: Schema.Array(
+      Schema.Struct({
+        start: Schema.Int.check(Schema.isGreaterThanOrEqualTo(0), Schema.isLessThanOrEqualTo(4096)),
+        end: Schema.Int.check(Schema.isGreaterThan(0), Schema.isLessThanOrEqualTo(4096)),
+        text: Schema.String.check(Schema.isMinLength(1), Schema.isMaxLength(4096)),
+      }),
+    ).check(Schema.isMaxLength(16)),
+  }),
+).check(Schema.isMaxLength(8));
+export type ProcessTranslationBatchResult = typeof ProcessTranslationBatchResult.Type;
+
 export interface DesktopBridge {
+  getProcessTranslationStatus?: () => Promise<ProcessTranslationStatus>;
+  configureProcessTranslation?: (input: ProcessTranslationSettings) => Promise<void>;
+  translateProcessBatch?: (
+    input: ProcessTranslationBatch,
+  ) => Promise<ProcessTranslationBatchResult>;
+  cancelProcessTranslation?: (input: typeof ProcessTranslationCancel.Type) => Promise<void>;
   /** A single visible prose segment. The renderer owns the original and all formatting. */
   translateProcess?: (
     input: typeof ProcessTranslationRequest.Type,
