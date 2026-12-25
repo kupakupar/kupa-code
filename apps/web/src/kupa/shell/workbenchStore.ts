@@ -1,7 +1,7 @@
 import { create } from "zustand";
 
-/** What the column beside the rail lists: conversations, or the project-based thread manager. */
-export type WorkbenchView = "chats" | "projects";
+/** What the column beside the rail lists: conversations, what waits on the user, or projects. */
+export type WorkbenchView = "chats" | "inbox" | "projects";
 
 interface WorkbenchState {
   readonly view: WorkbenchView;

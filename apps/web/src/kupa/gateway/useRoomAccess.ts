@@ -22,6 +22,16 @@ export function useOperableMembers(group: GroupChat): ReadonlyArray<GroupChatMem
   return group.members.filter(({ threadRef }) => operable.has(threadRef.environmentId));
 }
 
+/** Opens a file of the member's folder beside the group. */
+export function openMemberFile(member: GroupChatMember, path: string) {
+  useRightPanelStore.getState().openFile(member.threadRef, path);
+}
+
+/** Opens what the member changed, run by run. */
+export function openMemberChanges(member: GroupChatMember) {
+  useRightPanelStore.getState().open(member.threadRef, "diff");
+}
+
 export function openMemberAttachment(member: GroupChatMember, attachment: ChatFileAttachment) {
   useRightPanelStore.getState().openAttachment(member.threadRef, attachment);
 }

@@ -5,18 +5,26 @@ import { createJSONStorage, persist, type StateStorage } from "zustand/middlewar
 import { type OutgoingMessage, restoreOutgoing, storableOutgoing } from "../model/outbox";
 import type { Quote } from "../model/quote";
 import type { RecalledMessage } from "../model/rooms";
+import type { TeamworkMode } from "../model/teamwork";
+import type { StagedFile } from "../model/types";
+
+export interface DraftFile extends StagedFile {
+  readonly state: "uploading" | "ready" | "failed";
+}
 
 export interface ComposerDraft {
   readonly text: string;
   readonly quote: Quote | null;
-  readonly peerReview?: boolean;
+  readonly teamwork?: TeamworkMode;
   readonly images: ReadonlyArray<{
     readonly key: string;
     readonly file: UploadChatImageAttachment;
   }>;
+  /** Uploaded as soon as they are added, so sending does not wait for them. */
+  readonly files: ReadonlyArray<DraftFile>;
 }
 
-export const EMPTY_DRAFT: ComposerDraft = { text: "", quote: null, images: [] };
+export const EMPTY_DRAFT: ComposerDraft = { text: "", quote: null, images: [], files: [] };
 
 type ByGroup<T> = Readonly<Record<string, T>>;
 
@@ -53,7 +61,9 @@ export const useChatStore = create<ChatState>()(
     partialize: ({ drafts, outgoing, recalled, hidden }) => ({
       drafts: Object.fromEntries(
         Object.entries(drafts).flatMap(([id, draft]) =>
-          draft.text === "" && draft.quote === null ? [] : [[id, { ...draft, images: [] }]],
+          draft.text === "" && draft.quote === null
+            ? []
+            : [[id, { ...draft, images: [], files: [] }]],
         ),
       ),
       outgoing: storableOutgoing(outgoing, MAX_STORED_IMAGE_CHARS),
@@ -62,7 +72,17 @@ export const useChatStore = create<ChatState>()(
     }),
     merge: (stored, current) => {
       const saved = (stored ?? {}) as Partial<ChatState>;
-      return { ...current, ...saved, outgoing: (saved.outgoing ?? []).map(restoreOutgoing) };
+      return {
+        ...current,
+        ...saved,
+        drafts: Object.fromEntries(
+          Object.entries(saved.drafts ?? {}).map(([id, draft]) => [
+            id,
+            { ...EMPTY_DRAFT, ...draft },
+          ]),
+        ),
+        outgoing: (saved.outgoing ?? []).map(restoreOutgoing),
+      };
     },
   }),
 );

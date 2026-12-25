@@ -17,7 +17,8 @@ import {
   type TimelineEntry,
   type WorkLogEntry,
 } from "../gateway/upstream";
-import { isUndelivered, type OutgoingMessage } from "./outbox";
+import { failureKind } from "./failures";
+import { isUndelivered, outgoingFiles, type OutgoingMessage } from "./outbox";
 import type { Quote } from "./quote";
 import type {
   GroupChat,
@@ -249,19 +250,36 @@ export function deriveConversations(
     );
 }
 
+export type ConversationFilter = "all" | "unread" | "waiting" | "groups";
+
+const waitsOnUser = ({ status }: GroupChatMember) =>
+  status === "needs-approval" || status === "needs-input";
+
+function passesFilter(conversation: Conversation, filter: ConversationFilter): boolean {
+  if (filter === "all") return true;
+  if (filter === "groups") return conversation.kind === "group";
+  const chats = conversation.kind === "direct" ? [conversation.chat] : conversation.group.members;
+  return filter === "waiting"
+    ? chats.some(waitsOnUser)
+    : chats.some(({ thread }) => hasUnseenCompletion(thread));
+}
+
 /** Conversations whose name, or for a group a member's name, contains `query`. */
 export function filterConversations(
   conversations: ReadonlyArray<Conversation>,
   query: string,
+  filter: ConversationFilter = "all",
 ): ReadonlyArray<Conversation> {
   const needle = query.trim().toLowerCase();
-  if (needle === "") return conversations;
   const matches = (name: string) => name.toLowerCase().includes(needle);
-  return conversations.filter((conversation) =>
-    conversation.kind === "direct"
-      ? matches(conversation.chat.name)
-      : matches(conversation.group.name) ||
-        conversation.group.members.some((member) => matches(member.name)),
+  return conversations.filter(
+    (conversation) =>
+      passesFilter(conversation, filter) &&
+      (needle === "" ||
+        (conversation.kind === "direct"
+          ? matches(conversation.chat.name)
+          : matches(conversation.group.name) ||
+            conversation.group.members.some((member) => matches(member.name)))),
   );
 }
 
@@ -390,7 +408,11 @@ function sessionNotice(item: OrchestrationV2TurnItem): SessionNotice | null {
     case "run_interrupt_result":
       return { type: "stopped" };
     case "error":
-      return { type: "error", message: item.failure.message };
+      return {
+        type: "error",
+        failure: failureKind(item.failure.message, item.failure.class),
+        message: item.failure.message,
+      };
     default:
       return null;
   }
@@ -472,6 +494,7 @@ export function mergeGroupTimeline(
       // A failed turn is the one step nobody should have to unfold to find.
       if (entry.kind === "work" && entry.entry.sourceActivityKind === "runtime.error") {
         work = null;
+        const message = entry.entry.detail ?? entry.entry.label;
         placed.push({
           sortAt,
           item: {
@@ -479,7 +502,7 @@ export function mergeGroupTimeline(
             id,
             createdAt,
             memberKey,
-            notice: { type: "error", message: entry.entry.detail ?? entry.entry.label },
+            notice: { type: "error", failure: failureKind(message), message },
           },
         });
         continue;
@@ -586,7 +609,7 @@ export function mergeGroupTimeline(
         createdAt: message.createdAt,
         sender: { kind: "you" },
         text: message.text,
-        attachments: [],
+        attachments: outgoingFiles(message),
         deliveries: [],
         outgoing: message.deliveries,
         localImages: message.images,

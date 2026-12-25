@@ -10,6 +10,7 @@ import { useGT, useMessages } from "gt-react";
 import {
   ChartNoAxesColumnIcon,
   FolderIcon,
+  InboxIcon,
   LanguagesIcon,
   MessageSquareIcon,
   MoonIcon,
@@ -32,6 +33,8 @@ import { Button } from "~/components/ui/button";
 import { SharedTooltipTrigger } from "~/components/ui/shared-tooltip";
 import { useSidebar } from "~/components/ui/sidebar";
 import { OwnAvatar } from "~/kupa/design/Avatar";
+import { useTrackAway } from "~/kupa/gateway/awayStore";
+import { useInboxCounts } from "~/kupa/gateway/useInbox";
 import {
   showWorkbenchView,
   useWorkbenchStore,
@@ -56,6 +59,21 @@ function RailItem({
     <SharedTooltipTrigger render={render} label={label} side="right">
       {children}
     </SharedTooltipTrigger>
+  );
+}
+
+/** Red is kept for what waits on the user; replies they have not read are quieter. */
+function RailCount({ count, urgent }: { count: number; urgent: boolean }) {
+  return (
+    <span
+      aria-hidden
+      className={cn(
+        "absolute -top-0.5 -right-0.5 flex h-4 min-w-4 items-center justify-center rounded-full px-1 text-3xs font-medium tabular-nums",
+        urgent ? "bg-destructive text-white" : "bg-primary text-primary-foreground",
+      )}
+    >
+      {count > 99 ? "99+" : count}
+    </span>
   );
 }
 
@@ -128,8 +146,8 @@ export function ShellNavRail() {
     <AppNavRail
       onShowList={(view) => {
         if (!open) setOpen(true);
-        // Pull requests and issues belong to the project view, so only Chat leaves them.
-        if (view === "chats" && !onChat) void navigate({ to: "/groups" });
+        // Pull requests and issues belong to the project view, so the other lists leave them.
+        if (view !== "projects" && !onChat) void navigate({ to: "/groups" });
       }}
     />
   );
@@ -148,9 +166,12 @@ export function AppNavRail({ onShowList }: { onShowList: (view: WorkbenchView) =
   const onAppPage = isAppModalPage(pathname);
   const onSettings = /^\/settings(\/|$)/.test(pathname);
   const onUsage = onAppPage && !onSettings;
+  useTrackAway();
+  const { waiting, unread } = useInboxCounts();
   const lists = [
-    { view: "chats" as const, label: gt`Chat`, Icon: MessageSquareIcon },
-    { view: "projects" as const, label: gt`Projects`, Icon: FolderIcon },
+    { view: "chats" as const, label: gt`Chat`, Icon: MessageSquareIcon, count: unread },
+    { view: "inbox" as const, label: gt`To do`, Icon: InboxIcon, count: waiting },
+    { view: "projects" as const, label: gt`Projects`, Icon: FolderIcon, count: 0 },
   ];
   return (
     // Above the sidebar, which slides out behind the rail when it closes.
@@ -165,7 +186,7 @@ export function AppNavRail({ onShowList }: { onShowList: (view: WorkbenchView) =
       <div className="mb-2">
         <OwnAvatar />
       </div>
-      {lists.map(({ view: list, label, Icon }) => {
+      {lists.map(({ view: list, label, Icon, count }) => {
         const active = !onAppPage && view === list;
         return (
           <RailItem
@@ -174,7 +195,7 @@ export function AppNavRail({ onShowList }: { onShowList: (view: WorkbenchView) =
             render={
               <button
                 type="button"
-                aria-label={label}
+                aria-label={count > 0 ? `${label} (${count})` : label}
                 aria-current={active ? "page" : undefined}
                 className={cn(ITEM, active ? ACTIVE_ITEM : IDLE_ITEM)}
                 onClick={() => {
@@ -185,6 +206,7 @@ export function AppNavRail({ onShowList }: { onShowList: (view: WorkbenchView) =
             }
           >
             <Icon className="size-5.5" />
+            {count > 0 ? <RailCount count={count} urgent={list === "inbox"} /> : null}
           </RailItem>
         );
       })}

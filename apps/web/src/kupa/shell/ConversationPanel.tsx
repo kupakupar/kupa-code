@@ -8,6 +8,7 @@ import { part, plural, useGT, useMessages } from "gt-react";
 import {
   FolderIcon,
   FolderPlusIcon,
+  InboxIcon,
   MessageSquarePlusIcon,
   PinIcon,
   PlusIcon,
@@ -25,15 +26,14 @@ import { useNewThreadHandler } from "~/hooks/useHandleNewThread";
 import { useNowMinute } from "~/hooks/useNowMinute";
 import { useShownThreadRouteTarget } from "~/hooks/useShownThreadRouteTarget";
 import { cn, isMacPlatform } from "~/lib/utils";
-import { useDelegatedUnderParent, useProjects, useQuietThreadShells } from "~/state/entities";
-import { useConnectedEnvironmentIds } from "~/state/environments";
+import { useProjects, useQuietThreadShells } from "~/state/entities";
 import { textDirection } from "~/textDirection";
 import { buildThreadRouteParams, resolveActiveThreadRouteRef } from "~/threadRoutes";
 import { formatRelativeTimeLabel } from "~/timestampFormat";
 import { markdownPlainText } from "~/components/chat/timelineMinimapItems";
 import { hasUnseenCompletion } from "~/kupa/gateway/upstream";
 import { splitQuote } from "~/kupa/model/quote";
-import { deriveConversations, filterConversations, isUntitled } from "~/kupa/model/rooms";
+import { type ConversationFilter, filterConversations, isUntitled } from "~/kupa/model/rooms";
 import type { GroupChat, GroupChatMember, GroupMessagePreview } from "~/kupa/model/types";
 import {
   GroupChatAvatar,
@@ -42,7 +42,9 @@ import {
   useMemberProvider,
 } from "~/kupa/design/Avatar";
 import { useConversationMenus } from "~/kupa/gateway/useConversationMenus";
-import { useGroupChats, useGroupLatestMessage } from "~/kupa/gateway/useRooms";
+import { useGroupLatestMessage } from "~/kupa/gateway/useRooms";
+import { useConversations } from "~/kupa/gateway/useInbox";
+import { AwayBanner } from "~/kupa/shell/InboxPanel";
 import { RenameChatDialog } from "~/kupa/shell/RenameChatDialog";
 import { useDraftTerminalLabels, useSidebarDrafts } from "~/components/sidebar/SidebarDraftBlock";
 import { SidebarHostPressureWarning } from "~/components/sidebar/SidebarHostPressureWarning";
@@ -57,6 +59,7 @@ import { Button } from "~/components/ui/button";
 import { Input } from "~/components/ui/input";
 import { Menu, MenuItem, MenuPopup, MenuTrigger } from "~/components/ui/menu";
 import { SidebarMenu, useSidebarMobile } from "~/components/ui/sidebar";
+import { Toggle, ToggleGroup } from "~/components/ui/toggle-group";
 import { setCreatingGroup, showWorkbenchView } from "~/kupa/shell/workbenchStore";
 
 /** Each preview follows one thread for as long as the list shows, so only the top groups have one. */
@@ -340,13 +343,11 @@ export function ConversationPanel() {
   const navigate = useNavigate();
   const startThread = useNewThreadHandler();
   const { isMobile, setOpenMobile } = useSidebarMobile();
-  const now = useNowMinute();
   const threads = useQuietThreadShells();
-  const connectedEnvironmentIds = useConnectedEnvironmentIds();
-  const delegatedUnderParent = useDelegatedUnderParent();
   const projects = useProjects();
-  const { groups, groupEnvironmentIds } = useGroupChats();
+  const { groups, groupEnvironmentIds, conversations } = useConversations();
   const [query, setQuery] = useState("");
+  const [filter, setFilter] = useState<ConversationFilter>("all");
   const [limit, setLimit] = useState(PAGE_SIZE);
   const [renaming, setRenaming] = useState<GroupChatMember | null>(null);
   const menus = useConversationMenus({ onRename: setRenaming });
@@ -367,14 +368,7 @@ export function ConversationPanel() {
   // The group page opens the first group when none is asked for; phones show the list instead.
   const openGroupId = askedGroupId === "" ? (isMobile ? null : groups[0]?.id) : askedGroupId;
 
-  const matching = filterConversations(
-    deriveConversations(groups, threads, {
-      connectedEnvironmentIds,
-      delegatedUnderParent,
-      now: `${now}Z`,
-    }),
-    query,
-  );
+  const matching = filterConversations(conversations, query, filter);
   const isOpen = (conversation: (typeof matching)[number]) =>
     conversation.kind === "direct"
       ? conversation.key === openKey
@@ -394,7 +388,7 @@ export function ConversationPanel() {
     routeDraftId !== null && routeDraft?.promotedTo == null && !draftIds.includes(routeDraftId)
       ? [routeDraftId, ...draftIds]
       : draftIds;
-  const drafts = listedDraftIds.flatMap((draftId) => {
+  const drafts = (filter === "all" ? listedDraftIds : []).flatMap((draftId) => {
     const session = draftSessions[draftId];
     if (session === undefined) return [];
     const project = projectByKey.get(`${session.environmentId}:${session.projectId}`);
@@ -402,6 +396,13 @@ export function ConversationPanel() {
     const needle = query.trim().toLowerCase();
     return needle === "" || title.toLowerCase().includes(needle) ? [{ draftId, title }] : [];
   });
+
+  const filters: ReadonlyArray<{ readonly value: ConversationFilter; readonly label: string }> = [
+    { value: "all", label: gt({ context: "filter: every conversation" })`All` },
+    { value: "unread", label: gt({ context: "filter: unread conversations" })`Unread` },
+    { value: "waiting", label: gt({ context: "filter: conversations waiting on you" })`Needs me` },
+    { value: "groups", label: gt({ context: "filter: group conversations" })`Groups` },
+  ];
 
   const leavePanel = () => {
     if (isMobile) setOpenMobile(false);
@@ -476,9 +477,30 @@ export function ConversationPanel() {
           </MenuPopup>
         </Menu>
       </div>
+      <div className="shrink-0 px-3 pb-2">
+        <ToggleGroup
+          aria-label={gt`Show conversations`}
+          value={[filter]}
+          onValueChange={(next) => {
+            const picked = filters.find(({ value }) => value === next[0]);
+            if (picked !== undefined) setFilter(picked.value);
+          }}
+        >
+          {filters.map(({ value, label }) => (
+            <Toggle key={value} value={value}>
+              {label}
+            </Toggle>
+          ))}
+        </ToggleGroup>
+      </div>
+      <AwayBanner onOpen={() => showWorkbenchView("inbox")} />
       {drafts.length === 0 && shown.length === 0 ? (
         <p role="status" className="flex-1 px-3 py-6 text-center text-xs text-muted-foreground">
-          {gt`No threads found`}
+          {filter === "unread" && query === ""
+            ? gt`You have read everything`
+            : filter === "waiting" && query === ""
+              ? gt`Nothing waits on you`
+              : gt`No threads found`}
         </p>
       ) : (
         <ul aria-label={gt`Threads`} className="min-h-0 flex-1 overflow-y-auto">
@@ -555,6 +577,17 @@ export function ConversationPanel() {
       <PanelNotices />
       {/* The rail holds these wherever it is wide enough to show. */}
       <div className="flex shrink-0 items-center gap-1 border-t p-2 md:hidden">
+        <Button
+          size="sm"
+          variant="ghost"
+          onClick={() => {
+            showWorkbenchView("inbox");
+            setOpenMobile(true);
+          }}
+        >
+          <InboxIcon />
+          {gt`To do`}
+        </Button>
         <Button
           size="sm"
           variant="ghost"

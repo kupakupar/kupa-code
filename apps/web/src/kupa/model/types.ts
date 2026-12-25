@@ -14,6 +14,7 @@ import type { HtmlRenderReference } from "@t3tools/shared/htmlRender";
 
 import type { ChatAttachment } from "~/types";
 import type { EnvironmentThreadShell, WorkLogEntry } from "../gateway/upstream";
+import type { FailureKind } from "./failures";
 import type { OutgoingDelivery } from "./outbox";
 import type { Quote } from "./quote";
 
@@ -170,7 +171,7 @@ export type SessionNotice =
       readonly tokensAfter: number | null;
     }
   | { readonly type: "stopped" }
-  | { readonly type: "error"; readonly message: string };
+  | { readonly type: "error"; readonly failure: FailureKind; readonly message: string };
 
 export interface GroupMemberDraft {
   readonly environmentId: EnvironmentId;
@@ -192,12 +193,25 @@ export interface GroupMemberChange {
   readonly runtimeMode?: RuntimeMode;
 }
 
+/**
+ * A file on its way out with a message. Every environment with a recipient holds its own upload,
+ * and each member's thread takes a copy of it, so one upload serves the whole group.
+ */
+export interface StagedFile {
+  readonly key: string;
+  readonly name: string;
+  readonly mimeType: string;
+  readonly sizeBytes: number;
+  readonly ids: Readonly<Record<EnvironmentId, string>>;
+}
+
 /** What a member in the middle of a task does with a message: read it at once, or when done. */
 export type WhileWorking = "steer" | "queue";
 
 export interface GroupMessageDraft {
   readonly groupId: GroupChatId;
   readonly text: string;
+  readonly files: ReadonlyArray<StagedFile>;
   readonly images: ReadonlyArray<UploadChatImageAttachment>;
   readonly recipients: ReadonlyArray<GroupChatMember>;
   /** Recipients whose server does not hold the quoted message. */

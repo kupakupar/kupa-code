@@ -24,9 +24,10 @@ export function canPeerReview(members: ReadonlyArray<GroupChatMember>): boolean 
 export function splitPeerReviewDisplay(
   text: string,
 ): { task: string; instructions: string } | null {
-  const marker = /\n\n---\n【(?:T3|Kupa Code) 群内独立互审｜[0-9a-f-]{36}】\n请保留原生 Agent/.exec(
-    text,
-  );
+  const marker =
+    /\n\n---\n【(?:T3|Kupa Code) 群内(?:独立互审|并行分工|问题排查|方案竞选)｜[0-9a-f-]{36}】\n请保留原生 Agent/.exec(
+      text,
+    );
   if (!marker || marker.index === 0) return null;
   return { task: text.slice(0, marker.index), instructions: text.slice(marker.index + 2) };
 }

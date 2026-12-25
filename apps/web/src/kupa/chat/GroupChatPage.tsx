@@ -1,7 +1,13 @@
 import type { ScopedThreadRef, UploadChatImageAttachment } from "@t3tools/contracts";
 import { Link, useNavigate, useSearch } from "@tanstack/react-router";
 import { T, useGT } from "gt-react";
-import { ArrowLeftIcon, EllipsisIcon, MessagesSquareIcon, SearchIcon } from "lucide-react";
+import {
+  ArrowLeftIcon,
+  EllipsisIcon,
+  MessagesSquareIcon,
+  PackageOpenIcon,
+  SearchIcon,
+} from "lucide-react";
 import { type ReactNode, useRef, useState } from "react";
 
 import { ChildApproval } from "~/components/chat/ChildThreadApprovals";
@@ -29,6 +35,7 @@ import {
   dropOutgoing,
   hideItem,
   noteRecalled,
+  readOutgoing,
   showHiddenItems,
   updateDraft,
   useChatStore,
@@ -49,6 +56,7 @@ import type {
   GroupChatController,
   GroupChatMember,
   GroupMemberKey,
+  StagedFile,
 } from "../model/types";
 import { MemberPreviewPanel } from "../preview/MemberPreviewPanel";
 import { ConversationPanel } from "../shell/ConversationPanel";
@@ -56,6 +64,7 @@ import { setCreatingGroup } from "../shell/workbenchStore";
 import { type ComposerHandle, GroupComposer } from "./GroupComposer";
 import { GroupInviteDialog } from "./GroupInviteDialog";
 import { GroupMembersPanel } from "./GroupMembersPanel";
+import { ContestedFiles, GroupResultsPanel, useGroupResults } from "./GroupResults";
 import { GroupSearch } from "./GroupSearch";
 import { GroupTimeline, type TimelineHandle } from "./GroupTimeline";
 import type { MessageCommands } from "./useMessageActions";
@@ -65,8 +74,8 @@ export interface GroupChatSearch {
   readonly group?: string;
 }
 
-/** The side panel: closed, on the group itself, or on one member's card. */
-type PanelState = "closed" | "group" | { readonly member: GroupMemberKey };
+/** The side panel: closed, on the group itself, on its results, or on one member's card. */
+type PanelState = "closed" | "group" | "results" | { readonly member: GroupMemberKey };
 
 function Notice({
   title,
@@ -139,6 +148,7 @@ function PageHeader({
   showBack,
   clearsWindowButtons,
   search,
+  results,
   panel,
 }: {
   title: ReactNode;
@@ -146,6 +156,7 @@ function PageHeader({
   /** No column is open on the right, so this header runs under the window's own buttons. */
   clearsWindowButtons: boolean;
   search?: { readonly open: boolean; readonly onToggle: () => void };
+  results?: { readonly open: boolean; readonly onToggle: () => void };
   /** The open group's side panel; absent when no group is open. */
   panel?: { readonly open: boolean; readonly onToggle: () => void };
 }) {
@@ -188,6 +199,23 @@ function PageHeader({
           side="bottom"
         >
           <SearchIcon />
+        </SharedTooltipTrigger>
+      )}
+      {results === undefined ? null : (
+        <SharedTooltipTrigger
+          render={
+            <Button
+              size="icon-sm"
+              variant="ghost"
+              aria-label={gt`Results`}
+              aria-expanded={results.open}
+              onClick={results.onToggle}
+            />
+          }
+          label={gt`Results`}
+          side="bottom"
+        >
+          <PackageOpenIcon />
         </SharedTooltipTrigger>
       )}
       {panel === undefined ? null : (
@@ -239,6 +267,7 @@ function GroupConversation({
   const composerRef = useRef<ComposerHandle>(null);
   const draft = useChatStore((state) => state.drafts[group.id] ?? EMPTY_DRAFT);
   const timeline = useGroupTimeline(group);
+  const results = useGroupResults(group, timeline.items);
   const preview = useMemberPanel(group.members);
   const operable = useOperableMembers(group);
   const canOperate = operable.length > 0;
@@ -265,13 +294,20 @@ function GroupConversation({
 
   const reedit = (
     { text, quote }: Pick<RecalledMessage, "text" | "quote">,
-    images: ReadonlyArray<UploadChatImageAttachment> = [],
+    {
+      images = [],
+      files = [],
+    }: {
+      images?: ReadonlyArray<UploadChatImageAttachment>;
+      files?: ReadonlyArray<StagedFile> | undefined;
+    } = {},
   ) => {
     updateDraft(group.id, (current) => ({
       ...current,
       quote: current.quote ?? quote,
       text: current.text.trim() === "" ? text : `${current.text}\n${text}`,
       images: [...current.images, ...images.map((file) => ({ key: randomUUID(), file }))],
+      files: [...current.files, ...files.map((file) => ({ ...file, state: "ready" as const }))],
     }));
     composerRef.current?.focus();
   };
@@ -320,7 +356,10 @@ function GroupConversation({
     },
     retry: (id) => controller.retry(group, id),
     rewrite: (item) => {
-      reedit(writtenText(item.text), item.localImages);
+      reedit(writtenText(item.text), {
+        images: item.localImages,
+        files: readOutgoing(item.id)?.files,
+      });
       dropOutgoing(item.id);
     },
     discard: dropOutgoing,
@@ -337,9 +376,13 @@ function GroupConversation({
           showBack={showBack}
           clearsWindowButtons={!panelOpen && preview === null}
           search={{ open: searching, onToggle: () => setSearching(!searching) }}
+          results={{
+            open: panelOpen && panel === "results",
+            onToggle: () => openPanel(panelOpen && panel === "results" ? "closed" : "results"),
+          }}
           panel={{
-            open: panelOpen,
-            onToggle: () => openPanel(panelOpen ? "closed" : "group"),
+            open: panelOpen && panel !== "results",
+            onToggle: () => openPanel(panelOpen && panel !== "results" ? "closed" : "group"),
           }}
         />
         {searching ? (
@@ -372,6 +415,11 @@ function GroupConversation({
             ))}
           </div>
         ) : null}
+        <ContestedFiles
+          group={group}
+          files={results.contested}
+          onOpen={() => openPanel("results")}
+        />
         <WorkingMembers
           members={group.members}
           heldMembers={timeline.heldMembers}
@@ -381,10 +429,12 @@ function GroupConversation({
         />
         <GroupComposer
           ref={composerRef}
+          groupId={group.id}
           members={group.members}
           operable={operable}
           draft={draft}
           onDraftChange={(change) => updateDraft(group.id, change)}
+          onOpenMember={(member) => openPanel({ member: member.key })}
           onSend={(message) => {
             const quoted = timeline.items.find(({ id }) => id === draft.quote?.itemId);
             controller.send({
@@ -404,7 +454,14 @@ function GroupConversation({
       </div>
       {preview !== null ? (
         <MemberPreviewPanel panel={preview} />
-      ) : panel === "closed" ? null : (
+      ) : panel === "closed" ? null : panel === "results" ? (
+        <GroupResultsPanel
+          group={group}
+          results={results}
+          onReveal={(id) => timelineRef.current?.reveal(id)}
+          onClose={() => openPanel("closed")}
+        />
+      ) : (
         <GroupMembersPanel
           group={group}
           openMemberKey={panel === "group" ? null : panel.member}

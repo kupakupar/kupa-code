@@ -8,9 +8,10 @@ import type { SidebarRouteReveal } from "~/components/sidebar/routeReveal";
 import { Button } from "~/components/ui/button";
 import { useSidebarMobile } from "~/components/ui/sidebar";
 import { ConversationPanel } from "~/kupa/shell/ConversationPanel";
+import { InboxPanel } from "~/kupa/shell/InboxPanel";
 import { showWorkbenchView, useWorkbenchStore } from "~/kupa/shell/workbenchStore";
 
-/** The column beside the rail: the conversation list, or the project view with every thread tool. */
+/** The column beside the rail: conversations, what waits on the user, or the project view. */
 export function WorkbenchSidebar({ routeReveal }: { routeReveal: SidebarRouteReveal }) {
   const gt = useGT();
   const view = useWorkbenchStore((state) => state.view);
@@ -20,29 +21,37 @@ export function WorkbenchSidebar({ routeReveal }: { routeReveal: SidebarRouteRev
     select: ({ pathname, search }) =>
       /^\/groups\/?$/.test(pathname) && !(search as { group?: string }).group,
   });
-  const listsChats = view === "chats";
+  const listsProjects = view === "projects";
+  const backToChats =
+    view === "chats" ? null : (
+      <div className="flex shrink-0 items-center border-b p-2 md:hidden">
+        <Button
+          size="sm"
+          variant="ghost"
+          onClick={() => {
+            showWorkbenchView("chats");
+            if (pageListsChats) setOpenMobile(false);
+          }}
+        >
+          <ArrowLeftIcon />
+          {gt`Chat`}
+        </Button>
+      </div>
+    );
   return (
     <>
-      {listsChats ? <ConversationPanel /> : null}
+      {view === "chats" ? <ConversationPanel /> : null}
+      {view === "inbox" ? (
+        <>
+          {backToChats}
+          <InboxPanel />
+        </>
+      ) : null}
       {/* Stays mounted while hidden: thread shortcuts, and what follows a settled or snoozed
           thread, are registered by this list. */}
-      <div className={cn("flex min-h-0 flex-1 flex-col", listsChats && "hidden")}>
-        {listsChats ? null : (
-          <div className="flex shrink-0 items-center border-b p-2 md:hidden">
-            <Button
-              size="sm"
-              variant="ghost"
-              onClick={() => {
-                showWorkbenchView("chats");
-                if (pageListsChats) setOpenMobile(false);
-              }}
-            >
-              <ArrowLeftIcon />
-              {gt`Chat`}
-            </Button>
-          </div>
-        )}
-        <ThreadSidebar routeReveal={routeReveal} showChrome={!listsChats} />
+      <div className={cn("flex min-h-0 flex-1 flex-col", !listsProjects && "hidden")}>
+        {backToChats}
+        <ThreadSidebar routeReveal={routeReveal} showChrome={listsProjects} />
       </div>
     </>
   );

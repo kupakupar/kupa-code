@@ -47,6 +47,7 @@ import { type ChatAttachment, isFileAttachment, isImageAttachment } from "~/type
 import { GroupMemberAvatar, OwnAvatar } from "../design/Avatar";
 import { ChatBubble } from "../design/Bubble";
 import { ContextMenuRegion } from "../design/ContextMenu";
+import { FailureNotice } from "../design/Failure";
 import { Foldable } from "../design/Foldable";
 import { resolveWorkEntryToolPresentation, type WorkLogEntry } from "../gateway/upstream";
 import { useStreamedReply } from "../gateway/useStreamedReply";
@@ -674,14 +675,8 @@ function Notice({ item, member }: { item: ItemOf<"notice">; member: GroupChatMem
   const gt = useGT();
   if (notice.type === "error") {
     return (
-      <div
-        role="alert"
-        className="kupa-label ms-12 me-4 flex max-w-[46rem] items-start gap-2 rounded-md bg-(--error-surface) px-3 py-2 text-destructive-foreground sm:me-12"
-      >
-        <CircleAlertIcon aria-hidden className="mt-0.5 size-3.5 shrink-0" />
-        <span className="min-w-0 wrap-anywhere">
-          {member.name}: {notice.message}
-        </span>
+      <div className="ms-12 me-4 max-w-[46rem] sm:me-12">
+        <FailureNotice kind={notice.failure} name={member.name} detail={notice.message} />
       </div>
     );
   }

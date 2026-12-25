@@ -1,8 +1,13 @@
-import type { UploadChatImageAttachment } from "@t3tools/contracts";
+import {
+  ChatAttachmentId,
+  type ChatFileAttachment,
+  type EnvironmentId,
+  type UploadChatImageAttachment,
+} from "@t3tools/contracts";
 
 import { withUncheckedQuote } from "./quote";
 import { groupMessageId } from "./rooms";
-import type { GroupMemberKey, WhileWorking } from "./types";
+import type { GroupMemberKey, StagedFile, WhileWorking } from "./types";
 
 /**
  * One recipient's copy of a message on its way out.
@@ -28,6 +33,8 @@ export interface OutgoingMessage {
   readonly groupId: string;
   readonly text: string;
   readonly images: ReadonlyArray<UploadChatImageAttachment>;
+  /** Absent on messages kept by versions that only sent images. */
+  readonly files?: ReadonlyArray<StagedFile>;
   readonly createdAt: string;
   readonly deliveries: ReadonlyArray<OutgoingDelivery>;
   /** Absent on messages kept by versions that always steered. */
@@ -41,6 +48,7 @@ export function outgoingMessage(input: {
   readonly groupId: string;
   readonly text: string;
   readonly images: ReadonlyArray<UploadChatImageAttachment>;
+  readonly files?: ReadonlyArray<StagedFile>;
   readonly createdAt: string;
   readonly recipients: ReadonlyArray<GroupMemberKey>;
   readonly uncheckedQuoteFor?: ReadonlyArray<GroupMemberKey>;
@@ -58,6 +66,19 @@ export function outgoingMessage(input: {
       ...(uncheckedQuoteFor.includes(memberKey) ? { uncheckedQuote: true } : {}),
     })),
   };
+}
+
+/** The message's files as one environment holds them. Without one, it holds the first upload's. */
+export function outgoingFiles(
+  { files = [] }: Pick<OutgoingMessage, "files">,
+  environmentId?: EnvironmentId,
+): ReadonlyArray<ChatFileAttachment> {
+  return files.flatMap(({ name, mimeType, sizeBytes, ids }) => {
+    const id = environmentId === undefined ? Object.values(ids)[0] : ids[environmentId];
+    return id === undefined
+      ? []
+      : [{ type: "file" as const, id: ChatAttachmentId.make(id), name, mimeType, sizeBytes }];
+  });
 }
 
 export function outgoingText(message: OutgoingMessage, delivery: OutgoingDelivery): string {

@@ -9,7 +9,9 @@ import {
   canPeerReview,
   splitPeerReviewDisplay,
 } from "~/kupa/model/peerReview";
-import { outgoingMessage, settleDelivery } from "./outbox";
+import { deriveAwayDigest } from "./inbox";
+import { outgoingFiles, outgoingMessage, settleDelivery } from "./outbox";
+import { buildTeamworkPrompt, TEAMWORK_MODES } from "./teamwork";
 import {
   deriveConversations,
   deriveGroupChats,
@@ -364,6 +366,75 @@ describe("latestActiveMember", () => {
     );
     const group = deriveGroupChats(threads, [environmentId])[0]!;
     expect(latestActiveMember(group)?.name).toBe("Member 1");
+  });
+});
+
+describe("deriveAwayDigest", () => {
+  it("counts what ended while the user was away, and nothing from before", () => {
+    const threads = ["08:59", "09:30"].map((time, index) => ({
+      ...makeThreadFixture({ environmentId, id: ThreadId.make(`thread-${index}`) }),
+      latestRun: {
+        runId: RunId.make(`run-${index}`),
+        status: "completed" as const,
+        requestedAt: "2026-01-02T08:00:00.000Z",
+        startedAt: "2026-01-02T08:00:00.000Z",
+        completedAt: `2026-01-02T${time}:00.000Z`,
+        assistantMessageId: null,
+      },
+    }));
+    const digest = deriveAwayDigest(
+      deriveConversations([], threads, {
+        connectedEnvironmentIds: [environmentId],
+        delegatedUnderParent: new Set(),
+        now: "2026-01-02T10:00:00.000Z",
+      }),
+      {
+        since: "2026-01-02T09:00:00.000Z",
+        until: "2026-01-02T10:00:00.000Z",
+      },
+    );
+    expect(digest.finished.map(({ chat }) => chat.threadRef.threadId)).toEqual(["thread-1"]);
+    expect(digest.failed).toEqual([]);
+  });
+});
+
+describe("files in a group message", () => {
+  it("go to each member as the copy its own server holds", () => {
+    const remote = EnvironmentId.make("remote");
+    const files = [
+      {
+        key: "a",
+        name: "a.pdf",
+        mimeType: "application/pdf",
+        sizeBytes: 3,
+        ids: { [environmentId]: "pending-local" },
+      },
+    ];
+    expect(outgoingFiles({ files }, environmentId)).toMatchObject([{ id: "pending-local" }]);
+    expect(outgoingFiles({ files }, remote)).toEqual([]);
+  });
+});
+
+describe("teamwork prompts", () => {
+  it("fold away behind the user's own words in every mode", () => {
+    const { members } = groupOf("Claude", "Codex");
+    for (const mode of TEAMWORK_MODES) {
+      const prompt = buildTeamworkPrompt(
+        mode,
+        "Fix the queue",
+        members,
+        "7841bdad-21d1-49e9-a40c-8224ad5932a4",
+      )!;
+      expect(splitPeerReviewDisplay(prompt)?.task).toBe("Fix the queue");
+    }
+  });
+
+  it("ask members to message each other only where they can", () => {
+    const [a, b] = groupOf("Claude", "Codex").members;
+    const busy = [a!, { ...b!, status: "working" as const }];
+    expect(buildTeamworkPrompt("split", "Fix", busy, "round-1")).toBeNull();
+    expect(buildTeamworkPrompt("compare", "Fix", busy, "round-1")).not.toContain("t3_group_send");
+    expect(buildTeamworkPrompt("compare", "Fix", [a!], "round-1")).toBeNull();
   });
 });
 
