@@ -15,7 +15,7 @@
 
 ```powershell
 function Invoke-KupaStorageSample {
-  param([switch]$Long, [switch]$Tracking)
+  param([switch]$Long, [switch]$Tracking, [switch]$Recovery)
   $bench = 'apps/server/benchmarks/kupaCollaboration.ts'
   $revision = git rev-parse HEAD
   if ($LASTEXITCODE -ne 0) { throw 'Missing commit' }
@@ -27,6 +27,7 @@ function Invoke-KupaStorageSample {
   $options = @('--revision', $revision)
   if ($Long) { $options += '--long' }
   if ($Tracking) { $options += '--tracking' }
+  if ($Recovery) { $options += '--recovery' }
   $raw = @(node $bench @options)
   if ($LASTEXITCODE -ne 0) { throw 'Storage check failed' }
   $result = $raw[-1] | ConvertFrom-Json -ErrorAction Stop
@@ -40,6 +41,7 @@ Invoke-KupaStorageSample
 - 默认 3 个成员各 80 条历史，1 轮首次读取及 5 轮热读。空闲后用 `Invoke-KupaStorageSample -Long` 测每人 1,000 条、25 轮热读。每次都真实创建、迁移、关闭并重新打开临时 SQLite。输出的 SHA 由调用端提供，独立复核时重新核对检出提交。
 - 真实调用投影、投递校验、搜索和时间线分页。三个并发事务中第二个在写入后主动回滚，随后重试该成员，检查重复请求被拒、重开后每人恰好多一条且 ID 正确。每页 32 条，连续两页不重不漏，中英文查找均须命中 3 人。这里没有运行 Agent、完整命令收据链或桌面进程。还应独立运行 `vp test run apps/server/src/orchestration-v2/runtimeLayer.test.ts -t "replays a lost web send"` 验证真实编排和收据。
 - 0.1.17 起单独执行 `Invoke-KupaStorageSample -Long -Tracking`，测 128 条需求，各 3 个成员。小样本加 `-Tracking` 测 40 条。仅比较同参数运行。验证重开后的需求数量，另外用集成测试验证验收状态和文件归属。
+- 执行 `Invoke-KupaStorageSample -Long -Recovery` 包含上述追踪场景。每人 500 次原始运行，最早的 128 次各有两次重启续跑。单独记录填充耗时 `seedRecovery`。关闭数据库后重新打开，读取 7 次列表，记录 `recoveredList` 的中位和最大耗时。逐项核对 384 份投递的原始消息、最终运行和完成状态。这里构造的是已持久化的运行记录，仍需另测真实客户端重启和原生任务恢复。
 - `first.*` 为该进程第一次查询，其余读耗时取每进程中位数。至少 20 次才计算 p95。单次写入、重试、重开保留原值。`pageBytes` 是首个 32 条分页对象的 JSON 字节数。线上压缩与传输另测。`elapsedMs`、`cpuMs` 覆盖建库至重开校验，`processPeakMiB` 含 Node 导入与数据库工作线程。`heapDeltaMiB` 是热读前后未强制 GC 的主线程堆差，可能为负，不作泄漏判断。
 
 `maxSqliteSpans` 为单次操作内仓库跟踪器观测到的最多 SQLite 客户端调用。底层直接写入不一定产生记录，不能视作全部 SQL 语句数。重点比较同一提交小样本与长历史的分页、搜索和需求列表。调用数随历史或列表长度增长时，检查是否逐条发起查询。把首次建库、填充数据、热读和重开分开分析，避免将测试准备成本归为应用启动耗时。
