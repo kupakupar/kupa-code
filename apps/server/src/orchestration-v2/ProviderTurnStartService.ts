@@ -420,6 +420,15 @@ const START_GAVE_UP_MESSAGE =
 
 const startFailureMessage = (error: Error): string => {
   const nestedCause = "cause" in error ? error.cause : undefined;
+  if (isProviderAdapterOpenSessionError(nestedCause)) {
+    if (nestedCause.requiresSignIn) {
+      return "Please sign in from the provider settings or its native app, then retry.";
+    }
+    return (
+      knownProviderFailureMessage(error) ??
+      "Failed to open the provider session. Check the provider settings and retry."
+    );
+  }
   return (
     knownProviderFailureMessage(error) ??
     (nestedCause instanceof Error

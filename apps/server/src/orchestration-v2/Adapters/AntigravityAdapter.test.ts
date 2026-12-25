@@ -1075,6 +1075,27 @@ describe("AntigravityAdapter session open", () => {
     }).pipe(Effect.provide(layerSession)),
   );
 
+  it.effect("does not start a fresh runtime when session/resume requires sign-in", () =>
+    Effect.gen(function* () {
+      const starts: Array<string | undefined> = [];
+      const error = yield* openAgyHarness({
+        initialNativeThreadId: SESSION_ID,
+        runtime: (_index, input) => {
+          starts.push(input.resumeSessionId);
+          return {
+            onStart: () =>
+              Effect.fail(
+                acpRequestError({ method: "session/resume", code: -32000, message: "Sign in" }),
+              ),
+          };
+        },
+      }).pipe(Effect.flip);
+      assert.deepEqual(starts, [SESSION_ID]);
+      assert.instanceOf(error, ProviderAdapter.ProviderAdapterOpenSessionError);
+      assert.isTrue(error.requiresSignIn);
+    }).pipe(Effect.provide(layerSession)),
+  );
+
   it.effect.each([
     {
       name: "browser sign-in",

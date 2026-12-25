@@ -201,9 +201,11 @@ describe("Spec: Provider turn startup", () => {
         assert.equal(attempts.at(-1)?.status, "failed");
         assert.isNull(attempts.at(-1)?.startedAt);
         assert.equal(nodes.find((node) => node.id === runs.at(-1)?.rootNodeId)?.status, "failed");
+        const error = turnItems.findLast((item) => item.type === "error");
+        assert.equal(error?.title, "Provider session failed to open");
         assert.equal(
-          turnItems.findLast((item) => item.type === "error")?.title,
-          "Provider session failed to open",
+          error?.failure?.message,
+          "Failed to open the provider session. Check the provider settings and retry.",
         );
       }),
     );
@@ -286,6 +288,12 @@ describe("Regressions: Provider turn startup", () => {
         openError(true),
         Story.advance("2 seconds"),
         assertStartupFailure(thread, "Provider session failed to open"),
+        Story.projection(thread, ({ turnItems }) => {
+          assert.equal(
+            turnItems.findLast((item) => item.type === "error")?.failure?.message,
+            "Please sign in from the provider settings or its native app, then retry.",
+          );
+        }),
       );
     },
   );
