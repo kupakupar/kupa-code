@@ -11,13 +11,15 @@ import { UNFINISHED_DRIVE_PATH } from "./markdownLinks.ts";
 import { remarkKeepWindowsPaths } from "./markdownWindowsPaths.ts";
 import { parseUrl } from "./url.ts";
 
-export const THREAD_LINK_PROTOCOL = "t3-thread";
+export const THREAD_LINK_PROTOCOL = "kupa-thread";
+export const LEGACY_THREAD_LINK_PROTOCOL = "t3-thread";
+const THREAD_LINK_PROTOCOLS = [THREAD_LINK_PROTOCOL, LEGACY_THREAD_LINK_PROTOCOL] as const;
 const V1_PREFIX = `${THREAD_LINK_PROTOCOL}://v1/`;
 const V2_PREFIX = `${THREAD_LINK_PROTOCOL}://v2/`;
 const HOSTED_PREFIX = `${DEFAULT_HOSTED_APP_URL}/threads/`;
 const HOSTED_SEGMENT = "[A-Za-z0-9_%-]+(?:\\.+[A-Za-z0-9_%-]+)*";
 const HOSTED_LINK = `${HOSTED_PREFIX.replace(/[.*+?^${}()|[\]\\/]/g, "\\$&")}${HOSTED_SEGMENT}/${HOSTED_SEGMENT}`;
-const THREAD_HREF = String.raw`t3-thread:\/\/v[12]\/`;
+const THREAD_HREF = String.raw`(?:${THREAD_LINK_PROTOCOLS.join("|")}):\/\/v[12]\/`;
 // Unescaped brackets end a label, so consecutive unclosed brackets cannot restart a long scan.
 // Code spans and autolinks bind tighter than brackets, so a label holding ` or < is left to the parser.
 const LABEL = String.raw`(?:\\[^\n]|[^\\[\]\n<\`])*`;
@@ -242,13 +244,16 @@ function parseAppThreadLink(href: string, appOrigins: ReadonlyArray<string>): Th
 
 /**
  * The ids as written. Thread ids can hold percent escapes of their own, so they are not decoded,
- * except in a hosted link, which escapes them itself. `appOrigins` are origins serving T3 Code
+ * except in a hosted link, which escapes them itself. `appOrigins` are origins serving Kupa Code
  * (the page's own, a self-hosted server's), whose thread routes are hosted links too.
  */
 export function parseThreadLinkHref(
-  href: string,
+  input: string,
   appOrigins: ReadonlyArray<string> = [],
 ): ThreadLink | null {
+  const href = input.startsWith(`${LEGACY_THREAD_LINK_PROTOCOL}://`)
+    ? THREAD_LINK_PROTOCOL + input.slice(LEGACY_THREAD_LINK_PROTOCOL.length)
+    : input;
   if (href.startsWith(HOSTED_PREFIX)) {
     return parseHostedThreadLinkPath(href.slice(HOSTED_PREFIX.length));
   }
@@ -380,7 +385,10 @@ export function formatHostedThreadLink(
 }
 
 export function hasThreadLinks(markdown: string): boolean {
-  return markdown.includes(`${THREAD_LINK_PROTOCOL}://v`) || markdown.includes(HOSTED_PREFIX);
+  return (
+    THREAD_LINK_PROTOCOLS.some((scheme) => markdown.includes(`${scheme}://v`)) ||
+    markdown.includes(HOSTED_PREFIX)
+  );
 }
 
 /** Every thread the markdown's links can name, so their titles are keyed reads. */

@@ -57,17 +57,17 @@ export function relayProtectedErrorText(error: RelayProtectedError): MarkedText 
       if (error.reason === "environment_link_not_found") {
         return [
           msg(
-            "Relay has no active link for this environment. If it was deregistered from T3 Connect, link it again on that machine.",
+            "Relay has no active link for this environment. If it was deregistered from Kupa Connect, link it again on that machine.",
           ),
         ];
       }
       if (error.reason === "managed_endpoint_allocation_not_ready") {
-        return [msg("The environment's T3 Connect tunnel is still being set up.")];
+        return [msg("The environment's Kupa Connect tunnel is still being set up.")];
       }
       if (error.reason === "endpoint_provider_not_managed") {
         return [
           msg(
-            "This environment is linked only to publish agent activity, so it cannot accept connections. On that computer, open Settings > Sharing & access and turn T3 Connect on.",
+            "This environment is linked only to publish agent activity, so it cannot accept connections. On that computer, open Settings > Sharing & access and turn Kupa Connect on.",
           ),
         ];
       }
@@ -151,7 +151,7 @@ export function relayOfflineReasonMessage(
     case "tunnel_released":
       return resolve(
         msg(
-          "Offline for a while, so its T3 Connect tunnel was removed. Start Kupa Code on that computer and update it to the latest version to reconnect.",
+          "Offline for a while, so its Kupa Connect tunnel was removed. Start Kupa Code on that computer and update it to the latest version to reconnect.",
         ),
       );
     case undefined:

@@ -31,7 +31,11 @@ it.effect("root help stubs describe each subcommand like the subcommand itself",
     const loaded = describe(yield* makeCli({ cloudEnabled: true }));
     assert.deepStrictEqual(stubs, loaded);
     for (const { name, description, shortDescription } of loaded) {
-      assert.notMatch(`${description} ${shortDescription}`, /\bT3 Code\b|T3's browser/, name);
+      assert.notMatch(
+        `${description} ${shortDescription}`,
+        /\bT3 Code\b|T3's browser|\bt3 (?:pair|install|service|connect|update|up)\b/,
+        name,
+      );
     }
     assert.include(loaded.find(({ name }) => name === "feedback")?.description ?? "", "T3 team");
   }),
@@ -52,12 +56,12 @@ it.effect("makeCli eagerly loads real subcommands for --wizard=true", () =>
   }),
 );
 
-it.effect("runCliWith renders full subcommand help for `t3 --help true service`", () =>
+it.effect("runCliWith renders full subcommand help for `kupa --help true service`", () =>
   Effect.gen(function* () {
     yield* runCliWith(["--help", "true", "service"], { version: "0.0.0" });
     const output = (yield* TestConsole.logLines).map(String).join("\n");
 
-    assert.include(output, "t3 service");
+    assert.include(output, "kupa service");
     assert.include(output, "install");
     assert.include(output, "status");
   }).pipe(Effect.provide(Layer.merge(CliTestLayer, Layer.fresh(TestConsole.layer)))),
