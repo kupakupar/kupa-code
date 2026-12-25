@@ -58,6 +58,8 @@ const make = Effect.gen(function* () {
         : sql`SELECT ${id} AS batch_id`;
     // Keep SQLite's loop order batch → message ID range → thread. Joining threads
     // first scans their entire user history once per tracked batch.
+    // A restart or Continue carries cut-short work on in a new run, which is followed here.
+    // Other runs have no successor, and looking for one reads every later run of the thread.
     const rows = yield* sql<DeliveryRow>`
       SELECT q.batch_id AS id, m.message_id AS messageId, m.thread_id AS threadId,
         r.run_id AS runId, r.status, json_extract(r.payload_json, '$.queueHeld') AS held,
@@ -72,7 +74,22 @@ const make = Effect.gen(function* () {
       CROSS JOIN orchestration_v2_projection_messages m
       CROSS JOIN orchestration_v2_projection_threads t ON t.thread_id = m.thread_id
       LEFT JOIN projection_projects p ON p.project_id = t.project_id
-      LEFT JOIN orchestration_v2_projection_runs r ON r.run_id = m.run_id AND r.thread_id = m.thread_id
+      LEFT JOIN orchestration_v2_projection_runs r ON r.thread_id = m.thread_id AND r.run_id = (
+        WITH RECURSIVE chain(run_id, ordinal, status) AS (
+          SELECT run_id, ordinal, status FROM orchestration_v2_projection_runs
+          WHERE run_id = m.run_id AND thread_id = m.thread_id
+          UNION ALL
+          SELECT n.run_id, n.ordinal, n.status FROM chain
+          JOIN orchestration_v2_projection_runs n
+            ON n.thread_id = m.thread_id AND n.ordinal > chain.ordinal
+          WHERE chain.status IN ('cancelled', 'interrupted', 'failed') AND chain.run_id IN (
+            json_extract(n.payload_json, '$.restartContinuationOfRunId'),
+            json_extract(n.payload_json, '$.manualContinuationOfRunId'),
+            json_extract(n.payload_json, '$.usageLimitContinuationOfRunId')
+          )
+        )
+        SELECT run_id FROM chain ORDER BY ordinal DESC LIMIT 1
+      )
       LEFT JOIN orchestration_v2_projection_checkpoints c
         ON c.checkpoint_id = json_extract(r.payload_json, '$.checkpointId')
         AND c.thread_id = r.thread_id AND c.run_id = r.run_id AND c.status = 'ready'
@@ -87,7 +104,12 @@ const make = Effect.gen(function* () {
         AND t.deleted_at IS NULL AND t.archived_at IS NULL
         AND m.role = 'user' AND json_extract(m.payload_json, '$.createdBy') = 'user'
         AND json_extract(m.payload_json, '$.groupId') = ${scope.groupId}
-        AND (m.run_id IS NULL OR r.status NOT IN ('cancelled', 'rolled_back'))
+        AND (
+          m.run_id IS NULL
+          OR r.status NOT IN ('cancelled', 'rolled_back')
+          -- Cut short after it started, not taken back before anyone read it.
+          OR (r.status = 'cancelled' AND json_extract(r.payload_json, '$.startedAt') IS NOT NULL)
+        )
       ORDER BY m.message_id
     `;
     const visible = new Map<KupaRequirementDelivery["threadId"], boolean>();

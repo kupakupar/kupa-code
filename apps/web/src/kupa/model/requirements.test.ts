@@ -58,7 +58,10 @@ describe("mergeRequirements", () => {
   it("asks for the user before anything else, and never accepts work by itself", () => {
     expect(stage(requirement("open", ["running", "waiting"]))).toBe("waiting");
     expect(stage(requirement("open", ["completed", "running"]))).toBe("working");
+    expect(stage(requirement("open", ["completed", "queued"]))).toBe("working");
+    expect(stage(requirement("open", ["queued", null]))).toBe("queued");
     expect(stage(requirement("open", ["completed", "failed"]))).toBe("unfinished");
+    expect(stage(requirement("open", ["completed", "cancelled"]))).toBe("unfinished");
     expect(stage(requirement("open", ["completed", "completed"]))).toBe("ready");
   });
 

@@ -78,15 +78,20 @@ export function requirementScopes(
 
 function stageOf(
   accepted: boolean,
-  deliveries: ReadonlyArray<Pick<KupaRequirementDelivery, "status">>,
+  deliveries: ReadonlyArray<Pick<KupaRequirementDelivery, "status" | "held">>,
 ): RequirementStage {
   if (accepted) return "accepted";
   const some = (...statuses: ReadonlyArray<KupaRequirementDelivery["status"]>) =>
     deliveries.some(({ status }) => statuses.includes(status));
-  if (some("waiting")) return "waiting";
+  // A held message also waits on the user: it runs only once they press Continue.
+  if (some("waiting") || deliveries.some(({ held }) => held)) return "waiting";
   if (some("preparing", "starting", "running")) return "working";
-  if (some("queued", null)) return "queued";
-  return some("failed", "interrupted") ? "unfinished" : "ready";
+  if (some("queued", null)) {
+    return deliveries.every(({ status }) => status === "queued" || status === null)
+      ? "queued"
+      : "working";
+  }
+  return some("failed", "interrupted", "cancelled") ? "unfinished" : "ready";
 }
 
 /** Each project's list as one, newest first. A message sent across projects is one requirement. */

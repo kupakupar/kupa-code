@@ -2348,6 +2348,39 @@ it.layer(layerTest)("OrchestrationV2LayerLive", (it) => {
         );
         assert.equal(moved?.deliveries[1]?.fileCount, 0);
         yield* switchTree(null);
+        const cutRun = (yield* orchestrator.getThreadProjection(third)).runs[0]!;
+        const thirdDelivery = Effect.map(
+          requirements.list(scope),
+          ([entry]) => entry?.deliveries.find((copy) => copy.threadId === third) ?? null,
+        );
+        const writeRun = (id: string, type: "run.created" | "run.updated", run: typeof cutRun) =>
+          sink.write({
+            events: [
+              {
+                id: EventId.make(id),
+                type,
+                threadId: third,
+                runId: run.id,
+                occurredAt: now,
+                payload: run,
+              },
+            ],
+          });
+        const cancelled = { ...cutRun, status: "cancelled", completedAt: now } as const;
+        yield* writeRun("review:taken-back", "run.updated", { ...cancelled, startedAt: null });
+        assert.isNull(yield* thirdDelivery);
+        yield* writeRun("review:cut-short", "run.updated", { ...cancelled, startedAt: now });
+        assert.equal((yield* thirdDelivery)?.status, "cancelled");
+        const continued = {
+          ...cutRun,
+          id: RunId.make("review:continued"),
+          ordinal: cutRun.ordinal + 1,
+          status: "running",
+          startedAt: now,
+          restartContinuationOfRunId: cutRun.id,
+        } as const;
+        yield* writeRun("review:continues", "run.created", continued);
+        assert.deepInclude(yield* thirdDelivery, { runId: continued.id, status: "running" });
         const sourceCitation = {
           version: 1,
           environmentId: EnvironmentId.make("runtime-layer-test"),
