@@ -605,6 +605,38 @@ export function chatMarkdownImageSources(markdown: string): Array<string> {
   return sources;
 }
 
+// Preserve original UTF-16 offsets. Translating rendered Markdown or serializing the tree
+// would change escapes, code fences, reference links and table delimiters.
+export function chatMarkdownProseRanges(markdown: string) {
+  const processor = (imageSourceProcessor ??= createImageSourceProcessor());
+  const ranges: Array<{ start: number; end: number }> = [];
+  function visit(node: Root | RootContent): void {
+    switch (node.type) {
+      case "root":
+      case "heading":
+      case "paragraph":
+      case "strong":
+      case "emphasis":
+      case "list":
+      case "listItem":
+      case "table":
+      case "tableRow":
+      case "tableCell":
+        for (const child of node.children) visit(child);
+        break;
+      case "text": {
+        const start = node.position?.start.offset;
+        const end = node.position?.end.offset;
+        if (start !== undefined && end !== undefined && markdown.slice(start, end) === node.value)
+          ranges.push({ start, end });
+        break;
+      }
+    }
+  }
+  visit(processor.parse(markdown));
+  return ranges;
+}
+
 function createLinkDestinationProcessor() {
   return unified().use(remarkParse).use(remarkKeepWindowsPaths);
 }

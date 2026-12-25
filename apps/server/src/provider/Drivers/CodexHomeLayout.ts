@@ -162,10 +162,15 @@ export const prepareIsolatedHome = Effect.fn("CodexHomeLayout.prepareIsolatedHom
         if (!(await NodeFSP.lstat(dir)).isDirectory()) throw new CodexIsolationError();
       }
       const marker = ".kupa-isolated-v1";
-      const entries = await NodeFSP.readdir(home, { withFileTypes: true });
+      let entries = await NodeFSP.readdir(home, { withFileTypes: true });
       if (!entries.length) {
-        await NodeFSP.writeFile(path.join(home, marker), "1\n", { mode: 0o600, flag: "wx" });
-        return;
+        try {
+          await NodeFSP.writeFile(path.join(home, marker), "1\n", { mode: 0o600, flag: "wx" });
+        } catch (error) {
+          // A terminal and the driver can race on first use. Both must validate the winner's directory.
+          if (!(error instanceof Error && "code" in error && error.code === "EEXIST")) throw error;
+        }
+        entries = await NodeFSP.readdir(home, { withFileTypes: true });
       }
       if (!entries.some((entry) => entry.name === marker && entry.isFile()))
         throw new CodexIsolationError();

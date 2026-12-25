@@ -123,7 +123,10 @@ it.layer(NodeServices.layer)("CodexHomeLayout", (it) => {
             "-c",
             "sqlite_home=" + JSON.stringify(isolated),
           ]);
-          yield* materializeCodexShadowHome(layout);
+          yield* Effect.all(
+            Array.from({ length: 4 }, () => materializeCodexShadowHome(layout)),
+            { concurrency: "unbounded" },
+          );
           expect(yield* fs.readDirectory(isolated)).toEqual([".kupa-isolated-v1"]);
           for (const name of [
             "sessions/first.jsonl",

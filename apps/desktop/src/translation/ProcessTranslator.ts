@@ -29,13 +29,9 @@ interface TranslationHost {
 }
 
 async function localRuntime(signal: AbortSignal, host: TranslationHost) {
-  if (
-    host.platform !== "win32" ||
-    host.arch !== "x64" ||
-    !host.systemRoot ||
-    NodeOS.freemem() < 3 * 1024 ** 3
-  )
-    return;
+  if (host.platform !== "win32" || host.arch !== "x64" || !host.systemRoot)
+    return "unsupported" as const;
+  if (NodeOS.freemem() < 3 * 1024 ** 3) return "lowMemory" as const;
   const root = NodePath.join(
     host.home,
     ".gemini",
@@ -50,21 +46,32 @@ async function localRuntime(signal: AbortSignal, host: TranslationHost) {
   const model = NodePath.join(root, "Hy-MT3-1.8B-Q4_K_M.gguf");
   const stat = await NodeFSP.lstat(model);
   if (!stat.isFile() || stat.size !== 1348432160 || !(await NodeFSP.lstat(bin)).isDirectory())
-    return;
+    return "unverified" as const;
   const names = (await NodeFSP.readdir(bin)).filter((name) => /\.(dll|exe)$/i.test(name)).sort();
   const hash = NodeCrypto.createHash("sha256");
   for (const name of names) {
     const path = NodePath.join(bin, name);
     const file = await NodeFSP.lstat(path);
-    if (!file.isFile() || file.size > 16 * 1024 ** 2) return;
+    if (!file.isFile() || file.size > 16 * 1024 ** 2) return "unverified" as const;
     hash.update(name).update(await digest(path, signal));
   }
   if (
     hash.digest("hex") !== runtimeDigest ||
     (await digest(model, signal)).toString("hex") !== modelDigest
   )
-    return;
+    return "unverified" as const;
   return { bin, model, systemRoot: host.systemRoot };
+}
+
+export async function inspectLocalEngine(signal: AbortSignal, host: TranslationHost) {
+  try {
+    const paths = await localRuntime(signal, host);
+    return typeof paths === "string" ? paths : ("ready" as const);
+  } catch (error) {
+    return error instanceof Error && "code" in error && error.code === "ENOENT"
+      ? ("missing" as const)
+      : ("failed" as const);
+  }
 }
 
 export function translatedText(value: unknown, source: string): ProcessTranslationResult {
@@ -82,11 +89,12 @@ export function translatedText(value: unknown, source: string): ProcessTranslati
   )
     return failed;
   const numbers = (s: string) => s.match(/\d+(?:\.\d+)*/g)?.join(" ");
-  if (numbers(source) !== numbers(text)) return failed;
+  const omitted = (s: string) => /…|\.{3}/.test(s);
+  if (numbers(source) !== numbers(text) || (omitted(text) && !omitted(source))) return failed;
   return { status: "translated", text: text.trim() };
 }
 
-interface Engine {
+export interface Engine {
   readonly translate: (text: string) => Promise<ProcessTranslationResult>;
   readonly stop: () => void;
 }
@@ -94,9 +102,10 @@ interface Engine {
 export async function startLocalEngine(
   signal: AbortSignal,
   host: TranslationHost,
+  threads: 1 | 2 = 2,
 ): Promise<Engine | undefined> {
   const paths = await localRuntime(signal, host);
-  if (!paths || signal.aborted) return;
+  if (typeof paths === "string" || signal.aborted) return;
   const { bin, model, systemRoot } = paths;
   const key = NodeCrypto.randomBytes(32).toString("hex");
   const child = NodeChildProcess.spawn(
@@ -113,11 +122,11 @@ export async function startLocalEngine(
       "--parallel",
       "1",
       "--threads",
-      "2",
+      String(threads),
       "--threads-batch",
-      "2",
+      String(threads),
       "--threads-http",
-      "2",
+      String(threads),
       "--poll",
       "0",
       "--poll-batch",
@@ -150,7 +159,7 @@ export async function startLocalEngine(
         SystemRoot: systemRoot,
         PATH: NodePath.join(systemRoot, "System32"),
         LLAMA_API_KEY: key,
-        OMP_NUM_THREADS: "2",
+        OMP_NUM_THREADS: String(threads),
       },
       stdio: ["ignore", "pipe", "pipe"],
     },
@@ -252,13 +261,14 @@ export function makeProcessTranslator(start: (signal: AbortSignal) => Promise<En
   let idle: ReturnType<typeof setTimeout> | undefined;
   let tail = Promise.resolve();
   let retryAfter = 0;
+  let timedOut = false;
 
   function release() {
     worker?.stop();
     worker = undefined;
   }
 
-  async function run(text: string): Promise<ProcessTranslationResult> {
+  async function run(text: string, key: string): Promise<ProcessTranslationResult> {
     if (controller.signal.aborted || performance.now() < retryAfter)
       return { status: "unavailable" };
     try {
@@ -269,43 +279,55 @@ export function makeProcessTranslator(start: (signal: AbortSignal) => Promise<En
         return { status: "unavailable" };
       }
       const result = await worker.translate(text);
+      timedOut = false;
       if (controller.signal.aborted) return { status: "unavailable" };
       if (result.status === "translated") {
         if (cache.size >= 256) cache.delete(cache.keys().next().value ?? "");
-        cache.set(text, result.text);
+        cache.set(key, result.text);
       }
       return result;
-    } catch {
+    } catch (cause) {
+      if (controller.signal.aborted) return { status: "unavailable" };
       const status = worker ? "failed" : "unavailable";
+      const aborted = worker && cause instanceof Error && cause.name === "AbortError";
+      if (aborted && !timedOut) {
+        timedOut = true;
+        return { status: "failed" };
+      }
       release();
-      retryAfter = performance.now() + 60000;
+      timedOut = false;
+      retryAfter = performance.now() + (aborted ? 3000 : 60000);
       return { status };
     }
   }
 
   return {
-    async translate(text: string): Promise<ProcessTranslationResult> {
+    running: () => worker !== undefined,
+    failed: () => performance.now() < retryAfter,
+    async translate(source: string): Promise<ProcessTranslationResult> {
       if (controller.signal.aborted) return { status: "unavailable" };
+      const text = source.replaceAll("\r\n", "\n");
       if (
         text.length > 1200 ||
         !/[a-z]{2}/i.test(text) ||
         /[\x00-\x08\x0b-\x1f\x60<>\\]|:\/\/|\]\(|\bBearer\s+|\bsk-[\w-]+|(?:^|\s)\/\S/i.test(text)
       )
         return { status: "unsupported" };
-      const cached = cache.get(text);
+      const key = NodeCrypto.createHash("sha256").update(text).digest("hex");
+      const cached = cache.get(key);
       if (cached !== undefined) return { status: "translated", text: cached };
-      const existing = pending.get(text);
+      const existing = pending.get(key);
       if (existing) return existing;
       if (pending.size >= 8) return { status: "busy" };
       clearTimeout(idle);
       const request = tail
-        .then(() => run(text))
+        .then(() => run(text, key))
         .finally(() => {
-          pending.delete(text);
+          pending.delete(key);
           if (!pending.size && worker && !controller.signal.aborted)
-            idle = setTimeout(release, 30000);
+            idle = setTimeout(release, 90000);
         });
-      pending.set(text, request);
+      pending.set(key, request);
       tail = request.then(() => {});
       return request;
     },

@@ -1,8 +1,18 @@
 import { startFileDrag } from "./methods/fileDrag.ts";
-import { ProcessTranslationRequest, ProcessTranslationResult } from "@t3tools/contracts";
-import { makeProcessTranslator, startLocalEngine } from "../translation/ProcessTranslator.ts";
+import {
+  ProcessTranslationRequest,
+  ProcessTranslationResult,
+  ProcessTranslationStatus,
+  ProcessTranslationBatch,
+  ProcessTranslationSettings,
+  ProcessTranslationBatchResult,
+  ProcessTranslationCancel,
+} from "@t3tools/contracts";
+import { inspectLocalEngine, startLocalEngine } from "../translation/ProcessTranslator.ts";
+import { makeTranslationService } from "../translation/TranslationService.ts";
+import * as Schema from "effect/Schema";
 import * as HostProcess from "@t3tools/shared/HostProcess";
-import { TRANSLATE_PROCESS_CHANNEL } from "./channels.ts";
+import * as TranslationChannels from "./channels.ts";
 import * as Effect from "effect/Effect";
 
 import { receiveProviderAuthCallback, cancelProviderAuthCallback } from "./methods/providerAuth.ts";
@@ -185,14 +195,49 @@ export const installDesktopIpcHandlers = Effect.fn("desktop.ipc.installHandlers"
     home: yield* HostProcess.HomeDirectory,
     systemRoot: (yield* HostProcess.Environment).SystemRoot,
   };
-  const translator = makeProcessTranslator((signal) => startLocalEngine(signal, host));
+  const translator = makeTranslationService({
+    start: (signal, threads) => startLocalEngine(signal, host, threads),
+    inspect: (signal) => inspectLocalEngine(signal, host),
+  });
   yield* Effect.addFinalizer(() => Effect.sync(translator.dispose));
   yield* ipc.handle(
     DesktopIpc.makeIpcMethod({
-      channel: TRANSLATE_PROCESS_CHANNEL,
+      channel: TranslationChannels.TRANSLATE_PROCESS_CHANNEL,
       payload: ProcessTranslationRequest,
       result: ProcessTranslationResult,
       handler: ({ text }) => Effect.promise(() => translator.translate(text)),
+    }),
+  );
+  yield* ipc.handle(
+    DesktopIpc.makeIpcMethod({
+      channel: TranslationChannels.GET_PROCESS_TRANSLATION_STATUS_CHANNEL,
+      payload: Schema.Void,
+      result: ProcessTranslationStatus,
+      handler: () => Effect.promise(translator.status),
+    }),
+  );
+  yield* ipc.handle(
+    DesktopIpc.makeIpcMethod({
+      channel: TranslationChannels.CONFIGURE_PROCESS_TRANSLATION_CHANNEL,
+      payload: ProcessTranslationSettings,
+      result: Schema.Void,
+      handler: (settings) => Effect.sync(() => translator.configure(settings)),
+    }),
+  );
+  yield* ipc.handle(
+    DesktopIpc.makeIpcMethod({
+      channel: TranslationChannels.TRANSLATE_PROCESS_BATCH_CHANNEL,
+      payload: ProcessTranslationBatch,
+      result: ProcessTranslationBatchResult,
+      handler: (batch) => Effect.promise(() => translator.batch(batch)),
+    }),
+  );
+  yield* ipc.handle(
+    DesktopIpc.makeIpcMethod({
+      channel: TranslationChannels.CANCEL_PROCESS_TRANSLATION_CHANNEL,
+      payload: ProcessTranslationCancel,
+      result: Schema.Void,
+      handler: ({ id }) => Effect.sync(() => translator.cancel(id)),
     }),
   );
   yield* ipc.handle(readMedia);

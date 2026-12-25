@@ -1,5 +1,8 @@
 import { expect, it, vi } from "vite-plus/test";
 import { makeProcessTranslator, translatedText } from "./ProcessTranslator.ts";
+import { makeTranslationService } from "./TranslationService.ts";
+import { ProcessTranslationBatch, ProcessTranslationBatchResult } from "@t3tools/contracts";
+import * as Schema from "effect/Schema";
 
 it("never presents a partial response, changed number or markup as a translation", () => {
   const result = (content: string, finish = "stop") =>
@@ -13,6 +16,7 @@ it("never presents a partial response, changed number or markup as a translation
   });
   expect(result("正在执行 12", "length").status).toBe("failed");
   expect(result("正在执行 2 项检查。").status).toBe("failed");
+  expect(result("正在执行 12……").status).toBe("failed");
   expect(result("正在执行 12 项检查。<img>").status).toBe("failed");
   expect(result("Running 12 checks.").status).toBe("failed");
 });
@@ -45,6 +49,8 @@ it("starts lazily, coalesces identical visible segments, bounds work and drops t
     expect(translate).toHaveBeenCalledTimes(8);
     expect(start).toHaveBeenCalledTimes(1);
     await vi.advanceTimersByTimeAsync(30000);
+    expect(stop).not.toHaveBeenCalled();
+    await vi.advanceTimersByTimeAsync(60000);
     expect(stop).toHaveBeenCalledTimes(1);
   } finally {
     service.dispose();
@@ -66,4 +72,134 @@ it("falls back without repeatedly starting an unavailable or failing engine", as
   expect(start).toHaveBeenCalledTimes(1);
   expect(stop).toHaveBeenCalledTimes(1);
   service.dispose();
+});
+
+it("keeps CRLF offsets intact, normalizes the model input and recovers from one aborted request", async () => {
+  const { service, translate, stop } = fixture();
+  try {
+    translate.mockRejectedValueOnce(
+      Object.assign(new Error("request timed out"), { name: "AbortError" }),
+    );
+    expect((await service.translate("Check one.")).status).toBe("failed");
+    expect((await service.translate("Check two.\r\nNext sentence.")).status).toBe("translated");
+    await service.translate("Check two.\nNext sentence.");
+    expect(translate).toHaveBeenCalledTimes(2);
+    expect(translate).toHaveBeenLastCalledWith("Check two.\nNext sentence.");
+    const text = "One\r\nTwo";
+    const [result] = await service.batch({ id: "crlf", segments: [text] });
+    expect(result?.spans.map((r) => text.slice(r.start, r.end))).toEqual(["One", "Two"]);
+    expect(stop).not.toHaveBeenCalled();
+  } finally {
+    service.dispose();
+  }
+});
+
+const isBatch = Schema.is(ProcessTranslationBatch);
+const isBatchResult = Schema.is(ProcessTranslationBatchResult);
+
+function fixture() {
+  const stop = vi.fn();
+  const inspect = vi.fn(async () => "ready" as const);
+  const translate = vi.fn(async (text: string) => ({
+    status: "translated" as const,
+    text: "译" + text.length,
+  }));
+  const start = vi.fn(async (_signal: AbortSignal, _threads: 1 | 2) => ({ stop, translate }));
+  const service = makeTranslationService({ start, inspect });
+  return { service, translate, inspect, start, stop };
+}
+
+it("returns only plain text ranges and keeps code, links, errors and protected terms out of the engine", async () => {
+  const { service, translate, start, stop } = fixture();
+  try {
+    expect(await service.status()).toMatchObject({ threads: 2, state: "ready", device: "cpu" });
+    expect(start).not.toHaveBeenCalled();
+    service.configure({ enabled: true, threads: 1 });
+    const segments = [
+      "## Checking **results** for Kupa Code and River",
+      "🙂 Reading `git status` and [manual](https://example.org) now.",
+      "Error: **invalid state**\nRun npm run build\nRead src/main.ts\n> Keep this quote",
+      "```ts\nconst message = 'secret';",
+      "still inside the fence\n```",
+      "Checking **results**",
+    ];
+    const input = { id: "sample", segments, protectedTerms: ["River"] };
+    const result = await service.batch(input);
+    expect(isBatch(input)).toBe(true);
+    expect(isBatchResult(result)).toBe(true);
+    expect(result.map((r) => r.status)).toEqual([
+      "translated",
+      "translated",
+      "unchanged",
+      "unchanged",
+      "unchanged",
+      "translated",
+    ]);
+    expect(result[1]?.spans.map((s) => segments[1]?.slice(s.start, s.end))).toEqual([
+      "🙂 Reading",
+      "and",
+      "now.",
+    ]);
+    expect(translate.mock.calls.map(([text]) => text)).toEqual([
+      "Checking",
+      "results",
+      "for",
+      "and",
+      "🙂 Reading",
+      "now.",
+    ]);
+    expect(start.mock.calls[0]?.[1]).toBe(1);
+    expect(await service.status()).toMatchObject({ threads: 1, state: "running" });
+    service.configure({ enabled: false, threads: 1 });
+    expect(stop).toHaveBeenCalledOnce();
+    expect((await service.batch(input)).every((r) => r.status === "unavailable")).toBe(true);
+    expect((await service.translate("Checking")).status).toBe("unavailable");
+    expect((await service.status()).state).toBe("disabled");
+    service.configure({ enabled: true, threads: 1 });
+    await service.translate("Checking");
+    expect(start).toHaveBeenCalledTimes(2);
+  } finally {
+    service.dispose();
+  }
+});
+
+it("cancels a batch without consuming the next paragraph or losing other clients' work", async () => {
+  const { service, translate } = fixture();
+  const started = Promise.withResolvers<void>();
+  const resume = Promise.withResolvers<void>();
+  translate.mockImplementationOnce(async () => {
+    started.resolve();
+    await resume.promise;
+    return { status: "translated", text: "测试" };
+  });
+  try {
+    const input = { id: "first", segments: ["Read this", "Skip this"] };
+    const pending = service.batch(input);
+    await started.promise;
+    expect((await service.batch(input))[0]?.status).toBe("busy");
+    const shared = service.translate("Read this");
+    service.cancel("first");
+    expect((await pending).map((r) => r.status)).toEqual(["cancelled", "cancelled"]);
+    resume.resolve();
+    expect(await shared).toEqual({ status: "translated", text: "测试" });
+    expect(translate).toHaveBeenCalledOnce();
+  } finally {
+    resume.resolve();
+    service.dispose();
+  }
+});
+
+it("rejects oversized batches and discards partial translations on failure", async () => {
+  const { service, translate } = fixture();
+  try {
+    expect(isBatch({ id: "sample", segments: Array(9).fill("message") })).toBe(false);
+    translate
+      .mockResolvedValueOnce({ status: "translated", text: "检查" })
+      .mockRejectedValueOnce(new Error("offline"));
+    const result = await service.batch({ id: "sample", segments: ["First **second**"] });
+    expect(result).toEqual([{ status: "failed", spans: [] }]);
+    expect((await service.status()).state).toBe("failed");
+  } finally {
+    service.dispose();
+  }
 });
