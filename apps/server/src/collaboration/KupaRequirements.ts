@@ -56,6 +56,8 @@ const make = Effect.gen(function* () {
       id === undefined
         ? sql`SELECT batch_id FROM kupa_requirements WHERE project_id = ${scope.projectId} AND group_id = ${scope.groupId}`
         : sql`SELECT ${id} AS batch_id`;
+    // Keep SQLite's loop order batch → message ID range → thread. Joining threads
+    // first scans their entire user history once per tracked batch.
     const rows = yield* sql<DeliveryRow>`
       SELECT q.batch_id AS id, m.message_id AS messageId, m.thread_id AS threadId,
         r.run_id AS runId, r.status, json_extract(r.payload_json, '$.queueHeld') AS held,
@@ -68,7 +70,7 @@ const make = Effect.gen(function* () {
         )) AS paths
       FROM (${source}) q
       CROSS JOIN orchestration_v2_projection_messages m
-      JOIN orchestration_v2_projection_threads t ON t.thread_id = m.thread_id
+      CROSS JOIN orchestration_v2_projection_threads t ON t.thread_id = m.thread_id
       LEFT JOIN projection_projects p ON p.project_id = t.project_id
       LEFT JOIN orchestration_v2_projection_runs r ON r.run_id = m.run_id AND r.thread_id = m.thread_id
       LEFT JOIN orchestration_v2_projection_checkpoints c

@@ -68,6 +68,7 @@ import * as Result from "effect/Result";
 import * as Stream from "effect/Stream";
 import * as TestClock from "effect/testing/TestClock";
 import * as SqlClient from "effect/sql/SqlClient";
+import * as Statement from "effect/sql/Statement";
 
 import { formatComposerContextReference } from "@t3tools/shared/composerContextReferences";
 import { createAttachmentId } from "../attachmentStore.ts";
@@ -2086,7 +2087,23 @@ it.layer(layerTest)("OrchestrationV2LayerLive", (it) => {
         yield* deliver(third, 3, 1);
         const resumed = yield* load;
         yield* resumed.update(track);
-        const tracked = yield* resumed.list(scope);
+        const queries: Array<readonly [string, ReadonlyArray<unknown>]> = [];
+        const tracked = yield* resumed.list(scope).pipe(
+          Effect.provideService(Statement.CurrentTransformer, (statement) => {
+            const compiled = statement.compile();
+            if (compiled[0].includes("orchestration_v2_projection_messages"))
+              queries.push(compiled);
+            return Effect.succeed(statement);
+          }),
+        );
+        const sql = yield* SqlClient.SqlClient;
+        assert.lengthOf(queries, 1);
+        const [query, params] = queries[0]!;
+        const plan = yield* sql.unsafe<{ readonly detail: string }>(
+          `EXPLAIN QUERY PLAN ${query}`,
+          params,
+        );
+        assert.include(plan.map((step) => step.detail).join("\n"), "message_id>? AND message_id<?");
         assert.lengthOf(tracked, 1);
         assert.equal(tracked[0]?.revision, first!.revision);
         assert.deepEqual(
@@ -2107,7 +2124,6 @@ it.layer(layerTest)("OrchestrationV2LayerLive", (it) => {
           prefix: "kupa-requirements-",
         });
         const dbPath = (yield* Path.Path).join(directory, "statev2.sqlite");
-        const sql = yield* SqlClient.SqlClient;
         yield* sql`VACUUM INTO ${dbPath}`;
         const open = () =>
           KupaRequirements.layer.pipe(
