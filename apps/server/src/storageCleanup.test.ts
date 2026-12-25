@@ -1538,7 +1538,7 @@ if (operation === "create") {
 }`,
         );
         yield* fs.writeFileString(
-          `${repo}/t3.json`,
+          `${repo}/kupa.json`,
           JSON.stringify({
             worktreeLayout: {
               create: "node layout.cjs create",
