@@ -140,7 +140,7 @@ const needsRestart = (before: Routes, after: Routes) =>
   after.lan !== before.lan || (after.connect && !before.connect);
 
 const CHOICES = {
-  connect: { title: "T3 Connect", description: "Creates a tunnel to control your PC." },
+  connect: { title: "Kupa Connect", description: "Creates a tunnel to control your PC." },
   lan: { title: "Local network", description: "LAN and tailnet. Pairing code required." },
 } satisfies Record<Route, { readonly title: string; readonly description: string }>;
 
@@ -167,7 +167,7 @@ const formatSetup = (setup: Setup, hints: Hints) => {
   // This home's access settings reach no service, so only the service is shown.
   if (service.otherBaseDir !== undefined) {
     return [
-      `  ${"Service".padEnd(15)}installed for another T3 home · ${service.otherBaseDir}`,
+      `  ${"Service".padEnd(15)}installed for another Kupa Code home · ${service.otherBaseDir}`,
       "",
       `Pass \`${BootService.formatBootServiceBaseDirOption(service.otherBaseDir)}\` to manage it.`,
     ].join("\n");
@@ -178,16 +178,16 @@ const formatSetup = (setup: Setup, hints: Hints) => {
       !service.supported
         ? "unavailable"
         : service.installed
-          ? `installed · t3@${service.installedVersion ?? packageJson.version}`
+          ? `installed · Kupa Code ${service.installedVersion ?? packageJson.version}`
           : "not installed",
     ],
     ...(setup.connect === null
       ? []
       : [
           [
-            "T3 Connect",
+            "Kupa Connect",
             setup.connect
-              ? "on · your T3 account"
+              ? "on · your Connect account"
               : setup.connectRevoked
                 ? `off · link revoked. Run \`${hints.connect}\`.`
                 : "off",
@@ -221,7 +221,7 @@ const formatSetup = (setup: Setup, hints: Hints) => {
 const formatNextSteps = (routes: Routes, serviceInstalled: boolean, hints: Hints) =>
   [
     ...(routes.connect
-      ? ["On your other device, sign in to T3 Connect with the same account."]
+      ? ["On your other device, sign in to Kupa Connect with the same account."]
       : []),
     ...(routes.lan ? [`Run \`${hints.pair}\`. Use the code on your other device.`] : []),
     ...(routes.connect || routes.lan
@@ -261,7 +261,7 @@ const setUp = Effect.fn("cli.up")(function* (flags: {
   if (before.connect === null && Option.getOrElse(flags.connect, () => false)) {
     return yield* new CliError.UserError({
       cause: "connect",
-      userMessage: "T3 Connect is unavailable in this build.",
+      userMessage: "Kupa Connect is unavailable in this build.",
     });
   }
 
@@ -297,7 +297,7 @@ const setUp = Effect.fn("cli.up")(function* (flags: {
       cause: "routes",
       userMessage: `No terminal. Choose access with ${
         before.connect === null ? "--lan" : "--connect or --lan"
-      }, or use --yes for the default. See \`t3 up --help\`.`,
+      }, or use --yes for the default. See \`kupa up --help\`.`,
     });
   }
   if (routes.connect && !current.connect) yield* requireConnectAllowed;
@@ -353,7 +353,7 @@ const setUp = Effect.fn("cli.up")(function* (flags: {
     });
     if (linked === null) return;
     yield* Console.log(
-      `✓ Signed in to T3 Connect${linked.identity ? ` as ${linked.identity}` : ""}`,
+      `✓ Signed in to Kupa Connect${linked.identity ? ` as ${linked.identity}` : ""}`,
     );
   }
   // A running server unlinks live; when that fails, only a restart stops its tunnel.
@@ -410,7 +410,7 @@ const setUp = Effect.fn("cli.up")(function* (flags: {
     yield* printServeCommand("Background service unavailable.");
   } else {
     if (newer) {
-      yield* Console.log(`Keeping installed service version t3@${installedVersion}.`);
+      yield* Console.log(`Keeping installed service version Kupa Code ${installedVersion}.`);
     }
     if (update && !interactive) {
       yield* Console.log("Updating Kupa Code. Running agent turns will stop.");
@@ -444,13 +444,13 @@ const setUp = Effect.fn("cli.up")(function* (flags: {
         (yield* Prompt.run(
           Prompt.Confirm({
             message:
-              "The running service still has T3 Connect on. Restart it? Running agent turns will stop.",
+              "The running service still has Kupa Connect on. Restart it? Running agent turns will stop.",
             initial: true,
           }),
         ).pipe(Effect.catchTags({ QuitError: () => Effect.succeed(false) })));
       if (!confirmed) {
         const { command } = yield* resolveHostCliCommand("service restart", baseDirArgs);
-        yield* Console.log(`Run \`${command}\` to turn T3 Connect off.`);
+        yield* Console.log(`Run \`${command}\` to turn Kupa Connect off.`);
       } else {
         if (!interactive && !stopped) {
           yield* Console.log("Restarting Kupa Code. Running agent turns will stop.");
@@ -461,7 +461,7 @@ const setUp = Effect.fn("cli.up")(function* (flags: {
         }
         if (outcome === "skipped") {
           yield* Console.log(
-            "The installed service was not restarted. Run `t3 service status` to see why.",
+            "The installed service was not restarted. Run `kupa service status` to see why.",
           );
         }
         started = outcome === "restarted";
@@ -485,7 +485,7 @@ export const upCommand = Command.make("up", {
   ...projectLocationFlags,
   connect: Flag.Boolean("connect").pipe(
     Flag.withDescription(
-      "Allow access through T3 Connect with your T3 account. Turn off with --no-connect.",
+      "Allow access through Kupa Connect with your Connect account. Turn off with --no-connect.",
     ),
     Flag.optional,
   ),
@@ -497,7 +497,7 @@ export const upCommand = Command.make("up", {
   ),
   yes: Flag.Boolean("yes").pipe(
     Flag.withDescription(
-      "Ask nothing. Keep the access settings; a new machine gets T3 Connect. A restart stops running agent turns.",
+      "Ask nothing. Keep the access settings; a new machine gets Kupa Connect. A restart stops running agent turns.",
     ),
     Flag.withDefault(false),
   ),
@@ -508,12 +508,12 @@ export const upCommand = Command.make("up", {
     "Set up remote access and the Kupa Code background service. Access flags skip the question, and routes not named keep their settings. Without a terminal, a needed restart runs without asking and stops running agent turns.",
   ),
   Command.withExamples([
-    { command: "t3 up", description: "Choose remote access." },
-    { command: "t3 up --connect", description: "Turn on T3 Connect. Keep other settings." },
-    { command: "t3 up --lan", description: "Allow LAN access with pairing codes." },
-    { command: "t3 up --no-lan", description: "Stop LAN access." },
-    { command: "t3 up --yes", description: "Take the defaults with no questions." },
-    { command: "t3 status --json", description: "Read the settings from a script." },
+    { command: "kupa up", description: "Choose remote access." },
+    { command: "kupa up --connect", description: "Turn on Kupa Connect. Keep other settings." },
+    { command: "kupa up --lan", description: "Allow LAN access with pairing codes." },
+    { command: "kupa up --no-lan", description: "Stop LAN access." },
+    { command: "kupa up --yes", description: "Take the defaults with no questions." },
+    { command: "kupa status --json", description: "Read the settings from a script." },
   ]),
   Command.withHandler((flags) => runCloudCommand(flags, setUp(flags), { quietLogs: true })),
 );
@@ -524,15 +524,15 @@ export const connectCommand = Command.make("connect", {
   ...hostRequestFlags,
 }).pipe(
   Command.withDescription(
-    "Set up T3 Connect for this machine. Same as `t3 up --connect`. With --for, ask a signed-in device to add it instead of signing in here.",
+    "Set up Kupa Connect for this machine. Same as `kupa up --connect`. With --for, ask a signed-in device to add it instead of signing in here.",
   ),
   Command.withExamples([
-    { command: "t3 connect", description: "Sign in here and turn on T3 Connect." },
+    { command: "kupa connect", description: "Sign in here and turn on Kupa Connect." },
     {
-      command: "t3 connect --for you@example.com --json",
+      command: "kupa connect --for you@example.com --json",
       description: "Ask to join that account. Approve from a signed-in device, even hours later.",
     },
-    { command: "t3 connect request status", description: "Check that request." },
+    { command: "kupa connect request status", description: "Check that request." },
   ]),
   Command.withHandler((flags) =>
     runCloudCommand(
@@ -595,8 +595,8 @@ export const statusCommand = Command.make("status", {
 }).pipe(
   Command.withDescription("Show service setup and remote access settings."),
   Command.withExamples([
-    { command: "t3 status", description: "Show the settings." },
-    { command: "t3 status --json", description: "Print them for scripts and agents." },
+    { command: "kupa status", description: "Show the settings." },
+    { command: "kupa status --json", description: "Print them for scripts and agents." },
   ]),
   Command.withHandler(
     Effect.fn("cli.status")(function* (flags) {

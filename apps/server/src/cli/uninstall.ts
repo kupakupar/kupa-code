@@ -62,7 +62,7 @@ export const findOwnedLauncher = Effect.fn("cli.uninstall.find_launcher")(functi
   return yield* findPosixLauncher({ launchedAs: input.launchedAs, versionsDir: input.versionsDir });
 });
 
-/** Whether `launcher` is a link, unedited `t3` script, or unedited `t3.cmd` into this home's runtime/versions. */
+/** Whether `launcher` is a link, unedited `t3` script, or unedited `kupa.cmd` into this home's runtime/versions. */
 const ownsLauncher = Effect.fn("cli.uninstall.owns_launcher")(function* (
   launcher: string,
   versionsDir: string,
@@ -144,7 +144,7 @@ const findUnrecordedLaunchers = Effect.fn("cli.uninstall.find_unrecorded_launche
       .split(platform === "win32" ? ";" : ":")
       .filter((directory) => path.isAbsolute(directory)),
   ]
-    .map((directory) => path.join(directory, platform === "win32" ? "t3.cmd" : "t3"))
+    .map((directory) => path.join(directory, platform === "win32" ? "kupa.cmd" : "kupa"))
     // A version's own entry on PATH goes with the runtime directory.
     .filter((candidate) => !launcherOwnsVersionsDir(path, versionsDir, candidate));
   const owned: Array<string> = [];
@@ -233,7 +233,7 @@ export const uninstallCommand = Command.make("uninstall", {
   ),
 }).pipe(
   Command.withDescription(
-    "Remove t3 from this machine: the background service, the launcher, and every downloaded version. Your projects and threads are kept.",
+    "Remove Kupa Code from this machine: the background service, the launcher, and every downloaded version. Your projects and threads are kept.",
   ),
   Command.withHandler((flags) =>
     Effect.gen(function* () {
@@ -249,7 +249,7 @@ export const uninstallCommand = Command.make("uninstall", {
 const logLeftService = (plan: UninstallPlan) =>
   plan.unknownHomeService !== undefined
     ? Console.log(
-        `A Kupa Code service definition was found, but its T3 home could not be determined, so it was not removed. Check ${plan.unknownHomeService}.`,
+        `A Kupa Code service definition was found, but its Kupa Code home could not be determined, so it was not removed. Check ${plan.unknownHomeService}.`,
       )
     : plan.otherHomeService === undefined
       ? Effect.void
@@ -268,10 +268,10 @@ const runUninstall = Effect.fn("cli.uninstall.run")(function* (input: {
   const plan = yield* planUninstall({ baseDir: input.baseDir });
 
   if (!plan.service && plan.launchers.length === 0 && plan.runtimeDir === undefined) {
-    yield* Console.log(`Nothing to remove: t3 is not installed for ${input.baseDir}.`);
+    yield* Console.log(`Nothing to remove: Kupa Code is not installed for ${input.baseDir}.`);
     if (!(yield* HostProcess.IsExecutable)) {
       yield* Console.log(
-        "  This t3 runs from a Node script, so it was installed by npm or built from source. Remove it the same way (`npm uninstall -g t3`, or delete the checkout).",
+        "  This Kupa Code CLI runs from a Node script. Use the original package manager or source checkout to remove it.",
       );
     }
     yield* logLeftService(plan);
@@ -296,7 +296,7 @@ const runUninstall = Effect.fn("cli.uninstall.run")(function* (input: {
       });
     }
     const confirmed = yield* Prompt.run(
-      Prompt.Confirm({ message: "Remove t3 from this machine?", initial: false }),
+      Prompt.Confirm({ message: "Remove Kupa Code from this machine?", initial: false }),
     ).pipe(Effect.catchTags({ QuitError: () => Effect.succeed(false) }));
     if (!confirmed) {
       yield* Console.log("Left as is.");
@@ -306,14 +306,14 @@ const runUninstall = Effect.fn("cli.uninstall.run")(function* (input: {
 
   // The prompt can wait a long time; keep a service or launcher that changed hands meanwhile.
   if (plan.service && (yield* service.status).otherBaseDir !== undefined) {
-    yield* Console.log("Left the background service: it now serves another T3 home.");
+    yield* Console.log("Left the background service: it now serves another Kupa Code home.");
   } else if (plan.service) {
     yield* service.uninstall;
     yield* Console.log("Removed the background service.");
   }
   for (const launcher of plan.launchers) {
     if (!(yield* ownsLauncher(launcher, plan.versionsDir))) {
-      yield* Console.log(`Left ${launcher}: it no longer runs this t3.`);
+      yield* Console.log(`Left ${launcher}: it no longer runs this Kupa Code installation.`);
       continue;
     }
     yield* fs.remove(launcher, { force: true }).pipe(
@@ -338,7 +338,7 @@ const runUninstall = Effect.fn("cli.uninstall.run")(function* (input: {
       yield* awaitDetachedSpawn(() => spawnWindowsRemoval(environment, runtimeDir)).pipe(
         Effect.mapError(notScheduled),
       );
-      yield* Console.log(`${runtimeDir} will be removed once t3 exits.`);
+      yield* Console.log(`${runtimeDir} will be removed once Kupa Code exits.`);
     } else {
       yield* fs
         .remove(plan.runtimeDir, { recursive: true, force: true })
@@ -352,6 +352,6 @@ const runUninstall = Effect.fn("cli.uninstall.run")(function* (input: {
     }
   }
   yield* Console.log("");
-  yield* Console.log("t3 is uninstalled. Thanks for trying Kupa Code.");
+  yield* Console.log("Kupa Code is uninstalled. Thanks for trying Kupa Code.");
   yield* logLeftService(plan);
 });

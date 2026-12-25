@@ -52,7 +52,7 @@ describe("Enriched link presentation", () => {
     expect(
       threadChipTargets(
         here,
-        "See [A](t3-thread://v1/thread_a), [A again](t3-thread://v1/thread_a), [B](t3-thread://v1/thread_b) and [D](t3-thread://v2/env-there/thread_d).",
+        "See [A](t3-thread://v1/thread_a), [A again](t3-thread://v1/thread_a), [B](t3-thread://v1/thread_b) and [D](kupa-thread://v2/env-there/thread_d).",
         [
           {
             version: 1,
@@ -69,7 +69,7 @@ describe("Enriched link presentation", () => {
       { href: "t3-thread://v1/thread_a", environmentId: here, threadId: "thread_a", link: true },
       { href: "t3-thread://v1/thread_b", environmentId: here, threadId: "thread_b", link: true },
       {
-        href: "t3-thread://v2/env-there/thread_d",
+        href: "kupa-thread://v2/env-there/thread_d",
         environmentId: there,
         threadId: "thread_d",
         link: true,

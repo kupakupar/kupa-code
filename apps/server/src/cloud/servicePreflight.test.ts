@@ -26,9 +26,9 @@ it.each([1])("blocks legacy launcher protocol %i with exact recovery steps", (la
   expect(reason).toMatch(new RegExp(`\\b${SERVICE_LAUNCHER_PROTOCOL}\\b`));
   expect(reason).toContain("Kupa Code CLI build for version 9.8.7");
   expect(reason).not.toContain("t3.codes/install");
-  expect(reason).toContain("~/.local/bin/t3 service install");
-  expect(reason).toContain("t3 --version");
-  expect(reason).toContain("which -a t3");
+  expect(reason).toContain("~/.local/bin/kupa service install");
+  expect(reason).toContain("kupa --version");
+  expect(reason).toContain("which -a kupa");
 });
 
 // regression: #34502 every installed launcher was protocol 3, so protocol 4 blocked every remote update

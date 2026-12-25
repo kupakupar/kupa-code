@@ -109,7 +109,7 @@ function headline(
     case "offline":
       return resolve(msg("This device is offline"));
     case "session_pending":
-      return resolve(msg("This device is still loading its T3 Connect sign-in"));
+      return resolve(msg("This device is still loading its Kupa Connect sign-in"));
     case "approval_pending":
       return resolve(msg`${{ host }} is waiting for someone to approve this device`);
     case "outdated":
@@ -124,16 +124,16 @@ function headline(
       return resolve(msg`Kupa Code on ${{ host }} did not receive this device's sign-in`);
     case "dpop_proof_rejected":
       return located.hop === "relay"
-        ? resolve(msg("T3 Connect rejected this device's sign-in proof"))
+        ? resolve(msg("Kupa Connect rejected this device's sign-in proof"))
         : resolve(msg`Kupa Code on ${{ host }} rejected this device's sign-in proof`);
     case "not_linked":
-      return resolve(msg`${{ host }} is not linked to your T3 Connect account`);
+      return resolve(msg`${{ host }} is not linked to your Kupa Connect account`);
     case "relay_error":
-      return resolve(msg("T3 Connect returned an error"));
+      return resolve(msg("Kupa Connect returned an error"));
     case "tunnel_pending":
       return resolve(msg`${{ host }}'s tunnel is still being set up`);
     case "tunnel_not_enabled":
-      return resolve(msg`T3 Connect is not turned on for ${{ host }}`);
+      return resolve(msg`Kupa Connect is not turned on for ${{ host }}`);
     case "released":
     case "tunnel_down":
       return resolve(msg`${{ host }}'s tunnel is offline`);
@@ -158,15 +158,15 @@ function headline(
       return resolve(msg("This device could not prepare the connection"));
     case "relay":
       return failure?.reason === "authentication"
-        ? resolve(msg("T3 Connect did not accept this device's sign-in"))
-        : resolve(msg("This device can't reach T3 Connect"));
+        ? resolve(msg("Kupa Connect did not accept this device's sign-in"))
+        : resolve(msg("This device can't reach Kupa Connect"));
     case "tunnel":
       // The relay already reached the host when this device fails on its own.
       return failure?.reason === "network" ||
         failure?.reason === "transport" ||
         failure?.reason === "timeout"
         ? resolve(msg`This device can't reach ${{ host }}'s tunnel`)
-        : resolve(msg`T3 Connect could not reach ${{ host }}'s tunnel`);
+        : resolve(msg`Kupa Connect could not reach ${{ host }}'s tunnel`);
     case "server":
       if (failure?.reason === "permission") {
         return resolve(msg`This device does not have permission to access ${{ host }}`);
@@ -225,7 +225,7 @@ function steps(
       return [
         relayPath
           ? resolve(
-              msg`This device's session on ${{ host }} expired. Retry, or sign out of T3 Connect and sign in again.`,
+              msg`This device's session on ${{ host }} expired. Retry, or sign out of Kupa Connect and sign in again.`,
             )
           : resolve(
               msg`This device's session on ${{ host }} expired. Pair it again with a new pairing link from ${{ host }}.`,
@@ -244,7 +244,7 @@ function steps(
     case "missing_credential":
       return [
         relayPath
-          ? resolve(msg("Retry. If it keeps failing, sign out of T3 Connect and sign in again."))
+          ? resolve(msg("Retry. If it keeps failing, sign out of Kupa Connect and sign in again."))
           : resolve(
               msg`Check whether a reverse proxy in front of ${{ host }} is stripping the Authorization header, or pair this device again with a new pairing link from ${{ host }}.`,
             ),
@@ -252,7 +252,7 @@ function steps(
     case "dpop_proof_rejected":
       return [
         relayPath
-          ? resolve(msg("Retry. If it keeps failing, sign out of T3 Connect and sign in again."))
+          ? resolve(msg("Retry. If it keeps failing, sign out of Kupa Connect and sign in again."))
           : resolve(
               msg`Retry. If it keeps failing, check any proxy between this device and ${{ host }}, or pair this device again.`,
             ),
@@ -260,9 +260,9 @@ function steps(
     case "not_linked":
       return [
         resolve(
-          msg("Check that this device is signed in to the same T3 Connect account as the host."),
+          msg("Check that this device is signed in to the same Kupa Connect account as the host."),
         ),
-        resolve(msg`On ${{ host }}, open Settings > Sharing & access and turn T3 Connect on.`),
+        resolve(msg`On ${{ host }}, open Settings > Sharing & access and turn Kupa Connect on.`),
       ];
     case "tunnel_pending":
       return [resolve(msg("Wait a minute. Kupa Code retries on its own.")), checkHost];
@@ -273,7 +273,7 @@ function steps(
       ];
     case "tunnel_not_enabled":
       return [
-        resolve(msg`On ${{ host }}, open Settings > Sharing & access and turn T3 Connect on.`),
+        resolve(msg`On ${{ host }}, open Settings > Sharing & access and turn Kupa Connect on.`),
       ];
     case "released":
     case "tunnel_down":
@@ -305,10 +305,10 @@ function steps(
       ];
     case "relay":
       return failure?.reason === "authentication"
-        ? [resolve(msg("Sign out of T3 Connect and sign in again."))]
+        ? [resolve(msg("Sign out of Kupa Connect and sign in again."))]
         : [
             resolve(msg("Check this device's internet connection.")),
-            resolve(msg("A VPN, firewall, or ad blocker on this device can block T3 Connect.")),
+            resolve(msg("A VPN, firewall, or ad blocker on this device can block Kupa Connect.")),
           ];
     case "tunnel":
       return failure?.reason === "network" ||
@@ -324,7 +324,7 @@ function steps(
         return [
           relayPath
             ? resolve(
-                msg`This device's sign-in to ${{ host }} does not grant the required access. Retry, or sign out of T3 Connect and sign in again.`,
+                msg`This device's sign-in to ${{ host }} does not grant the required access. Retry, or sign out of Kupa Connect and sign in again.`,
               )
             : resolve(
                 msg`This device's sign-in to ${{ host }} does not grant the required access. Pair it again with a pairing link from ${{ host }} that grants the needed permissions.`,
@@ -335,7 +335,7 @@ function steps(
         ? [
             relayPath
               ? resolve(
-                  msg`Kupa Code on ${{ host }} did not accept this device's sign-in. Retry, or sign out of T3 Connect and sign in again.`,
+                  msg`Kupa Code on ${{ host }} did not accept this device's sign-in. Retry, or sign out of Kupa Connect and sign in again.`,
                 )
               : resolve(
                   msg`This device's sign-in to ${{ host }} expired or was revoked. Pair it again with a new pairing link from ${{ host }}.`,
@@ -406,7 +406,7 @@ function helpSection(
   }
 }
 
-const T3_CONNECT_NAME = "T3 Connect";
+const T3_CONNECT_NAME = "Kupa Connect";
 
 const HOP_ORDER = {
   relay: ["device", "relay", "tunnel", "server"],
@@ -479,7 +479,7 @@ export function presentConnectionDiagnosis(
   );
   add(
     resolve(msg({ context: "diagnostics field label" })`Route`),
-    relayPath ? "T3 Connect" : resolve(msg({ context: "connection route" })`Direct`),
+    relayPath ? "Kupa Connect" : resolve(msg({ context: "connection route" })`Direct`),
   );
   add(resolve(msg("App version")), input.clientVersion);
   add(resolve(msg("Host version")), input.serverVersion);
