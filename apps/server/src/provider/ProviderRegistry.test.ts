@@ -17,6 +17,7 @@ import * as Path from "effect/Path";
 import * as PubSub from "effect/PubSub";
 import * as Queue from "effect/Queue";
 import * as Redacted from "effect/Redacted";
+import * as Option from "effect/Option";
 import * as Ref from "effect/Ref";
 import * as Schema from "effect/Schema";
 import * as Scope from "effect/Scope";
@@ -38,7 +39,7 @@ import {
 import { HttpClient, HttpClientResponse } from "effect/http";
 import { ChildProcessSpawner } from "effect/process";
 import * as HostProcess from "@t3tools/shared/HostProcess";
-import { WindowsShellEnvironment } from "@t3tools/shared/shell";
+import { SpawnExecutableResolution, WindowsShellEnvironment } from "@t3tools/shared/shell";
 import { deepMerge } from "@t3tools/shared/Struct";
 import { createModelCapabilities } from "@t3tools/shared/model";
 import { applyServerSettingsPatch } from "@t3tools/shared/serverSettings";
@@ -368,15 +369,19 @@ function layerMockSpawner(
     code: number;
   },
 ) {
-  return Layer.succeed(
-    ChildProcessSpawner.ChildProcessSpawner,
-    ChildProcessSpawner.make((command) => {
-      const args =
-        command._tag === "StandardCommand"
-          ? command.args.map((arg) => (typeof arg === "string" ? arg : Redacted.value(arg)))
-          : [];
-      return Effect.succeed(mockHandle(handler(args)));
-    }),
+  return Layer.merge(
+    // Keep a locally installed .cmd shim from absorbing the fake CLI's arguments.
+    Layer.succeed(SpawnExecutableResolution, () => undefined),
+    Layer.succeed(
+      ChildProcessSpawner.ChildProcessSpawner,
+      ChildProcessSpawner.make((command) => {
+        const args =
+          command._tag === "StandardCommand"
+            ? command.args.map((arg) => (typeof arg === "string" ? arg : Redacted.value(arg)))
+            : [];
+        return Effect.succeed(mockHandle(handler(args)));
+      }),
+    ),
   );
 }
 
@@ -2382,8 +2387,11 @@ it.layer(
 
     // A login shell stand-in that prints the capture with one more PATH entry, as a profile edited
     // after launch would.
-    const withLateLoginShell = <A, E, R>(effect: (shell: string) => Effect.Effect<A, E, R>) =>
+    const withLateLoginShell = <A, E, R>(
+      effect: (shell: string, simulated: boolean) => Effect.Effect<A, E, R>,
+    ) =>
       Effect.gen(function* () {
+        if (yield* HostProcess.isWindows) return yield* effect("/bin/sh", true);
         const fs = yield* FileSystem.FileSystem;
         const dir = yield* fs.makeTempDirectoryScoped({ prefix: "t3-login-shell-" });
         const shell = `${dir}/sh`;
@@ -2392,7 +2400,7 @@ it.layer(
           '#!/bin/sh\nPATH=/opt/late:/usr/bin exec /bin/sh -c "$2"\n',
         );
         yield* fs.chmod(shell, 0o755);
-        return yield* effect(shell);
+        return yield* effect(shell, false);
       }).pipe(Effect.scoped, Effect.provide(NodeServices.layer));
 
     it.effect.each([
@@ -2409,7 +2417,7 @@ it.layer(
         expectedPath: "/opt/late:/usr/bin",
       },
     ])("rebuilds only instances missing their CLI when a refresh finds a new $name", (host) =>
-      withLateLoginShell((shell) => {
+      withLateLoginShell((shell, simulated) => {
         const env: NodeJS.ProcessEnv = { PATH: host.path, SHELL: shell };
         return Effect.gen(function* () {
           const driver = ProviderDriverKind.make("codex");
@@ -2481,6 +2489,23 @@ it.layer(
                   ServerConfig.layerTest(process.cwd(), {
                     prefix: "t3-provider-registry-path-",
                   }),
+                ),
+                Layer.updateService(ChildProcessSpawner.ChildProcessSpawner, (spawner) =>
+                  !simulated
+                    ? spawner
+                    : ChildProcessSpawner.make((cmd) => {
+                        if (cmd._tag !== "StandardCommand" || cmd.command !== shell)
+                          return spawner.spawn(cmd);
+                        assert.strictEqual(cmd.args[0], "-ilc");
+                        return Effect.succeed(
+                          mockHandle({
+                            code: 0,
+                            stderr: "",
+                            stdout:
+                              "__T3CODE_ENV_PATH_START__\n/opt/late:/usr/bin\n__T3CODE_ENV_PATH_END__",
+                          }),
+                        );
+                      }),
                 ),
                 Layer.provideMerge(Layer.mergeAll(NodeServices.layer, NodeCrypto.layer)),
               ),
@@ -3283,23 +3308,25 @@ it.layer(
             ),
             Stream.filter((provider): provider is ServerProvider => provider !== undefined),
           );
-          const firstError = yield* Stream.toPull(
-            codexSnapshots.pipe(Stream.filter((provider) => provider.status === "error")),
-          );
+          // Subscribe before the mutation. The registry does not replay a pending snapshot.
+          const nextCodex = (status: "warning" | "error") =>
+            codexSnapshots.pipe(
+              Stream.filter((provider) => provider.status === status),
+              Stream.runHead,
+              Effect.map(Option.getOrThrow),
+              Effect.forkChild({ startImmediately: true }),
+            );
+          const firstError = yield* nextCodex("error");
           const currentCodex = (yield* registry.getProviders).find(
             (provider) => provider.instanceId === "codex",
           );
           const initialCodex =
-            currentCodex?.status === "error" ? currentCodex : (yield* firstError)[0];
+            currentCodex?.status === "error" ? currentCodex : yield* Fiber.join(firstError);
           assert.strictEqual(initialCodex?.status, "error");
           assert.strictEqual(initialCodex?.installed, false);
           assert.deepStrictEqual(spawnedCommands, [firstMissing]);
 
-          const pendingRebuild = yield* Stream.toPull(
-            codexSnapshots.pipe(
-              Stream.filter((provider) => provider.status === "warning" && !provider.installed),
-            ),
-          );
+          const pendingRebuild = yield* nextCodex("warning");
           yield* serverSettings.updateSettings({
             providerInstances: {
               ...disabledDefaultSlots("claudeAgent", "cursor", "grok", "opencode"),
@@ -3313,12 +3340,10 @@ it.layer(
           yield* Deferred.succeed(allowLazySettingsStream, undefined);
 
           yield* Deferred.await(secondProbeStarted);
-          yield* pendingRebuild;
-          const rebuiltError = yield* Stream.toPull(
-            codexSnapshots.pipe(Stream.filter((provider) => provider.status === "error")),
-          );
+          assert.strictEqual((yield* Fiber.join(pendingRebuild)).installed, false);
+          const rebuiltError = yield* nextCodex("error");
           yield* Deferred.succeed(releaseSecondProbe, undefined);
-          const [reprobedCodex] = yield* rebuiltError;
+          const reprobedCodex = yield* Fiber.join(rebuiltError);
           assert.deepStrictEqual(spawnedCommands, [firstMissing, secondMissing]);
           assert.strictEqual(reprobedCodex?.status, "error");
           assert.strictEqual(reprobedCodex?.installed, false);
