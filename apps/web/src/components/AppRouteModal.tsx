@@ -156,17 +156,20 @@ export function AppRouteModal({
             aria-label={label}
             data-slot="dialog-popup"
             data-app-modal=""
-            className="relative flex size-full min-h-0 min-w-0 flex-col overflow-hidden bg-background pt-(--app-modal-top-inset) pb-safe text-foreground outline-none transition-opacity duration-150 ease-out [-webkit-app-region:no-drag] data-ending-style:opacity-0 data-starting-style:opacity-0"
+            className="relative flex size-full min-h-0 min-w-0 flex-col overflow-hidden bg-background pb-safe text-foreground outline-none transition-opacity duration-150 ease-out [-webkit-app-region:no-drag] data-ending-style:opacity-0 data-starting-style:opacity-0"
           >
             {/* The emptied strip still moves the window, as the titlebar it replaces does. */}
             <div
               aria-hidden
               className="absolute inset-x-0 top-0 h-(--app-modal-titlebar-height) bg-(--group-nav) [-webkit-app-region:drag]"
             />
-            {/* The shell's rail is inert behind the page, so the page draws the same one. */}
+            {/* The shell's rail is inert behind the page, so the page draws the same one. Only the page
+                starts below the titlebar: the rail leaves that room itself, as it does in the shell. */}
             <div className="flex min-h-0 flex-1 [--app-rail-width:60px]">
               <AppNavRail onShowList={closeToList} />
-              <div className="relative flex min-h-0 min-w-0 flex-1 flex-col">{children}</div>
+              <div className="relative flex min-h-0 min-w-0 flex-1 flex-col pt-(--app-modal-top-inset)">
+                {children}
+              </div>
             </div>
             <GlobalVoiceInputIndicator />
           </DialogPrimitive.Popup>

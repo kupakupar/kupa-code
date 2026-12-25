@@ -23,7 +23,7 @@ export function ProjectMonogram({
       <svg
         viewBox="0 0 16 16"
         className={cn(
-          "size-full overflow-hidden rounded-[25%] font-mono select-none",
+          "size-full overflow-hidden rounded-[25%] select-none",
           projectIconColorClassName(color),
         )}
         style={{
@@ -35,11 +35,8 @@ export function ProjectMonogram({
           y="10.8"
           textAnchor="middle"
           fill="currentColor"
-          className="font-mono"
-          fontSize="8.25"
-          fontWeight="700"
-          textLength={Array.from(monogramSegmenter.segment(text)).length === 1 ? 6 : 12}
-          lengthAdjust="spacingAndGlyphs"
+          fontSize={Array.from(monogramSegmenter.segment(text)).length === 1 ? 9 : 7.5}
+          fontWeight="600"
           textRendering="geometricPrecision"
         >
           {text}

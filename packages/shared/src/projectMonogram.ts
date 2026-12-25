@@ -79,9 +79,13 @@ export function projectMonogram(projectName: string): string {
   if (SINGLE_GLYPH_SCRIPT.test(first)) return first;
   // A lone conjunct cluster (श्री, ថ្មី, က္က) already holds two consonants; repeating it would double the name.
   if (words.length === 1 && glyphs.length === 1 && LONE_STACK.test(first)) return first;
+  const lastInitial = words.length > 1 ? splitGlyphs(words.at(-1) ?? "")[0] : glyphs.at(-1);
   const second =
     glyphs.slice(1).find((glyph) => /\p{N}/u.test(glyph)) ??
-    (words.length > 1 ? splitGlyphs(words.at(-1) ?? "")[0] : glyphs.at(-1)) ??
+    // A letter beside an ideograph ("K验") reads as neither name, so the first word speaks alone.
+    (lastInitial !== undefined && SINGLE_GLYPH_SCRIPT.test(lastInitial)
+      ? glyphs[1]
+      : lastInitial) ??
     first;
   return `${upperInitial(first)}${upperInitial(second)}`;
 }

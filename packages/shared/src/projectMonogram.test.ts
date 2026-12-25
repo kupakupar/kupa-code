@@ -11,6 +11,11 @@ describe("projectMonogram", () => {
     expect(projectMonogram("Café Ünïcode")).toBe("CÜ");
   });
 
+  it("keeps to the first word when a Latin name ends in an ideograph", () => {
+    expect(projectMonogram("Kupa Code 验收沙盒")).toBe("KU");
+    expect(projectMonogram("X 项目")).toBe("XX");
+  });
+
   it("keeps Thai and Lao sara am whole", () => {
     expect(projectMonogram("สำนักงาน")).toBe("สน");
     expect(projectMonogram("ສຳນັກງານ")).toBe("ສນ");
