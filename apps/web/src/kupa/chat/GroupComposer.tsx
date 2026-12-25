@@ -723,7 +723,7 @@ export function GroupComposer({
             aria-label={gt({ context: "stops every group member's current run" })`Stop all`}
             onClick={() => onStop(working)}
           >
-            <SquareIcon />
+            <SquareIcon className="fill-current" />
             {/* Beside an open preview the row is narrow, and who gets the message matters more. */}
             <span className="hidden @lg:inline">
               <T context="stops every group member's current run">Stop all</T>

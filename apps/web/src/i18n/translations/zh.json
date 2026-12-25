@@ -17695,7 +17695,7 @@
       "i": 1,
       "v": "v"
     },
-    " 上的智能体变量可以按名称从中读取值。提供方启动时，会在该服务器上使用 op CLI 读取值。"
+    " 上的智能体变量可以按名称从中读取值。智能体启动时，会在该服务器上使用 op CLI 读取值。"
   ],
   "daf8daec701f0863": "账户",
   "c3d6c8494c7d4b8f": "填写 op account list 显示的账户简称、登录地址（不含 https://）或 ID。",
@@ -20039,7 +20039,7 @@
   "6cd876a197a18762": "截图闪光",
   "5984818f07f6decd": "截图动画",
   "7d8c4fc69eb08bd8": "智能体 cli codex claude cursor grok fx kiro opencode antigravity google 登录 退出登录 安装 订阅 实例 身份验证 api 密钥 模型 配置 可执行文件 路径 配置目录 codex_home 影子主目录 端点 参数 环境变量 显示名称 强调色 自定义 收藏 隐藏 自动压缩 原生 运行实例 导入 恢复",
-  "c7d523a8080278d1": "用量数据提供方",
+  "c7d523a8080278d1": "用量数据来源",
   "5adabd515ad931c3": "用量来源 CLIProxyAPI CLI 代理 hub 配额 订阅 限制 管理 密钥 添加 移除",
   "9064800223f7e641": "文本生成器",
   "4789486105d5b4aa": "模型 api api 密钥 openai openrouter anthropic ollama lm studio 自定义 端点 base url 会话标题 提交信息",
@@ -20815,7 +20815,7 @@
     }
   ],
   "1e504c58abed2c2a": "Kupa Code 无法显示 ChatGPT 连接的限制。请在 ChatGPT 中查看用量，或改用 Codex CLI 订阅登录以在这里查看限制。",
-  "8bd6f07136317c8f": "选中的环境上没有提供方报告订阅限制。",
+  "8bd6f07136317c8f": "选中的环境里没有智能体报告订阅限制。",
   "d57eef71f53204b9": "费用",
   "794c799ae95f95cd": "未定价",
   "f22f04439026c7a9": "token",

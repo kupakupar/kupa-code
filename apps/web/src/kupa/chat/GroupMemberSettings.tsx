@@ -168,7 +168,7 @@ export function GroupMemberSettings({
             disabled={disabled}
             onClick={() => void controller.stop([member])}
           >
-            <SquareIcon />
+            <SquareIcon className="fill-current" />
             <T context="stops a group member's current run">Stop</T>
           </Button>
         ) : null}

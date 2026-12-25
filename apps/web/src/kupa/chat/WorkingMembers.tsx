@@ -63,7 +63,7 @@ export function WorkingMembers({
               title={gt`Stop ${{ name: member.name }}`}
               onClick={() => onStop([member])}
             >
-              <SquareIcon />
+              <SquareIcon className="fill-current" />
             </Button>
           </li>
         );

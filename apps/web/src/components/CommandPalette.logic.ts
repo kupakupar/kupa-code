@@ -46,6 +46,7 @@ import { formatRelativeTimeLabel } from "../timestampFormat";
 import { type Project, type SidebarThreadSummary, type Thread } from "../types";
 
 export const RECENT_THREAD_LIMIT = 12;
+export const RECENT_GROUP_LIMIT = 5;
 export const ITEM_ICON_CLASS = "size-4 text-icon-muted";
 export const ADDON_ICON_CLASS = "size-4";
 
@@ -616,6 +617,7 @@ export function filterCommandPaletteGroups(
     };
     projectSearchItems: ReadonlyArray<CommandPaletteActionItem>;
     settingsSearchItems?: ReadonlyArray<CommandPaletteActionItem>;
+    groupSearchItems?: ReadonlyArray<CommandPaletteActionItem>;
     threadSearchItems: ReadonlyArray<CommandPaletteActionItem>;
     /** Threads whose messages match, best first; threads already listed are skipped. */
     threadMessageItems?: ReadonlyArray<CommandPaletteActionItem>;
@@ -652,7 +654,9 @@ export function filterCommandPaletteGroups(
   if (isActionsFilter) {
     baseGroups = baseGroups.filter((group) => group.value === "actions");
   } else if (!input.isInSubmenu) {
-    baseGroups = baseGroups.filter((group) => group.value !== "recent-threads");
+    baseGroups = baseGroups.filter(
+      (group) => group.value !== "recent-threads" && group.value !== "recent-groups",
+    );
   }
 
   const searchableGroups = [...baseGroups];
@@ -665,6 +669,13 @@ export function filterCommandPaletteGroups(
         value: "nested-search",
         label: resolve(msg("Suggestions")),
         items: input.allOptions.nestedItems,
+      });
+    }
+    if (input.groupSearchItems && input.groupSearchItems.length > 0) {
+      searchableGroups.push({
+        value: "groups-search",
+        label: resolve(msg("Group chats")),
+        items: input.groupSearchItems,
       });
     }
     if (input.threadSearchItems.length > 0) {
@@ -722,7 +733,8 @@ export function filterCommandPaletteGroups(
     const limit =
       group.value === "threads-search"
         ? PALETTE_THREAD_LIMIT
-        : group.value === "nested-search" || (searchesEverything && threadsMatch)
+        : group.value === "nested-search" ||
+            (searchesEverything && threadsMatch && group.value !== "groups-search")
           ? PALETTE_SECONDARY_LIMIT
           : entries.length;
     // Hints are built only for the rows shown.
@@ -874,6 +886,7 @@ export function getCommandPaletteMode(input: {
 export function buildRootGroups(
   input: {
     actionItems: ReadonlyArray<CommandPaletteActionItem | CommandPaletteSubmenuItem>;
+    recentGroupItems?: ReadonlyArray<CommandPaletteActionItem>;
     recentThreadItems: ReadonlyArray<CommandPaletteActionItem>;
   },
   resolve: MessageResolver = mSource,
@@ -881,6 +894,13 @@ export function buildRootGroups(
   const groups: CommandPaletteGroup[] = [];
   if (input.actionItems.length > 0) {
     groups.push({ value: "actions", label: resolve(msg("Actions")), items: input.actionItems });
+  }
+  if (input.recentGroupItems && input.recentGroupItems.length > 0) {
+    groups.push({
+      value: "recent-groups",
+      label: resolve(msg("Group chats")),
+      items: input.recentGroupItems,
+    });
   }
   if (input.recentThreadItems.length > 0) {
     groups.push({

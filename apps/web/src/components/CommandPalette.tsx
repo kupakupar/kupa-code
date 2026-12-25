@@ -236,6 +236,7 @@ import {
   getCommandPaletteInputPlaceholder,
   getCommandPaletteMode,
   ITEM_ICON_CLASS,
+  RECENT_GROUP_LIMIT,
   RECENT_THREAD_LIMIT,
   createCommandPaletteSearchState,
   type CommandPaletteGroup,
@@ -275,6 +276,7 @@ import {
   useCommandPaletteThreadItems,
 } from "./CommandPaletteThreadItems";
 import { useCommandPaletteSettingsItems } from "./CommandPaletteSettingsItems";
+import { useGroupPaletteItems } from "~/kupa/shell/useGroupPaletteItems";
 import { useCommandPaletteThemeItems } from "./CommandPaletteThemeItems";
 import {
   PORT_FORWARD_GROUP_PREFIX,
@@ -580,6 +582,7 @@ function OpenCommandPaletteDialog(props: {
   const desktopLocalBootstraps = useDesktopLocalBootstraps();
   const primaryEnvironmentId = usePrimaryEnvironmentId();
   const settingsSearchItems = useCommandPaletteSettingsItems(deferredQuery.trim().length > 0);
+  const { groups: groupSearchItems, create: newGroupItem } = useGroupPaletteItems();
   const { activeDraftThread, activeThread, defaultProjectRef, handleNewThread } =
     useHandleNewThread();
   const paletteRouteTarget = useThreadRouteTarget();
@@ -1644,6 +1647,8 @@ function OpenCommandPaletteDialog(props: {
     });
   }
 
+  if (newGroupItem !== null) actionItems.push(newGroupItem);
+
   if (scratchTargetEnvironmentId !== null) {
     actionItems.push({
       kind: "action",
@@ -2224,7 +2229,14 @@ function OpenCommandPaletteDialog(props: {
     });
   }
 
-  const rootGroups = buildRootGroups({ actionItems, recentThreadItems }, messages);
+  const rootGroups = buildRootGroups(
+    {
+      actionItems,
+      recentGroupItems: groupSearchItems.slice(0, RECENT_GROUP_LIMIT),
+      recentThreadItems,
+    },
+    messages,
+  );
   const sourceSelectionViewValue =
     addProjectEnvironmentId === null ? null : `sources:${addProjectEnvironmentId}`;
   const activeGroups =
@@ -2273,6 +2285,7 @@ function OpenCommandPaletteDialog(props: {
         : {}),
       projectSearchItems: projectSearchItems,
       settingsSearchItems,
+      groupSearchItems: isLinkedThreadSearch ? [] : groupSearchItems,
       threadSearchItems:
         isLinkedThreadSearch && linkedThreadSearch?.linkedThreads
           ? buildLinkedThreadActionItems(
