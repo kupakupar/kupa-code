@@ -39,6 +39,10 @@ const STATUS: Record<GroupMemberStatus, { label: string | Msg; dot: string }> = 
     label: msg({ context: "group member status" })`Stopped`,
     dot: "bg-muted-foreground",
   },
+  "turned-off": {
+    label: msg({ context: "group member status, its agent is switched off" })`Turned off`,
+    dot: "bg-muted-foreground/40",
+  },
   offline: {
     label: msg({ context: "group member status" })`Offline`,
     dot: "bg-muted-foreground/40",

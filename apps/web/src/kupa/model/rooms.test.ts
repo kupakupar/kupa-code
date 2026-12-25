@@ -86,6 +86,20 @@ describe("deriveGroupChats", () => {
   });
 });
 
+describe("a member whose agent is turned off", () => {
+  it("says so unless it still works or waits for an answer", () => {
+    const thread = {
+      ...makeThreadFixture({ environmentId, id: ThreadId.make("off") }),
+      group: { id: "group-1", name: "Launch" },
+    };
+    const status = (more: Partial<typeof thread>, off = true) =>
+      deriveGroupChats([{ ...thread, ...more }], [environmentId], () => off)[0]!.members[0]!.status;
+    expect(status({})).toBe("turned-off");
+    expect(status({}, false)).toBe("idle");
+    expect(status({ hasPendingApprovals: true })).toBe("needs-approval");
+  });
+});
+
 describe("isMemberRunning", () => {
   it("has nothing to stop when a question outlived its run", () => {
     const thread = {
@@ -337,6 +351,32 @@ describe("messages only this app knows about", () => {
       { kind: "notice", notice: { type: "compaction", running: false, tokensBefore: 900 } },
     ]);
     expect(itemsAfter("failed")).toMatchObject([{ kind: "activity" }]);
+  });
+
+  it("does not count resuming the thread as a step, unless there are details to read", () => {
+    const member = groupOf("Claude").members[0]!;
+    const resumed = (detail?: string) =>
+      mergeGroupTimeline([
+        {
+          member,
+          entries: [
+            {
+              id: "resumed",
+              kind: "work",
+              createdAt: "2026-01-01T00:00:01.000Z",
+              entry: {
+                label: "Resumed thread",
+                structuredPayload: { type: "notification", source: { kind: "system" }, detail },
+              },
+            } as unknown as TimelineEntry,
+          ],
+          queued: [],
+        },
+      ]);
+    expect(resumed()).toMatchObject([
+      { kind: "notice", notice: { type: "system", text: "Resumed thread" } },
+    ]);
+    expect(resumed("Background work stopped")).toMatchObject([{ kind: "activity" }]);
   });
 
   it("shows a stop once, and names a request that waits in the member's own chat", () => {

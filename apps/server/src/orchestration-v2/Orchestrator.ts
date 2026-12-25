@@ -8431,11 +8431,18 @@ const makeOrchestrator = Effect.fn("orchestrationV2.Orchestrator.layer")(functio
       (candidate) => candidate.id === projection.thread.activeProviderThreadId,
     )?.providerInstanceId;
     // Another provider is handed what ran since it last saw the thread, which can be older than
-    // the recent runs, so a provider switch reads the whole history.
+    // the recent runs, so a provider switch reads the whole history. So does retrying a retry: the
+    // message still to be sent belongs to the first run.
     if (
-      activeProviderInstanceId !== undefined &&
-      activeProviderInstanceId !==
-        (command.modelSelection ?? projection.thread.modelSelection).instanceId
+      (activeProviderInstanceId !== undefined &&
+        activeProviderInstanceId !==
+          (command.modelSelection ?? projection.thread.modelSelection).instanceId) ||
+      projection.runs.some(
+        (run) =>
+          run.id === command.manualContinuationOfRunId &&
+          run.status === "failed" &&
+          run.manualContinuationOfRunId !== undefined,
+      )
     ) {
       projection = yield* getProjectionWithPendingEvents(command.threadId, events);
     }

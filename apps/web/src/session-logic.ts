@@ -293,15 +293,22 @@ export function findLatestTaskList(projection: ThreadStructure | null): TaskList
 }
 
 /** The server writes these in English into the thread. Threads from before the rename keep its old name. */
-const RESTART_SUMMARIES: ReadonlyMap<string, Parameters<MessageResolver>[0]> = new Map(
-  ["Kupa Code", "T3 Code"].flatMap((app) => [
+const SERVER_SUMMARIES: ReadonlyMap<string, Parameters<MessageResolver>[0]> = new Map([
+  ...["Kupa Code", "T3 Code"].flatMap((app): Array<[string, Parameters<MessageResolver>[0]]> => [
     [`${app} restarted and resumed this turn`, msg("Kupa Code restarted and resumed this turn")],
     [
       `${app} restarted and stopped background work`,
       msg("Kupa Code restarted and stopped background work"),
     ],
   ]),
-);
+  [
+    "The agent runtime exited and stopped background work",
+    msg("The agent runtime exited and stopped background work"),
+  ],
+  ["Resumed thread", msg("Resumed thread")],
+  ["Background activity updated", msg("Background activity updated")],
+  ["Steer delivery not confirmed", msg("Steer delivery not confirmed")],
+]);
 
 const STANDALONE_V2_ITEM_TYPES = new Set<OrchestrationV2ProjectedTurnItem["item"]["type"]>([
   "fork",
@@ -698,7 +705,7 @@ export function deriveTimelineEntriesFromVisibleTurnItems(
           id: item.id,
           createdAt,
           runId: item.runId,
-          label: (input.resolve ?? mSource)(RESTART_SUMMARIES.get(item.summary) ?? item.summary),
+          label: (input.resolve ?? mSource)(SERVER_SUMMARIES.get(item.summary) ?? item.summary),
           tone: "info",
           itemType: item.type,
           structuredPayload: item,

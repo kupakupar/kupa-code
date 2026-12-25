@@ -22,7 +22,7 @@ import { useSetThreadGroups } from "~/components/ThreadGroupDialog";
 import { toastManager } from "~/components/ui/toast";
 import { useMarkThreadVisited } from "~/hooks/useThreadActions";
 import { useFormattingLocale } from "~/i18n/I18nProvider";
-import { newThreadId, randomUUID } from "~/lib/utils";
+import { newMessageId, newThreadId, randomUUID } from "~/lib/utils";
 import {
   deriveTimelineEntriesFromVisibleTurnItems,
   deriveTimelineEntriesFromVisibleTurnItemsWithState,
@@ -69,6 +69,7 @@ import type {
   GroupMessageDelivery,
   GroupMessageDraft,
   GroupMessagePreview,
+  UnfinishedRun,
 } from "../model/types";
 import { changeOutgoing, dropOutgoing, putOutgoing, readOutgoing, useChatStore } from "./chatStore";
 import {
@@ -80,6 +81,7 @@ import {
 } from "./upstream";
 import { type CommandFailure, useFailureToast } from "./useFailureToast";
 import { useNameList } from "./useNameList";
+import { useIsTurnedOff } from "./useTurnedOff";
 
 const isDispatchRefusal = Schema.is(OrchestrationV2DispatchCommandError);
 /** Long enough for the server's copy of a sent message to reach the timeline. */
@@ -94,8 +96,9 @@ export function useGroupChats(): Pick<
   const threads = useQuietThreadShells();
   const connectedIds = useConnectedEnvironmentIds();
   const configs = useServerConfigs();
+  const isTurnedOff = useIsTurnedOff();
   return {
-    groups: deriveGroupChats(threads, connectedIds),
+    groups: deriveGroupChats(threads, connectedIds, isTurnedOff),
     groupEnvironmentIds: connectedIds.filter(
       (environmentId) => configs.get(environmentId)?.settings.threadGroupsEnabled === true,
     ),
@@ -231,6 +234,13 @@ export function useGroupChatController(): GroupChatController {
         if (member === undefined) {
           changeOutgoing(id, (current) => settleDelivery(current, delivery.index, "refused"));
           return null;
+        }
+        if (member.status === "turned-off") {
+          const reason = gt`its agent is turned off in Settings`;
+          changeOutgoing(id, (current) =>
+            settleDelivery(current, delivery.index, "refused", reason),
+          );
+          return member.name;
         }
         const { threadRef, thread } = member;
         const result = await startTurn({
@@ -402,6 +412,26 @@ export function useGroupChatController(): GroupChatController {
           }),
         ),
       ),
+
+    continueRun: async ({ name, threadRef, thread }: GroupChatMember, run: UnfinishedRun) => {
+      const { environmentId, threadId } = threadRef;
+      const started = await startTurn({
+        environmentId,
+        input: {
+          threadId,
+          manualContinuationOfRunId: run.runId,
+          message: { messageId: newMessageId(), role: "user", text: "", attachments: [] },
+          runtimeMode: thread.runtimeMode,
+          interactionMode: thread.interactionMode,
+          dispatchMode: "start",
+        },
+      });
+      return succeeded(gt`${{ name }} could not continue`, [
+        started._tag === "Failure" || !run.queueHeld
+          ? started
+          : await resumeQueue({ environmentId, input: { threadId } }),
+      ]);
+    },
 
     resumeQueues: async (members: ReadonlyArray<GroupChatMember>) =>
       succeeded(

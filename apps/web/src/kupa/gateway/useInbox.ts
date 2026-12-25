@@ -11,6 +11,7 @@ import { deriveConversations } from "../model/rooms";
 import { useAway } from "./awayStore";
 import { hasUnseenCompletion } from "./upstream";
 import { useGroupChats } from "./useRooms";
+import { useIsTurnedOff } from "./useTurnedOff";
 
 /** Groups and single chats as one list, the way the conversation column shows them. */
 export function useConversations() {
@@ -19,6 +20,7 @@ export function useConversations() {
   const connectedEnvironmentIds = useConnectedEnvironmentIds();
   const delegatedUnderParent = useDelegatedUnderParent();
   const { groups, groupEnvironmentIds } = useGroupChats();
+  const isTurnedOff = useIsTurnedOff();
   return {
     groups,
     groupEnvironmentIds,
@@ -26,6 +28,7 @@ export function useConversations() {
       connectedEnvironmentIds,
       delegatedUnderParent,
       now: `${now}Z`,
+      isTurnedOff,
     }),
   };
 }

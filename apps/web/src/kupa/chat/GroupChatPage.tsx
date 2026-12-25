@@ -482,6 +482,7 @@ function GroupConversation({
             if (isFileAttachment(attachment)) openMemberAttachment(member, attachment);
           }}
           onRetry={commands.retry}
+          onContinueRun={controller.continueRun}
           onReedit={reedit}
           requirements={tracking.requirements}
           onOpenRequirements={() => openPanel("results")}

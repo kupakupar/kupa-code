@@ -1,5 +1,6 @@
 import { useGT } from "gt-react";
 import { ChevronRightIcon, CircleAlertIcon } from "lucide-react";
+import type { ReactNode } from "react";
 
 import { Collapsible, CollapsiblePanel, CollapsibleTrigger } from "~/components/ui/collapsible";
 import type { FailureKind } from "../model/failures";
@@ -9,6 +10,11 @@ export function useFailureCopy() {
   const gt = useGT();
   return (kind: FailureKind, name: string): { readonly title: string; readonly hint: string } => {
     switch (kind) {
+      case "unsent":
+        return {
+          title: gt`${{ name }} could not start`,
+          hint: gt`It has not received the message, so trying again will not repeat any work.`,
+        };
       case "start":
         return {
           title: gt`${{ name }} could not start`,
@@ -84,12 +90,25 @@ export function FailureText({
   );
 }
 
-export function FailureNotice(props: { kind: FailureKind; name: string; detail: string }) {
+export function FailureNotice({
+  actions,
+  ...props
+}: {
+  kind: FailureKind;
+  name: string;
+  detail: string;
+  actions?: ReactNode;
+}) {
   return (
     <div className="kupa-label flex min-w-0 items-start gap-2 rounded-lg bg-(--error-surface) px-3 py-2 text-destructive-foreground">
       <CircleAlertIcon aria-hidden className="mt-0.5 size-3.5 shrink-0" />
       <div className="min-w-0 flex-1">
         <FailureText {...props} />
+        {actions === undefined ? null : (
+          <div className="mt-2 flex flex-wrap items-center gap-2 text-foreground empty:hidden">
+            {actions}
+          </div>
+        )}
       </div>
     </div>
   );

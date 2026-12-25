@@ -76,6 +76,7 @@ function groupMemberStatus(
     | "pendingSubagentRequest"
   >,
   connected: boolean,
+  turnedOff: boolean,
 ): GroupMemberStatus {
   if (!connected) return "offline";
   if (thread.hasPendingApprovals || thread.pendingSubagentRequest === "approval") {
@@ -93,6 +94,7 @@ function groupMemberStatus(
     case "waiting":
       return "working";
   }
+  if (turnedOff) return "turned-off";
   switch (thread.latestRun?.status) {
     case "failed":
       return "failed";
@@ -129,9 +131,17 @@ function toneHash(key: string): number {
   return hash % GROUP_MEMBER_TONE_COUNT;
 }
 
+/** Whether the thread's agent is switched off, which its server only says once a message is sent. */
+export type IsTurnedOff = (
+  thread: Pick<EnvironmentThreadShell, "environmentId" | "projectId" | "modelSelection">,
+) => boolean;
+
+const neverTurnedOff: IsTurnedOff = () => false;
+
 function groupMembers(
   threads: ReadonlyArray<EnvironmentThreadShell>,
   connectedEnvironmentIds: ReadonlyArray<EnvironmentId>,
+  isTurnedOff: IsTurnedOff,
 ): GroupChatMember[] {
   const usedNames = new Set<string>();
   const usedTones = new Set<number>();
@@ -150,7 +160,8 @@ function groupMembers(
       }
       usedTones.add(tone);
       const connected = connectedEnvironmentIds.includes(thread.environmentId);
-      return { key, threadRef, name, tone, status: groupMemberStatus(thread, connected), thread };
+      const status = groupMemberStatus(thread, connected, isTurnedOff(thread));
+      return { key, threadRef, name, tone, status, thread };
     });
 }
 
@@ -164,11 +175,12 @@ function lastActivityAt(thread: EnvironmentThreadShell): string {
 export function deriveGroupChats(
   threads: ReadonlyArray<EnvironmentThreadShell>,
   connectedEnvironmentIds: ReadonlyArray<EnvironmentId>,
+  isTurnedOff: IsTurnedOff = neverTurnedOff,
 ): GroupChat[] {
   const listed = threads.filter((thread) => thread.archivedAt === null);
   return [...threadGroups(listed)]
     .map(([id, grouped]) => {
-      const members = groupMembers(grouped, connectedEnvironmentIds);
+      const members = groupMembers(grouped, connectedEnvironmentIds, isTurnedOff);
       const group = (grouped.find((thread) => thread.group?.icon) ?? grouped[0]!).group!;
       return {
         id,
@@ -195,6 +207,7 @@ export const isUntitled = (title: string) => title.trim() === "New thread";
 export function directChat(
   thread: EnvironmentThreadShell,
   connectedEnvironmentIds: ReadonlyArray<EnvironmentId>,
+  isTurnedOff: IsTurnedOff = neverTurnedOff,
 ): GroupChatMember {
   const threadRef = { environmentId: thread.environmentId, threadId: thread.id };
   const key = threadKey(threadRef);
@@ -203,7 +216,11 @@ export function directChat(
     threadRef,
     name: thread.title.trim(),
     tone: toneHash(key),
-    status: groupMemberStatus(thread, connectedEnvironmentIds.includes(thread.environmentId)),
+    status: groupMemberStatus(
+      thread,
+      connectedEnvironmentIds.includes(thread.environmentId),
+      isTurnedOff(thread),
+    ),
     thread,
   };
 }
@@ -236,6 +253,7 @@ export function deriveConversations(
     readonly connectedEnvironmentIds: ReadonlyArray<EnvironmentId>;
     readonly delegatedUnderParent: ReadonlySet<string>;
     readonly now: string;
+    readonly isTurnedOff?: IsTurnedOff;
   },
 ): Conversation[] {
   const direct = threads
@@ -250,7 +268,7 @@ export function deriveConversations(
         !effectiveSnoozed(thread, { now: options.now }),
     )
     .map((thread): Conversation => {
-      const chat = directChat(thread, options.connectedEnvironmentIds);
+      const chat = directChat(thread, options.connectedEnvironmentIds, options.isTurnedOff);
       return {
         kind: "direct",
         key: chat.key,
@@ -438,12 +456,22 @@ function sessionNotice(item: OrchestrationV2TurnItem): SessionNotice | null {
     case "error":
       return {
         type: "error",
-        failure: failureKind(item.failure.message, item.failure.class),
+        failure: failureKind(item.failure.message, item.failure.class, item.failure.code),
         message: item.failure.message,
       };
     default:
       return null;
   }
+}
+
+/** What happened to the session rather than in it, so it is no step of the member's work. */
+function workNotice(entry: WorkLogEntry): SessionNotice | null {
+  const item = entry.structuredPayload;
+  if (item?.type === "compaction") return sessionNotice(item);
+  // One with details stays a step, which can be opened to read them.
+  return item?.type === "notification" && item.source.kind === "system" && !item.detail?.trim()
+    ? { type: "system", text: entry.label }
+    : null;
 }
 
 function nativeKind(
@@ -563,6 +591,8 @@ export function mergeGroupTimeline(
       if (entry.kind === "work" && entry.entry.sourceActivityKind === "runtime.error") {
         work = null;
         const message = entry.entry.detail ?? entry.entry.label;
+        const payload = entry.entry.structuredPayload;
+        const failure = payload?.type === "error" ? payload.failure : null;
         placed.push({
           sortAt,
           item: {
@@ -570,20 +600,22 @@ export function mergeGroupTimeline(
             id,
             createdAt,
             memberKey,
-            notice: { type: "error", failure: failureKind(message), message },
+            runId: entry.entry.runId ?? null,
+            notice: {
+              type: "error",
+              failure: failureKind(message, failure?.class, failure?.code),
+              message,
+            },
           },
         });
         continue;
       }
-      const compaction =
-        entry.kind === "work" && entry.entry.structuredPayload?.type === "compaction"
-          ? sessionNotice(entry.entry.structuredPayload)
-          : null;
-      if (compaction !== null) {
+      const aside = entry.kind === "work" ? workNotice(entry.entry) : null;
+      if (aside !== null) {
         work = null;
         placed.push({
           sortAt,
-          item: { kind: "notice", id, createdAt, memberKey, notice: compaction },
+          item: { kind: "notice", id, createdAt, memberKey, runId: null, notice: aside },
         });
         continue;
       }
@@ -614,7 +646,12 @@ export function mergeGroupTimeline(
               : entry.kind === "proposed-plan"
                 ? { kind: "plan", ...common, markdown: entry.proposedPlan.planMarkdown }
                 : notice !== null
-                  ? { kind: "notice", ...common, notice }
+                  ? {
+                      kind: "notice",
+                      ...common,
+                      runId: entry.kind === "event" ? entry.projectedItem.item.runId : null,
+                      notice,
+                    }
                   : { kind: "native", ...common, entryKind: nativeKind(entry) },
         });
         continue;

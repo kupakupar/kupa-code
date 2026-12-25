@@ -24,6 +24,7 @@ import { Button } from "~/components/ui/button";
 import { isMemberRunning } from "~/kupa/model/rooms";
 import type { GroupChatController, GroupChatMember } from "~/kupa/model/types";
 import { CommitInput, GroupMemberFields, MemberField } from "~/kupa/chat/GroupMemberFields";
+import { ContinueRun } from "~/kupa/chat/ContinueRun";
 import { MemberProgress } from "~/kupa/chat/MemberProgress";
 import {
   EditableAvatar,
@@ -133,6 +134,11 @@ export function GroupMemberSettings({
             <T>You can view this member but not change it.</T>
           </p>
         )}
+        {status !== "turned-off" ? null : (
+          <p className="text-xs text-warning-foreground">
+            <T>Its agent is turned off in Settings, so messages do not reach it.</T>
+          </p>
+        )}
         <MemberProgress member={member} />
         <MemberField label={<T context="what a group member is called">Name</T>}>
           <CommitInput
@@ -197,6 +203,7 @@ export function GroupMemberSettings({
             <T context="stops a group member's current run">Stop</T>
           </Button>
         ) : null}
+        <ContinueRun member={member} size="sm" onContinue={controller.continueRun} />
         {held ? (
           <Button
             size="sm"

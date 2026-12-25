@@ -1,6 +1,7 @@
 import { type Msg, msg, part, plural, useGT, useMessages } from "gt-react";
 import {
   CheckIcon,
+  ChevronRightIcon,
   CircleCheckIcon,
   CircleDashedIcon,
   CircleDotIcon,
@@ -10,6 +11,7 @@ import {
   RotateCcwIcon,
   TriangleAlertIcon,
 } from "lucide-react";
+import { useId, useState } from "react";
 
 import { Button } from "~/components/ui/button";
 import { Menu, MenuItem, MenuPopup, MenuTrigger } from "~/components/ui/menu";
@@ -17,7 +19,8 @@ import { SharedTooltipTrigger } from "~/components/ui/shared-tooltip";
 import { cn } from "~/lib/utils";
 import { GroupMemberAvatar } from "../design/Avatar";
 import type { GroupRequirements } from "../gateway/useRequirements";
-import type { Requirement, RequirementStage } from "../model/requirements";
+import { openMemberChanges, openMemberFile } from "../gateway/useRoomAccess";
+import type { Requirement, RequirementPart, RequirementStage } from "../model/requirements";
 import type { GroupChat } from "../model/types";
 
 const STAGES: Record<RequirementStage, { label: string | Msg; Icon: LucideIcon; tone: string }> = {
@@ -85,6 +88,46 @@ export function RequirementTag({
   );
 }
 
+/** What one member changed for the requirement, over every run it took. */
+function PartFiles({
+  group,
+  part: { memberKey, files, fileCount },
+  named,
+}: {
+  group: GroupChat;
+  part: RequirementPart;
+  named: boolean;
+}) {
+  const gt = useGT();
+  const member = group.members.find(({ key }) => key === memberKey);
+  if (member === undefined || fileCount === 0) return null;
+  const more = fileCount - files.length;
+  return (
+    <section className="min-w-0">
+      {named ? <h4 className="kupa-meta truncate text-muted-foreground">{member.name}</h4> : null}
+      <ul>
+        {files.map((path) => (
+          <li key={path}>
+            <button
+              type="button"
+              onClick={() => openMemberFile(member, path)}
+              className="kupa-label block w-full cursor-pointer truncate rounded-sm py-0.5 text-start outline-none hover:underline focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring"
+            >
+              {path}
+            </button>
+          </li>
+        ))}
+      </ul>
+      <p className="kupa-label flex items-center gap-2 text-muted-foreground">
+        {more > 0 ? gt({ context: "files left out of a list" })`${{ count: more }} more` : null}
+        <Button size="xs" variant="link" onClick={() => openMemberChanges(member)}>
+          {gt`See the changes`}
+        </Button>
+      </p>
+    </section>
+  );
+}
+
 export function RequirementRow({
   group,
   requirement,
@@ -103,6 +146,8 @@ export function RequirementRow({
   const { stage, title, parts } = requirement;
   const { label, Icon, tone } = STAGES[stage];
   const files = parts.reduce((total, { fileCount }) => total + fileCount, 0);
+  const [showsFiles, setShowsFiles] = useState(false);
+  const filesId = useId();
   return (
     <li className="flex items-start gap-2.5 px-4 py-2">
       <Icon aria-hidden className={cn("mt-0.5 size-4 shrink-0", tone)} />
@@ -114,18 +159,30 @@ export function RequirementRow({
         >
           {title}
         </button>
-        <div className="kupa-label mt-0.5 flex min-w-0 items-center gap-1.5 text-muted-foreground">
+        <div className="kupa-label mt-0.5 flex min-w-0 flex-wrap items-center gap-x-1.5 gap-y-0.5 text-muted-foreground">
           <span className={cn("shrink-0", tone)}>{m(label)}</span>
           {files === 0 ? null : (
-            <span className="min-w-0 truncate">
-              {gt`${plural(
-                { count: files },
-                {
-                  one: part`${{ count: files }} file changed`,
-                  other: part`${{ count: files }} files changed`,
-                },
-              )}`}
-            </span>
+            <button
+              type="button"
+              aria-expanded={showsFiles}
+              aria-controls={filesId}
+              onClick={() => setShowsFiles(!showsFiles)}
+              className="flex shrink-0 cursor-pointer items-center gap-0.5 rounded-sm outline-none hover:underline focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring"
+            >
+              <span>
+                {gt`${plural(
+                  { count: files },
+                  {
+                    one: part`${{ count: files }} file changed`,
+                    other: part`${{ count: files }} files changed`,
+                  },
+                )}`}
+              </span>
+              <ChevronRightIcon
+                aria-hidden
+                className={cn("size-3 shrink-0", showsFiles && "rotate-90")}
+              />
+            </button>
           )}
           <span className="flex shrink-0 items-center gap-0.5">
             {parts.map(({ memberKey }) => {
@@ -142,6 +199,13 @@ export function RequirementRow({
             })}
           </span>
         </div>
+        {showsFiles && files > 0 ? (
+          <div id={filesId} className="mt-1 flex min-w-0 flex-col gap-1">
+            {parts.map((part) => (
+              <PartFiles key={part.memberKey} group={group} part={part} named={parts.length > 1} />
+            ))}
+          </div>
+        ) : null}
       </div>
       {!canOperate || !requirement.complete ? null : (
         <span className="flex shrink-0 items-center gap-0.5">

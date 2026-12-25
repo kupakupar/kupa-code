@@ -131,8 +131,10 @@ function TaskRow({ task }: { task: ChatTask }) {
       ? gt`Needs your approval`
       : kind === "question"
         ? gt`Has a question for you`
-        : failure(failureKind(runtime?.lastError ?? "", runtime?.lastErrorClass), nameOf(task))
-            .title;
+        : failure(
+            failureKind(runtime?.lastError ?? "", runtime?.lastErrorClass, runtime?.lastErrorCode),
+            nameOf(task),
+          ).title;
   return (
     <ChatRow
       entry={task}

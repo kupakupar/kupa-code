@@ -200,13 +200,15 @@ export function GroupComposer({
   const canOperate = operable.length > 0;
   const recipients = resolveRecipients(text, members);
   const offline = recipients.members.filter((member) => member.status === "offline");
+  const turnedOff = recipients.members.filter((member) => member.status === "turned-off");
   const viewOnly = recipients.members.filter(
     (member) => member.status !== "offline" && !operable.includes(member),
   );
   const reachable = recipients.members.filter(
-    (member) => !offline.includes(member) && !viewOnly.includes(member),
+    (member) =>
+      !offline.includes(member) && !turnedOff.includes(member) && !viewOnly.includes(member),
   );
-  const everyoneReachable = offline.length + viewOnly.length === 0;
+  const everyoneReachable = reachable.length === recipients.members.length;
   const teamworkReady =
     teamwork === undefined || (everyoneReachable && canUseTeamwork(teamwork, reachable));
   // One added while a member was offline, or before a member joined, is missing on that server.
@@ -627,6 +629,13 @@ export function GroupComposer({
         <p className="kupa-label px-3 pt-1 text-warning-foreground">
           {gt`Offline, will not get this message: ${{
             names: nameList(offline.map((member) => member.name)),
+          }}`}
+        </p>
+      ) : null}
+      {turnedOff.length > 0 && text.trim() !== "" ? (
+        <p className="kupa-label px-3 pt-1 text-warning-foreground">
+          {gt`Turned off in Settings, will not get this message: ${{
+            names: nameList(turnedOff.map((member) => member.name)),
           }}`}
         </p>
       ) : null}

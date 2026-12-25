@@ -4,12 +4,16 @@ import { msg, part, plural, T, useGT, useMessages, Var } from "gt-react";
 import {
   ArrowDownIcon,
   BotIcon,
+  CheckCheckIcon,
+  CheckIcon,
   ChevronRightIcon,
   CircleAlertIcon,
+  CircleDotIcon,
   CircleStopIcon,
   EllipsisIcon,
   FoldVerticalIcon,
   ListChecksIcon,
+  type LucideIcon,
   PencilIcon,
   RotateCwIcon,
 } from "lucide-react";
@@ -74,10 +78,13 @@ import { ContextMenuRegion } from "../design/ContextMenu";
 import { FailureNotice } from "../design/Failure";
 import { Foldable } from "../design/Foldable";
 import { createNearbyObserver, isInUse, NEAR_PX, type ObserveNearby } from "../design/nearby";
+import { useHandoffStage } from "../gateway/useMemberRuns";
 import { useStepRows } from "../gateway/useStepRows";
 import { useStreamedReply } from "../gateway/useStreamedReply";
 import type { useGroupTimeline } from "../gateway/useRooms";
 import { useMemberFolders } from "../gateway/useMemberFolders";
+import type { FailureKind } from "../model/failures";
+import type { HandoffStage } from "../model/handoff";
 import { isUndelivered } from "../model/outbox";
 import { plainNotes, splitNotes } from "../model/notes";
 import { splitPeerReviewDisplay } from "../model/peerReview";
@@ -86,11 +93,15 @@ import type { Requirement } from "../model/requirements";
 import { isMessageLike } from "../model/rooms";
 import type {
   GroupChat,
+  GroupChatController,
   GroupChatMember,
   GroupMemberKey,
+  GroupMessageDelivery,
   GroupTimelineItem,
   SessionNotice,
 } from "../model/types";
+import { AgentSettingsLink } from "./AgentSettingsLink";
+import { ContinueRun } from "./ContinueRun";
 import { RequirementTag } from "./GroupRequirements";
 import { ProcessText } from "./ProcessText";
 import { leaveTimeline, type TimelineView, timelineView } from "./timelineView";
@@ -132,6 +143,7 @@ interface TimelineCommands {
   readonly reveal: (itemId: string) => void;
   readonly expandImages: (preview: ExpandedImagePreview) => void;
   readonly retry: (messageId: string) => void;
+  readonly continueRun: GroupChatController["continueRun"];
   readonly reedit: (item: ItemOf<"recalled">) => void;
   readonly rewrite: (item: ItemOf<"message">) => void;
   /** Why a quoted message must not show its words any more. */
@@ -699,6 +711,66 @@ function DeliveryStatus({ item, members }: { item: ItemOf<"message">; members: M
   );
 }
 
+const HANDOFF_ICON: Record<HandoffStage, { Icon: LucideIcon; tone: string }> = {
+  received: { Icon: CheckIcon, tone: "" },
+  working: { Icon: CircleDotIcon, tone: "text-info-foreground" },
+  waiting: { Icon: CircleAlertIcon, tone: "text-warning-foreground" },
+  done: { Icon: CheckCheckIcon, tone: "text-success-foreground" },
+  unfinished: { Icon: CircleAlertIcon, tone: "text-destructive-foreground" },
+};
+
+function HandoffProgress({
+  delivery,
+  member,
+}: {
+  delivery: GroupMessageDelivery;
+  member: GroupChatMember;
+}) {
+  const gt = useGT();
+  const stage = useHandoffStage(member, delivery.runId);
+  const { Icon, tone } = HANDOFF_ICON[stage];
+  const { name } = member;
+  const text = {
+    received: gt`${{ name }} received it`,
+    working: gt`${{ name }} is working on it`,
+    waiting: gt`${{ name }} is waiting for you`,
+    done: gt`${{ name }} finished it`,
+    unfinished: gt`${{ name }} did not finish it`,
+  }[stage];
+  return (
+    <span className="inline-flex min-w-0 items-center gap-1">
+      <Icon aria-hidden className={cn("size-3 shrink-0", tone)} />
+      <span className="min-w-0 truncate">{text}</span>
+    </span>
+  );
+}
+
+/** Under a message one member sent others: who has it, and how far each of them is. */
+function HandoffStatus({ item, members }: { item: ItemOf<"message">; members: Members }) {
+  const gt = useGT();
+  return (
+    <div className="kupa-meta flex max-w-full flex-wrap items-center gap-x-3 gap-y-0.5 text-muted-foreground">
+      {item.deliveries.map((delivery) => {
+        const member = members.get(delivery.memberKey);
+        if (member === undefined) return null;
+        const { name } = member;
+        return delivery.state === "delivered" ? (
+          <HandoffProgress key={delivery.memberKey} delivery={delivery} member={member} />
+        ) : (
+          <span
+            key={delivery.memberKey}
+            className={delivery.state === "held" ? "text-warning-foreground" : undefined}
+          >
+            {delivery.state === "held"
+              ? gt`Paused for ${{ names: name }}`
+              : gt`Queued for ${{ names: name }}`}
+          </span>
+        );
+      })}
+    </div>
+  );
+}
+
 /** The words with each note in its place, which opens to what it says. */
 function NotedText({
   text,
@@ -802,7 +874,11 @@ function Message({
           ))}
         </div>
       )}
-      {own ? <DeliveryStatus item={item} members={members} /> : null}
+      {own ? (
+        <DeliveryStatus item={item} members={members} />
+      ) : (
+        <HandoffStatus item={item} members={members} />
+      )}
       {requirement === undefined ? null : (
         <RequirementTag requirement={requirement} onOpen={openRequirements} />
       )}
@@ -874,13 +950,29 @@ function CompactionNotice({
   );
 }
 
+/** What only the agent's own settings can put right. */
+const SETTINGS_HELP: ReadonlySet<FailureKind> = new Set(["unsent", "start", "sign-in"]);
+
 function Notice({ item, member }: { item: ItemOf<"notice">; member: GroupChatMember }) {
-  const { notice } = item;
+  const { notice, runId } = item;
   const gt = useGT();
+  const { continueRun } = useCommands();
+  const again =
+    runId === null ? null : <ContinueRun member={member} runId={runId} onContinue={continueRun} />;
   if (notice.type === "error") {
     return (
       <div className="ms-12 me-4 max-w-[46rem] sm:me-12">
-        <FailureNotice kind={notice.failure} name={member.name} detail={notice.message} />
+        <FailureNotice
+          kind={notice.failure}
+          name={member.name}
+          detail={notice.message}
+          actions={
+            <>
+              {again}
+              {SETTINGS_HELP.has(notice.failure) ? <AgentSettingsLink member={member} /> : null}
+            </>
+          }
+        />
       </div>
     );
   }
@@ -888,10 +980,15 @@ function Notice({ item, member }: { item: ItemOf<"notice">; member: GroupChatMem
     <div className="kupa-label flex max-w-full justify-center self-center px-4 text-muted-foreground">
       {notice.type === "compaction" ? (
         <CompactionNotice notice={notice} name={member.name} />
+      ) : notice.type === "system" ? (
+        <span className="min-w-0 wrap-anywhere">
+          {member.name} · {notice.text}
+        </span>
       ) : (
         <span className="inline-flex min-w-0 items-center gap-1.5">
           <CircleStopIcon aria-hidden className="size-3.5 shrink-0" />
           <span className="min-w-0 wrap-anywhere">{gt`${{ name: member.name }} was stopped`}</span>
+          {again}
         </span>
       )}
     </div>
@@ -1034,6 +1131,7 @@ export function GroupTimeline({
   onOpenMember,
   onOpenAttachment,
   onRetry,
+  onContinueRun,
   onReedit,
   requirements,
   onOpenRequirements,
@@ -1046,6 +1144,7 @@ export function GroupTimeline({
   onOpenMember: (key: GroupMemberKey) => void;
   onOpenAttachment: (member: GroupChatMember, attachment: ChatAttachment) => void;
   onRetry: (messageId: string) => void;
+  onContinueRun: GroupChatController["continueRun"];
   onReedit: (message: Pick<ItemOf<"recalled">, "text" | "quote" | "notes">) => void;
   requirements: ReadonlyArray<Requirement>;
   onOpenRequirements: () => void;
@@ -1135,6 +1234,7 @@ export function GroupTimeline({
         reveal,
         expandImages: setExpanded,
         retry: onRetry,
+        continueRun: onContinueRun,
         reedit: onReedit,
         rewrite: commands.rewrite,
         withdrawn: (itemId) =>

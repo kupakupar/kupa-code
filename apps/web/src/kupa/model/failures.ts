@@ -1,14 +1,12 @@
-import type { OrchestrationV2ProviderFailureClass } from "@t3tools/contracts";
+import {
+  type OrchestrationV2ProviderFailureClass,
+  SESSION_OPEN_UNSENT_CODE,
+} from "@t3tools/contracts";
 
 /** What went wrong, as far as the user can act on it. */
 export type FailureKind =
-  | "start"
-  | "sign-in"
-  | "limit"
-  | "connection"
-  | "permission"
-  | "unanswered"
-  | "other";
+  /** The session never opened and the agent did not see the message. */
+  "unsent" | "start" | "sign-in" | "limit" | "connection" | "permission" | "unanswered" | "other";
 
 const BY_MESSAGE: ReadonlyArray<readonly [RegExp, FailureKind]> = [
   [
@@ -31,7 +29,9 @@ const BY_CLASS: Partial<Record<OrchestrationV2ProviderFailureClass, FailureKind>
 export function failureKind(
   message: string,
   failureClass?: OrchestrationV2ProviderFailureClass | null,
+  code?: string | null,
 ): FailureKind {
+  if (code === SESSION_OPEN_UNSENT_CODE) return "unsent";
   const known = failureClass == null ? undefined : BY_CLASS[failureClass];
   return known ?? BY_MESSAGE.find(([pattern]) => pattern.test(message))?.[1] ?? "other";
 }

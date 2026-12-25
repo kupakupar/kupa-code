@@ -2020,62 +2020,66 @@ it.layer(layerTest)("OrchestrationV2LayerLive", (it) => {
         text: "Review the change.",
       } as const;
       yield* orchestrator.dispatch(send);
-      const before = yield* orchestrator.getThreadProjection(threadId);
-      const run = before.runs[0]!;
-      const attempt = before.attempts.find((a) => a.id === run.activeAttemptId)!;
-      const node = before.nodes.find((n) => n.id === run.rootNodeId)!;
-      const now = yield* DateTime.now;
-      const common = { threadId, runId: run.id, nodeId: node.id, occurredAt: now };
-      const ended = { status: "failed", completedAt: now } as const;
-      yield* (yield* EventSink.EventSinkV2).write({
-        events: [
-          {
-            ...common,
-            id: EventId.make("open:failure"),
-            type: "turn-item.updated",
-            payload: {
-              id: TurnItemId.make("open:failed"),
-              threadId,
-              runId: run.id,
-              nodeId: node.id,
-              providerThreadId: run.providerThreadId,
-              providerTurnId: null,
-              nativeItemRef: null,
-              parentItemId: null,
-              ordinal: 2,
-              ...ended,
-              type: "error",
-              title: "Session did not open",
-              startedAt: now,
-              updatedAt: now,
-              failure: {
-                class: "provider_error",
-                code: SESSION_OPEN_UNSENT_CODE,
-                message: "Session did not open",
-                retryable: null,
+      const failToOpen = Effect.fnUntraced(function* (ordinal: number) {
+        const before = yield* orchestrator.getThreadProjection(threadId);
+        const run = before.runs[ordinal - 1]!;
+        const attempt = before.attempts.find((a) => a.id === run.activeAttemptId)!;
+        const node = before.nodes.find((n) => n.id === run.rootNodeId)!;
+        const now = yield* DateTime.now;
+        const common = { threadId, runId: run.id, nodeId: node.id, occurredAt: now };
+        const ended = { status: "failed", completedAt: now } as const;
+        yield* (yield* EventSink.EventSinkV2).write({
+          events: [
+            {
+              ...common,
+              id: EventId.make(`open:failure:${ordinal}`),
+              type: "turn-item.updated",
+              payload: {
+                id: TurnItemId.make(`open:failed:${ordinal}`),
+                threadId,
+                runId: run.id,
+                nodeId: node.id,
+                providerThreadId: run.providerThreadId,
+                providerTurnId: null,
+                nativeItemRef: null,
+                parentItemId: null,
+                ordinal: ordinal * 10,
+                ...ended,
+                type: "error",
+                title: "Session did not open",
+                startedAt: now,
+                updatedAt: now,
+                failure: {
+                  class: "provider_error",
+                  code: SESSION_OPEN_UNSENT_CODE,
+                  message: "Session did not open",
+                  retryable: null,
+                },
               },
             },
-          },
-          {
-            ...common,
-            id: EventId.make("open:end"),
-            type: "run.updated",
-            payload: { ...run, ...ended },
-          },
-          {
-            ...common,
-            id: EventId.make("open:attempt"),
-            type: "run-attempt.updated",
-            payload: { ...attempt, ...ended },
-          },
-          {
-            ...common,
-            id: EventId.make("open:node"),
-            type: "node.updated",
-            payload: { ...node, ...ended },
-          },
-        ],
+            {
+              ...common,
+              id: EventId.make(`open:end:${ordinal}`),
+              type: "run.updated",
+              payload: { ...run, ...ended },
+            },
+            {
+              ...common,
+              id: EventId.make(`open:attempt:${ordinal}`),
+              type: "run-attempt.updated",
+              payload: { ...attempt, ...ended },
+            },
+            {
+              ...common,
+              id: EventId.make(`open:node:${ordinal}`),
+              type: "node.updated",
+              payload: { ...node, ...ended },
+            },
+          ],
+        });
+        return run;
       });
+      const run = yield* failToOpen(1);
       const retry = {
         ...send,
         manualContinuationOfRunId: run.id,
@@ -2099,6 +2103,18 @@ it.layer(layerTest)("OrchestrationV2LayerLive", (it) => {
       assert.lengthOf(after.runs, 2);
       assert.equal(after.runs[1]?.manualContinuationOfRunId, run.id);
       assert.equal(after.messages.find((m) => m.id === send.messageId)?.text, send.text);
+
+      const reopened = yield* failToOpen(2);
+      yield* orchestrator.dispatch({
+        ...retry,
+        manualContinuationOfRunId: reopened.id,
+        commandId: CommandId.make("open:retry-again"),
+        messageId: MessageId.make("open:resume-again"),
+      });
+      assert.equal(
+        (yield* orchestrator.getThreadProjection(threadId)).runs[2]?.manualContinuationOfRunId,
+        reopened.id,
+      );
     }),
   );
 

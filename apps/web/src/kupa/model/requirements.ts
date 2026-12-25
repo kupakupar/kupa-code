@@ -31,6 +31,8 @@ export interface RequirementPart {
   readonly memberKey: GroupMemberKey;
   readonly status: KupaRequirementDelivery["status"];
   readonly fileCount: number;
+  /** The newest of them, from every run the work took, relative to the member's folder. */
+  readonly files: ReadonlyArray<string>;
 }
 
 /** A group message the user tracks until its result is accepted. */
@@ -122,12 +124,12 @@ export function mergeRequirements(
         createdAt,
         complete,
         stage: !complete && (stage === "accepted" || stage === "ready") ? "unknown" : stage,
-        parts: deliveries.flatMap(({ environmentId, threadId, status, fileCount }) => {
+        parts: deliveries.flatMap(({ environmentId, threadId, status, fileCount, files }) => {
           const member = group.members.find(
             ({ threadRef }) =>
               threadRef.environmentId === environmentId && threadRef.threadId === threadId,
           );
-          return member === undefined ? [] : [{ memberKey: member.key, status, fileCount }];
+          return member === undefined ? [] : [{ memberKey: member.key, status, fileCount, files }];
         }),
         copies: copies.map(({ scope, requirement }) => ({
           ...scope,

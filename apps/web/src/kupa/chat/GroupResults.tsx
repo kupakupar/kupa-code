@@ -253,22 +253,30 @@ export function GroupResultsPanel({
           {group.members.map((member) => {
             const changed = results.round.filter(({ members }) => members.includes(member.key));
             const folder = folderOf(member);
+            // None seen is not none made: a command can change files without the agent saying so.
+            const facts = [
+              changed.length === 0
+                ? null
+                : gt`${plural(
+                    { count: changed.length },
+                    {
+                      one: part`${{ count: changed.length }} file changed`,
+                      other: part`${{ count: changed.length }} files changed`,
+                    },
+                  )}`,
+              folder === undefined
+                ? null
+                : member.thread.worktreePath === null
+                  ? gt`project folder`
+                  : gt`own worktree`,
+            ].filter((fact) => fact !== null);
             return (
               <li key={member.key} className="flex items-center gap-2.5 px-4 py-1.5">
                 <GroupMemberAvatar member={member} />
                 <span className="min-w-0 flex-1">
                   <span className="block truncate text-sm">{member.name}</span>
                   <span className="kupa-label block truncate text-muted-foreground">
-                    {gt`${plural(
-                      { count: changed.length },
-                      {
-                        one: part`${{ count: changed.length }} file changed`,
-                        other: part`${{ count: changed.length }} files changed`,
-                      },
-                    )}`}
-                    {folder === undefined
-                      ? null
-                      : ` · ${member.thread.worktreePath === null ? gt`project folder` : gt`own worktree`}`}
+                    {facts.join(" · ")}
                   </span>
                 </span>
                 <Button size="xs" variant="outline" onClick={() => openMemberChanges(member)}>

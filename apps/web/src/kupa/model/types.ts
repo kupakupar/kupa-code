@@ -33,6 +33,8 @@ export type GroupMemberStatus =
   | "needs-input"
   | "failed"
   | "stopped"
+  /** Its agent is switched off in Settings, for the project or everywhere. */
+  | "turned-off"
   | "offline";
 
 export interface GroupChatMember {
@@ -146,6 +148,7 @@ export type GroupTimelineItem =
       readonly id: string;
       readonly createdAt: string;
       readonly memberKey: GroupMemberKey;
+      readonly runId: RunId | null;
       readonly notice: SessionNotice;
     }
   /** The user took a message back on this device. */
@@ -184,6 +187,8 @@ export type SessionNotice =
       readonly tokensAfter: number | null;
     }
   | { readonly type: "stopped" }
+  /** Kupa Code itself did something with the thread, such as resuming it. */
+  | { readonly type: "system"; readonly text: string }
   | { readonly type: "error"; readonly failure: FailureKind; readonly message: string };
 
 export interface GroupMemberDraft {
@@ -233,6 +238,14 @@ export interface GroupMessageDraft {
   readonly whileWorking: WhileWorking;
 }
 
+/** The member's last run, when it ended early in a way that can be picked up without repeating work. */
+export interface UnfinishedRun {
+  readonly runId: RunId;
+  /** The agent never received the message, so it is sent again rather than continued. */
+  readonly unsent: boolean;
+  readonly queueHeld: boolean;
+}
+
 export interface RecallResult {
   /** Members the message was taken back from before they read it. */
   readonly recalled: ReadonlyArray<GroupChatMember>;
@@ -273,6 +286,8 @@ export interface GroupChatController {
   ) => Promise<RecallResult>;
   /** Stops the members' current runs. */
   readonly stop: (members: ReadonlyArray<GroupChatMember>) => Promise<boolean>;
+  /** Picks up a run that was cut short, or sends again what its agent never received. */
+  readonly continueRun: (member: GroupChatMember, run: UnfinishedRun) => Promise<boolean>;
   /** Continues queues that a stop left on hold. */
   readonly resumeQueues: (members: ReadonlyArray<GroupChatMember>) => Promise<boolean>;
   readonly loadEarlier: (members: ReadonlyArray<GroupChatMember>) => Promise<boolean>;

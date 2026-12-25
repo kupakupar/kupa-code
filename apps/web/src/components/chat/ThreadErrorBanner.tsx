@@ -105,7 +105,7 @@ export const ThreadErrorBanner = memo(function ThreadErrorBanner({
   const workspaceLimit = errorCode === CHATGPT_WORKSPACE_USAGE_LIMIT_CODE;
   const chatGptLimit = workspaceLimit || errorCode === CHATGPT_USAGE_LIMIT_CODE;
   // An unrecognized error keeps its own words: they are the only thing that says what happened.
-  const kind = agentName == null ? "other" : failureKind(error, errorClass);
+  const kind = agentName == null ? "other" : failureKind(error, errorClass, errorCode);
   const variant = errorClass === "usage_limit" || chatGptLimit ? "warning" : "error";
   return (
     <div className="pointer-events-auto mx-auto w-fit max-w-[min(48rem,calc(100%-2rem))] pt-3">
