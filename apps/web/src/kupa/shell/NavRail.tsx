@@ -42,7 +42,7 @@ import {
 } from "~/kupa/shell/workbenchStore";
 
 const ITEM =
-  "relative flex size-10 cursor-pointer items-center justify-center rounded-lg outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-inset";
+  "kupa-corner kupa-press relative flex size-10 cursor-pointer items-center justify-center outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-inset";
 const IDLE_ITEM = "text-muted-foreground hover:bg-accent hover:text-foreground";
 const ACTIVE_ITEM = "bg-accent text-(--group-nav-active)";
 
@@ -99,7 +99,7 @@ function AppearanceToggle() {
         />
       }
     >
-      <Icon className="size-5.5" />
+      <Icon key={resolvedTheme} className="kupa-swap size-5.5" />
     </RailItem>
   );
 }

@@ -162,7 +162,7 @@ function AgentRow({ task }: { task: AgentTask }) {
         <ProviderInstanceIcon
           driverKind={task.driver}
           displayName={task.name}
-          className="size-9 rounded-md bg-(--group-avatar)"
+          className="kupa-corner size-9 bg-(--group-avatar)"
           iconClassName="size-5"
         />
         <span className="min-w-0 flex-1">
@@ -274,7 +274,7 @@ export function InboxPanel() {
   const { chatTasks, agentTasks, digest } = useInbox();
   const quiet = chatTasks.length + agentTasks.length === 0 && digest === null;
   return (
-    <div className="flex min-h-0 flex-1 flex-col">
+    <div className="kupa-slide-in flex min-h-0 flex-1 flex-col">
       <div
         className={cn(
           "flex h-(--workspace-topbar-height) shrink-0 items-center px-3 max-md:pl-(--workspace-titlebar-content-left)",

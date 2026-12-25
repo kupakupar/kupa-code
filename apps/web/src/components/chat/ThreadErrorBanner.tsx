@@ -14,6 +14,8 @@ import { CircleAlertIcon, XIcon } from "lucide-react";
 import { OpenAI } from "../Icons";
 import { ChatGptUsageButton } from "../settings/ChatGptUsageButton";
 import { ExpandableText } from "../settings/ExpandableText";
+import { FailureText } from "~/kupa/design/Failure";
+import { failureKind } from "~/kupa/model/failures";
 
 export function copyAdminRequest() {
   void writeTextToClipboard(CHATGPT_WORKSPACE_ADMIN_REQUEST, {
@@ -89,8 +91,11 @@ export const ThreadErrorBanner = memo(function ThreadErrorBanner({
   onDismiss,
   errorClass,
   errorCode,
+  agentName,
 }: {
   error: string | null;
+  /** The agent that reported the error, or null when the app wrote the text itself. */
+  agentName?: string | null;
   errorClass?: OrchestrationV2ProviderFailureClass | null;
   errorCode?: string | null;
   onDismiss?: () => void;
@@ -99,6 +104,8 @@ export const ThreadErrorBanner = memo(function ThreadErrorBanner({
   if (!error) return null;
   const workspaceLimit = errorCode === CHATGPT_WORKSPACE_USAGE_LIMIT_CODE;
   const chatGptLimit = workspaceLimit || errorCode === CHATGPT_USAGE_LIMIT_CODE;
+  // An unrecognized error keeps its own words: they are the only thing that says what happened.
+  const kind = agentName == null ? "other" : failureKind(error, errorClass);
   const variant = errorClass === "usage_limit" || chatGptLimit ? "warning" : "error";
   return (
     <div className="pointer-events-auto mx-auto w-fit max-w-[min(48rem,calc(100%-2rem))] pt-3">
@@ -120,6 +127,8 @@ export const ThreadErrorBanner = memo(function ThreadErrorBanner({
                 </p>
               ) : null}
             </div>
+          ) : kind !== "other" ? (
+            <FailureText kind={kind} name={agentName ?? ""} detail={error} />
           ) : (
             <ExpandableText text={error} collapsedText={getThreadErrorBannerMessage(error)} />
           )}

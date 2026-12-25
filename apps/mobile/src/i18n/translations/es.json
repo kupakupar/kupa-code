@@ -10592,6 +10592,15 @@
   "897828fd7229e34a": "Grok, Composer y Auto usan esta asignación.",
   "d434264a12bbb47c": "Otros modelos",
   "8fd193dc021bfb86": "Asignación de uso para modelos de terceros como Claude, GPT y Gemini.",
+  "712fbe66d4ef3a7d": "Session",
+  "f59ed74b460db5b1": "Weekly",
+  "0f79982882e4aa27": "Monthly",
+  "ee38a0b7698ad471": "Claude and GPT",
+  "5d5b381c0a3af26a": [
+    "Requests go to ",
+    ["endpoint"],
+    ", not to a subscription plan, so there are no plan limits to read."
+  ],
   "0f3a7823d6ec8641": [["provider"], " en ", ["environment"]],
   "bab82f0afb2e27af": "Permite el acceso al uso para mostrar los límites de este agente.",
   "8d4299c18369f2e4": "Esta cuenta no tiene límites de suscripción.",

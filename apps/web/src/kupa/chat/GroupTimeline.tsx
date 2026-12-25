@@ -622,7 +622,7 @@ function Message({
       avatar={
         <span
           aria-hidden
-          className="flex size-9 shrink-0 items-center justify-center rounded-md bg-(--group-avatar)"
+          className="flex size-9 shrink-0 items-center justify-center kupa-corner bg-(--group-avatar)"
         >
           <BotIcon className="size-5 text-muted-foreground" />
         </span>
@@ -747,6 +747,41 @@ function Row({
     case "native":
       return <NativeEntry item={item} member={member} />;
   }
+}
+
+/** Longer ago than this, the row is history being drawn rather than a message coming in. */
+const ARRIVAL_MS = 3000;
+
+function TimelineRow({
+  id,
+  at,
+  flashing,
+  onFlashed,
+  children,
+}: {
+  id: string;
+  at: string;
+  flashing: boolean;
+  onFlashed: () => void;
+  children: ReactNode;
+}) {
+  const [arriving, setArriving] = useState(() => Date.now() - Date.parse(at) < ARRIVAL_MS);
+  return (
+    <div
+      data-item-id={id}
+      onAnimationEnd={(event) => {
+        if (event.target !== event.currentTarget) return;
+        setArriving(false);
+        onFlashed();
+      }}
+      className={cn(
+        "flex min-w-0 flex-col gap-4 rounded-lg",
+        flashing ? "kupa-flash" : arriving && "kupa-arrive",
+      )}
+    >
+      {children}
+    </div>
+  );
 }
 
 export function GroupTimeline({
@@ -892,18 +927,16 @@ export function GroupTimeline({
                   previous === undefined ||
                   Date.parse(item.createdAt) - Date.parse(previous.createdAt) > TIME_GAP_MS;
                 return (
-                  <div
+                  <TimelineRow
                     key={item.id}
-                    data-item-id={item.id}
-                    onAnimationEnd={() => setFlashing(null)}
-                    className={cn(
-                      "flex min-w-0 flex-col gap-4 rounded-lg",
-                      flashing === item.id && "kupa-flash",
-                    )}
+                    id={item.id}
+                    at={item.createdAt}
+                    flashing={flashing === item.id}
+                    onFlashed={() => setFlashing(null)}
                   >
                     {showTime ? <TimeLabel at={item.createdAt} /> : null}
                     <Row item={item} members={members} newest={item.id === newestReplyId} />
-                  </div>
+                  </TimelineRow>
                 );
               })}
             </div>

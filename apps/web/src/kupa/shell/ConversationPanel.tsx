@@ -16,7 +16,7 @@ import {
   SquarePenIcon,
   UsersIcon,
 } from "lucide-react";
-import { type ReactNode, useState } from "react";
+import { type MouseEvent, type ReactNode, useState } from "react";
 
 import { isElectron } from "~/env";
 import { openCommandPalette } from "~/commandPaletteBus";
@@ -31,6 +31,7 @@ import { textDirection } from "~/textDirection";
 import { buildThreadRouteParams, resolveActiveThreadRouteRef } from "~/threadRoutes";
 import { formatRelativeTimeLabel } from "~/timestampFormat";
 import { markdownPlainText } from "~/components/chat/timelineMinimapItems";
+import { ThreadSearchMatchExcerpt } from "~/components/ThreadSearchMatch";
 import { hasUnseenCompletion } from "~/kupa/gateway/upstream";
 import { splitQuote } from "~/kupa/model/quote";
 import { type ConversationFilter, filterConversations, isUntitled } from "~/kupa/model/rooms";
@@ -44,6 +45,7 @@ import {
 import { useConversationMenus } from "~/kupa/gateway/useConversationMenus";
 import { useGroupLatestMessage } from "~/kupa/gateway/useRooms";
 import { useConversations } from "~/kupa/gateway/useInbox";
+import { useMessageSearch } from "~/kupa/gateway/useMessageSearch";
 import { AwayBanner } from "~/kupa/shell/InboxPanel";
 import { RenameChatDialog } from "~/kupa/shell/RenameChatDialog";
 import { useDraftTerminalLabels, useSidebarDrafts } from "~/components/sidebar/SidebarDraftBlock";
@@ -107,7 +109,7 @@ function ConversationRow({
   nested?: boolean;
   pinned?: boolean;
   onSelect: () => void;
-  onMenu: OpenRowMenu;
+  onMenu?: OpenRowMenu;
 }) {
   const m = useMessages();
   const gt = useGT();
@@ -117,16 +119,20 @@ function ConversationRow({
       type="button"
       aria-current={selected ? "page" : undefined}
       onClick={onSelect}
-      onContextMenu={(event) => {
-        event.preventDefault();
-        onMenu({
-          position: { x: event.clientX, y: event.clientY },
-          source: contextMenuSourceOf(event),
-        });
-      }}
-      onKeyDown={openContextMenuFromKeyboard}
+      {...(onMenu === undefined
+        ? {}
+        : {
+            onContextMenu: (event: MouseEvent<HTMLButtonElement>) => {
+              event.preventDefault();
+              onMenu({
+                position: { x: event.clientX, y: event.clientY },
+                source: contextMenuSourceOf(event),
+              });
+            },
+            onKeyDown: openContextMenuFromKeyboard,
+          })}
       className={cn(
-        "flex w-full cursor-pointer items-center gap-2.5 pe-3 text-start outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-inset",
+        "flex w-full cursor-pointer items-center gap-2.5 pe-3 text-start transition-colors duration-100 outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-inset",
         nested ? "h-13 ps-8" : "h-16 ps-3",
         selected
           ? "bg-sidebar-row-active"
@@ -308,7 +314,7 @@ function DraftRow({
       avatar={
         <span
           aria-hidden
-          className="flex size-9 shrink-0 items-center justify-center rounded-md bg-(--group-avatar) text-muted-foreground"
+          className="flex size-9 shrink-0 items-center justify-center kupa-corner bg-(--group-avatar) text-muted-foreground"
         >
           <SquarePenIcon className="size-4.5" />
         </span>
@@ -369,6 +375,7 @@ export function ConversationPanel() {
   const openGroupId = askedGroupId === "" ? (isMobile ? null : groups[0]?.id) : askedGroupId;
 
   const matching = filterConversations(conversations, query, filter);
+  const messages = useMessageSearch(query, conversations);
   const isOpen = (conversation: (typeof matching)[number]) =>
     conversation.kind === "direct"
       ? conversation.key === openKey
@@ -425,7 +432,7 @@ export function ConversationPanel() {
   };
 
   return (
-    <div className="flex min-h-0 flex-1 flex-col">
+    <div className="kupa-slide-in flex min-h-0 flex-1 flex-col">
       {/* On macOS the window buttons and the sidebar toggle reach over this column. */}
       {isElectron && isMacPlatform(navigator.platform) ? (
         <div className="drag-region h-(--workspace-topbar-height) shrink-0" />
@@ -494,13 +501,17 @@ export function ConversationPanel() {
         </ToggleGroup>
       </div>
       <AwayBanner onOpen={() => showWorkbenchView("inbox")} />
-      {drafts.length === 0 && shown.length === 0 ? (
+      {drafts.length + shown.length + messages.matches.length === 0 ? (
         <p role="status" className="flex-1 px-3 py-6 text-center text-xs text-muted-foreground">
-          {filter === "unread" && query === ""
-            ? gt`You have read everything`
-            : filter === "waiting" && query === ""
-              ? gt`Nothing waits on you`
-              : gt`No threads found`}
+          {messages.pending
+            ? gt`Searching messages…`
+            : messages.failed
+              ? gt`Could not search messages`
+              : filter === "unread" && query === ""
+                ? gt`You have read everything`
+                : filter === "waiting" && query === ""
+                  ? gt`Nothing waits on you`
+                  : gt`No threads found`}
         </p>
       ) : (
         <ul aria-label={gt`Threads`} className="min-h-0 flex-1 overflow-y-auto">
@@ -569,6 +580,34 @@ export function ConversationPanel() {
               </Button>
             </li>
           ) : null}
+          {messages.matches.length === 0 ? null : (
+            <li>
+              <h3 className="kupa-label px-3 pt-3 pb-1 text-sidebar-muted-foreground">
+                {gt`Chat history`}
+              </h3>
+              <ul>
+                {messages.matches.map((match) => (
+                  <li key={match.key}>
+                    <ConversationRow
+                      avatar={<GroupMemberAvatar member={match.chat} />}
+                      title={
+                        match.group === null
+                          ? match.chat.name
+                          : `${match.group.name} · ${match.chat.name}`
+                      }
+                      {...(match.at === undefined ? {} : { at: match.at })}
+                      subtitle={<ThreadSearchMatchExcerpt match={match} />}
+                      selected={false}
+                      onSelect={() => {
+                        openChat(match.chat);
+                        match.find();
+                      }}
+                    />
+                  </li>
+                ))}
+              </ul>
+            </li>
+          )}
         </ul>
       )}
       {renaming === null ? null : (

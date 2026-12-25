@@ -182,19 +182,20 @@ html[data-mobile-composer-route-transition="true"]::view-transition-old(t3-mobil
   );
 }
 
-/* Chinese faces are named after the Latin ones, so each script gets a face drawn for it instead of
-   whatever the system falls back to, and Chinese in code keeps the interface's look. */
+/* Apple's faces come first and are used where the system has them; their licence does not allow
+   shipping them. Elsewhere Inter and Noto Sans SC stand in, both bundled, because the Chinese face
+   Windows falls back to has no medium weight and headings then mix two weights. */
 /* The font tokens are declared outside the inline theme so utilities reference
    the variables and Settings -> Appearance can override them at runtime. The
    default stacks are mirrored in `appearanceFonts.ts`. */
 @theme {
   --font-sans:
-    -apple-system, BlinkMacSystemFont, "Inter Variable", "Segoe UI", "PingFang SC",
-    "Microsoft YaHei UI", "Microsoft YaHei", "Noto Sans CJK SC", "Noto Sans SC", system-ui,
+    "SF Pro Text", "SF Pro", -apple-system, BlinkMacSystemFont, "Inter Variable", "PingFang SC",
+    "Noto Sans SC Variable", "Segoe UI", "Microsoft YaHei UI", "Microsoft YaHei", system-ui,
     sans-serif;
   --font-mono:
     "SF Mono", "SFMono-Regular", Menlo, "Cascadia Mono", Consolas, "Liberation Mono", "PingFang SC",
-    "Microsoft YaHei UI", "Noto Sans CJK SC", "Noto Sans SC", monospace;
+    "Noto Sans SC Variable", "Microsoft YaHei UI", monospace;
 }
 
 @theme inline {

@@ -28,6 +28,97 @@
   line-height: 1rem;
 }
 
+/*
+ * Motion. The curves are the ones Alma uses (https://github.com/yetone/alma, MIT): `enter` for what
+ * appears or answers a press, `move` for what travels. Everything here plays once, never loops,
+ * and is off when the system asks for less motion.
+ */
+:root {
+  --kupa-ease-enter: cubic-bezier(0.23, 1, 0.32, 1);
+  --kupa-ease-move: cubic-bezier(0.77, 0, 0.175, 1);
+}
+
+/* Corners that ease into the straight edge, as on Apple's systems. Such a corner looks tighter than
+   a round one of the same radius, so it gets a larger one. */
+@utility kupa-corner {
+  border-radius: 0.5rem;
+
+  @supports (corner-shape: squircle) {
+    border-radius: 0.75rem;
+    corner-shape: squircle;
+  }
+}
+
+/* A surface that floats over the page behind it: one hairline, one soft shadow. */
+@utility kupa-raised {
+  box-shadow:
+    0 0 0 0.5px rgb(0 0 0 / 5%),
+    0 1px 2px rgb(0 0 0 / 5%);
+
+  @variant dark {
+    box-shadow:
+      0 0 0 0.5px rgb(255 255 255 / 6%),
+      0 1px 2px rgb(0 0 0 / 25%);
+  }
+}
+
+/* A small control that gives way under the pointer. Rows only change shade: they are too wide. */
+@utility kupa-press {
+  transition:
+    scale 180ms var(--kupa-ease-enter),
+    background-color 120ms ease-out,
+    color 120ms ease-out;
+
+  @media (prefers-reduced-motion: no-preference) {
+    &:active {
+      scale: 0.94;
+    }
+  }
+}
+
+/* A message that arrives while the chat is open. */
+@utility kupa-arrive {
+  @media (prefers-reduced-motion: no-preference) {
+    animation: kupa-arrive 260ms var(--kupa-ease-enter) 1;
+  }
+}
+
+/* A column that opens beside the chat, or a list that replaces another. */
+@utility kupa-slide-in {
+  @media (prefers-reduced-motion: no-preference) {
+    animation: kupa-slide-in 240ms var(--kupa-ease-enter) 1;
+  }
+}
+
+/* An icon that takes the place of another. */
+@utility kupa-swap {
+  @media (prefers-reduced-motion: no-preference) {
+    animation: kupa-swap 300ms var(--kupa-ease-enter) 1;
+  }
+}
+
+@keyframes kupa-arrive {
+  from {
+    opacity: 0;
+    translate: 0 0.5rem;
+  }
+}
+
+@keyframes kupa-slide-in {
+  from {
+    opacity: 0;
+    translate: 0.5rem 0;
+  }
+}
+
+@keyframes kupa-swap {
+  from {
+    opacity: 0;
+    scale: 0.6;
+    rotate: -60deg;
+  }
+}
+
 /* Marks the message a quote or a search result led to. It plays once. */
 @utility kupa-flash {
   animation: kupa-flash 1.6s ease-out 1;

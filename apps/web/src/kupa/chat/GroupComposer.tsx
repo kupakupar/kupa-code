@@ -349,7 +349,7 @@ export function GroupComposer({
         attach(dropped);
       }}
       className={cn(
-        "relative mx-3 mb-3 flex shrink-0 flex-col rounded-lg border bg-card focus-within:border-input sm:mx-4 sm:mb-4",
+        "kupa-raised relative mx-3 mb-3 flex shrink-0 flex-col rounded-xl border bg-card transition-colors duration-150 focus-within:border-input sm:mx-4 sm:mb-4",
         dropping && "border-primary bg-accent",
       )}
     >

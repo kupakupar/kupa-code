@@ -36,9 +36,9 @@ const KIND_ORDER = { approval: 0, question: 1, failed: 2 } as const;
 /** Below this, the next long task may not finish. */
 const LOW_LIMIT_PERCENT = 10;
 
-type ChatPlace = Pick<ChatTask, "chat" | "group">;
+export type ChatPlace = Pick<ChatTask, "chat" | "group">;
 
-const chatsOf = (conversations: ReadonlyArray<Conversation>): ReadonlyArray<ChatPlace> =>
+export const chatsOf = (conversations: ReadonlyArray<Conversation>): ReadonlyArray<ChatPlace> =>
   conversations.flatMap((conversation): ReadonlyArray<ChatPlace> =>
     conversation.kind === "direct"
       ? [{ chat: conversation.chat, group: null }]

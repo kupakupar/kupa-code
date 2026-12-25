@@ -49,7 +49,7 @@ export function useFailureCopy() {
 }
 
 /** The reason first; the agent's own words, often English and full of ids, only when asked for. */
-export function FailureNotice({
+export function FailureText({
   kind,
   name,
   detail,
@@ -61,24 +61,35 @@ export function FailureNotice({
   const gt = useGT();
   const { title, hint } = useFailureCopy()(kind, name);
   return (
+    <>
+      <p role="alert" className="font-medium">
+        {title}
+      </p>
+      <p>{hint}</p>
+      <Collapsible>
+        <CollapsibleTrigger className="group mt-1 flex cursor-pointer items-center gap-1 rounded-sm outline-none hover:underline focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring">
+          <ChevronRightIcon
+            aria-hidden
+            className="size-3 transition-transform duration-150 group-data-panel-open:rotate-90"
+          />
+          {gt({ context: "unfolds the technical text of an error" })`Details`}
+        </CollapsibleTrigger>
+        <CollapsiblePanel>
+          <p className="mt-1 max-h-40 overflow-y-auto font-mono whitespace-pre-wrap wrap-anywhere">
+            {detail}
+          </p>
+        </CollapsiblePanel>
+      </Collapsible>
+    </>
+  );
+}
+
+export function FailureNotice(props: { kind: FailureKind; name: string; detail: string }) {
+  return (
     <div className="kupa-label flex min-w-0 items-start gap-2 rounded-lg bg-(--error-surface) px-3 py-2 text-destructive-foreground">
       <CircleAlertIcon aria-hidden className="mt-0.5 size-3.5 shrink-0" />
       <div className="min-w-0 flex-1">
-        <p role="alert" className="font-medium">
-          {title}
-        </p>
-        <p>{hint}</p>
-        <Collapsible>
-          <CollapsibleTrigger className="group mt-1 flex cursor-pointer items-center gap-1 rounded-sm outline-none hover:underline focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring">
-            <ChevronRightIcon aria-hidden className="size-3 group-data-panel-open:rotate-90" />
-            {gt({ context: "unfolds the technical text of an error" })`Details`}
-          </CollapsibleTrigger>
-          <CollapsiblePanel>
-            <p className="mt-1 max-h-40 overflow-y-auto font-mono whitespace-pre-wrap wrap-anywhere">
-              {detail}
-            </p>
-          </CollapsiblePanel>
-        </Collapsible>
+        <FailureText {...props} />
       </div>
     </div>
   );

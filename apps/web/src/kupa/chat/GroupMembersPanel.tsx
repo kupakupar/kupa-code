@@ -77,7 +77,7 @@ export function GroupMembersPanel({
   return (
     <aside
       aria-label={gt`Group settings`}
-      className="absolute inset-y-0 right-0 z-20 flex w-80 max-w-full flex-col border-l bg-background lg:static lg:z-auto lg:shrink-0"
+      className="kupa-slide-in absolute inset-y-0 right-0 z-20 flex w-80 max-w-full flex-col border-l bg-background lg:static lg:z-auto lg:shrink-0"
     >
       <div
         className={cn(

@@ -4248,6 +4248,11 @@ export default function ChatView(props: ChatViewProps) {
               threadErrorCode={
                 threadErrorIsServerRuntimeError ? (serverRuntime?.lastErrorCode ?? null) : null
               }
+              threadErrorAgentName={
+                threadErrorIsServerRuntimeError
+                  ? (selectedProviderEntry?.displayName ?? null)
+                  : null
+              }
               threadErrorBannerKey={threadErrorBannerKey}
               setThreadError={setThreadError}
               setThreadErrorBannerDismissTick={setThreadErrorBannerDismissTick}

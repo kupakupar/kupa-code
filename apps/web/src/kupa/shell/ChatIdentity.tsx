@@ -15,7 +15,7 @@ export function ChatAvatar({ threadRef }: { threadRef: ScopedThreadRef | null })
     return (
       <span
         aria-hidden
-        className="flex size-9 shrink-0 items-center justify-center rounded-md bg-(--group-avatar) text-muted-foreground"
+        className="flex size-9 shrink-0 items-center justify-center kupa-corner bg-(--group-avatar) text-muted-foreground"
       >
         <BotIcon className="size-5" />
       </span>

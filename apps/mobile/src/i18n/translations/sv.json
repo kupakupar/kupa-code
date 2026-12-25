@@ -10511,6 +10511,15 @@
   "897828fd7229e34a": "Grok, Composer och Auto använder den här kvoten.",
   "d434264a12bbb47c": "Andra modeller",
   "8fd193dc021bfb86": "Användningskvot för tredjepartsmodeller som Claude, GPT och Gemini.",
+  "712fbe66d4ef3a7d": "Session",
+  "f59ed74b460db5b1": "Weekly",
+  "0f79982882e4aa27": "Monthly",
+  "ee38a0b7698ad471": "Claude and GPT",
+  "5d5b381c0a3af26a": [
+    "Requests go to ",
+    ["endpoint"],
+    ", not to a subscription plan, so there are no plan limits to read."
+  ],
   "0f3a7823d6ec8641": [["provider"], " på ", ["environment"]],
   "bab82f0afb2e27af": "Tillåt användningsåtkomst för att visa agentens gränser.",
   "8d4299c18369f2e4": "Det här kontot har inga prenumerationsgränser.",

@@ -24,7 +24,7 @@ const TONES = [
 ];
 
 const AVATAR_SIZES = {
-  md: { box: "size-9 rounded-md", icon: "size-5", text: "text-sm" },
+  md: { box: "kupa-corner size-9", icon: "size-5", text: "text-sm" },
   sm: { box: "size-4 rounded-sm", icon: "size-3", text: "text-2xs" },
 };
 
@@ -118,7 +118,7 @@ export function EditableAvatar({
       type="button"
       aria-label={label}
       onClick={() => editAvatar(owner)}
-      className="group/avatar relative isolate shrink-0 cursor-pointer overflow-hidden rounded-md outline-none"
+      className="group/avatar relative isolate kupa-corner kupa-press shrink-0 cursor-pointer overflow-hidden outline-none"
     >
       {children}
       <span
@@ -175,7 +175,7 @@ export function GroupChatAvatar({ group }: { group: GroupChat }) {
   const picture = useAvatarPicture({ kind: "group", id: group.id, name: group.name });
   if (picture !== undefined) {
     return (
-      <span aria-hidden className="size-9 shrink-0 overflow-hidden rounded-md">
+      <span aria-hidden className="kupa-corner size-9 shrink-0 overflow-hidden">
         <AvatarPicture src={picture} />
       </span>
     );
@@ -184,7 +184,7 @@ export function GroupChatAvatar({ group }: { group: GroupChat }) {
     return (
       <span
         aria-hidden
-        className="flex size-9 shrink-0 items-center justify-center rounded-md bg-(--group-avatar) text-foreground"
+        className="kupa-corner flex size-9 shrink-0 items-center justify-center bg-(--group-avatar) text-foreground"
       >
         <ThreadGroupIcon icon={group.group.icon} className="size-5" />
       </span>
@@ -193,7 +193,7 @@ export function GroupChatAvatar({ group }: { group: GroupChat }) {
   return (
     <span
       aria-hidden
-      className="flex size-9 shrink-0 flex-wrap content-center items-center justify-center gap-px overflow-hidden rounded-md bg-(--group-avatar)"
+      className="flex size-9 shrink-0 flex-wrap content-center items-center justify-center kupa-corner gap-px overflow-hidden bg-(--group-avatar)"
     >
       {group.members.slice(0, 4).map((member) => (
         <GroupMemberAvatar key={member.key} member={member} size="sm" />
