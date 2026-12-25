@@ -1,4 +1,5 @@
-// oxlint-disable effecttsgo/node-builtin-import -- Tests run the native status fixture on a loopback HTTP server and sqlite step logs.
+// oxlint-disable effecttsgo/node-builtin-import -- Fixtures use NTFS junctions, loopback HTTP and SQLite step logs.
+import * as NodeFSP from "node:fs/promises";
 import * as NodeHttp from "node:http";
 import * as NodeSqlite from "node:sqlite";
 
@@ -35,6 +36,7 @@ import * as ProviderAdapter from "@t3tools/provider-core/server/ProviderAdapter"
 import type * as ProviderContinuationRequests from "@t3tools/provider-core/server/ProviderContinuationRequests";
 import * as ProviderHost from "@t3tools/provider-core/server/ProviderHost";
 import * as AdapterHarness from "@t3tools/provider-testing/adapterHarness";
+import * as HostProcess from "@t3tools/shared/HostProcess";
 import { resolveSelfInvocation } from "@t3tools/shared/nodeRuntime";
 import {
   compactDynamicToolOutput,
@@ -1143,6 +1145,33 @@ describe("AntigravityAdapter session open", () => {
   );
 });
 
+const makeReadAlias = Effect.fn("makeReadAlias")(function* (
+  target: string,
+  link: string,
+  kind: "file" | "dir",
+) {
+  const path = yield* Path.Path;
+  const fileSystem = yield* FileSystem.FileSystem;
+  const alias = yield* Effect.promise(async () => {
+    try {
+      await NodeFSP.symlink(target, link, kind);
+      return link;
+    } catch (error) {
+      if (
+        HostProcess.Platform.defaultValue() !== "win32" ||
+        !(error instanceof Error && "code" in error && error.code === "EPERM")
+      ) {
+        throw error;
+      }
+      // An unprivileged Windows test can still follow a real junction through the file's parent.
+      await NodeFSP.symlink(kind === "dir" ? target : path.dirname(target), link, "junction");
+      return kind === "dir" ? link : path.join(link, path.basename(target));
+    }
+  });
+  assert.equal(yield* fileSystem.realPath(alias), yield* fileSystem.realPath(target));
+  return alias;
+});
+
 describe("AntigravityAdapter client file system", () => {
   it.effect("serves confined reads and leaves edits to the agent's diff tools", () =>
     Effect.gen(function* () {
@@ -1189,11 +1218,17 @@ describe("AntigravityAdapter client file system", () => {
       }
 
       assert.isTrue(Exit.isFailure(yield* read(outsideFile).pipe(Effect.exit)));
-      const linkPath = path.join(workspace, "linked-secret.txt");
-      yield* fileSystem.symlink(outsideFile, linkPath);
+      const linkPath = yield* makeReadAlias(
+        outsideFile,
+        path.join(workspace, "linked-secret.txt"),
+        "file",
+      );
       assert.isTrue(Exit.isFailure(yield* read(linkPath).pipe(Effect.exit)));
-      const insideLink = path.join(workspace, "inside-link.ts");
-      yield* fileSystem.symlink(insidePath, insideLink);
+      const insideLink = yield* makeReadAlias(
+        insidePath,
+        path.join(workspace, "inside-link.ts"),
+        "file",
+      );
       assert.equal((yield* read(insideLink)).content, "inside");
       assert.equal((yield* read(path.join("src", "inside.ts"))).content, "inside");
       const dotDotFile = path.join(workspace, "..notes.txt");
@@ -1294,13 +1329,17 @@ describe("AntigravityAdapter workspace changes", () => {
         folderWith("link-target"),
         folderWith("unrelated"),
       ]);
-      const linkedFolder = path.join(
-        yield* fileSystem.makeTempDirectoryScoped({ prefix: "t3-ag-links-" }),
-        "linked",
+      const links = yield* fileSystem.makeTempDirectoryScoped({ prefix: "t3-ag-links-" });
+      const linkedFolder = yield* makeReadAlias(
+        linkTarget.folder,
+        path.join(links, "linked"),
+        "dir",
       );
-      yield* fileSystem.symlink(linkTarget.folder, linkedFolder);
-      const escapingLink = path.join(added.folder, "escape.txt");
-      yield* fileSystem.symlink(unrelated.file, escapingLink);
+      const escapingLink = yield* makeReadAlias(
+        unrelated.file,
+        path.join(added.folder, "escape.txt"),
+        "file",
+      );
 
       const workspacePolicy = (
         extraRoots: ReadonlyArray<string>,
