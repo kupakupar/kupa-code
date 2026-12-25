@@ -1,5 +1,6 @@
 import type {
   ProviderConsumeResetCreditInput,
+  ServerProvider,
   ServerProviderResetCredits,
   ServerProviderUsageLimits,
   ServerProviderUsageWindow,
@@ -49,6 +50,69 @@ export function cursorUsageWindowDetails(id: string, pool: LimitPool, resolve: M
     label: details.label === null ? null : resolve(copy.label),
     description: details.description === undefined ? undefined : resolve(copy.description),
   };
+}
+
+const WINDOW_KIND_COPY = {
+  session: msg({ context: "usage limit window lasting a few hours" })`Session`,
+  weekly: msg({ context: "usage limit window lasting a week" })`Weekly`,
+  monthly: msg({ context: "usage limit window lasting a month" })`Monthly`,
+};
+const WINDOW_LABEL = /^(?:(.+?)(?: · | ))?(session|weekly|monthly)$/i;
+
+/**
+ * Providers name their windows in English, some after the models they cover ("Claude and GPT
+ * weekly"). Names this does not know are product names and stay as they are.
+ * @public
+ */
+export function usageWindowLabel(label: string, resolve: M = mSource): string {
+  const [, family, kind] = WINDOW_LABEL.exec(label.trim()) ?? [];
+  if (kind === undefined) return label;
+  const kindLabel = resolve(WINDOW_KIND_COPY[kind.toLowerCase() as keyof typeof WINDOW_KIND_COPY]);
+  if (family === undefined) return kindLabel;
+  const familyLabel =
+    family.toLowerCase() === "claude and gpt" ? resolve(msg("Claude and GPT")) : family;
+  return `${familyLabel} · ${kindLabel}`;
+}
+
+export interface UnlimitedProvider {
+  readonly key: string;
+  readonly instanceId: ServerProvider["instanceId"];
+  readonly driver: ServerProvider["driver"];
+  readonly name: string;
+  readonly reason: string;
+}
+
+/**
+ * Enabled agents that report no subscription limits, and why. Without this an agent whose requests
+ * go to a custom endpoint would be missing from the page with no explanation.
+ * @public
+ */
+export function collectUnlimitedProviders(
+  presentations: LimitPresentations,
+  resolve: M = mSource,
+): readonly UnlimitedProvider[] {
+  return [...presentations].flatMap(([environmentId, { entry, serverConfig }]) =>
+    providersWithLimits(serverConfig?.providers ?? []).flatMap((provider): UnlimitedProvider[] => {
+      const limits = provider.usageLimits;
+      if (limits?.unavailable?.reason !== "unsupported") return [];
+      if (limits.unavailable.message || limits.externalUsage) return [];
+      const name = provider.displayName?.trim() || String(provider.driver);
+      const { endpoint } = provider.auth;
+      return [
+        {
+          key: `${environmentId}:${provider.instanceId}`,
+          instanceId: provider.instanceId,
+          driver: provider.driver,
+          name: presentations.size > 1 ? `${entry.target.label} · ${name}` : name,
+          reason: endpoint
+            ? resolve(
+                msg`Requests go to ${{ endpoint }}, not to a subscription plan, so there are no plan limits to read.`,
+              )
+            : resolve(msg("This account has no subscription limits.")),
+        },
+      ];
+    }),
+  );
 }
 
 /** @public */

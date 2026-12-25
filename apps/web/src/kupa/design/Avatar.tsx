@@ -148,6 +148,28 @@ export function OwnAvatar() {
   );
 }
 
+/** An agent's picture where no chat of it is at hand, such as its settings. */
+export function AgentAvatar({
+  instanceId,
+  name,
+  icon,
+}: {
+  instanceId: string;
+  name: string;
+  icon: ReactNode;
+}) {
+  const gt = useGT();
+  const owner = { kind: "agent" as const, id: instanceId, name };
+  const picture = useAvatarPicture(owner);
+  return (
+    <EditableAvatar owner={owner} label={gt`Change ${{ name }}'s picture`}>
+      <span className="flex size-9 items-center justify-center bg-(--group-avatar)">
+        {picture === undefined ? icon : <AvatarPicture src={picture} />}
+      </span>
+    </EditableAvatar>
+  );
+}
+
 /** The group's own icon, or its first members in one tile. */
 export function GroupChatAvatar({ group }: { group: GroupChat }) {
   const picture = useAvatarPicture({ kind: "group", id: group.id, name: group.name });

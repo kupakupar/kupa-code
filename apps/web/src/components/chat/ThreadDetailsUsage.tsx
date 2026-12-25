@@ -16,7 +16,7 @@ import {
   remainingPercent,
   usageLimitDisplayPercent,
 } from "@t3tools/shared/usageLimits";
-import { formatDuration, limitsNotice } from "@t3tools/shared/usageLimitsCopy";
+import { formatDuration, limitsNotice, usageWindowLabel } from "@t3tools/shared/usageLimitsCopy";
 import { Link } from "@tanstack/react-router";
 import { groupBy } from "effect/Array";
 import * as Schema from "effect/Schema";
@@ -218,7 +218,7 @@ export function ThreadDetailsUsage({
                   <span className="truncate">{label}</span>
                   {weekly ? (
                     <span className="truncate text-xs font-normal text-muted-foreground group-aria-expanded/limits:hidden">
-                      {weekly.reading.window.label}
+                      {usageWindowLabel(weekly.reading.window.label, m)}
                     </span>
                   ) : null}
                   {accountLabel ? (
@@ -248,7 +248,9 @@ export function ThreadDetailsUsage({
                   >
                     {summary.map(({ key, reading: { window, displayed, tone } }) => (
                       <span key={key} className={limitValueColor(tone)}>
-                        {!weekly && <span className="sr-only">{window.label} </span>}
+                        {!weekly && (
+                          <span className="sr-only">{usageWindowLabel(window.label, m)} </span>
+                        )}
                         {displayed}%
                       </span>
                     ))}
@@ -505,15 +507,16 @@ function LimitRow({
   ].filter((detail) => detail !== null);
   const account = identity || accountLabel;
   const details = account ? [account, ...timing] : timing;
+  const label = usageWindowLabel(window.label, m);
   const title = showUsed
     ? accounts > 1
-      ? gt`${{ label: window.label }}: ${{ used: displayed }}% used across ${{ accounts }} accounts`
-      : gt`${{ label: window.label }}: ${{ used: displayed }}% used`
+      ? gt`${{ label }}: ${{ used: displayed }}% used across ${{ accounts }} accounts`
+      : gt`${{ label }}: ${{ used: displayed }}% used`
     : accounts > 1
-      ? gt`${{ label: window.label }}: ${{ left }}% left across ${{ accounts }} accounts`
-      : gt`${{ label: window.label }}: ${{ left }}% left`;
+      ? gt`${{ label }}: ${{ left }}% left across ${{ accounts }} accounts`
+      : gt`${{ label }}: ${{ left }}% left`;
   const ariaValue = showUsed ? gt`${{ used: displayed }}% used` : gt`${{ left }}% left`;
-  const wide = member !== undefined || window.label.length > 9 || window.label.includes("·");
+  const wide = member !== undefined || label.length > 9 || label.includes("·");
   return (
     <Tooltip>
       <TooltipTrigger
@@ -523,7 +526,7 @@ function LimitRow({
             onClick={openUsageLimits}
             // A description is only read on focus, so NVDA browse mode would skip these details.
             aria-label={[
-              accounts > 1 ? title : gt`${{ label: window.label }}: ${{ value: ariaValue }}`,
+              accounts > 1 ? title : gt`${{ label }}: ${{ value: ariaValue }}`,
               ...timing,
               ...(account ? [account] : []),
             ].join(". ")}
@@ -557,7 +560,7 @@ function LimitRow({
           ) : null}
         </span>
         <span className="flex min-w-0 items-center gap-1.5 wrap-anywhere">
-          {window.label}
+          {label}
           {chip ? (
             <AccountChip email={chip} />
           ) : name ? (

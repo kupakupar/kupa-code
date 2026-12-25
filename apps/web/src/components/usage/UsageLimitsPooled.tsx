@@ -15,6 +15,7 @@ import {
 } from "@t3tools/shared/usageLimits";
 import { T, Var, useGT, useMessages, plural, part } from "gt-react";
 import type { Popover as PopoverPrimitive } from "@base-ui/react/popover";
+import { Link } from "@tanstack/react-router";
 import { normalizeProviderAccentColor } from "@t3tools/client-runtime/state/provider-instance-display";
 import { AlertTriangleIcon, ExternalLinkIcon, InfoIcon, TicketIcon } from "lucide-react";
 import {
@@ -43,10 +44,13 @@ import { PaceIcon, ResetCreditDialog, barColor, usePaceMark, useResetCredit } fr
 import {
   collectExternalUsageLinks,
   collectLimitNotices,
+  collectUnlimitedProviders,
   cursorUsageWindowDetails,
   formatDuration,
   formatResetsIn,
   resetCreditChoices,
+  type UnlimitedProvider,
+  usageWindowLabel,
 } from "@t3tools/shared/usageLimitsCopy";
 
 export function accountInitials(email: string): string {
@@ -658,7 +662,9 @@ function PoolWindowCard({
     <div className="grid items-center gap-x-6 gap-y-3 rounded-lg border border-border/60 p-4 md:grid-cols-[11rem_minmax(0,1fr)]">
       <div className="flex flex-col gap-1">
         {label !== null ? (
-          <span className="text-sm font-medium text-foreground">{label ?? pool.label}</span>
+          <span className="text-sm font-medium text-foreground">
+            {label ?? usageWindowLabel(pool.label, m)}
+          </span>
         ) : null}
         <span className="flex items-baseline gap-2">
           <span className="text-3xl font-semibold text-foreground tabular-nums">
@@ -815,6 +821,7 @@ export function UsageLimitsPooled({
   const pools = collectLimitPools(collectLimitAccounts(presentations), now);
   const quotaSources = collectHttpQuotaSources(presentations);
   const notices = collectLimitNotices(presentations, m);
+  const unlimited = collectUnlimitedProviders(presentations, m);
   const externalLinks = collectExternalUsageLinks(presentations, m);
   const unplacedLinks = externalLinks.filter(
     (link) => !pools.some((pool) => pool.driver === link.driver),
@@ -823,6 +830,7 @@ export function UsageLimitsPooled({
     <div className="flex flex-col gap-8">
       {pools.length === 0 &&
       notices.length === 0 &&
+      unlimited.length === 0 &&
       externalLinks.length === 0 &&
       quotaSources.length === 0 ? (
         <p className="text-sm text-muted-foreground">
@@ -867,7 +875,7 @@ export function UsageLimitsPooled({
                     key={window.id}
                     className="flex justify-between gap-3 text-sm text-muted-foreground"
                   >
-                    <span>{window.label}</span>
+                    <span>{usageWindowLabel(window.label, m)}</span>
                     <span>
                       {showUsed
                         ? gt`${{ used: usageLimitDisplayPercent(remaining, true) }}% used`
@@ -903,9 +911,35 @@ export function UsageLimitsPooled({
           <ManageUsageButton link={link} />
         </section>
       ))}
+      <UnlimitedProviders providers={unlimited} />
       <LimitNotices notices={notices} />
     </div>
   );
+}
+
+function UnlimitedProviders({ providers }: { readonly providers: readonly UnlimitedProvider[] }) {
+  const gt = useGT();
+  return providers.map(({ key, instanceId, driver, name, reason }) => (
+    <section key={key} className="flex items-center gap-3 rounded-lg border border-border/60 p-4">
+      <ProviderInstanceIcon
+        driverKind={driver}
+        displayName={name}
+        className="size-5"
+        iconClassName="size-4 text-foreground/80"
+      />
+      <div className="min-w-0 flex-1 space-y-1">
+        <h2 className="text-sm font-medium">{name}</h2>
+        <p className="text-xs text-muted-foreground wrap-anywhere">{reason}</p>
+      </div>
+      <Button
+        size="xs"
+        variant="outline"
+        render={<Link to="/settings/providers" search={{ instanceId }} replace />}
+      >
+        {gt`Agent settings`}
+      </Button>
+    </section>
+  ));
 }
 
 function LimitNotices({ notices }: { readonly notices: readonly string[] }) {

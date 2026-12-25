@@ -43,6 +43,7 @@ import { cn } from "../../lib/utils";
 import { useCopyToClipboard } from "../../hooks/useCopyToClipboard";
 import { useStableCallback } from "../../hooks/useStableCallback";
 import { normalizeProviderAccentColor } from "../../providerInstances";
+import { AgentAvatar } from "../../kupa/design/Avatar";
 import { Badge } from "../ui/badge";
 import { Button } from "../ui/button";
 import { DraftInput } from "../ui/draft-input";
@@ -72,6 +73,13 @@ import { UsageAccessReads } from "../usage/UsageAccessReads";
 import { SettingResetButton, SettingsRow, SettingsSection } from "./settingsLayout";
 import { AcpSessionManagementSection } from "./AcpSessionManagementSection";
 import { FoldedSettingsSection } from "./FoldedSettingsSection";
+import {
+  ProviderCommandsSection,
+  type ProviderDetailTab,
+  ProviderDetailTabs,
+  ProviderMcpSection,
+  ProviderSkillsSection,
+} from "./ProviderTools";
 import { readCodexSetupMode } from "./CodexSetupSection.logic";
 import {
   type CustomModelSave,
@@ -870,6 +878,7 @@ export function ProviderInstanceCard({
 }: ProviderInstanceCardProps) {
   const gt = useGT();
   const m = useMessages();
+  const [tab, setTab] = useState<ProviderDetailTab>("general");
   const enabled = projectOverride?.effectiveEnabled ?? resolveProviderInstanceEnabled(instance);
   const effectiveProvider = liveProvider && { ...liveProvider, enabled };
   const compatibility = enabled ? liveProvider?.compatibilityAdvisory : undefined;
@@ -1435,10 +1444,75 @@ export function ProviderInstanceCard({
     />
   );
 
+  const showTools = environmentId !== undefined && liveProvider?.installed === true && enabled;
+  const shownTab =
+    (tab === "models" && driverOption === undefined) ||
+    (!showTools && tab !== "general" && tab !== "models")
+      ? "general"
+      : tab;
+  const tabs = <ProviderDetailTabs tab={shownTab} showTools={showTools} onChange={setTab} />;
+  if (shownTab === "models") {
+    return (
+      <>
+        {tabs}
+        <SettingsSection title={gt`Models`}>
+          <div className="px-3 py-3 sm:px-4">
+            <p className="mb-3 text-xs text-muted-foreground">
+              <T>
+                Model preferences and custom models are saved on the selected environment and shared
+                across connected devices.
+              </T>
+            </p>
+            <ProviderModelsSection
+              canManageCustomModels={!readOnly}
+              canWritePreferences={canWriteSettings}
+              instanceId={instanceId}
+              driverKind={driverKind}
+              models={modelsForDisplay}
+              customModels={customModels}
+              hiddenModels={hiddenModels}
+              favoriteModels={favoriteModels}
+              modelOrder={modelOrder}
+              onChange={updateCustomModels}
+              onHiddenModelsChange={onHiddenModelsChange}
+              onFavoriteModelsChange={onFavoriteModelsChange}
+              onToggleFavorite={onToggleFavorite}
+              onModelOrderChange={onModelOrderChange}
+            />
+          </div>
+        </SettingsSection>
+      </>
+    );
+  }
+  if (environmentId !== undefined && liveProvider !== undefined && shownTab !== "general") {
+    return (
+      <>
+        {tabs}
+        {shownTab === "mcp" ? (
+          <ProviderMcpSection
+            environmentId={environmentId}
+            driver={instance.driver}
+            displayName={displayName}
+          />
+        ) : shownTab === "skills" ? (
+          <ProviderSkillsSection environmentId={environmentId} provider={liveProvider} />
+        ) : (
+          <ProviderCommandsSection environmentId={environmentId} provider={liveProvider} />
+        )}
+      </>
+    );
+  }
+
   return (
     <>
+      {tabs}
       <SettingsSection title={displayName} icon={titleIconNode} headerAction={editorHeaderAction}>
         <SettingsRow title={gt`Status`} status={statusContent} />
+        <SettingsRow
+          title={gt`Picture`}
+          description={gt`Shown in every chat with this agent on this device.`}
+          control={<AgentAvatar instanceId={instanceId} name={displayName} icon={titleIconNode} />}
+        />
         <SettingsRow
           title={gt`Display name`}
           control={
@@ -1577,35 +1651,6 @@ export function ProviderInstanceCard({
           projects={acpProjects}
           readOnly={readOnly}
         />
-      ) : null}
-
-      {driverOption !== undefined ? (
-        <SettingsSection title={gt`Models`}>
-          <div className="px-3 py-3 sm:px-4">
-            <p className="mb-3 text-xs text-muted-foreground">
-              <T>
-                Model preferences and custom models are saved on the selected environment and shared
-                across connected devices.
-              </T>
-            </p>
-            <ProviderModelsSection
-              canManageCustomModels={!readOnly}
-              canWritePreferences={canWriteSettings}
-              instanceId={instanceId}
-              driverKind={driverKind}
-              models={modelsForDisplay}
-              customModels={customModels}
-              hiddenModels={hiddenModels}
-              favoriteModels={favoriteModels}
-              modelOrder={modelOrder}
-              onChange={updateCustomModels}
-              onHiddenModelsChange={onHiddenModelsChange}
-              onFavoriteModelsChange={onFavoriteModelsChange}
-              onToggleFavorite={onToggleFavorite}
-              onModelOrderChange={onModelOrderChange}
-            />
-          </div>
-        </SettingsSection>
       ) : null}
     </>
   );
