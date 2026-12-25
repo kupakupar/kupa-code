@@ -68,6 +68,7 @@ import * as Result from "effect/Result";
 import * as Stream from "effect/Stream";
 import * as TestClock from "effect/testing/TestClock";
 import * as SqlClient from "effect/sql/SqlClient";
+import * as Statement from "effect/sql/Statement";
 
 import { formatComposerContextReference } from "@t3tools/shared/composerContextReferences";
 import { createAttachmentId } from "../attachmentStore.ts";
@@ -2086,7 +2087,23 @@ it.layer(layerTest)("OrchestrationV2LayerLive", (it) => {
         yield* deliver(third, 3, 1);
         const resumed = yield* load;
         yield* resumed.update(track);
-        const tracked = yield* resumed.list(scope);
+        const queries: Array<readonly [string, ReadonlyArray<unknown>]> = [];
+        const tracked = yield* resumed.list(scope).pipe(
+          Effect.provideService(Statement.CurrentTransformer, (statement) => {
+            const compiled = statement.compile();
+            if (compiled[0].includes("orchestration_v2_projection_messages"))
+              queries.push(compiled);
+            return Effect.succeed(statement);
+          }),
+        );
+        const sql = yield* SqlClient.SqlClient;
+        assert.lengthOf(queries, 1);
+        const [query, params] = queries[0]!;
+        const plan = yield* sql.unsafe<{ readonly detail: string }>(
+          `EXPLAIN QUERY PLAN ${query}`,
+          params,
+        );
+        assert.include(plan.map((step) => step.detail).join("\n"), "message_id>? AND message_id<?");
         assert.lengthOf(tracked, 1);
         assert.equal(tracked[0]?.revision, first!.revision);
         assert.deepEqual(
@@ -2107,7 +2124,6 @@ it.layer(layerTest)("OrchestrationV2LayerLive", (it) => {
           prefix: "kupa-requirements-",
         });
         const dbPath = (yield* Path.Path).join(directory, "statev2.sqlite");
-        const sql = yield* SqlClient.SqlClient;
         yield* sql`VACUUM INTO ${dbPath}`;
         const open = () =>
           KupaRequirements.layer.pipe(
@@ -2463,6 +2479,69 @@ it.layer(layerTest)("OrchestrationV2LayerLive", (it) => {
             .pipe(Effect.flip),
           Orchestrator.OrchestratorDispatchError,
         );
+
+        const extra = Array.from({ length: 128 }, (_, index) => ({
+          ...track,
+          id: `bead0000-0000-4000-8000-${String(index).padStart(12, "0")}`,
+        }));
+        yield* sink.write({
+          events: extra.map(({ id }, index) => {
+            const recipient = index === extra.length - 1 ? third : second;
+            return {
+              type: "message.updated" as const,
+              id: EventId.make(`quota:${id}`),
+              threadId: recipient,
+              occurredAt: now,
+              payload: {
+                ...projection.messages[0]!,
+                id: MessageId.make(`gm_${id}.0`),
+                threadId: recipient,
+                runId: null,
+                nodeId: null,
+              },
+            };
+          }),
+        });
+        for (const row of extra.slice(0, -1)) yield* requirements.update(row);
+        const last = extra.at(-1)!;
+        assert.equal((yield* requirements.update(last).pipe(Effect.flip)).reason, "limit");
+        const remove = (yield* requirements.list(scope)).find((row) => row.id === extra[0]!.id)!;
+        const membership = (joined: boolean) =>
+          orchestrator.dispatch({
+            type: "thread.group.set",
+            commandId: CommandId.make(`quota:member:${joined}`),
+            threadId: second,
+            group: joined ? { id: groupId, name: "Review" } : null,
+            expectedGroup: joined ? null : { id: groupId, name: "Review" },
+          });
+        yield* membership(false);
+        assert.lengthOf(yield* requirements.list(scope), 1);
+        yield* requirements.update(last);
+        const stop = {
+          ...extra[0]!,
+          status: "removed",
+          expectedRevision: remove.revision,
+        } as const;
+        for (const invalid of [
+          { ...stop, expectedRevision: first!.revision },
+          { ...stop, expectedRevision: null },
+          { ...stop, id: extra[1]!.id },
+          { ...stop, groupId: "other-group" },
+          { ...stop, projectId: ProjectId.make("other-project") },
+          { ...stop, status: "accepted" as const },
+        ]) {
+          assert.equal(
+            (yield* requirements.update(invalid).pipe(Effect.flip)).reason,
+            "sourceUnavailable",
+          );
+        }
+        yield* requirements.update(stop);
+        yield* membership(true);
+        const restored = yield* requirements.list(scope);
+        assert.lengthOf(restored, 128);
+        assert.isFalse(restored.some((row) => row.id === stop.id));
+        assert.isTrue(restored.some((row) => row.id === last.id));
+        assert.equal((yield* requirements.update(extra[0]!).pipe(Effect.flip)).reason, "limit");
       }).pipe(
         Effect.provide(
           Layer.mergeAll(
