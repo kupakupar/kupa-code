@@ -27,7 +27,6 @@ export interface AgentTask {
   readonly instanceId: ProviderInstanceId;
   readonly driver: ServerProvider["driver"];
   readonly name: string;
-  readonly detail: string | null;
   readonly remainingPercent: number | null;
   readonly resetsAt: string | null;
 }
@@ -86,13 +85,12 @@ export function deriveAgentTasks(
       instanceId,
       driver,
       name: provider.displayName?.trim() || String(driver),
-      detail: null,
       remainingPercent: null,
       resetsAt: null,
       ...more,
     });
     if (auth.status === "unauthenticated") return [task("sign-in")];
-    if (status === "error") return [task("unavailable", { detail: provider.message ?? null })];
+    if (status === "error") return [task("unavailable")];
     if (!limited.has(instanceId)) return [];
     const low = (usageLimits?.windows ?? [])
       .filter(

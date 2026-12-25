@@ -8965,12 +8965,12 @@
       "status",
       "select",
       {
-        "completed": "Listed group members",
-        "declined": "Declined to list group members",
-        "failed": "Failed to list group members",
-        "inProgress": "Listing group members",
-        "other": "Listing group members",
-        "stopped": "Stopped listing group members"
+        "completed": "Listade gruppmedlemmar",
+        "declined": "Nekade att lista gruppmedlemmar",
+        "failed": "Kunde inte lista gruppmedlemmar",
+        "inProgress": "Listar gruppmedlemmar",
+        "other": "Listar gruppmedlemmar",
+        "stopped": "Slutade lista gruppmedlemmar"
       }
     ]
   ],
@@ -8979,12 +8979,12 @@
       "status",
       "select",
       {
-        "completed": "Sent a group message",
-        "declined": "Declined to send a group message",
-        "failed": "Failed to send a group message",
-        "inProgress": "Sending a group message",
-        "other": "Sending a group message",
-        "stopped": "Stopped sending a group message"
+        "completed": "Skickade ett gruppmeddelande",
+        "declined": "Nekade att skicka ett gruppmeddelande",
+        "failed": "Kunde inte skicka ett gruppmeddelande",
+        "inProgress": "Skickar ett gruppmeddelande",
+        "other": "Skickar ett gruppmeddelande",
+        "stopped": "Slutade skicka ett gruppmeddelande"
       }
     ]
   ],
@@ -10153,7 +10153,7 @@
   "dd4c9171aa1932db": "Kontext överlämnad",
   "93518930036bf744": "Tråden forkades",
   "680804065f42e3a9": "Tråden skapades",
-  "9a2be6faf8cd85c9": "Feedback report",
+  "9a2be6faf8cd85c9": "Feedbackrapport",
   "804788512db53b4b": ["Länka ", ["target"]],
   "3731506899160dae": "Verktygsanrop",
   "91fd96002f12aebc": "Planen uppdaterades",
@@ -10325,8 +10325,8 @@
   "38fde2d59c82c5f1": "Merga en pull request",
   "22f467e9b33118ac": "Läs CI-loggar",
   "19a158e0e79f75a5": "Kör om CI",
-  "10387ff164b7e002": "List group members",
-  "e0f2f7a42b2d814e": "Send a group message",
+  "10387ff164b7e002": "Lista gruppmedlemmar",
+  "e0f2f7a42b2d814e": "Skicka ett gruppmeddelande",
   "c0ccdf04ac123a4d": "Lista ärenden",
   "7ecbb6ac7c1ff728": "Läs ett ärende",
   "751a7c7e9d81ed38": "Skapa ett ärende",
@@ -11194,7 +11194,7 @@
   "3d7bbc303ccd2dd1": "Fler åtgärder",
   "7396d44bd1e6a2d7": "Rensa sökning",
   "bb48cde32e9806cb": "Stäng granskaren",
-  "5f8a3e7eb86b1879": "Stäng sökning",
+  "5f8a3e7eb86b1879": "Stäng sökningen",
   "cf980ee0edaa713d": "PDF",
   "07d9fc3607440c16": "Kunde inte öppna dokumentet",
   "9f18808ae1cd9c06": "En kompatibel visare måste vara installerad. Kontrollera anslutningen och försök igen.",

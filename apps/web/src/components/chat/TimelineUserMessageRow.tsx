@@ -426,7 +426,7 @@ export function UserMessageRow({ row }: { row: Extract<TimelineRow, { kind: "mes
           <div className="min-w-0 flex-1">
             <UserTimelineRow row={row} note={note} />
           </div>
-          <OwnAvatar />
+          <OwnAvatar beside="message" />
         </div>
       ) : (
         <UserTimelineRow row={row} note={note} />

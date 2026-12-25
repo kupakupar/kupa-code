@@ -49,47 +49,47 @@
   "5ff3718e62870f99": "今回の起動では Windows バックエンドを使用し、次回アプリの起動時に WSL を再試行します。",
   "1d2cdba7f33a334f": "WSL バックエンドを起動できませんでした",
   "2b365b3ec0f41097": "Kupa Code を開けるように Windows バックエンドに切り替えます。WSL ディストリビューションを修正したら、設定 > 共有とアクセスで WSL バックエンドを再度有効にしてください。",
-  "c0190127401b6036": "Another Kupa Code server, such as the background service, is using this data directory, or an older background service is set up for it. Stop that server or try `kupa update`. If the older launcher cannot update, run `kupa service uninstall` and optionally reinstall with `kupa service install` from a current CLI. Pass `--base-dir` with the service's Kupa home to each command. Then reopen Kupa Code. You can also pair with the running server.",
+  "c0190127401b6036": "別の Kupa Code サーバー（バックグラウンドサービスなど）がこのデータディレクトリを使用しているか、このディレクトリに古いバックグラウンドサービスが設定されています。そのサーバーを停止するか、`kupa update` を試してください。古いランチャーを更新できない場合は、`kupa service uninstall` を実行し、必要に応じて最新の CLI から `kupa service install` で再インストールしてください。各コマンドには `--base-dir` でサービスの Kupa ホームを指定してください。その後、Kupa Code を開き直してください。実行中のサーバーとペアリングすることもできます。",
   "8b59c6256a0e4b7a": [
-    "Another Kupa Code server, such as the background service, is using this data directory, or an older background service is set up for it. Stop that server or try `kupa update`. If the older launcher cannot update, run `kupa service uninstall` and optionally reinstall with `kupa service install` from a current CLI. Pass `",
+    "別の Kupa Code サーバー（バックグラウンドサービスなど）がこのデータディレクトリを使用しているか、このディレクトリに古いバックグラウンドサービスが設定されています。そのサーバーを停止するか、`kupa update` を試してください。古いランチャーを更新できない場合は、`kupa service uninstall` を実行し、必要に応じて最新の CLI から `kupa service install` で再インストールしてください。各コマンドには `",
     ["flag"],
-    "` to each command. Then reopen Kupa Code. You can also pair with the running server."
+    "` を渡してください。その後、Kupa Code を開き直してください。実行中のサーバーとペアリングすることもできます。"
   ],
   "a1a4514bcc72968c": [
-    "The Kupa Code background service is using this Kupa home (PID ",
+    "Kupa Code のバックグラウンドサービスがこの Kupa ホームを使用しています（PID ",
     ["pid"],
-    ", port ",
+    "、ポート ",
     ["port"],
-    ", version ",
+    "、バージョン ",
     ["version"],
-    "). Stop it with `",
+    "）。`",
     ["command"],
-    "` and reopen Kupa Code. You can also pair with the running server."
+    "` で停止してから、Kupa Code を開き直してください。実行中のサーバーとペアリングすることもできます。"
   ],
   "1db24f284f14b130": [
-    "The Kupa Code background service is using this Kupa home (PID ",
+    "Kupa Code のバックグラウンドサービスがこの Kupa ホームを使用しています（PID ",
     ["pid"],
-    ", port ",
+    "、ポート ",
     ["port"],
-    "). Stop it with `",
+    "）。`",
     ["command"],
-    "` and reopen Kupa Code. You can also pair with the running server."
+    "` で停止してから、Kupa Code を開き直してください。実行中のサーバーとペアリングすることもできます。"
   ],
   "80ce70cead62c1e1": [
-    "Another Kupa Code server (for example `kupa serve`, or one started over SSH) is using this Kupa home (PID ",
+    "別の Kupa Code サーバー（`kupa serve` や SSH 経由で起動したものなど）がこの Kupa ホームを使用しています（PID ",
     ["pid"],
-    ", port ",
+    "、ポート ",
     ["port"],
-    ", version ",
+    "、バージョン ",
     ["version"],
-    "). If a Kupa Code app on another machine started it over SSH, that app restarts it: remove or disconnect that SSH environment there, or quit that app. Then stop the server, and reopen Kupa Code. You can also pair with the running server."
+    "）。別のマシンの Kupa Code アプリが SSH 経由で起動した場合は、そのアプリが再起動します。そのアプリでその SSH 環境を削除するか切断するか、アプリを終了してください。その後、サーバーを停止して Kupa Code を開き直してください。実行中のサーバーとペアリングすることもできます。"
   ],
   "227a969866942d2f": [
-    "Another Kupa Code server (for example `kupa serve`, or one started over SSH) is using this Kupa home (PID ",
+    "別の Kupa Code サーバー（`kupa serve` や SSH 経由で起動したものなど）がこの Kupa ホームを使用しています（PID ",
     ["pid"],
-    ", port ",
+    "、ポート ",
     ["port"],
-    "). If a Kupa Code app on another machine started it over SSH, that app restarts it: remove or disconnect that SSH environment there, or quit that app. Then stop the server, and reopen Kupa Code. You can also pair with the running server."
+    "）。別のマシンの Kupa Code アプリが SSH 経由で起動した場合は、そのアプリが再起動します。そのアプリでその SSH 環境を削除するか切断するか、アプリを終了してください。その後、サーバーを停止して Kupa Code を開き直してください。実行中のサーバーとペアリングすることもできます。"
   ],
   "8d0e24a49eef1cd1": "開発サーバーを確認してから、もう一度お試しください。",
   "84da4a267b180590": "このフォルダーに Web アプリをビルドしてください。index.html が現れるとウィンドウが再読み込みされます。",
@@ -225,7 +225,7 @@
   "d0e24bc088b596e9": "参照…",
   "823f1de841139edb": "信頼できるコードのみを使用してください。",
   "bcc8af7701664bbc": "このフロントエンドと今後の変更は、接続済みの環境にアクセスし、あなたの権限でコマンドを実行できます。",
-  "9b93b3c15f62a3ed": "Use at your own risk.",
+  "9b93b3c15f62a3ed": "ご利用は自己責任でお願いします。",
   "cb27bf7770f47446": "信頼して使用",
   "0b5b18ce5695dd0c": "フロントエンドサーバーの識別情報が変わりました",
   "15966797423d9820": "このフロントエンドサーバーを信頼しますか？",

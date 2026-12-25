@@ -9041,12 +9041,12 @@
       "status",
       "select",
       {
-        "completed": "Listed group members",
-        "declined": "Declined to list group members",
-        "failed": "Failed to list group members",
-        "inProgress": "Listing group members",
-        "other": "Listing group members",
-        "stopped": "Stopped listing group members"
+        "completed": "Miembros del grupo listados",
+        "declined": "Se rechazó listar los miembros del grupo",
+        "failed": "No se pudieron listar los miembros del grupo",
+        "inProgress": "Listando miembros del grupo",
+        "other": "Listando miembros del grupo",
+        "stopped": "Se detuvo el listado de miembros del grupo"
       }
     ]
   ],
@@ -9055,12 +9055,12 @@
       "status",
       "select",
       {
-        "completed": "Sent a group message",
-        "declined": "Declined to send a group message",
-        "failed": "Failed to send a group message",
-        "inProgress": "Sending a group message",
-        "other": "Sending a group message",
-        "stopped": "Stopped sending a group message"
+        "completed": "Mensaje de grupo enviado",
+        "declined": "Se rechazó enviar un mensaje de grupo",
+        "failed": "No se pudo enviar un mensaje de grupo",
+        "inProgress": "Enviando un mensaje de grupo",
+        "other": "Enviando un mensaje de grupo",
+        "stopped": "Se detuvo el envío de un mensaje de grupo"
       }
     ]
   ],
@@ -10229,7 +10229,7 @@
   "dd4c9171aa1932db": "Contexto traspasado",
   "93518930036bf744": "Hilo bifurcado",
   "680804065f42e3a9": "Hilo creado",
-  "9a2be6faf8cd85c9": "Feedback report",
+  "9a2be6faf8cd85c9": "Informe de comentarios",
   "804788512db53b4b": ["Vincular ", ["target"]],
   "3731506899160dae": "Llamada a herramienta",
   "91fd96002f12aebc": "Plan actualizado",
@@ -10401,8 +10401,8 @@
   "38fde2d59c82c5f1": "Fusionar una pull request",
   "22f467e9b33118ac": "Leer registros de CI",
   "19a158e0e79f75a5": "Volver a ejecutar CI",
-  "10387ff164b7e002": "List group members",
-  "e0f2f7a42b2d814e": "Send a group message",
+  "10387ff164b7e002": "Listar miembros del grupo",
+  "e0f2f7a42b2d814e": "Enviar un mensaje de grupo",
   "c0ccdf04ac123a4d": "Listar issues",
   "7ecbb6ac7c1ff728": "Leer una issue",
   "751a7c7e9d81ed38": "Abrir una issue",

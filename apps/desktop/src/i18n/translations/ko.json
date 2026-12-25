@@ -49,47 +49,47 @@
   "5ff3718e62870f99": "이번 실행에서는 Kupa Code가 Windows 백엔드를 사용하고, 다음에 앱을 시작할 때 WSL을 다시 시도합니다.",
   "1d2cdba7f33a334f": "WSL 백엔드를 시작할 수 없습니다",
   "2b365b3ec0f41097": "Kupa Code를 열 수 있도록 Windows 백엔드로 전환합니다. WSL 배포판을 고친 후 설정 > 공유 및 액세스에서 WSL 백엔드를 다시 켜세요.",
-  "c0190127401b6036": "Another Kupa Code server, such as the background service, is using this data directory, or an older background service is set up for it. Stop that server or try `kupa update`. If the older launcher cannot update, run `kupa service uninstall` and optionally reinstall with `kupa service install` from a current CLI. Pass `--base-dir` with the service's Kupa home to each command. Then reopen Kupa Code. You can also pair with the running server.",
+  "c0190127401b6036": "백그라운드 서비스 등 다른 Kupa Code 서버가 이 데이터 디렉터리를 사용 중이거나, 이전 버전의 백그라운드 서비스가 이 디렉터리에 설정되어 있습니다. 해당 서버를 중지하거나 `kupa update`를 시도하세요. 이전 런처를 업데이트할 수 없으면 `kupa service uninstall`을 실행하고, 필요하면 최신 CLI에서 `kupa service install`로 다시 설치하세요. 각 명령에 `--base-dir`로 서비스의 Kupa 홈을 전달하세요. 그런 다음 Kupa Code를 다시 여세요. 실행 중인 서버와 페어링할 수도 있습니다.",
   "8b59c6256a0e4b7a": [
-    "Another Kupa Code server, such as the background service, is using this data directory, or an older background service is set up for it. Stop that server or try `kupa update`. If the older launcher cannot update, run `kupa service uninstall` and optionally reinstall with `kupa service install` from a current CLI. Pass `",
+    "백그라운드 서비스 등 다른 Kupa Code 서버가 이 데이터 디렉터리를 사용 중이거나, 이전 버전의 백그라운드 서비스가 이 디렉터리에 설정되어 있습니다. 해당 서버를 중지하거나 `kupa update`를 시도하세요. 이전 런처를 업데이트할 수 없으면 `kupa service uninstall`을 실행하고, 필요하면 최신 CLI에서 `kupa service install`로 다시 설치하세요. 각 명령에 `",
     ["flag"],
-    "` to each command. Then reopen Kupa Code. You can also pair with the running server."
+    "`를 전달하세요. 그런 다음 Kupa Code를 다시 여세요. 실행 중인 서버와 페어링할 수도 있습니다."
   ],
   "a1a4514bcc72968c": [
-    "The Kupa Code background service is using this Kupa home (PID ",
+    "Kupa Code 백그라운드 서비스가 이 Kupa 홈을 사용 중입니다(PID ",
     ["pid"],
-    ", port ",
+    ", 포트 ",
     ["port"],
-    ", version ",
+    ", 버전 ",
     ["version"],
-    "). Stop it with `",
+    "). `",
     ["command"],
-    "` and reopen Kupa Code. You can also pair with the running server."
+    "`(으)로 중지한 후 Kupa Code를 다시 여세요. 실행 중인 서버와 페어링할 수도 있습니다."
   ],
   "1db24f284f14b130": [
-    "The Kupa Code background service is using this Kupa home (PID ",
+    "Kupa Code 백그라운드 서비스가 이 Kupa 홈을 사용 중입니다(PID ",
     ["pid"],
-    ", port ",
+    ", 포트 ",
     ["port"],
-    "). Stop it with `",
+    "). `",
     ["command"],
-    "` and reopen Kupa Code. You can also pair with the running server."
+    "`(으)로 중지한 후 Kupa Code를 다시 여세요. 실행 중인 서버와 페어링할 수도 있습니다."
   ],
   "80ce70cead62c1e1": [
-    "Another Kupa Code server (for example `kupa serve`, or one started over SSH) is using this Kupa home (PID ",
+    "`kupa serve`나 SSH로 시작한 서버 등 다른 Kupa Code 서버가 이 Kupa 홈을 사용 중입니다(PID ",
     ["pid"],
-    ", port ",
+    ", 포트 ",
     ["port"],
-    ", version ",
+    ", 버전 ",
     ["version"],
-    "). If a Kupa Code app on another machine started it over SSH, that app restarts it: remove or disconnect that SSH environment there, or quit that app. Then stop the server, and reopen Kupa Code. You can also pair with the running server."
+    "). 다른 컴퓨터의 Kupa Code 앱이 SSH로 시작한 서버라면 해당 앱이 다시 시작합니다. 그 앱에서 해당 SSH 환경을 제거하거나 연결을 해제하거나, 앱을 종료하세요. 그런 다음 서버를 중지하고 Kupa Code를 다시 여세요. 실행 중인 서버와 페어링할 수도 있습니다."
   ],
   "227a969866942d2f": [
-    "Another Kupa Code server (for example `kupa serve`, or one started over SSH) is using this Kupa home (PID ",
+    "`kupa serve`나 SSH로 시작한 서버 등 다른 Kupa Code 서버가 이 Kupa 홈을 사용 중입니다(PID ",
     ["pid"],
-    ", port ",
+    ", 포트 ",
     ["port"],
-    "). If a Kupa Code app on another machine started it over SSH, that app restarts it: remove or disconnect that SSH environment there, or quit that app. Then stop the server, and reopen Kupa Code. You can also pair with the running server."
+    "). 다른 컴퓨터의 Kupa Code 앱이 SSH로 시작한 서버라면 해당 앱이 다시 시작합니다. 그 앱에서 해당 SSH 환경을 제거하거나 연결을 해제하거나, 앱을 종료하세요. 그런 다음 서버를 중지하고 Kupa Code를 다시 여세요. 실행 중인 서버와 페어링할 수도 있습니다."
   ],
   "8d0e24a49eef1cd1": "개발 서버를 확인한 후 다시 시도하세요.",
   "84da4a267b180590": "이 폴더에 웹 앱을 빌드하세요. index.html이 생기면 창이 다시 로드됩니다.",
@@ -219,7 +219,7 @@
   "d0e24bc088b596e9": "찾아보기…",
   "823f1de841139edb": "신뢰하는 코드만 사용하세요.",
   "bcc8af7701664bbc": "이 프런트엔드와 이후 변경 사항은 연결된 환경에 접근하고 사용자의 권한으로 명령을 실행할 수 있습니다.",
-  "9b93b3c15f62a3ed": "Use at your own risk.",
+  "9b93b3c15f62a3ed": "사용에 따른 책임은 본인에게 있습니다.",
   "cb27bf7770f47446": "신뢰하고 사용",
   "0b5b18ce5695dd0c": "프런트엔드 서버의 식별 정보가 변경되었습니다",
   "15966797423d9820": "이 프런트엔드 서버를 신뢰하시겠습니까?",

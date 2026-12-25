@@ -450,19 +450,12 @@ function WorkEntryLogRow(props: WorkEntryRowProps) {
   const questionHeading = workEntry.questionAnswer
     ? getQuestionTextPreview(workEntry.questionAnswer)
     : "";
-  const rawPreviewText =
+  const previewText =
     isReasoning && expanded
       ? workEntry.toolLifecycleStatus === "inProgress"
         ? gt`Thinking`
         : gt`Thought`
       : questionHeading || (displayLabel ?? workEntryDisplayLabel(workEntry, workspaceRoot, m));
-  const previewText =
-    rawPreviewText === "Cancelled because the server restarted before the provider work completed."
-      ? gt`The server restarted before this agent finished. This run was cancelled; its conversation and queued messages have been retained.`
-      : rawPreviewText ===
-          "Cancelled because the server shut down before the provider work completed."
-        ? gt`The server shut down before this agent finished. This run was cancelled; its conversation and queued messages have been retained.`
-        : rawPreviewText;
   const item = workEntry.projectedItem?.item;
   const labelOnly = item !== undefined && inspectorRepeatsLabel(item, previewText);
   // An opened edit row wraps a cut-off file name, since its panel no longer repeats the path.

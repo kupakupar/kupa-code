@@ -146,7 +146,7 @@ function AgentRow({ task }: { task: AgentTask }) {
     task.kind === "sign-in"
       ? gt`Not signed in`
       : task.kind === "unavailable"
-        ? (task.detail ?? gt`Not available`)
+        ? gt`Could not start. Open its settings to see why.`
         : gt`Only ${{ remaining: task.remainingPercent ?? 0 }}% of a usage limit left`;
   return (
     <li>

@@ -163,12 +163,41 @@ function workEntryReadPaths(entry: WorkLogEntry, workspaceRoot: string | undefin
   );
 }
 
+/** The server writes these into the run itself, in English. */
+function serverStopLabel(label: string, resolve: MessageResolver): string | null {
+  switch (label) {
+    case "Cancelled because the server restarted before the provider work completed.":
+      return resolve(
+        msg(
+          "The server restarted before this agent finished. This run was cancelled; its conversation and queued messages have been retained.",
+        ),
+      );
+    case "Cancelled because the server shut down before the provider work completed.":
+      return resolve(
+        msg(
+          "The server shut down before this agent finished. This run was cancelled; its conversation and queued messages have been retained.",
+        ),
+      );
+    default:
+      return null;
+  }
+}
+
 /** Components pass `useMessages()` so the label follows a language switch. */
 export function workEntryDisplayLabel(
   entry: WorkLogEntry,
   workspaceRoot: string | undefined,
   resolve: MessageResolver = mSource,
-) {
+): string {
+  const label = workEntryLabel(entry, workspaceRoot, resolve);
+  return serverStopLabel(label, resolve) ?? label;
+}
+
+function workEntryLabel(
+  entry: WorkLogEntry,
+  workspaceRoot: string | undefined,
+  resolve: MessageResolver,
+): string {
   if (entry.itemType === "system_notice") return entry.label;
   if (entry.itemType === "reasoning" || entry.tone === "thinking") {
     const thought = entry.detail?.trim().replace(/\s+/g, " ");

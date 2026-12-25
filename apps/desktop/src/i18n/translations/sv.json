@@ -49,47 +49,47 @@
   "5ff3718e62870f99": "Kupa Code använder Windows-backend för den här starten och försöker med WSL igen nästa gång appen startar.",
   "1d2cdba7f33a334f": "WSL-backend kunde inte starta",
   "2b365b3ec0f41097": "Faller tillbaka på Windows-backend så att Kupa Code kan öppnas. Aktivera WSL-backend igen i Inställningar > Delning och åtkomst när WSL-distributionen är åtgärdad.",
-  "c0190127401b6036": "Another Kupa Code server, such as the background service, is using this data directory, or an older background service is set up for it. Stop that server or try `kupa update`. If the older launcher cannot update, run `kupa service uninstall` and optionally reinstall with `kupa service install` from a current CLI. Pass `--base-dir` with the service's Kupa home to each command. Then reopen Kupa Code. You can also pair with the running server.",
+  "c0190127401b6036": "En annan Kupa Code-server, till exempel bakgrundstjänsten, använder den här datakatalogen, eller så är en äldre bakgrundstjänst konfigurerad för den. Stoppa den servern eller prova `kupa update`. Om den äldre startaren inte kan uppdatera kör du `kupa service uninstall` och installerar eventuellt om med `kupa service install` från en aktuell CLI. Ange `--base-dir` med tjänstens Kupa-hemkatalog i varje kommando. Öppna sedan Kupa Code igen. Du kan också parkoppla med servern som körs.",
   "8b59c6256a0e4b7a": [
-    "Another Kupa Code server, such as the background service, is using this data directory, or an older background service is set up for it. Stop that server or try `kupa update`. If the older launcher cannot update, run `kupa service uninstall` and optionally reinstall with `kupa service install` from a current CLI. Pass `",
+    "En annan Kupa Code-server, till exempel bakgrundstjänsten, använder den här datakatalogen, eller så är en äldre bakgrundstjänst konfigurerad för den. Stoppa den servern eller prova `kupa update`. Om den äldre startaren inte kan uppdatera kör du `kupa service uninstall` och installerar eventuellt om med `kupa service install` från en aktuell CLI. Ange `",
     ["flag"],
-    "` to each command. Then reopen Kupa Code. You can also pair with the running server."
+    "` i varje kommando. Öppna sedan Kupa Code igen. Du kan också parkoppla med servern som körs."
   ],
   "a1a4514bcc72968c": [
-    "The Kupa Code background service is using this Kupa home (PID ",
+    "Kupa Codes bakgrundstjänst använder den här Kupa-hemkatalogen (PID ",
     ["pid"],
     ", port ",
     ["port"],
     ", version ",
     ["version"],
-    "). Stop it with `",
+    "). Stoppa den med `",
     ["command"],
-    "` and reopen Kupa Code. You can also pair with the running server."
+    "` och öppna Kupa Code igen. Du kan också parkoppla med servern som körs."
   ],
   "1db24f284f14b130": [
-    "The Kupa Code background service is using this Kupa home (PID ",
+    "Kupa Codes bakgrundstjänst använder den här Kupa-hemkatalogen (PID ",
     ["pid"],
     ", port ",
     ["port"],
-    "). Stop it with `",
+    "). Stoppa den med `",
     ["command"],
-    "` and reopen Kupa Code. You can also pair with the running server."
+    "` och öppna Kupa Code igen. Du kan också parkoppla med servern som körs."
   ],
   "80ce70cead62c1e1": [
-    "Another Kupa Code server (for example `kupa serve`, or one started over SSH) is using this Kupa home (PID ",
+    "En annan Kupa Code-server (till exempel `kupa serve`, eller en som startats över SSH) använder den här Kupa-hemkatalogen (PID ",
     ["pid"],
     ", port ",
     ["port"],
     ", version ",
     ["version"],
-    "). If a Kupa Code app on another machine started it over SSH, that app restarts it: remove or disconnect that SSH environment there, or quit that app. Then stop the server, and reopen Kupa Code. You can also pair with the running server."
+    "). Om en Kupa Code-app på en annan dator startade den över SSH startar appen om den: ta bort eller koppla från SSH-miljön där, eller avsluta appen. Stoppa sedan servern och öppna Kupa Code igen. Du kan också parkoppla med servern som körs."
   ],
   "227a969866942d2f": [
-    "Another Kupa Code server (for example `kupa serve`, or one started over SSH) is using this Kupa home (PID ",
+    "En annan Kupa Code-server (till exempel `kupa serve`, eller en som startats över SSH) använder den här Kupa-hemkatalogen (PID ",
     ["pid"],
     ", port ",
     ["port"],
-    "). If a Kupa Code app on another machine started it over SSH, that app restarts it: remove or disconnect that SSH environment there, or quit that app. Then stop the server, and reopen Kupa Code. You can also pair with the running server."
+    "). Om en Kupa Code-app på en annan dator startade den över SSH startar appen om den: ta bort eller koppla från SSH-miljön där, eller avsluta appen. Stoppa sedan servern och öppna Kupa Code igen. Du kan också parkoppla med servern som körs."
   ],
   "8d0e24a49eef1cd1": "Kontrollera utvecklingsservern och försök igen.",
   "84da4a267b180590": "Bygg webbappen till den här mappen. Fönstret laddas om när index.html dyker upp.",
@@ -219,7 +219,7 @@
   "d0e24bc088b596e9": "Bläddra…",
   "823f1de841139edb": "Använd bara kod du litar på.",
   "bcc8af7701664bbc": "Gränssnittet och framtida ändringar kan komma åt dina anslutna miljöer och köra kommandon med dina behörigheter.",
-  "9b93b3c15f62a3ed": "Use at your own risk.",
+  "9b93b3c15f62a3ed": "Användning sker på egen risk.",
   "cb27bf7770f47446": "Lita på och använd",
   "0b5b18ce5695dd0c": "Gränssnittsserverns identitet har ändrats",
   "15966797423d9820": "Litar du på den här gränssnittsservern?",

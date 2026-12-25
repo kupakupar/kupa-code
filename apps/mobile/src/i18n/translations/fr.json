@@ -9084,12 +9084,12 @@
       "status",
       "select",
       {
-        "completed": "Listed group members",
-        "declined": "Declined to list group members",
-        "failed": "Failed to list group members",
-        "inProgress": "Listing group members",
-        "other": "Listing group members",
-        "stopped": "Stopped listing group members"
+        "completed": "Membres du groupe listés",
+        "declined": "Liste des membres du groupe refusée",
+        "failed": "Impossible de lister les membres du groupe",
+        "inProgress": "Liste des membres du groupe en cours",
+        "other": "Liste des membres du groupe en cours",
+        "stopped": "Liste des membres du groupe arrêtée"
       }
     ]
   ],
@@ -9098,12 +9098,12 @@
       "status",
       "select",
       {
-        "completed": "Sent a group message",
-        "declined": "Declined to send a group message",
-        "failed": "Failed to send a group message",
-        "inProgress": "Sending a group message",
-        "other": "Sending a group message",
-        "stopped": "Stopped sending a group message"
+        "completed": "Message de groupe envoyé",
+        "declined": "Envoi d’un message de groupe refusé",
+        "failed": "Échec de l’envoi d’un message de groupe",
+        "inProgress": "Envoi d’un message de groupe",
+        "other": "Envoi d’un message de groupe",
+        "stopped": "Envoi d’un message de groupe arrêté"
       }
     ]
   ],
@@ -10272,7 +10272,7 @@
   "dd4c9171aa1932db": "Contexte transféré",
   "93518930036bf744": "Fil dupliqué",
   "680804065f42e3a9": "Fil créé",
-  "9a2be6faf8cd85c9": "Feedback report",
+  "9a2be6faf8cd85c9": "Rapport de commentaires",
   "804788512db53b4b": ["Associer ", ["target"]],
   "3731506899160dae": "Appel d’outil",
   "91fd96002f12aebc": "Plan mis à jour",
@@ -10444,8 +10444,8 @@
   "38fde2d59c82c5f1": "Fusionner une pull request",
   "22f467e9b33118ac": "Lire les journaux CI",
   "19a158e0e79f75a5": "Relancer la CI",
-  "10387ff164b7e002": "List group members",
-  "e0f2f7a42b2d814e": "Send a group message",
+  "10387ff164b7e002": "Lister les membres du groupe",
+  "e0f2f7a42b2d814e": "Envoyer un message de groupe",
   "c0ccdf04ac123a4d": "Lister les tickets",
   "7ecbb6ac7c1ff728": "Lire un ticket",
   "751a7c7e9d81ed38": "Ouvrir un ticket",

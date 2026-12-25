@@ -11,5 +11,4 @@ export { threadGroupName, threadGroups } from "@t3tools/client-runtime/state/thr
 export { providersWithLimits, remainingPercent } from "@t3tools/shared/usageLimits";
 export { effectiveSnoozed } from "@t3tools/client-runtime/state/thread-settled";
 export { hasUnseenCompletion } from "@t3tools/client-runtime/state/thread-status";
-export { resolveWorkEntryToolPresentation } from "@t3tools/client-runtime/work-log/presentation";
 export type { TimelineEntry, WorkLogEntry } from "~/session-logic";

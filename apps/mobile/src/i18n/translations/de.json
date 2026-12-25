@@ -9074,12 +9074,12 @@
       "status",
       "select",
       {
-        "completed": "Listed group members",
-        "declined": "Declined to list group members",
-        "failed": "Failed to list group members",
-        "inProgress": "Listing group members",
-        "other": "Listing group members",
-        "stopped": "Stopped listing group members"
+        "completed": "Gruppenmitglieder aufgelistet",
+        "declined": "Auflisten der Gruppenmitglieder abgelehnt",
+        "failed": "Gruppenmitglieder konnten nicht aufgelistet werden",
+        "inProgress": "Gruppenmitglieder werden aufgelistet",
+        "other": "Gruppenmitglieder werden aufgelistet",
+        "stopped": "Auflisten der Gruppenmitglieder gestoppt"
       }
     ]
   ],
@@ -9088,12 +9088,12 @@
       "status",
       "select",
       {
-        "completed": "Sent a group message",
-        "declined": "Declined to send a group message",
-        "failed": "Failed to send a group message",
-        "inProgress": "Sending a group message",
-        "other": "Sending a group message",
-        "stopped": "Stopped sending a group message"
+        "completed": "Gruppennachricht gesendet",
+        "declined": "Senden einer Gruppennachricht abgelehnt",
+        "failed": "Gruppennachricht konnte nicht gesendet werden",
+        "inProgress": "Gruppennachricht wird gesendet",
+        "other": "Gruppennachricht wird gesendet",
+        "stopped": "Senden der Gruppennachricht gestoppt"
       }
     ]
   ],
@@ -10262,7 +10262,7 @@
   "dd4c9171aa1932db": "Kontext übergeben",
   "93518930036bf744": "Thread geforkt",
   "680804065f42e3a9": "Thread erstellt",
-  "9a2be6faf8cd85c9": "Feedback report",
+  "9a2be6faf8cd85c9": "Feedbackbericht",
   "804788512db53b4b": [["target"], " verknüpfen"],
   "3731506899160dae": "Tool-Aufruf",
   "91fd96002f12aebc": "Plan aktualisiert",
@@ -10434,8 +10434,8 @@
   "38fde2d59c82c5f1": "Pull Request mergen",
   "22f467e9b33118ac": "CI-Logs lesen",
   "19a158e0e79f75a5": "CI erneut ausführen",
-  "10387ff164b7e002": "List group members",
-  "e0f2f7a42b2d814e": "Send a group message",
+  "10387ff164b7e002": "Gruppenmitglieder auflisten",
+  "e0f2f7a42b2d814e": "Gruppennachricht senden",
   "c0ccdf04ac123a4d": "Issues auflisten",
   "7ecbb6ac7c1ff728": "Ein Issue lesen",
   "751a7c7e9d81ed38": "Ein Issue erstellen",

@@ -45,47 +45,47 @@
   "5ff3718e62870f99": "Przy tym uruchomieniu Kupa Code użyje backendu Windows i spróbuje ponownie z WSL przy następnym starcie aplikacji.",
   "1d2cdba7f33a334f": "Nie udało się uruchomić backendu WSL",
   "2b365b3ec0f41097": "Przechodzimy na backend Windows, aby Kupa Code mógł się otworzyć. Po naprawieniu dystrybucji WSL włącz ponownie backend WSL w Ustawienia > Udostępnianie i dostęp.",
-  "c0190127401b6036": "Another Kupa Code server, such as the background service, is using this data directory, or an older background service is set up for it. Stop that server or try `kupa update`. If the older launcher cannot update, run `kupa service uninstall` and optionally reinstall with `kupa service install` from a current CLI. Pass `--base-dir` with the service's Kupa home to each command. Then reopen Kupa Code. You can also pair with the running server.",
+  "c0190127401b6036": "Inny serwer Kupa Code, np. usługa w tle, korzysta z tego katalogu danych albo skonfigurowano dla niego starszą usługę w tle. Zatrzymaj ten serwer lub spróbuj `kupa update`. Jeśli starszy program uruchamiający nie może się zaktualizować, uruchom `kupa service uninstall` i opcjonalnie zainstaluj ponownie poleceniem `kupa service install` z aktualnego CLI. Do każdego polecenia przekaż `--base-dir` z katalogiem domowym Kupa tej usługi. Następnie otwórz ponownie Kupa Code. Możesz też sparować się z działającym serwerem.",
   "8b59c6256a0e4b7a": [
-    "Another Kupa Code server, such as the background service, is using this data directory, or an older background service is set up for it. Stop that server or try `kupa update`. If the older launcher cannot update, run `kupa service uninstall` and optionally reinstall with `kupa service install` from a current CLI. Pass `",
+    "Inny serwer Kupa Code, np. usługa w tle, korzysta z tego katalogu danych albo skonfigurowano dla niego starszą usługę w tle. Zatrzymaj ten serwer lub spróbuj `kupa update`. Jeśli starszy program uruchamiający nie może się zaktualizować, uruchom `kupa service uninstall` i opcjonalnie zainstaluj ponownie poleceniem `kupa service install` z aktualnego CLI. Do każdego polecenia przekaż `",
     ["flag"],
-    "` to each command. Then reopen Kupa Code. You can also pair with the running server."
+    "`. Następnie otwórz ponownie Kupa Code. Możesz też sparować się z działającym serwerem."
   ],
   "a1a4514bcc72968c": [
-    "The Kupa Code background service is using this Kupa home (PID ",
+    "Usługa w tle Kupa Code korzysta z tego katalogu domowego Kupa (PID ",
     ["pid"],
     ", port ",
     ["port"],
-    ", version ",
+    ", wersja ",
     ["version"],
-    "). Stop it with `",
+    "). Zatrzymaj ją poleceniem `",
     ["command"],
-    "` and reopen Kupa Code. You can also pair with the running server."
+    "` i otwórz ponownie Kupa Code. Możesz też sparować się z działającym serwerem."
   ],
   "1db24f284f14b130": [
-    "The Kupa Code background service is using this Kupa home (PID ",
+    "Usługa w tle Kupa Code korzysta z tego katalogu domowego Kupa (PID ",
     ["pid"],
     ", port ",
     ["port"],
-    "). Stop it with `",
+    "). Zatrzymaj ją poleceniem `",
     ["command"],
-    "` and reopen Kupa Code. You can also pair with the running server."
+    "` i otwórz ponownie Kupa Code. Możesz też sparować się z działającym serwerem."
   ],
   "80ce70cead62c1e1": [
-    "Another Kupa Code server (for example `kupa serve`, or one started over SSH) is using this Kupa home (PID ",
+    "Inny serwer Kupa Code (np. `kupa serve` albo uruchomiony przez SSH) korzysta z tego katalogu domowego Kupa (PID ",
     ["pid"],
     ", port ",
     ["port"],
-    ", version ",
+    ", wersja ",
     ["version"],
-    "). If a Kupa Code app on another machine started it over SSH, that app restarts it: remove or disconnect that SSH environment there, or quit that app. Then stop the server, and reopen Kupa Code. You can also pair with the running server."
+    "). Jeśli uruchomiła go przez SSH aplikacja Kupa Code na innym komputerze, ta aplikacja uruchomi go ponownie: usuń lub odłącz tam to środowisko SSH albo zamknij tę aplikację. Potem zatrzymaj serwer i otwórz ponownie Kupa Code. Możesz też sparować się z działającym serwerem."
   ],
   "227a969866942d2f": [
-    "Another Kupa Code server (for example `kupa serve`, or one started over SSH) is using this Kupa home (PID ",
+    "Inny serwer Kupa Code (np. `kupa serve` albo uruchomiony przez SSH) korzysta z tego katalogu domowego Kupa (PID ",
     ["pid"],
     ", port ",
     ["port"],
-    "). If a Kupa Code app on another machine started it over SSH, that app restarts it: remove or disconnect that SSH environment there, or quit that app. Then stop the server, and reopen Kupa Code. You can also pair with the running server."
+    "). Jeśli uruchomiła go przez SSH aplikacja Kupa Code na innym komputerze, ta aplikacja uruchomi go ponownie: usuń lub odłącz tam to środowisko SSH albo zamknij tę aplikację. Potem zatrzymaj serwer i otwórz ponownie Kupa Code. Możesz też sparować się z działającym serwerem."
   ],
   "8d0e24a49eef1cd1": "Sprawdź serwer deweloperski i spróbuj ponownie.",
   "84da4a267b180590": "Zbuduj aplikację webową do tego folderu. Okno przeładuje się, gdy pojawi się index.html.",
@@ -215,7 +215,7 @@
   "d0e24bc088b596e9": "Przeglądaj…",
   "823f1de841139edb": "Używaj tylko zaufanego kodu.",
   "bcc8af7701664bbc": "Ten interfejs i jego przyszłe wersje mogą uzyskiwać dostęp do połączonych środowisk i uruchamiać polecenia z Twoimi uprawnieniami.",
-  "9b93b3c15f62a3ed": "Use at your own risk.",
+  "9b93b3c15f62a3ed": "Używasz na własne ryzyko.",
   "cb27bf7770f47446": "Zaufaj i użyj",
   "0b5b18ce5695dd0c": "Zmieniła się tożsamość serwera interfejsu",
   "15966797423d9820": "Ufać temu serwerowi interfejsu?",

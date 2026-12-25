@@ -107,15 +107,18 @@ export function GroupMemberAvatar({
 export function EditableAvatar({
   owner,
   label,
+  tabbable = true,
   children,
 }: {
   owner: AvatarOwner;
   label: string;
+  tabbable?: boolean;
   children: ReactNode;
 }) {
   return (
     <button
       type="button"
+      tabIndex={tabbable ? undefined : -1}
       aria-label={label}
       onClick={() => editAvatar(owner)}
       className="group/avatar relative isolate kupa-corner kupa-press shrink-0 cursor-pointer overflow-hidden outline-none"
@@ -131,12 +134,19 @@ export function EditableAvatar({
   );
 }
 
-/** The user's own picture, a plain person glyph until they choose one. */
-export function OwnAvatar() {
+/**
+ * The user's own picture, a plain person glyph until they choose one. Beside a message it stays
+ * out of the tab order, which would otherwise stop there once for each message.
+ */
+export function OwnAvatar({ beside }: { beside?: "message" }) {
   const gt = useGT();
   const picture = useAvatarPicture({ kind: "me" });
   return (
-    <EditableAvatar owner={{ kind: "me" }} label={gt`Change your picture`}>
+    <EditableAvatar
+      owner={{ kind: "me" }}
+      label={gt`Change your picture`}
+      tabbable={beside !== "message"}
+    >
       <span className="flex size-9 items-center justify-center bg-(--group-avatar) text-muted-foreground">
         {picture === undefined ? (
           <UserRoundIcon className="size-5" />

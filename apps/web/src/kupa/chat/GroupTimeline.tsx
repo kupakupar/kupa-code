@@ -30,6 +30,7 @@ import ChatMarkdown from "~/components/ChatMarkdown";
 import { ExpandedImageDialog } from "~/components/chat/ExpandedImageDialog";
 import type { ExpandedImagePreview } from "~/components/chat/ExpandedImagePreview";
 import { HtmlRenderFrame } from "~/components/chat/HtmlRenderFrame";
+import { workEntryDisplayLabel } from "~/components/chat/MessagesTimeline.logic";
 import { markdownPlainText } from "~/components/chat/timelineMinimapItems";
 import { Button } from "~/components/ui/button";
 import { Collapsible, CollapsiblePanel, CollapsibleTrigger } from "~/components/ui/collapsible";
@@ -49,7 +50,7 @@ import { ChatBubble } from "../design/Bubble";
 import { ContextMenuRegion } from "../design/ContextMenu";
 import { FailureNotice } from "../design/Failure";
 import { Foldable } from "../design/Foldable";
-import { resolveWorkEntryToolPresentation, type WorkLogEntry } from "../gateway/upstream";
+import type { WorkLogEntry } from "../gateway/upstream";
 import { useStreamedReply } from "../gateway/useStreamedReply";
 import type { useGroupTimeline } from "../gateway/useRooms";
 import { useMemberFolders } from "../gateway/useMemberFolders";
@@ -153,7 +154,7 @@ function Attachments({
       index,
     });
   return (
-    <div className="flex max-w-full flex-wrap gap-2">
+    <div className="flex max-w-full flex-wrap items-end gap-2">
       {images.map((image, index) => {
         const url = urls[index];
         return url ? (
@@ -393,10 +394,8 @@ function Activity({ item, member }: { item: ItemOf<"activity">; member: GroupCha
   const { entries } = item;
   const latest = entries.at(-1);
   const failed = entries.filter((entry) => entry.tone === "error").length;
-  const stepName = (entry: WorkLogEntry) =>
-    resolveWorkEntryToolPresentation(entry, "completed", m)?.displayName ??
-    entry.toolTitle ??
-    entry.label;
+  const folder = useMemberFolders()(member);
+  const stepName = (entry: WorkLogEntry) => workEntryDisplayLabel(entry, folder, m);
   return (
     <Collapsible className="ms-12 me-4 min-w-0 sm:me-12">
       <CollapsibleTrigger className="group flex max-w-full cursor-pointer items-center gap-1.5 text-start text-xs text-muted-foreground hover:text-foreground">
@@ -421,7 +420,9 @@ function Activity({ item, member }: { item: ItemOf<"activity">; member: GroupCha
       <CollapsiblePanel>
         <ol className="kupa-label mt-1.5 flex max-h-72 max-w-[min(100%,46rem)] flex-col gap-2 overflow-y-auto rounded-md bg-card p-3">
           {entries.map((entry) => {
-            const detail = entry.command ?? entry.detail;
+            const output = entry.command ?? entry.detail;
+            // A step without a name of its own is labelled with its text, which should show once.
+            const detail = output === stepName(entry) ? undefined : output;
             return (
               <li key={entry.id} className="min-w-0">
                 <p className={cn("wrap-anywhere", entry.tone === "error" && "text-destructive")}>
@@ -620,7 +621,7 @@ function Message({
           <MoreButton />
           <div className="flex min-w-0 flex-col items-end gap-1.5">{content}</div>
         </div>
-        <OwnAvatar />
+        <OwnAvatar beside="message" />
       </div>
     );
   }

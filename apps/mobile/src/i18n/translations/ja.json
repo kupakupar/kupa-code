@@ -8577,12 +8577,12 @@
       "status",
       "select",
       {
-        "completed": "Listed group members",
-        "declined": "Declined to list group members",
-        "failed": "Failed to list group members",
-        "inProgress": "Listing group members",
-        "other": "Listing group members",
-        "stopped": "Stopped listing group members"
+        "completed": "グループのメンバーを一覧表示しました",
+        "declined": "グループのメンバーの一覧表示を拒否しました",
+        "failed": "グループのメンバーを一覧表示できませんでした",
+        "inProgress": "グループのメンバーを一覧表示しています",
+        "other": "グループのメンバーを一覧表示しています",
+        "stopped": "グループのメンバーの一覧表示を停止しました"
       }
     ]
   ],
@@ -8591,12 +8591,12 @@
       "status",
       "select",
       {
-        "completed": "Sent a group message",
-        "declined": "Declined to send a group message",
-        "failed": "Failed to send a group message",
-        "inProgress": "Sending a group message",
-        "other": "Sending a group message",
-        "stopped": "Stopped sending a group message"
+        "completed": "グループメッセージを送信しました",
+        "declined": "グループメッセージの送信を拒否しました",
+        "failed": "グループメッセージを送信できませんでした",
+        "inProgress": "グループメッセージを送信しています",
+        "other": "グループメッセージを送信しています",
+        "stopped": "グループメッセージの送信を停止しました"
       }
     ]
   ],
@@ -9765,7 +9765,7 @@
   "dd4c9171aa1932db": "コンテキストを引き継ぎました",
   "93518930036bf744": "スレッドをフォークしました",
   "680804065f42e3a9": "スレッドを作成しました",
-  "9a2be6faf8cd85c9": "Feedback report",
+  "9a2be6faf8cd85c9": "フィードバックレポート",
   "804788512db53b4b": [["target"], " をリンク"],
   "3731506899160dae": "ツール呼び出し",
   "91fd96002f12aebc": "プランを更新しました",
@@ -9937,8 +9937,8 @@
   "38fde2d59c82c5f1": "プルリクエストをマージ",
   "22f467e9b33118ac": "CI ログを読む",
   "19a158e0e79f75a5": "CI を再実行",
-  "10387ff164b7e002": "List group members",
-  "e0f2f7a42b2d814e": "Send a group message",
+  "10387ff164b7e002": "グループのメンバーを一覧表示",
+  "e0f2f7a42b2d814e": "グループメッセージを送信",
   "c0ccdf04ac123a4d": "Issue を一覧表示",
   "7ecbb6ac7c1ff728": "Issue を読み取る",
   "751a7c7e9d81ed38": "Issue を作成",
@@ -13139,7 +13139,7 @@
       }
     ]
   ],
-  "c2cb29128044e0d2": "新しいグループ",
+  "c2cb29128044e0d2": "新規グループ",
   "2cec26b48868bb17": "作成",
   "24f4b84c739c460f": [["name"], " のグループを解除しますか？"],
   "3399ff8d8652ca56": "スレッドは現在の一覧に残ります。",

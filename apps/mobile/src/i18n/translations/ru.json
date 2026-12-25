@@ -9803,12 +9803,12 @@
       "status",
       "select",
       {
-        "completed": "Listed group members",
-        "declined": "Declined to list group members",
-        "failed": "Failed to list group members",
-        "inProgress": "Listing group members",
-        "other": "Listing group members",
-        "stopped": "Stopped listing group members"
+        "completed": "Получен список участников группы",
+        "declined": "Отклонён запрос списка участников группы",
+        "failed": "Не удалось получить список участников группы",
+        "inProgress": "Получение списка участников группы",
+        "other": "Получение списка участников группы",
+        "stopped": "Получение списка участников группы остановлено"
       }
     ]
   ],
@@ -9817,12 +9817,12 @@
       "status",
       "select",
       {
-        "completed": "Sent a group message",
-        "declined": "Declined to send a group message",
-        "failed": "Failed to send a group message",
-        "inProgress": "Sending a group message",
-        "other": "Sending a group message",
-        "stopped": "Stopped sending a group message"
+        "completed": "Отправлено сообщение в группу",
+        "declined": "Отклонена отправка сообщения в группу",
+        "failed": "Не удалось отправить сообщение в группу",
+        "inProgress": "Отправка сообщения в группу",
+        "other": "Отправка сообщения в группу",
+        "stopped": "Отправка сообщения в группу остановлена"
       }
     ]
   ],
@@ -10991,7 +10991,7 @@
   "dd4c9171aa1932db": "Контекст передан",
   "93518930036bf744": "Тред ответвлён",
   "680804065f42e3a9": "Тред создан",
-  "9a2be6faf8cd85c9": "Feedback report",
+  "9a2be6faf8cd85c9": "Отчёт с отзывом",
   "804788512db53b4b": ["Привязать ", ["target"]],
   "3731506899160dae": "Вызов инструмента",
   "91fd96002f12aebc": "План обновлён",
@@ -11163,8 +11163,8 @@
   "38fde2d59c82c5f1": "Слить пул-реквест",
   "22f467e9b33118ac": "Прочитать логи CI",
   "19a158e0e79f75a5": "Перезапустить CI",
-  "10387ff164b7e002": "List group members",
-  "e0f2f7a42b2d814e": "Send a group message",
+  "10387ff164b7e002": "Список участников группы",
+  "e0f2f7a42b2d814e": "Отправить сообщение в группу",
   "c0ccdf04ac123a4d": "Получить список issue",
   "7ecbb6ac7c1ff728": "Прочитать issue",
   "751a7c7e9d81ed38": "Создать issue",
