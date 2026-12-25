@@ -3006,7 +3006,7 @@ describe("ClaudeAdapter attachments, native fork & background compaction", () =>
     assert.equal(CLAUDE_COMPACTION_TITLE, "Kupa Code (background compaction)");
     const legacy = copy(unlabelled, command).replace(
       CLAUDE_COMPACTION_TITLE,
-      "Kupa Code (background compaction)",
+      "T3 Code (background compaction)",
     );
     assert.isTrue(isUnusedClaudeCompaction(legacy, "s1"));
     assert.isFalse(isUnusedClaudeCompaction(legacy.replace("T3 Code", "My own work"), "s1"));
