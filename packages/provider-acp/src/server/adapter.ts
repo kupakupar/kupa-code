@@ -10731,7 +10731,8 @@ export const makeAcpAdapter = Effect.fn("makeAcpAdapter")(function* (options: Ac
             "method" in initialStart.failure ? initialStart.failure.method : undefined;
           if (
             input.initialNativeThreadId === undefined ||
-            (failedMethod !== "session/load" && failedMethod !== "session/resume")
+            (failedMethod !== "session/load" && failedMethod !== "session/resume") ||
+            flavor.requiresSignIn?.(initialStart.failure) === true
           ) {
             return yield* initialStart.failure;
           }
