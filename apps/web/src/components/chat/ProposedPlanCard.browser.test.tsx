@@ -1,4 +1,4 @@
-import { EnvironmentId } from "@t3tools/contracts";
+import { EnvironmentId, PlanId } from "@t3tools/contracts";
 import { expect, it, vi } from "vite-plus/test";
 
 import { render } from "../../../test/render";
@@ -22,6 +22,7 @@ it("collapses a long plan whose lines end in bare carriage returns", async () =>
 
   await using screen = await render(
     <ProposedPlanCard
+      planId={PlanId.make("plan")}
       planMarkdown={plan}
       environmentId={EnvironmentId.make("environment-local")}
       cwd="/workspace"
@@ -38,6 +39,7 @@ it("collapses a long plan whose lines end in bare carriage returns", async () =>
 it("lays out a right-to-left plan title from the right so truncation keeps its opening words", async () => {
   await using screen = await render(
     <ProposedPlanCard
+      planId={PlanId.make("plan")}
       planMarkdown={"# خطة ترحيل قاعدة البيانات إلى الإصدار الجديد\n\n- الخطوة الأولى"}
       environmentId={EnvironmentId.make("environment-local")}
       cwd="/workspace"
