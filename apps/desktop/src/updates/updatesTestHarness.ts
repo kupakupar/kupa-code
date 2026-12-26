@@ -39,6 +39,8 @@ export interface UpdatesHarnessOptions {
   readonly backendInstances?: ReadonlyArray<DesktopBackendPool.DesktopBackendInstance>;
   readonly env?: Record<string, string | undefined>;
   readonly platform?: NodeJS.Platform;
+  readonly windows?: ElectronUpdater.ElectronUpdater["Service"]["windows"];
+  readonly appUpdateYml?: string | null;
   readonly packageType?: string | undefined;
   readonly extractedAppImage?: boolean;
   readonly installRecord?: string | undefined;
@@ -80,6 +82,7 @@ export function makeHarness(options: UpdatesHarnessOptions = {}) {
   };
 
   const layerUpdater = Layer.succeed(ElectronUpdater.ElectronUpdater, {
+    ...(options.windows ? { windows: options.windows } : {}),
     setFeedURL: (options) =>
       Effect.sync(() => {
         feedUrls.push(options);
@@ -172,7 +175,7 @@ export function makeHarness(options: UpdatesHarnessOptions = {}) {
     currentConfig: Effect.succeedNone,
     snapshot: Effect.sync(() => ({
       desiredRunning: backendDesiredRunning,
-      ready: false,
+      ready: options.windows !== undefined && backendDesiredRunning,
       activePid: Option.none(),
       restartAttempt: 0,
       restartScheduled: false,
@@ -268,7 +271,7 @@ export function makeHarness(options: UpdatesHarnessOptions = {}) {
     path.endsWith(DesktopUpdates.DESKTOP_UPDATE_INSTALL_RECORD_FILE);
   const layerFileSystem = FileSystem.layerNoop({
     stat: (path) =>
-      path === "/missing/AppRun"
+      path.replaceAll("\\", "/") === "/missing/AppRun"
         ? Effect.succeed({
             type: "File",
             uid: Option.some(options.extractedAppImage ? 1000 : 0),
@@ -281,14 +284,20 @@ export function makeHarness(options: UpdatesHarnessOptions = {}) {
               pathOrDescriptor: path,
             }),
           ),
-    readFileString: (path) => {
+    readFileString: Effect.fn("readFileString")(function* (path: string) {
+      if (path.endsWith("app-update.yml") && options.appUpdateYml !== null) {
+        return yield* Effect.succeed(
+          options.appUpdateYml ?? "provider: generic\nurl: http://localhost:4141",
+        );
+      }
       const marker = updateMarkerContents.get(path);
-      if (marker !== undefined) return Effect.succeed(marker);
+      if (marker !== undefined) return yield* Effect.succeed(marker);
       const installRecord = isInstallRecord(path)
         ? (installRecords.get(path) ?? previousInstallRecord)
         : undefined;
-      if (installRecord !== undefined) return Effect.succeed(installRecord);
-      return path === "/missing/resources/package-type" && options.packageType !== undefined
+      if (installRecord !== undefined) return yield* Effect.succeed(installRecord);
+      return yield* path.replaceAll("\\", "/") === "/missing/resources/package-type" &&
+      options.packageType !== undefined
         ? Effect.succeed(options.packageType)
         : Effect.fail(
             PlatformError.systemError({
@@ -298,14 +307,15 @@ export function makeHarness(options: UpdatesHarnessOptions = {}) {
               pathOrDescriptor: path,
             }),
           );
-    },
+    }),
     exists: (path) => Effect.succeed(!deletedFiles.has(path)),
     makeDirectory: () => Effect.void,
     writeFileString: (path, data) =>
       Effect.sync(() => {
         if (isInstallRecord(path)) installRecords.set(path, data);
         else {
-          if (path.endsWith("/desktop-update-restart")) updateRestartMarkers.add(path);
+          if (path.replaceAll("\\", "/").endsWith("/desktop-update-restart"))
+            updateRestartMarkers.add(path);
           updateMarkerContents.set(path, data);
         }
       }),
@@ -355,7 +365,9 @@ export function makeHarness(options: UpdatesHarnessOptions = {}) {
     installSteps,
     updateRestartMarkers,
     updateInProgressMarker: () =>
-      [...updateMarkerContents].find(([path]) => path.endsWith("/desktop-update-in-progress"))?.[1],
+      [...updateMarkerContents].find(([path]) =>
+        path.replaceAll("\\", "/").endsWith("/desktop-update-in-progress"),
+      )?.[1],
     installRecords,
     /** Paths removed behind the app's back, as by a cache cleaner. */
     deletedFiles,

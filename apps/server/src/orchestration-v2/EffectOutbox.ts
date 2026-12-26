@@ -1,4 +1,6 @@
 import {
+  DESKTOP_UPDATE_IN_PROGRESS_MARKER_FILE,
+  DESKTOP_UPDATE_IN_PROGRESS_TTL_MS,
   CheckpointId,
   CheckpointScopeId,
   CommandId,
@@ -17,6 +19,10 @@ import {
   RuntimeRequestId,
   ThreadId,
 } from "@t3tools/contracts";
+import * as NodeFileSystem from "@effect/platform-node/NodeFileSystem";
+import * as NodePath from "@effect/platform-node/NodePath";
+import * as FileSystem from "effect/FileSystem";
+import * as Path from "effect/Path";
 import * as Context from "effect/Context";
 import * as NodeSqliteClient from "@t3tools/shared/nodeSqliteClient";
 import * as DateTime from "effect/DateTime";
@@ -406,6 +412,40 @@ export const layer: Layer.Layer<EffectOutboxV2, never, SqlClient.SqlClient> = La
   EffectOutboxV2,
   Effect.gen(function* () {
     const sql = yield* SqlClient.SqlClient;
+    const fs = yield* FileSystem.FileSystem;
+    const path = yield* Path.Path;
+    const decodeMarker = Schema.decodeUnknownEffect(
+      Schema.fromJsonString(Schema.Struct({ expiresAt: Schema.Number })),
+    );
+    const updateMarker = yield* Effect.cached(
+      sql<{ file: string }>`SELECT file FROM pragma_database_list WHERE name='main'`.pipe(
+        Effect.map((rows) => {
+          const file = rows[0]?.file;
+          if (!file || path.basename(file) !== "statev2.sqlite") return undefined;
+          return path.join(
+            path.dirname(file),
+            "..",
+            "runtime",
+            DESKTOP_UPDATE_IN_PROGRESS_MARKER_FILE,
+          );
+        }),
+      ),
+    );
+    const ensureAdmission = Effect.gen(function* () {
+      const marker = yield* updateMarker;
+      if (!marker) return;
+      const contents = yield* fs.readFileString(marker).pipe(
+        Effect.catchIf(
+          (error) => error.reason._tag === "NotFound",
+          () => Effect.undefined,
+        ),
+      );
+      if (contents === undefined) return;
+      const current = DateTime.toEpochMillis(yield* DateTime.now);
+      const { expiresAt } = yield* decodeMarker(contents);
+      if (expiresAt > current && expiresAt <= current + DESKTOP_UPDATE_IN_PROGRESS_TTL_MS)
+        return yield* Effect.fail("Desktop update in progress" as const);
+    });
     const available = {
       control: yield* Queue.dropping<void>(64),
       turns: yield* Queue.dropping<void>(64),
@@ -553,6 +593,17 @@ export const layer: Layer.Layer<EffectOutboxV2, never, SqlClient.SqlClient> = La
         function* (effects) {
           const now = yield* DateTime.now;
           const nowIso = DateTime.formatIso(now);
+          // EventSink holds the SQL writer here. After publishing its marker the desktop
+          // drains the previous writer and checks for tasks again before stopping.
+          if (
+            effects.some(
+              ({ request }) =>
+                request.type === "provider-turn.start" ||
+                request.type === "provider-turn.restart" ||
+                request.type === "provider-runtime.continue",
+            )
+          )
+            yield* ensureAdmission;
           yield* Effect.forEach(
             effects,
             (effect) => sql`
@@ -1037,7 +1088,7 @@ export const layer: Layer.Layer<EffectOutboxV2, never, SqlClient.SqlClient> = La
 
     return service;
   }),
-);
+).pipe(Layer.provide(Layer.merge(NodeFileSystem.layer, NodePath.layer)));
 
 export const layerPruneWorker = Layer.effectDiscard(
   Effect.gen(function* () {

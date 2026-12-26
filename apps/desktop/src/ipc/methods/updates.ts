@@ -47,13 +47,31 @@ export const downloadUpdate = DesktopIpc.makeIpcMethod({
 export const installUpdate = DesktopIpc.makeIpcMethod({
   channel: IpcChannels.UPDATE_INSTALL_CHANNEL,
   /** A version installs only that downloaded build, never one that replaced it. */
-  payload: Schema.UndefinedOr(Schema.String),
+  payload: Schema.UndefinedOr(
+    Schema.Union([
+      Schema.String,
+      Schema.Struct({ expectedVersion: Schema.String, whenIdle: Schema.Boolean }),
+    ]),
+  ),
   result: DesktopUpdateActionResultSchema,
   handler: Effect.fn("desktop.ipc.updates.install")(function* (expectedVersion) {
     const updates = yield* DesktopUpdates.DesktopUpdates;
     if (expectedVersion === undefined) return yield* updates.install;
-    const { accepted, completed, state } = yield* updates.installPrepared(expectedVersion);
+    const { accepted, completed, state } = yield* updates.installPrepared(
+      typeof expectedVersion === "string" ? expectedVersion : expectedVersion.expectedVersion,
+      typeof expectedVersion === "object" ? expectedVersion.whenIdle : false,
+    );
     return { accepted, completed, state };
+  }),
+});
+
+export const cancelPendingInstall = DesktopIpc.makeIpcMethod({
+  channel: IpcChannels.UPDATE_CANCEL_PENDING_INSTALL_CHANNEL,
+  payload: Schema.Void,
+  result: DesktopUpdateStateSchema,
+  handler: Effect.fn("desktop.ipc.updates.cancelPendingInstall")(function* () {
+    const updates = yield* DesktopUpdates.DesktopUpdates;
+    return yield* updates.cancelPendingInstall;
   }),
 });
 
