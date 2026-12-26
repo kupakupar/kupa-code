@@ -804,6 +804,30 @@ it.layer(NodeServices.layer)("build-desktop-artifact", (it) => {
     ),
   );
 
+  it.effect("rejects a Windows app that holds the home folder path of its builder", () =>
+    Effect.scoped(
+      Effect.gen(function* () {
+        const fixture = yield* makeWindowsPayloadFixture({
+          copyUnpackedNatives: true,
+          serverEntrySource: 'const store = "C:\\\\Users\\\\builder\\\\store";\n',
+        });
+        const error = yield* validateWindowsPackagedPayload({
+          stageDistDir: fixture.stageDistDir,
+          appExecutableName: fixture.appExecutableName,
+          targetArch: "x64",
+          appVersion: WINDOWS_PAYLOAD_FIXTURE_VERSION,
+        }).pipe(Effect.flip);
+
+        assert.instanceOf(error, WindowsPackagedPayloadValidationError);
+        assert.equal(error.reason, "builder-path-included");
+        assert.deepEqual(error.files, [WINDOWS_SERVER_ASAR_RESOURCE]);
+      }),
+    ).pipe(
+      Effect.provideService(HostProcess.Platform, "win32"),
+      Effect.provideService(HostProcess.HomeDirectory, "C:\\Users\\builder"),
+    ),
+  );
+
   it.effect("rejects a Linux x64 app whose unpacked native is an aarch64 ELF", () =>
     Effect.scoped(
       Effect.gen(function* () {

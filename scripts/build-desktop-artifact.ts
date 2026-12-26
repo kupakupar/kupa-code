@@ -769,6 +769,7 @@ const WindowsPackagedPayloadValidationReason = Schema.Literals([
   "resource-monitor-missing",
   "wsl-runtime-missing",
   "wsl-runtime-invalid",
+  "builder-path-included",
   "file-limit-exceeded",
 ]);
 
@@ -778,6 +779,7 @@ export class WindowsPackagedPayloadValidationError extends Schema.TaggedError<Wi
     reason: WindowsPackagedPayloadValidationReason,
     packagedAppDir: Schema.String,
     missingFiles: Schema.optionalKey(Schema.Array(Schema.String)),
+    files: Schema.optionalKey(Schema.Array(Schema.String)),
     fileCount: Schema.optionalKey(Schema.Int),
     fileLimit: Schema.optionalKey(Schema.Int),
     cause: Schema.optionalKey(Schema.Defect()),
@@ -798,6 +800,9 @@ export class WindowsPackagedPayloadValidationError extends Schema.TaggedError<Wi
     }
     if (this.reason === "wsl-runtime-invalid") {
       return "Windows packaged payload contains an invalid WSL runtime archive.";
+    }
+    if (this.reason === "builder-path-included") {
+      return `Windows packaged payload contains the home folder path of the computer that built it: ${(this.files ?? []).join(", ")}.`;
     }
     if (this.reason === "sidecar-invalid") {
       return "Windows packaged payload contains an invalid server.asar sidecar.";
@@ -1064,6 +1069,9 @@ export const WINDOWS_SERVER_ASAR_IGNORE_GLOBS = [
   "**/node_modules/@anthropic-ai/claude-agent-sdk-*/**",
   "**/node_modules/.bin",
   "**/node_modules/.bin/**",
+  // pnpm's own notes hold the paths, and so the user name, of the computer that built the app.
+  "**/node_modules/.modules.yaml",
+  "**/node_modules/.pnpm-workspace-state*.json",
   "**/*.map",
 ] as const;
 
@@ -3493,6 +3501,25 @@ export const verifyWindowsPackagedRuntime = Effect.fn(
   yield* verifyPackagedBundleIsSelfContained({ asarPath, verbose: input.verbose });
 });
 
+// Installers are public, and a Windows home folder path holds the builder's account name.
+const findArchivesWithBuilderPath = Effect.fn("desktopArtifact.findArchivesWithBuilderPath")(
+  function* (resourcesDir: string) {
+    if ((yield* HostProcess.Platform) !== "win32") return [];
+    const fs = yield* FileSystem.FileSystem;
+    const path = yield* Path.Path;
+    const home = yield* HostProcess.HomeDirectory;
+    const spellings = [home, home.replaceAll("\\", "\\\\"), home.replaceAll("\\", "/")];
+    const found: string[] = [];
+    for (const name of ["app.asar", WINDOWS_SERVER_ASAR_RESOURCE]) {
+      const archivePath = path.join(resourcesDir, name);
+      if (!(yield* fs.exists(archivePath))) continue;
+      const bytes = Buffer.from(yield* fs.readFile(archivePath));
+      if (spellings.some((spelling) => bytes.includes(spelling))) found.push(name);
+    }
+    return found;
+  },
+);
+
 export const validateWindowsPackagedPayload = Effect.fn(
   "desktopArtifact.validateWindowsPackagedPayload",
 )(function* (input: {
@@ -3693,6 +3720,15 @@ export const validateWindowsPackagedPayload = Effect.fn(
         new Error(`WSL runtime archive contains a server bundle entry ${bundleEntry}`),
       );
     }
+  }
+
+  const archivesWithBuilderPath = yield* findArchivesWithBuilderPath(resourcesDir);
+  if (archivesWithBuilderPath.length > 0) {
+    return yield* new WindowsPackagedPayloadValidationError({
+      reason: "builder-path-included",
+      packagedAppDir,
+      files: archivesWithBuilderPath,
+    });
   }
 
   const fileCount = yield* countPayloadFiles(packagedAppDir);
