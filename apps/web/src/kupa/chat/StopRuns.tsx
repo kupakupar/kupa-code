@@ -88,13 +88,12 @@ export function StopRuns({
             This interrupts the current task and tells its commands to stop. What is done so far is
             kept, and queued messages wait.
           </T>
-          {members.length === 1 ? (
-            <>
-              {" "}
-              <T>Other members are not affected.</T>
-            </>
-          ) : null}
         </p>
+        {members.length === 1 ? (
+          <p className="kupa-label text-muted-foreground">
+            <T>Other members are not affected.</T>
+          </p>
+        ) : null}
         <div className="mt-3 flex justify-end gap-2">
           <PopoverClose render={<Button size="sm" variant="ghost" />}>
             <T context="leaves a running task alone">Keep running</T>
