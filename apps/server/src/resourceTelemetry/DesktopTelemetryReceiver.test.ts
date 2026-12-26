@@ -69,10 +69,41 @@ describe("DesktopTelemetryReceiver", () => {
         });
         expect(yield* reportAgentJobs(scope, request, shutdown)).toEqual(result);
         expect(events).toEqual(["checkpoint", "terminate", "close"]);
+        const retry = yield* Effect.exit(
+          scope.wrap({ command: "late-retry", args: [], name: "codex", shared: true }),
+        );
+        expect(retry._tag).toBe("Failure");
+        expect(yield* reportAgentJobs(scope, request, shutdown)).toEqual(result);
         const failed = yield* reportAgentJobs(scope, request, Effect.undefined);
         expect(failed.incomplete).toBe(true);
         expect(failed.preparedContinuations).toBeUndefined();
       }),
+  );
+
+  it.effect("reports a pending SDK spawn and drains its late PID without allowing a retry", () =>
+    Effect.gen(function* () {
+      let terminated = false;
+      const scope = makeWindows(() => ({
+        covered: true,
+        active: () => (terminated ? 0 : 1),
+        pids: () => [123],
+        terminate: () => {
+          terminated = true;
+          return true;
+        },
+        close: () => {},
+      }));
+      const launch = scope.windowsLaunch!;
+      const unit = launch.reserve("claude", "thread");
+      const request = { version: 1, requestId: "pending", type: "pauseAgentJobs" } as const;
+      const result = yield* reportAgentJobs(scope, request, Effect.succeed(0));
+      expect(result.groups).toEqual([{ agent: "claude", phase: "starting", count: 1 }]);
+      expect(launch.reserve("claude", "thread")).toBeUndefined();
+      expect(terminated).toBe(false);
+      yield* scope.hold(unit!, 123);
+      expect(terminated).toBe(true);
+      expect((yield* scope.windowsJobs!).jobs[0]?.state.phase).toBe("stopped");
+    }),
   );
 
   it.effect("updates live TLS trust when shell certificates arrive after startup", () =>

@@ -37,6 +37,7 @@ import {
   ServerSettingsError,
 } from "@t3tools/contracts";
 
+import { AgentScope } from "@t3tools/shared/AgentScope";
 import { codexModelFamily, createModelCapabilities } from "@t3tools/shared/model";
 import { resolveSpawnCommand } from "@t3tools/shared/shell";
 import {
@@ -697,6 +698,10 @@ export const withCodexAppServerClient = Effect.fn("withCodexAppServerClient")(fu
     yield* resolveCodexAppServerArgs(input),
     { env: environment, extendEnv: true },
   );
+  const agents = yield* AgentScope;
+  const unit = agents.windowsLaunch?.reserve("codex");
+  if (agents.windowsLaunch && unit === undefined) return yield* Effect.interrupt;
+  if (unit !== undefined) yield* Effect.addFinalizer(() => agents.stop(unit));
   const child = yield* spawner
     .spawn(
       ChildProcess.make(spawnCommand.command, spawnCommand.args, {
@@ -716,6 +721,7 @@ export const withCodexAppServerClient = Effect.fn("withCodexAppServerClient")(fu
           }),
       ),
     );
+  if (unit !== undefined) yield* agents.hold(unit, child.pid);
   const clientContext = yield* Layer.build(CodexClient.layerChildProcess(child));
   const client = yield* Effect.service(CodexClient.CodexAppServerClient).pipe(
     Effect.provide(clientContext),
