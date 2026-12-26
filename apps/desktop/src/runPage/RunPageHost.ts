@@ -232,7 +232,8 @@ async function openSession(network: boolean): Promise<Electron.Session> {
     const { url } = details;
     const run = runIn(network);
     if (ownUrl(run, url) || /^(?:data|blob):/i.test(url)) return callback({});
-    if (!network || run === null) {
+    // Even looking a site up would tell the outside something, so this comes first.
+    if (!network || run === null || isOver(run) || run.isCutOff) {
       report(run, "network", url);
       return callback({ cancel: true });
     }
