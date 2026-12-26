@@ -1038,6 +1038,7 @@ it.layer(NodeServices.layer)("build-desktop-artifact", (it) => {
       );
       const include = "apps/desktop/resources/installer.nsh";
       assert.nestedPropertyVal(config, "nsis.include", include);
+      assert.nestedPropertyVal(config, "nsis.installerHeaderIcon", "icon.ico");
       const fs = yield* FileSystem.FileSystem;
       const path = yield* Path.Path;
       const script = yield* fs.readFileString(path.join(import.meta.dirname, "..", include));

@@ -3138,6 +3138,8 @@ export const createBuildConfig = Effect.fn("createBuildConfig")(function* (
     buildConfig.nsis = {
       differentialPackage: true,
       include: "apps/desktop/resources/installer.nsh",
+      // The progress window does not take the installer's own icon.
+      installerHeaderIcon: "icon.ico",
     };
     const winConfig: Record<string, unknown> = {
       target: [target],
