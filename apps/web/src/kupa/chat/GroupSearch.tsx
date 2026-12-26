@@ -67,7 +67,7 @@ export function GroupSearch({
           type="search"
           size="sm"
           aria-label={gt`Search this group`}
-          placeholder={gt`Search this group`}
+          placeholder={gt`Search loaded messages in this group`}
           value={query}
           onChange={(event) => setQuery(event.target.value)}
         />

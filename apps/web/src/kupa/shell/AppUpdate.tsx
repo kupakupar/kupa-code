@@ -18,7 +18,7 @@ import { SharedTooltipTrigger } from "~/components/ui/shared-tooltip";
 import { isElectron } from "~/env";
 import { useRunningTaskNames } from "~/kupa/gateway/runningTasks";
 import { cn } from "~/lib/utils";
-import { useDesktopUpdateState } from "~/state/desktopUpdate";
+import { useDesktopUpdateState } from "~/kupa/gateway/desktopUpdate";
 import { formatRelativeTimeLabel } from "~/timestampFormat";
 
 const NAMED_TASKS = 6;

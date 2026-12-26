@@ -28,6 +28,7 @@ import {
   groupMessageId,
   insertMention,
   isMemberRunning,
+  matchesChatScope,
   isSentToGroup,
   latestActiveMember,
   latestGroupMessage,
@@ -195,6 +196,48 @@ describe("deriveConversations", () => {
       listed.map((item) => (item.kind === "group" ? item.group.name : item.chat.name)).toSorted();
     expect(names(conversations)).toEqual(["Alone", "Launch"]);
     expect(names(filterConversations(conversations, "codex"))).toEqual(["Launch"]);
+  });
+  it("requires the same group member to match the project, filter and name", () => {
+    const remote = EnvironmentId.make("remote");
+    const local = groupOf("Writer").members[0]!.thread;
+    const group = deriveGroupChats(
+      [
+        local,
+        {
+          ...local,
+          environmentId: remote,
+          title: "Reviewer",
+          hasPendingApprovals: true,
+        },
+      ],
+      [environmentId, remote],
+    )[0]!;
+    const project = { environmentId, id: local.projectId };
+    const conversations = deriveConversations(
+      [group],
+      [
+        makeThreadFixture({
+          environmentId,
+          id: ThreadId.make("solo"),
+          title: "Reviewer",
+        }),
+      ],
+      {
+        connectedEnvironmentIds: [environmentId, remote],
+        delegatedUnderParent: new Set(),
+        now: local.createdAt,
+      },
+    );
+    expect(filterConversations(conversations, "Reviewer", "groups")).toHaveLength(1);
+    expect(filterConversations(conversations, "Reviewer", "groups", project)).toHaveLength(0);
+    expect(filterConversations(conversations, "Launch", "waiting", project)).toHaveLength(0);
+    expect(filterConversations(conversations, "Writer", "waiting")).toHaveLength(0);
+    expect(filterConversations(conversations, "Launch", "waiting")).toHaveLength(1);
+    expect(
+      group.members
+        .filter((member) => matchesChatScope(member, "waiting", null))
+        .map((member) => member.name),
+    ).toEqual(["Reviewer"]);
   });
 });
 

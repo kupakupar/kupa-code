@@ -390,32 +390,51 @@ describe("createOlderSettledThreadAtoms", () => {
     }),
   );
 
-  it.effect("searches read once per generation, and nothing before the first snapshot", () =>
-    Effect.gen(function* () {
-      const { replies, requests, atoms, registry, setShell, until } = yield* makeAtoms();
-      const snapshot = shellSnapshot({ sequence: 3, asOfSequence: 3, count: 30 });
-      const input = { query: "old", olderSettledBefore: before, titlesOnly: true };
-      const search = atoms.searchAtom(environmentId, input);
+  it.effect(
+    "reads once per generation unless a failed search is retried, never before the first snapshot",
+    () =>
+      Effect.gen(function* () {
+        const { replies, requests, atoms, registry, setShell, until } = yield* makeAtoms();
+        const snapshot = shellSnapshot({ sequence: 3, asOfSequence: 3, count: 30 });
+        const input = { query: "old", olderSettledBefore: before, titlesOnly: true };
+        const search = atoms.searchAtom(environmentId, input);
 
-      // That snapshot would drop the rows: loading while it is on its way, idle while offline.
-      setShell({ snapshot, status: "synchronizing" });
-      registry.mount(search);
-      expect(registry.get(search).waiting).toBe(true);
-      setShell({ snapshot, status: "cached" });
-      expect(registry.get(search).waiting).toBe(false);
+        // That snapshot would drop the rows: loading while it is on its way, idle while offline.
+        setShell({ snapshot, status: "synchronizing" });
+        registry.mount(search);
+        expect(registry.get(search).waiting).toBe(true);
+        setShell({ snapshot, status: "cached" });
+        expect(registry.get(search).waiting).toBe(false);
 
-      const found = { matches: [], snapshotSequence: 3, threads: [row("old", { settledDay: 9 })] };
-      setShell({ snapshot, status: "live", generation: 1 });
-      yield* Queue.offer(replies, Effect.succeed(found));
-      yield* until(search, AsyncResult.isSuccess);
-      // A new snapshot reads the rows again.
-      setShell({ snapshot, status: "live", generation: 2 });
-      yield* Queue.offer(replies, Effect.succeed({ ...found, snapshotSequence: 8 }));
-      yield* until(
-        search,
-        (result) => AsyncResult.getOrElse(result, () => null)?.snapshotSequence === 8,
-      );
-      expect(requests).toEqual([input, input]);
-    }),
+        const found = {
+          matches: [],
+          snapshotSequence: 3,
+          threads: [row("old", { settledDay: 9 })],
+        };
+        setShell({ snapshot, status: "live", generation: 1 });
+        yield* Queue.offer(replies, Effect.succeed(found));
+        yield* until(search, AsyncResult.isSuccess);
+        // A new snapshot reads the rows again.
+        setShell({ snapshot, status: "live", generation: 2 });
+        yield* Queue.offer(replies, Effect.succeed({ ...found, snapshotSequence: 8 }));
+        yield* until(
+          search,
+          (result) => AsyncResult.getOrElse(result, () => null)?.snapshotSequence === 8,
+        );
+        expect(requests).toEqual([input, input]);
+
+        setShell({ snapshot, status: "live", generation: 3 });
+        yield* Queue.offer(
+          replies,
+          Effect.fail(new OrchestrationV2GetShellSnapshotError({ message: "read failed" })),
+        );
+        yield* until(search, AsyncResult.isFailure);
+        atoms.retrySearch(registry, environmentId, input);
+        atoms.retrySearch(registry, environmentId, input);
+        expect(registry.get(search).waiting).toBe(true);
+        yield* Queue.offer(replies, Effect.succeed(found));
+        yield* until(search, AsyncResult.isSuccess);
+        expect(requests).toEqual([input, input, input, input]);
+      }),
   );
 });

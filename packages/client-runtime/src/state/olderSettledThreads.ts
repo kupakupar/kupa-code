@@ -477,6 +477,18 @@ export function createOlderSettledThreadAtoms<R, ER, E>(
         ),
       ),
     retryPages,
+    retrySearch(
+      registry: AtomRegistry.AtomRegistry,
+      environmentId: EnvironmentId,
+      search: OrchestrationV2SearchThreadsInput,
+    ) {
+      // Refresh the failed read, since the outer atom only selects the current shell generation.
+      const generation = registry.get(searchGenerationAtom(environmentId));
+      if (typeof generation !== "number") return;
+      const read = searchReadAtom({ environmentId, input: { generation, search } });
+      const result = registry.get(read);
+      if (!result.waiting && AsyncResult.isFailure(result)) registry.refresh(read);
+    },
     /** The first `pages` pages below the cut for one scope, read in order. */
     pagesAtom: (scope: OlderSettledScope, pages: number) => pagesAtom(pagesKey(scope, pages)),
     /** Their rows, for `createThreadFamilyAtoms(...).mountRows`, under `rowsKey`. */
