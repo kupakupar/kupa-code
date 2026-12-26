@@ -57,5 +57,20 @@ describe("commandSummary", () => {
     expect(commandDoesWork("git status; npm test")).toBe(true);
     expect(commandDoesWork("git --git-dir .git push origin demo")).toBe(true);
     expect(commandDoesWork("git clean -nd")).toBe(false);
+    expect(commandDoesWork("git clean -fd --dry-run")).toBe(false);
+  });
+
+  it.each([
+    "git clean -fd -enode_modules/",
+    "git clean -fd -e -n",
+    "git clean -f -- -name",
+    'git commit -m "--dry-run"',
+    "git commit -F --dry-run",
+    "git rm -- --dry-run",
+    "rm -- -WhatIf",
+    "rm -rf dist -WhatIf",
+    "Remove-Item dist -Exclude -WhatIf",
+  ])("does not take a value or a file name for a dry run: %s", (command) => {
+    expect(commandDoesWork(command)).toBe(true);
   });
 });

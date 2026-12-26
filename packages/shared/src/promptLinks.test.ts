@@ -112,6 +112,9 @@ describe("thread links", () => {
 
 describe("link round trips", () => {
   it("builds a link that parses back to the same prompt", () => {
+    expect(buildNewThreadLink({ prompt: "x", origin: "https://web.example/" })).toBe(
+      "https://web.example/new?prompt=x",
+    );
     const link = buildNewThreadLink({
       prompt: "Swear count & rating?",
       repository: {

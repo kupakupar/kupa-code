@@ -559,6 +559,25 @@ it("treats a thread link on the app's own origin as a thread, not a web page", a
   expect(screen.container.querySelector("a[href^='kupacode:']")).toBeNull();
 });
 
+it.each(["kupacode://", "https://app.t3.codes/"])(
+  "opens a %s prompt link as a draft here, with its prompt as written",
+  async (prefix) => {
+    setup();
+    await using screen = await render(
+      <ChatMarkdown
+        cwd={undefined}
+        text={`[Draft](${prefix}new?prompt=a%2Bb) [Reply](${prefix}threads/env-1/thread-1?prompt=x)`}
+      />,
+    );
+    const at = () => screen.router?.state.location;
+    await userEvent.click(screen.getByRole("link", { name: "Draft" }));
+    await vi.waitFor(() => expect(at()?.href).toBe("/new?prompt=a%2Bb"));
+    await userEvent.click(screen.getByRole("link", { name: "Reply" }));
+    await vi.waitFor(() => expect(at()?.pathname).toBe("/env-1/thread-1"));
+    expect(screen.container.querySelectorAll("a[target=_blank]")).toHaveLength(0);
+  },
+);
+
 it("keeps a relative workflow run link in the app instead of opening a new window", async () => {
   setup();
   await using screen = await render(

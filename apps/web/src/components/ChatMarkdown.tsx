@@ -94,10 +94,12 @@ import React, {
 } from "react";
 import { parseAssistantCitationHref } from "@t3tools/shared/assistantCitations";
 import { parseComposerContextHref } from "@t3tools/shared/composerContextReferences";
+import { promptLinkAppPath } from "@t3tools/shared/promptLinks";
 import { parseThreadLinkHref } from "@t3tools/shared/threadLinks";
 import { parseWorkflowRunHref } from "@t3tools/shared/workflowRunLinks";
 import { Link } from "@tanstack/react-router";
 import { AssistantCitationEmbed } from "./chat/AssistantCitationChip";
+import { MarkdownPromptLink } from "./chat/MarkdownPromptLink";
 import { MarkdownThreadLink } from "./chat/MarkdownThreadLink";
 import { configuredHostedAppUrl } from "../hostedPairing";
 import { artifactTemplateFromHastProperties } from "@t3tools/shared/codexArtifactTemplates";
@@ -482,6 +484,7 @@ function markdownUrlTransform(href: string) {
   if (parseAssistantCitationHref(href)) return href;
   if (parseComposerContextHref(href)) return href;
   if (parseThreadLinkHref(href)) return href;
+  if (promptLinkAppPath(href) !== null) return href;
   if (isWindowsDrivePathHref(href)) return href;
   if (isLocalEditorFileHref(href)) return href;
   if (parseMarkdownSandboxFileLink(href)) return href;
@@ -1676,6 +1679,14 @@ const CHAT_MARKDOWN_COMPONENTS = {
         />
       ) : (
         <span>{label ?? gt`Thread`}</span>
+      );
+    }
+    const promptPath = href ? promptLinkAppPath(href) : null;
+    if (href && promptPath !== null) {
+      return (
+        <MarkdownPromptLink href={href} appPath={promptPath} className={props.className}>
+          <MarkdownLinkContext value>{children}</MarkdownLinkContext>
+        </MarkdownPromptLink>
       );
     }
     const contextReference = href ? parseComposerContextHref(href) : null;

@@ -220,7 +220,8 @@ export function buildNewThreadLink(input: {
   /** A build's own hosted app. Without one the link opens the desktop app. */
   readonly origin?: string | undefined;
 }): string {
-  const url = new URL(input.origin === undefined ? "kupacode://new" : `${input.origin}/new`);
+  const url =
+    input.origin === undefined ? new URL("kupacode://new") : new URL("/new", input.origin);
   url.searchParams.set("prompt", input.prompt);
   if (input.repository) {
     const { host, path, url: repositoryUrl } = input.repository;

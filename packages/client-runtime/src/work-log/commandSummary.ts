@@ -230,6 +230,25 @@ const GIT_LOOKS = new Set(
     " ",
   ),
 );
+/** Flags known to take no value, so the word after one is still an option. */
+const PLAIN_FLAG =
+  /^(?:-[adfinquvxX]+|--(?:all|force|quiet|tags|verbose)|-(?:[Rr]ecurse|[Ff]orce|[Vv]erbose))$/u;
+
+/**
+ * Whether an option is certainly given as one. The value of the option before it and a file named
+ * after `--` can look the same, and calling a deletion a look is worse than the reverse.
+ */
+function hasOption(args: ReadonlyArray<string>, option: RegExp): boolean {
+  const end = args.indexOf("--");
+  return (end < 0 ? args : args.slice(0, end)).some((arg, at, options) => {
+    const before = options[at - 1];
+    return (
+      option.test(arg) &&
+      (!before?.startsWith("-") || before.includes("=") || PLAIN_FLAG.test(before))
+    );
+  });
+}
+
 /** Options before the Git command that take their value as the next word. */
 const GIT_VALUE_OPTION = /^(?:-C|-c|--(?:git-dir|work-tree|namespace|config-env|super-prefix))$/u;
 
@@ -241,8 +260,7 @@ function gitAction(args: ReadonlyArray<string>): Action {
   const command = args[at];
   const rest = args.slice(at + 1);
   if (
-    rest.includes("--dry-run") ||
-    (command === "clean" && rest.some((arg) => /^-[a-z]*n/u.test(arg)))
+    hasOption(rest, command === "clean" ? /^(?:--dry-run|-[dfiqxX]*n[dfinqxX]*)$/u : /^--dry-run$/u)
   )
     return { kind: "status" };
   const [first, second] = values(rest);
@@ -520,8 +538,8 @@ function programAction(
     };
   }
   const kind = PROGRAMS[program];
-  // PowerShell only says what it would do.
-  if (kind !== undefined && args.some((arg) => /^-whatif(?::\$true)?$/iu.test(arg)))
+  // A cmdlet only says what it would do. `rm` and other aliases are also programs that would not.
+  if (kind !== undefined && program.includes("-") && hasOption(args, /^-whatif(?::\$true)?$/iu))
     return { kind: "list" };
   if (kind === "request") {
     const url = args.map((arg) => /^https?:\/\/([^/:?#$]+)/iu.exec(arg)?.[1]).find(Boolean);
