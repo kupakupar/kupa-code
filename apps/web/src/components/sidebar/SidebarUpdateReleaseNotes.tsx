@@ -1,11 +1,11 @@
 import type { DesktopBridge, DesktopUpdateState } from "@t3tools/contracts";
+import { CLI_RELEASES_PAGE_URL } from "@t3tools/shared/cliRelease";
 import { msg, T, useGT, useMessages, Var, plural, part } from "gt-react";
 import { ExternalLinkIcon } from "lucide-react";
 
 import {
   getDesktopUpdateCardTitle,
   getDesktopUpdateDownloadedVersion,
-  getDesktopUpdateReleaseHistoryUrl,
   getDesktopUpdateReleaseUrl,
 } from "../desktopUpdate.logic";
 import type { MessageResolver } from "../../i18n/messages";
@@ -35,7 +35,7 @@ function formatReleaseAge(releasedAt: string, resolve: MessageResolver): string 
   return days <= 0 ? resolve(msg("today")) : resolve(msg`${{ days }}d ago`);
 }
 
-function ReleaseLink({
+export function ReleaseLink({
   children,
   releaseUrl,
   shell,
@@ -59,14 +59,12 @@ function ReleaseLink({
   );
 }
 
-export function SidebarUpdateReleaseNotes({
-  shell,
-  state,
-}: {
+interface ReleaseNotesProps {
   readonly shell: DesktopUpdateShell | undefined;
   readonly state: DesktopUpdateState;
-}) {
-  const gt = useGT();
+}
+
+export function SidebarUpdateReleaseNotes({ shell, state }: ReleaseNotesProps) {
   const m = useMessages();
   const version = getDesktopUpdateDownloadedVersion(state);
   const releasedAt = state.releaseNotes.find(
@@ -84,90 +82,102 @@ export function SidebarUpdateReleaseNotes({
         ) : null}
       </div>
       <div className="min-h-0 max-h-[min(28rem,calc(100vh-6rem))] overflow-y-auto px-1 pt-3 pb-1">
-        {state.releaseNotes.map((releaseNote, index) => {
-          const releaseUrl = getDesktopUpdateReleaseUrl(releaseNote.version);
-          const omittedItemCount = Math.max(0, releaseNote.totalItems - releaseNote.items.length);
-          const linkLabel =
-            releaseNote.stats ??
-            (omittedItemCount === 0
-              ? gt`View release on GitHub`
-              : gt`${plural(
-                  { count: omittedItemCount },
-                  {
-                    one: part`${{ count: omittedItemCount }} more change on GitHub`,
-                    other: part`${{ count: omittedItemCount }} more changes on GitHub`,
-                  },
-                )}`);
-
-          const generated = releaseNote.stats !== undefined || releaseNote.intro !== undefined;
-          return (
-            <section className={index > 0 ? "mt-4" : undefined} key={releaseNote.version}>
-              {generated ? (
-                releaseNote.version !== version && (
-                  <h3 className="mb-1 text-xs leading-4 font-medium text-muted-foreground">
-                    {releaseNote.releasedAt
-                      ? `${releaseNote.version} · ${formatReleaseAge(releaseNote.releasedAt, m)}`
-                      : releaseNote.version}
-                  </h3>
-                )
-              ) : (
-                <h3 className="mb-2 text-foreground text-xs leading-4 font-semibold">
-                  {index === 0 ? (
-                    <T>What's changed</T>
-                  ) : (
-                    <T>
-                      Changes in <Var>{releaseNote.version}</Var>
-                    </T>
-                  )}
-                </h3>
-              )}
-              {releaseNote.intro ? (
-                <p className="break-words text-xs leading-5 text-popover-foreground">
-                  {releaseNote.intro}
-                </p>
-              ) : releaseNote.items.length > 0 ? (
-                <ul className="space-y-1.5 pl-4 text-xs leading-5 text-popover-foreground/90">
-                  {keyReleaseNoteItems(releaseNote.items).map(({ item, key }) => {
-                    const highlight = /^\*\*([^*]+)\*\* (.+)$/.exec(item);
-                    return (
-                      <li className="list-disc break-words" key={key}>
-                        {highlight ? (
-                          <>
-                            <strong>{highlight[1]}</strong> {highlight[2]}
-                          </>
-                        ) : (
-                          item
-                        )}
-                      </li>
-                    );
-                  })}
-                </ul>
-              ) : null}
-              {releaseNote.footer && (
-                <p className="mt-2 text-xs leading-5 font-semibold">{releaseNote.footer}</p>
-              )}
-              {releaseUrl && (
-                <ReleaseLink releaseUrl={releaseUrl} shell={shell}>
-                  {linkLabel}
-                </ReleaseLink>
-              )}
-            </section>
-          );
-        })}
-        {state.omittedReleaseCount > 0 ? (
-          <div className="mt-3">
-            <ReleaseLink releaseUrl={getDesktopUpdateReleaseHistoryUrl()} shell={shell}>
-              {gt`${plural(
-                { count: state.omittedReleaseCount },
-                {
-                  one: part`${{ count: state.omittedReleaseCount }} older release on GitHub`,
-                  other: part`${{ count: state.omittedReleaseCount }} older releases on GitHub`,
-                },
-              )}`}
-            </ReleaseLink>
-          </div>
-        ) : null}
+        <ReleaseNoteList shell={shell} state={state} />
       </div>
     </div>
+  );
+}
+
+/** What each offered release changed, newest first. */
+export function ReleaseNoteList({ shell, state }: ReleaseNotesProps) {
+  const gt = useGT();
+  const m = useMessages();
+  const version = getDesktopUpdateDownloadedVersion(state);
+  return (
+    <>
+      {state.releaseNotes.map((releaseNote, index) => {
+        const releaseUrl = getDesktopUpdateReleaseUrl(releaseNote.version);
+        const omittedItemCount = Math.max(0, releaseNote.totalItems - releaseNote.items.length);
+        const linkLabel =
+          releaseNote.stats ??
+          (omittedItemCount === 0
+            ? gt`View release on GitHub`
+            : gt`${plural(
+                { count: omittedItemCount },
+                {
+                  one: part`${{ count: omittedItemCount }} more change on GitHub`,
+                  other: part`${{ count: omittedItemCount }} more changes on GitHub`,
+                },
+              )}`);
+
+        const generated = releaseNote.stats !== undefined || releaseNote.intro !== undefined;
+        return (
+          <section className={index > 0 ? "mt-4" : undefined} key={releaseNote.version}>
+            {generated ? (
+              releaseNote.version !== version && (
+                <h3 className="mb-1 text-xs leading-4 font-medium text-muted-foreground">
+                  {releaseNote.releasedAt
+                    ? `${releaseNote.version} · ${formatReleaseAge(releaseNote.releasedAt, m)}`
+                    : releaseNote.version}
+                </h3>
+              )
+            ) : (
+              <h3 className="mb-2 text-foreground text-xs leading-4 font-semibold">
+                {index === 0 ? (
+                  <T>What's changed</T>
+                ) : (
+                  <T>
+                    Changes in <Var>{releaseNote.version}</Var>
+                  </T>
+                )}
+              </h3>
+            )}
+            {releaseNote.intro ? (
+              <p className="break-words text-xs leading-5 text-popover-foreground">
+                {releaseNote.intro}
+              </p>
+            ) : releaseNote.items.length > 0 ? (
+              <ul className="space-y-1.5 pl-4 text-xs leading-5 text-popover-foreground/90">
+                {keyReleaseNoteItems(releaseNote.items).map(({ item, key }) => {
+                  const highlight = /^\*\*([^*]+)\*\* (.+)$/.exec(item);
+                  return (
+                    <li className="list-disc break-words" key={key}>
+                      {highlight ? (
+                        <>
+                          <strong>{highlight[1]}</strong> {highlight[2]}
+                        </>
+                      ) : (
+                        item
+                      )}
+                    </li>
+                  );
+                })}
+              </ul>
+            ) : null}
+            {releaseNote.footer && (
+              <p className="mt-2 text-xs leading-5 font-semibold">{releaseNote.footer}</p>
+            )}
+            {releaseUrl && (
+              <ReleaseLink releaseUrl={releaseUrl} shell={shell}>
+                {linkLabel}
+              </ReleaseLink>
+            )}
+          </section>
+        );
+      })}
+      {state.omittedReleaseCount > 0 ? (
+        <div className="mt-3">
+          <ReleaseLink releaseUrl={CLI_RELEASES_PAGE_URL} shell={shell}>
+            {gt`${plural(
+              { count: state.omittedReleaseCount },
+              {
+                one: part`${{ count: state.omittedReleaseCount }} older release on GitHub`,
+                other: part`${{ count: state.omittedReleaseCount }} older releases on GitHub`,
+              },
+            )}`}
+          </ReleaseLink>
+        </div>
+      ) : null}
+    </>
   );
 }

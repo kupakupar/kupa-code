@@ -51,21 +51,15 @@ export interface RestartingMachine {
   readonly continuesThreads: boolean;
 }
 
+/** Machines whose running threads stop. This app's own update waits for its threads instead. */
 export function collectRestartingMachines(
   machines: ReadonlyArray<UpdateEverythingMachine>,
   servers: ReadonlyArray<Pick<ServerUpdateTarget, "environmentId">>,
-  installsLocal: boolean,
 ): RestartingMachine[] {
   const updated = new Set(servers.map((server) => server.environmentId));
   return machines.flatMap((machine) => {
     const config = machine.serverConfig;
-    if (
-      config === null ||
-      !machine.connected ||
-      !(updated.has(machine.environmentId) || (installsLocal && machine.hostedByThisApp))
-    ) {
-      return [];
-    }
+    if (config === null || !machine.connected || !updated.has(machine.environmentId)) return [];
     return [
       {
         environmentId: machine.environmentId,

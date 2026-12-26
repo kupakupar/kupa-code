@@ -345,7 +345,7 @@ const SidebarUtilityMenu = memo(function SidebarUtilityMenu() {
         </>
       )}
       <SidebarThreadUndoNotice />
-      <SidebarUpdatePill />
+      <SidebarUpdatePill appOnRail={!isMobile} />
       <SidebarHostPressureWarning />
     </SidebarMenu>
   );

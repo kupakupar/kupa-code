@@ -4,6 +4,7 @@ import type { DesktopUpdateState } from "@t3tools/contracts";
 import {
   getDesktopUpdateButtonTooltip,
   getDesktopUpdateActionError,
+  getDesktopUpdateHold,
   installDesktopUpdate,
   resolveDesktopUpdateButtonAction,
 } from "./desktopUpdate.logic";
@@ -89,6 +90,32 @@ describe("desktop update button state", () => {
     const result = await install;
     expect(getDesktopUpdateActionError(result)).toBe("OSStatus error -60006.");
     expect(listeners.size).toBe(0);
+  });
+
+  it("holds an install while tasks run, and lets it go when the counted ones finish", () => {
+    const ready: DesktopUpdateState = {
+      ...baseState,
+      status: "downloaded",
+      availableVersion: "1.1.0",
+      downloadedVersion: "1.1.0",
+    };
+    expect(getDesktopUpdateHold(ready, ["Deploy"])?.tasks).toEqual(["Deploy"]);
+    const held = { ...ready, installHold: { reason: "active-work" as const, taskCount: 1 } };
+    expect(getDesktopUpdateHold(held, [])).toBeNull();
+    // Queued messages and open questions are known only to the desktop, without a count.
+    expect(
+      getDesktopUpdateHold({ ...ready, installHold: { reason: "active-work" } }, []),
+    ).not.toBeNull();
+    expect(
+      getDesktopUpdateActionError(
+        {
+          accepted: false,
+          completed: false,
+          state: { ...ready, installHold: { reason: "disk-space" } },
+        },
+        "1.1.0",
+      ),
+    ).toContain("disk space");
   });
 
   it("prefers a newly available release over a stale downloaded version", () => {

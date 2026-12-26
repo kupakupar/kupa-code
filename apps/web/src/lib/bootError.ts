@@ -11,6 +11,12 @@ const MAX_ERROR_CHARS = 6_000;
 const COPY_BLOCKED = "复制被阻止。文字已选中，你可以手动复制。";
 const UPDATE_DOWNLOAD_FAILED = "更新下载失败，请重新下载。";
 const UPDATE_INSTALL_FAILED = "更新安装失败，请再次重启更新。";
+const UPDATE_HOLDS: Record<NonNullable<DesktopUpdateState["installHold"]>["reason"], string> = {
+  "active-work": "还有任务没结束，结束后才能更新。",
+  "backup-failed": "会话备份失败，没有安装更新，请重试。",
+  "disk-space": "磁盘空间不足，没有安装更新。",
+  "backend-unreachable": "无法确认任务是否在运行，没有安装更新。请重新启动 Kupa Code 后再试。",
+};
 
 /** The Windows launcher is a `.cmd` run from PowerShell, which needs `&` to run a quoted path. */
 function launcherCommand(launcherPath: string) {
@@ -220,11 +226,13 @@ function mountUpdateButton(
     if (action?.kind === "install") button.textContent = "重启并更新";
     const failure = !action
       ? ""
-      : state.errorContext === "download"
-        ? UPDATE_DOWNLOAD_FAILED
-        : state.errorContext === "install"
-          ? UPDATE_INSTALL_FAILED
-          : "";
+      : action.kind === "install" && state.installHold
+        ? UPDATE_HOLDS[state.installHold.reason]
+        : state.errorContext === "download"
+          ? UPDATE_DOWNLOAD_FAILED
+          : state.errorContext === "install"
+            ? UPDATE_INSTALL_FAILED
+            : "";
     if (failure === note.textContent) return;
     note.textContent = failure;
     note.hidden = !failure;

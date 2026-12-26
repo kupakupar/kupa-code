@@ -12,9 +12,23 @@ describe("normalizeDesktopUpdateReleaseNotes", () => {
     expect(result.releaseNotes).toEqual([
       {
         version: "1.2.3",
-        items: ["Fix flags", "Allow files > 1 MB", "Warn on Node < 24"],
+        items: ["Warn on Node < 24", "Allow files > 1 MB", "Fix flags"],
         totalItems: 3,
       },
+    ]);
+  });
+
+  it("lists the changes of hand-written notes, not their download and license sections", () => {
+    const result = normalizeDesktopUpdateReleaseNotes(
+      "<h2>Kupa Code 1.2.3</h2><p>基于官方 CLI 的工作台。</p>" +
+        "<h3>下载与使用</h3><ul><li>SHA-256: fe46</li></ul>" +
+        "<h3>主要改进</h3><ul><li>重启后保留草稿。</li><li>群聊命令面板。</li></ul>" +
+        "<h3>已知限制</h3><p>早期体验版本。</p><p>基于 T3 Code 的 MIT 许可源码。</p>",
+      "1.2.3",
+      "latest",
+    );
+    expect(result.releaseNotes).toEqual([
+      { version: "1.2.3", items: ["重启后保留草稿。", "群聊命令面板。"], totalItems: 2 },
     ]);
   });
 

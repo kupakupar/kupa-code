@@ -35,6 +35,7 @@ import { useSidebar } from "~/components/ui/sidebar";
 import { OwnAvatar } from "~/kupa/design/Avatar";
 import { useTrackAway } from "~/kupa/gateway/awayStore";
 import { useInboxCounts } from "~/kupa/gateway/useInbox";
+import { RailUpdateItem } from "~/kupa/shell/AppUpdate";
 import {
   showWorkbenchView,
   useWorkbenchStore,
@@ -227,6 +228,7 @@ export function AppNavRail({ onShowList }: { onShowList: (view: WorkbenchView) =
       )}
       <div className={cn("w-full flex-1", isElectron && "drag-region")} />
       <AppearanceToggle />
+      <RailUpdateItem className={cn(ITEM, IDLE_ITEM)} />
       <RailItem
         label={settingsLabel}
         render={

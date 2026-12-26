@@ -6,7 +6,7 @@ import {
   nudgeReconnectDuringUpdateRestart,
   serverUpdateStateAtom,
 } from "@t3tools/client-runtime/state/server";
-import { EnvironmentId, type ServerConfig } from "@t3tools/contracts";
+import { type DesktopUpdateState, EnvironmentId, type ServerConfig } from "@t3tools/contracts";
 import * as Effect from "effect/Effect";
 import * as Option from "effect/Option";
 import * as Schema from "effect/Schema";
@@ -423,6 +423,25 @@ function followHandedOffServers(
   }
 }
 
+const ANNOUNCED_INSTALL_KEY = "kupa:announced-install";
+
+/** Once per install: a reloaded window keeps its session storage, and a restarted app does not. */
+function announceAppliedUpdate(
+  install: NonNullable<DesktopUpdateState["lastInstall"]>,
+  m: M,
+): void {
+  if (install.outcome !== "applied") return;
+  try {
+    if (window.sessionStorage.getItem(ANNOUNCED_INSTALL_KEY) === String(install.at)) return;
+    window.sessionStorage.setItem(ANNOUNCED_INSTALL_KEY, String(install.at));
+  } catch {}
+  toastManager.add({
+    type: "success",
+    title: m(msg`Kupa Code was updated to ${{ version: install.toVersion }}`),
+    description: m(msg("Your conversations and settings were kept.")),
+  });
+}
+
 /** Reports, once per launch, how the update run that restarted the app ended. */
 export function startDesktopUpdateLaunchNotice(m: M = mSource): () => void {
   const saved = takeSavedUpdateEverythingResult();
@@ -439,8 +458,9 @@ export function startDesktopUpdateLaunchNotice(m: M = mSource): () => void {
   return appAtomRegistry.subscribe(
     desktopUpdateStateAtom,
     (result) => {
-      const notAppliedVersion =
-        AsyncResult.getOrElse(result, () => null)?.notAppliedVersion ?? null;
+      const state = AsyncResult.getOrElse(result, () => null);
+      if (!saved && state?.lastInstall) announceAppliedUpdate(state.lastInstall, m);
+      const notAppliedVersion = state?.notAppliedVersion ?? null;
       if (notAppliedVersion === null || notifiedNotAppliedVersion === notAppliedVersion) return;
       notifiedNotAppliedVersion = notAppliedVersion;
       toastManager.add(

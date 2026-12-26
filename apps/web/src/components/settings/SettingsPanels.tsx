@@ -1,5 +1,3 @@
-import { thrownErrorMessage } from "@t3tools/client-runtime/errors";
-
 import { useAtomValue } from "@effect/atom-react";
 import { NotificationSettings } from "./NotificationSettings";
 import { SidebarNavigationSettings } from "./SidebarNavigationSettings";
@@ -46,7 +44,7 @@ import { AboutVersionTitle } from "./AboutVersionTitle";
 import { CliCommandSettingsRow } from "./CliCommandSettingsRow";
 import {
   canCheckForUpdate,
-  getDesktopUpdateButtonTooltip,
+  getDesktopUpdateHold,
   getDesktopUpdateDisabledReason,
   isDesktopUpdateButtonDisabled,
   manualUpdateGuidance,
@@ -105,7 +103,6 @@ import { Select, SelectItem, SelectPopup, SelectTrigger, SelectValue } from "../
 import { Switch } from "../ui/switch";
 import { ScopedSwitch } from "./ScopedSwitch";
 import { stackedThreadToast, toastManager } from "../ui/toast";
-import { Tooltip, TooltipPopup, TooltipTrigger } from "../ui/tooltip";
 import {
   autoSettleDaysField,
   cancelAutoSettleDaysField,
@@ -142,7 +139,13 @@ import { environmentIdsKey } from "~/state/environmentAtomList";
 import { environmentSessionStatesAtom } from "~/state/session";
 import { useCheckProviderUpdates } from "../ProviderUpdatesAction";
 import { canUpdateServer } from "../ServerUpdateAction";
-import { confirmAndInstallLocalUpdate, downloadLocalUpdate } from "../sidebar/SidebarUpdatePill";
+import {
+  checkForLocalUpdate,
+  confirmAndInstallLocalUpdate,
+  downloadLocalUpdate,
+} from "../sidebar/SidebarUpdatePill";
+import { AppUpdateDetails, useAppUpdateStatus } from "~/kupa/shell/AppUpdate";
+import { useRunningTaskNames } from "~/kupa/gateway/runningTasks";
 import { useUpdateEverythingRun } from "../sidebar/updateEverythingRun";
 import { awaitsTrackSwitch, channelSwitchLabel } from "../sidebar/updateEverything.logic";
 import { isHostedByThisApp } from "../sidebar/useUpdateEverything";
@@ -231,77 +234,47 @@ function AboutVersionSection() {
         ),
     ).length;
 
-  const handleButtonClick = async () => {
+  const action = updateState ? resolveDesktopUpdateButtonAction(updateState) : "none";
+  const runningTasks = useRunningTaskNames();
+  const statusText = useAppUpdateStatus(updateState);
+  const waitsForTasks =
+    updateState !== null &&
+    getDesktopUpdateHold(updateState, runningTasks)?.reason === "active-work";
+  const runUpdateAction = async () => {
     const bridge = window.desktopBridge;
-    if (!bridge) return;
-
-    const action = updateState ? resolveDesktopUpdateButtonAction(updateState) : "none";
-
+    if (!bridge || !updateState) return;
+    const version = updateState.downloadedVersion;
     if (action === "download") {
-      void downloadLocalUpdate(bridge, { notifyDownloaded: false });
-      return;
+      await downloadLocalUpdate(bridge, { notifyDownloaded: false });
+    } else if (action === "install" && updateState.installWhenIdle) {
+      await bridge.cancelPendingInstall?.();
+    } else if (action === "install" && waitsForTasks && version) {
+      await bridge.installUpdate(version, { whenIdle: true });
+    } else if (action === "install") {
+      await confirmAndInstallLocalUpdate(bridge, updateState);
+    } else {
+      void checkProviderUpdates();
+      await checkForLocalUpdate(bridge);
     }
-
-    if (action === "install" && updateState) {
-      if (isUpdateActionPending) return;
-      setIsUpdateActionPending(true);
-      void confirmAndInstallLocalUpdate(bridge, updateState).finally(() =>
-        setIsUpdateActionPending(false),
-      );
-      return;
-    }
-
-    if (typeof bridge.checkForUpdate !== "function") return;
-    void checkProviderUpdates();
-    void bridge
-      .checkForUpdate()
-      .then((result) => {
-        if (!result.checked) {
-          toastManager.add(
-            stackedThreadToast({
-              type: "error",
-              title: gt`Could not check for updates`,
-              description:
-                updatesDenial ??
-                result.state.message ??
-                gt`Automatic updates are not available in this build.`,
-            }),
-          );
-        }
-      })
-      .catch((error: unknown) => {
-        toastManager.add(
-          stackedThreadToast({
-            type: "error",
-            title: gt`Could not check for updates`,
-            description:
-              error instanceof Error
-                ? (thrownErrorMessage(error, messages) ?? error.message)
-                : gt`Update check failed.`,
-          }),
-        );
-      });
   };
 
-  const action = updateState ? resolveDesktopUpdateButtonAction(updateState) : "none";
   const disabledReason = getDesktopUpdateDisabledReason(updateState, updatesDenial, messages);
-  const buttonTooltip =
-    action === "none" && disabledReason !== null
-      ? null
-      : updateState
-        ? getDesktopUpdateButtonTooltip(updateState, messages)
-        : null;
   const buttonDisabled =
     action === "none"
       ? !canCheckForUpdate(updateState)
       : isDesktopUpdateButtonDisabled(updateState);
 
-  const actionLabel: Record<string, string> = { download: gt`Download`, install: gt`Install` };
+  const actionLabel: Record<string, string> = {
+    download: updateState?.errorContext === "download" ? gt`Try again` : gt`Download`,
+    install: updateState?.installWhenIdle
+      ? gt`Cancel waiting`
+      : waitsForTasks
+        ? gt`Install when tasks finish`
+        : gt`Install and restart`,
+  };
   const statusLabel: Record<string, string> = {
     checking: gt`Checking…`,
     downloading: gt`Downloading…`,
-    // Off its track, "up to date" only means no switch is pending; Review moves it.
-    ...(appOffTrack ? {} : { "up-to-date": gt`Up to Date` }),
   };
   const buttonLabel =
     actionLabel[action] ?? statusLabel[updateState?.status ?? ""] ?? gt`Check for Updates`;
@@ -322,10 +295,8 @@ function AboutVersionSection() {
       </>
     ) : updateState?.enabled === false && disabledReason === null ? (
       messages(manualUpdateGuidance)
-    ) : action === "download" || action === "install" ? (
-      gt`Update available.`
     ) : (
-      (disabledReason ?? gt`Current version of the application.`)
+      (disabledReason ?? statusText ?? gt`Current version of the application.`)
     );
 
   return (
@@ -336,99 +307,102 @@ function AboutVersionSection() {
         description={description}
         managed={updatesDenial}
         control={
-          <Tooltip>
-            <TooltipTrigger
-              render={
-                <Button
-                  size="sm"
-                  variant="outline"
-                  disabled={buttonDisabled || isUpdateActionPending}
-                  onClick={handleButtonClick}
-                >
-                  {buttonLabel}
-                </Button>
-              }
-            />
-            {buttonTooltip ? <TooltipPopup>{buttonTooltip}</TooltipPopup> : null}
-          </Tooltip>
+          <Button
+            size="sm"
+            variant={action === "none" || waitsForTasks ? "outline" : "default"}
+            disabled={buttonDisabled || isUpdateActionPending}
+            onClick={() => {
+              setIsUpdateActionPending(true);
+              void runUpdateAction().finally(() => setIsUpdateActionPending(false));
+            }}
+          >
+            {buttonLabel}
+          </Button>
         }
-      />
+      >
+        {updateState?.enabled ? (
+          <AppUpdateDetails state={updateState} shell={window.desktopBridge} />
+        ) : null}
+      </SettingsRow>
+      {/* Kupa Code publishes one track, so the choice shows only while something is off it. */}
       {hasDesktopBridge ? (
-        <SettingsRow
-          {...setting("update-track")}
-          description={
-            nightlyDeniedBy !== undefined ? (
-              selectedUpdateChannel === "nightly" ? (
-                gt`${{ policy: managedUpdatesMessage(nightlyDeniedBy, messages) }} Nightly builds are not available; switch to Stable to keep getting updates.`
+        selectedUpdateChannel === "latest" && unswitchedMachines === 0 ? null : (
+          <SettingsRow
+            {...setting("update-track")}
+            description={
+              nightlyDeniedBy !== undefined ? (
+                selectedUpdateChannel === "nightly" ? (
+                  gt`${{ policy: managedUpdatesMessage(nightlyDeniedBy, messages) }} Nightly builds are not available; switch to Stable to keep getting updates.`
+                ) : (
+                  gt`${{ policy: managedUpdatesMessage(nightlyDeniedBy, messages) }} Nightly builds are not available.`
+                )
+              ) : unswitchedMachines > 0 ? (
+                <>
+                  {gt`${plural(
+                    { count: unswitchedMachines },
+                    {
+                      one: part`${{ count: unswitchedMachines }} machine still runs ${{
+                        track: channelSwitchLabel(
+                          selectedUpdateChannel === "nightly" ? "latest" : "nightly",
+                          messages,
+                        ),
+                      }}.`,
+                      other: part`${{ count: unswitchedMachines }} machines still run ${{
+                        track: channelSwitchLabel(
+                          selectedUpdateChannel === "nightly" ? "latest" : "nightly",
+                          messages,
+                        ),
+                      }}.`,
+                    },
+                  )}`}{" "}
+                  {/* The dialog moves what it can and says why it skips the rest. */}
+                  <Button
+                    size="xs"
+                    variant="link"
+                    disabled={updateRun !== null}
+                    onClick={() => setSwitchChannel(selectedUpdateChannel)}
+                  >
+                    <T>Review</T>
+                  </Button>
+                </>
               ) : (
-                gt`${{ policy: managedUpdatesMessage(nightlyDeniedBy, messages) }} Nightly builds are not available.`
+                gt`Switches this app and every connected machine whose database the target release supports.`
               )
-            ) : unswitchedMachines > 0 ? (
-              <>
-                {gt`${plural(
-                  { count: unswitchedMachines },
-                  {
-                    one: part`${{ count: unswitchedMachines }} machine still runs ${{
-                      track: channelSwitchLabel(
-                        selectedUpdateChannel === "nightly" ? "latest" : "nightly",
-                        messages,
-                      ),
-                    }}.`,
-                    other: part`${{ count: unswitchedMachines }} machines still run ${{
-                      track: channelSwitchLabel(
-                        selectedUpdateChannel === "nightly" ? "latest" : "nightly",
-                        messages,
-                      ),
-                    }}.`,
-                  },
-                )}`}{" "}
-                {/* The dialog moves what it can and says why it skips the rest. */}
-                <Button
-                  size="xs"
-                  variant="link"
-                  disabled={updateRun !== null}
-                  onClick={() => setSwitchChannel(selectedUpdateChannel)}
-                >
-                  <T>Review</T>
-                </Button>
-              </>
-            ) : (
-              gt`Switches this app and every connected machine whose database the target release supports.`
-            )
-          }
-          managed={updatesDenial}
-          control={
-            <Select
-              value={selectedUpdateChannel}
-              onValueChange={(value) => {
-                if (value !== selectedUpdateChannel) {
-                  setSwitchChannel(value as DesktopUpdateChannel);
-                }
-              }}
-            >
-              <SelectTrigger
-                size="sm"
-                className="w-full sm:w-40"
-                aria-label={gt`Update track`}
-                disabled={switchChannel !== null || updateRun !== null}
+            }
+            managed={updatesDenial}
+            control={
+              <Select
+                value={selectedUpdateChannel}
+                onValueChange={(value) => {
+                  if (value !== selectedUpdateChannel) {
+                    setSwitchChannel(value as DesktopUpdateChannel);
+                  }
+                }}
               >
-                <SelectValue>{channelSwitchLabel(selectedUpdateChannel, messages)}</SelectValue>
-              </SelectTrigger>
-              <SelectPopup align="end" alignItemWithTrigger={false}>
-                <SelectItem hideIndicator value="latest">
-                  <T>Stable</T>
-                </SelectItem>
-                <SelectItem
-                  hideIndicator
-                  value="nightly"
-                  disabled={nightlyDeniedBy !== undefined && selectedUpdateChannel !== "nightly"}
+                <SelectTrigger
+                  size="sm"
+                  className="w-full sm:w-40"
+                  aria-label={gt`Update track`}
+                  disabled={switchChannel !== null || updateRun !== null}
                 >
-                  <T>Nightly</T>
-                </SelectItem>
-              </SelectPopup>
-            </Select>
-          }
-        />
+                  <SelectValue>{channelSwitchLabel(selectedUpdateChannel, messages)}</SelectValue>
+                </SelectTrigger>
+                <SelectPopup align="end" alignItemWithTrigger={false}>
+                  <SelectItem hideIndicator value="latest">
+                    <T>Stable</T>
+                  </SelectItem>
+                  <SelectItem
+                    hideIndicator
+                    value="nightly"
+                    disabled={nightlyDeniedBy !== undefined && selectedUpdateChannel !== "nightly"}
+                  >
+                    <T>Nightly</T>
+                  </SelectItem>
+                </SelectPopup>
+              </Select>
+            }
+          />
+        )
       ) : selectedHostedAppChannel ? (
         <SettingsRow
           {...setting("update-track")}

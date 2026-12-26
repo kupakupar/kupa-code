@@ -12,10 +12,9 @@ import { settlePromise, squashAtomCommandFailure } from "@t3tools/client-runtime
 import { isElectron } from "../../env";
 import { useLocalStorage } from "../../hooks/useLocalStorage";
 import { useMediaQuery } from "../../hooks/useMediaQuery";
-import { cn } from "../../lib/utils";
+import { cn, isWindowsPlatform } from "../../lib/utils";
 import { ensureLocalApi } from "../../localApi";
 import { useDesktopUpdateState } from "../../state/desktopUpdate";
-import { readRunningTaskNames } from "~/kupa/gateway/runningTasks";
 import { usePrimaryManagedPolicy } from "../../state/managedPolicy";
 import { stackedThreadToast, toastManager } from "../ui/toast";
 import {
@@ -183,6 +182,27 @@ export async function downloadLocalUpdate(
   }
 }
 
+export async function checkForLocalUpdate(bridge: DesktopBridge): Promise<void> {
+  try {
+    const { checked, state } = await bridge.checkForUpdate();
+    // A failed check says so in the update state. This one never started.
+    if (checked || state.status === "checking" || state.status === "downloading") return;
+    const m = await getMessages();
+    toastUpdateError(
+      m(msg("Could not check for updates")),
+      getDesktopUpdateDisabledReason(state, undefined, m) ??
+        state.message ??
+        m(msg("Update check failed.")),
+    );
+  } catch (error) {
+    const m = await getMessages();
+    toastUpdateError(
+      m(msg("Could not check for updates")),
+      thrownErrorMessage(error, m) ?? m(msg("Update check failed.")),
+    );
+  }
+}
+
 export async function installLocalUpdate(
   bridge: DesktopBridge,
   expectedVersion: string,
@@ -194,7 +214,19 @@ export async function installLocalUpdate(
     const m = await getMessages();
     const actionError = getDesktopUpdateActionError(result, expectedVersion, m);
     if (actionError) {
-      reportError(m(msg("Could not install update")), actionError);
+      if (result.state.installHold?.reason !== "active-work") {
+        reportError(m(msg("Could not install update")), actionError);
+      } else if (reportError === toastUpdateError) {
+        toastManager.add(
+          stackedThreadToast({
+            type: "info",
+            title: m(msg("Update is waiting for running tasks")),
+            description: actionError,
+          }),
+        );
+      } else {
+        reportError(m(msg("Update is waiting for running tasks")), actionError);
+      }
       return false;
     }
     return result.accepted;
@@ -214,10 +246,15 @@ export async function confirmAndInstallLocalUpdate(
 ) {
   const version = state.downloadedVersion;
   if (!version) return;
+  // The Windows app checks the installer first, then asks in its own window.
+  if (isWindowsPlatform(navigator.platform)) {
+    await installLocalUpdate(bridge, version);
+    return;
+  }
   const m = await getMessages();
   try {
     const confirmed = await ensureLocalApi().dialogs.confirm(
-      getDesktopUpdateInstallConfirmationMessage(state, m, readRunningTaskNames()),
+      getDesktopUpdateInstallConfirmationMessage(state, m),
       { initialFocus: "confirm" },
     );
     if (!confirmed) return;
@@ -277,11 +314,8 @@ function ManualUpdateNotice({
   );
 }
 
-export function SidebarUpdatePill() {
-  return <SidebarUpdateControl />;
-}
-
-function SidebarUpdateControl() {
+/** `appOnRail` leaves this app's own update to the rail; servers and agent CLIs still show here. */
+export function SidebarUpdatePill({ appOnRail = false }: { readonly appOnRail?: boolean }) {
   const state = useDesktopUpdateState();
   const gt = useGT();
   const messages = useMessages();
@@ -420,30 +454,7 @@ function SidebarUpdateControl() {
       setIsCheckAnimationLatched(true);
       setCheckAnimationKey((key) => key + 1);
     }
-    const appCheck = bridge
-      .checkForUpdate()
-      .then((result) => {
-        if (result.checked) return;
-        toastManager.add(
-          stackedThreadToast({
-            type: "error",
-            title: gt`Could not check for updates`,
-            description:
-              updatesDenial ??
-              result.state.message ??
-              gt`Automatic updates are not available in this build.`,
-          }),
-        );
-      })
-      .catch((error) => {
-        toastManager.add(
-          stackedThreadToast({
-            type: "error",
-            title: gt`Could not check for updates`,
-            description: thrownErrorMessage(error, messages) ?? gt`Update check failed.`,
-          }),
-        );
-      });
+    const appCheck = checkForLocalUpdate(bridge);
     setProviderCheck("button");
     const providersChecked = checkProviderUpdates().finally(() => setProviderCheck(null));
     void Promise.allSettled([appCheck, providersChecked]).then(() => setIsActionPending(false));
@@ -516,11 +527,16 @@ function SidebarUpdateControl() {
   const canRetryUpdateCheck =
     isElectron &&
     state?.enabled === true &&
-    (state.status === "error" || providerCheckFailed) &&
+    ((state.status === "error" && !appOnRail) || providerCheckFailed) &&
     getDesktopUpdateDisabledReason(state, updatesDenial, messages) === null;
 
   let control: ReactNode = null;
-  if (canRetryUpdateCheck || showUpdateDetails || showCheckIcon) {
+  if (
+    canRetryUpdateCheck ||
+    (appOnRail
+      ? run !== null || runsEverything || isCheckingProviders
+      : showUpdateDetails || showCheckIcon)
+  ) {
     const statusIcon = (
       <DesktopUpdateStatusIcon
         key={showCheckIcon ? checkAnimationKey : iconStatus}

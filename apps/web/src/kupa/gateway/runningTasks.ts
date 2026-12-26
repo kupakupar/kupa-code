@@ -5,7 +5,6 @@ import { Atom } from "effect/reactivity";
 import { useEffect } from "react";
 
 import { environmentCatalog } from "~/connection/catalog";
-import { appAtomRegistry } from "~/rpc/atomRegistry";
 import { createLocalKeepAliveEnvironmentIdsAtom, environmentThreadShells } from "~/state/threads";
 
 const WORKING: ReadonlySet<string> = new Set(["preparing", "starting", "running", "waiting"]);
@@ -32,8 +31,7 @@ const runningTaskNamesAtom = (() => {
   }).pipe(Atom.withLabel("kupa-running-task-names"));
 })();
 
-export const readRunningTaskNames = (): ReadonlyArray<string> =>
-  appAtomRegistry.get(runningTaskNamesAtom);
+export const useRunningTaskNames = (): ReadonlyArray<string> => useAtomValue(runningTaskNamesAtom);
 
 /** Keeps the desktop app told what it would interrupt, so it can ask before it quits. */
 export function useReportRunningTasks(): void {

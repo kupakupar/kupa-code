@@ -4,7 +4,7 @@ import type {
   DesktopUpdateActionResult,
   DesktopUpdateState,
 } from "@t3tools/contracts";
-import { desktopUpdateChannelOf } from "@t3tools/shared/cliRelease";
+import { CLI_RELEASES_PAGE_URL, desktopUpdateChannelOf } from "@t3tools/shared/cliRelease";
 import { mSource, msg } from "gt-react";
 
 import type { MessageResolver } from "../i18n/messages";
@@ -12,43 +12,17 @@ import { channelSwitchLabel } from "./sidebar/updateEverything.logic";
 
 export type DesktopUpdateButtonAction = "download" | "install" | "none";
 
-const DEFAULT_DESKTOP_RELEASE_REPOSITORY = "kupakupar/kupa-code";
-const GITHUB_REPOSITORY_SEGMENT = /^[A-Za-z0-9._-]+$/u;
-
-function isValidRepositorySegment(value: string | undefined): value is string {
-  return (
-    value !== undefined && value !== "." && value !== ".." && GITHUB_REPOSITORY_SEGMENT.test(value)
-  );
-}
-
-function desktopReleaseRepositoryUrl(repository: string | undefined): string {
-  const configuredRepository = repository?.trim() ?? "";
-  const [owner, name, ...extra] = configuredRepository.split("/");
-  const releaseRepository =
-    isValidRepositorySegment(owner) && isValidRepositorySegment(name) && extra.length === 0
-      ? configuredRepository
-      : DEFAULT_DESKTOP_RELEASE_REPOSITORY;
-  return `https://github.com/${releaseRepository}/releases`;
-}
-
 /** The download RPC can beat the updater's downloadedVersion event; fall back to the requested version. */
-export function getDesktopUpdateDownloadedVersion(state: DesktopUpdateState): string | null {
+export function getDesktopUpdateDownloadedVersion(
+  state: Pick<DesktopUpdateState, "availableVersion" | "downloadedVersion">,
+): string | null {
   return state.downloadedVersion ?? state.availableVersion;
 }
 
-export function getDesktopUpdateReleaseUrl(
-  version: string | null,
-  repository: string | undefined = import.meta.env.T3CODE_DESKTOP_UPDATE_REPOSITORY,
-): string | null {
+export function getDesktopUpdateReleaseUrl(version: string | null): string | null {
   const normalizedVersion = version?.trim();
   if (!normalizedVersion) return null;
-  return `${desktopReleaseRepositoryUrl(repository)}/tag/v${encodeURIComponent(normalizedVersion)}`;
-}
-
-export function getDesktopUpdateReleaseHistoryUrl(
-  repository: string | undefined = import.meta.env.T3CODE_DESKTOP_UPDATE_REPOSITORY,
-): string {
-  return desktopReleaseRepositoryUrl(repository);
+  return `${CLI_RELEASES_PAGE_URL}/tag/v${encodeURIComponent(normalizedVersion)}`;
 }
 
 export function resolveDesktopUpdateButtonAction(
@@ -209,35 +183,111 @@ export function getDesktopUpdateCardTitle(
   return getDesktopUpdateButtonTooltip(state, resolve);
 }
 
-const NAMED_RUNNING_TASKS = 6;
-
 export function getDesktopUpdateInstallConfirmationMessage(
   state: Pick<DesktopUpdateState, "availableVersion" | "downloadedVersion">,
   resolve: MessageResolver = mSource,
-  runningTasks: ReadonlyArray<string> = [],
 ): string {
-  const version = state.downloadedVersion ?? state.availableVersion;
-  const question = version
-    ? resolve(
-        msg`Install update ${{ version }} and restart Kupa Code?
+  return resolve(
+    msg`Install Kupa Code ${{ version: getDesktopUpdateDownloadedVersion(state) ?? "" }} and restart?
 
-Any running tasks will be interrupted. Make sure you're ready before continuing.`,
-      )
-    : resolve(
+Your conversations are kept. The app closes for about a minute.`,
+  );
+}
+
+type DesktopUpdateHold = NonNullable<DesktopUpdateState["installHold"]>;
+
+/**
+ * Why a downloaded update cannot be installed yet. Running tasks are read live, so the wait shows
+ * before the first attempt and goes away when they finish.
+ */
+export function getDesktopUpdateHold(
+  state: DesktopUpdateState,
+  runningTasks: ReadonlyArray<string>,
+): DesktopUpdateHold | null {
+  if (resolveDesktopUpdateButtonAction(state) !== "install") return null;
+  const hold = state.installHold;
+  if (hold && hold.reason !== "active-work") return hold;
+  if (runningTasks.length > 0) {
+    return { reason: "active-work", taskCount: runningTasks.length, tasks: runningTasks };
+  }
+  // A counted hold came from the live list, which is now empty.
+  return hold && (state.installWhenIdle || !hold.taskCount) ? { reason: "active-work" } : null;
+}
+
+export function getDesktopUpdateHoldText(
+  hold: DesktopUpdateHold,
+  resolve: MessageResolver = mSource,
+): string {
+  switch (hold.reason) {
+    case "active-work":
+      return hold.tasks?.length
+        ? resolve(msg("Installing restarts the app, so it waits for these tasks to finish:"))
+        : resolve(
+            msg(
+              "Installing restarts the app, so it waits for unfinished work, such as queued messages or questions that need your answer.",
+            ),
+          );
+    case "backup-failed":
+      return resolve(
+        msg("Nothing was installed because your conversations could not be backed up. Try again."),
+      );
+    case "disk-space":
+      return resolve(
         msg(
-          "Install update and restart Kupa Code?\n\nAny running tasks will be interrupted. Make sure you're ready before continuing.",
+          "Nothing was installed because there is not enough free disk space for the backup and the new version.",
         ),
       );
-  if (runningTasks.length === 0) return question;
-  const named = runningTasks.slice(0, NAMED_RUNNING_TASKS).map((name) => `• ${name}`);
-  const more = runningTasks.length - named.length;
-  if (more > 0) named.push(resolve(msg`More: ${{ more: String(more) }}`));
-  return [
-    question,
-    "",
-    resolve(msg`Tasks still running: ${{ count: String(runningTasks.length) }}`),
-    ...named,
-  ].join("\n");
+    case "backend-unreachable":
+      return resolve(
+        msg(
+          "Nothing was installed because running tasks could not be checked. Restart Kupa Code and try again.",
+        ),
+      );
+  }
+}
+
+/** One line for where this app's own update stands. Null leaves the default description. */
+export function getDesktopUpdateStatusText(
+  state: DesktopUpdateState,
+  checkedAt: string | null,
+  resolve: MessageResolver = mSource,
+): string | null {
+  const version = getDesktopUpdateDownloadedVersion(state) ?? "";
+  switch (state.status) {
+    case "checking":
+      return resolve(msg("Checking for updates…"));
+    case "available":
+      return state.errorContext === "download"
+        ? resolve(msg`The download of ${{ version }} did not finish.`)
+        : resolve(msg`Version ${{ version }} is available.`);
+    case "downloading": {
+      const percent = Math.floor(state.downloadPercent ?? 0);
+      return percent >= 100
+        ? resolve(msg`Checking the installer of ${{ version }}…`)
+        : resolve(msg`Downloading ${{ version }} (${{ percent }}%)`);
+    }
+    case "downloaded":
+      return state.errorContext === "install"
+        ? resolve(
+            msg`Version ${{ version }} could not be installed. Your current version was kept.`,
+          )
+        : resolve(msg`Version ${{ version }} is ready to install.`);
+    case "error":
+      if (state.errorContext === "download") {
+        return resolve(msg`The download of ${{ version }} did not finish.`);
+      }
+      return state.downloadedVersion
+        ? resolve(
+            msg`Version ${{ version }} could not be installed. Your current version was kept.`,
+          )
+        : resolve(msg("Could not check for updates."));
+    case "up-to-date":
+      return checkedAt === null
+        ? resolve(msg("You have the latest version."))
+        : resolve(msg`You have the latest version. Checked ${{ time: checkedAt }}.`);
+    default:
+      return null;
+  }
 }
 
 export function getDesktopUpdateActionError(
@@ -246,6 +296,8 @@ export function getDesktopUpdateActionError(
   resolve: MessageResolver = mSource,
 ): string | null {
   if (!result.accepted) {
+    if (result.state.installHold)
+      return getDesktopUpdateHoldText(result.state.installHold, resolve);
     return expectedVersion !== undefined && result.state.downloadedVersion !== expectedVersion
       ? getDesktopUpdateButtonTooltip(result.state, resolve)
       : null;
@@ -273,7 +325,7 @@ export async function installDesktopUpdate(
     if (awaitingFailure && state.errorContext === "install") reportFailure(state);
   });
   try {
-    const result = await bridge.installUpdate(expectedVersion);
+    const result = await bridge.installUpdate(expectedVersion, { whenIdle: true });
     if (!result.accepted || result.completed || getDesktopUpdateActionError(result) !== null) {
       return result;
     }

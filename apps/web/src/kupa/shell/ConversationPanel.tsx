@@ -332,13 +332,14 @@ function DraftRow({
 
 /** What the sidebar must always be able to show: undo, updates, and host trouble. */
 function PanelNotices() {
+  const { isMobile } = useSidebarMobile();
   return (
     <div className="@container flex shrink-0 flex-col gap-2 border-t p-2 [&:not(:has(li,button,a))]:hidden">
       <SidebarProviderUpdatePill />
       <SidebarUpdateArchitectureWarning />
       <SidebarMenu className="flex-row items-center">
         <SidebarThreadUndoNotice />
-        <SidebarUpdatePill />
+        <SidebarUpdatePill appOnRail={!isMobile} />
         <SidebarHostPressureWarning />
       </SidebarMenu>
     </div>

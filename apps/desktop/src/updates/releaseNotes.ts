@@ -135,15 +135,25 @@ function extractReleaseNoteSummary(summary: string): ExtractedReleaseNoteItems {
   };
 }
 
+const HEADING = /^#{1,6}\s+/;
+/** GitHub lists merged pull requests oldest first. Hand-written notes lead with what matters. */
+const GITHUB_LIST = /what(?:['’]|&#39;|&apos;)?s changed|new contributors|full changelog/i;
+/** Hand-written notes also cover downloads and licenses, which are not changes. */
+const CHANGES_HEADING = /改进|更新内容|新增|修复|what['’]s new|highlights|improvements|fixes/i;
+
 function extractReleaseNoteItems(note: string | null | undefined): ExtractedReleaseNoteItems {
   if (!note) return { items: [], totalItems: 0 };
 
   // Generated summaries fold GitHub's full list under this exact <details> block.
   const summaryEnd = note.search(/<details>\s*<summary>\s*Full changelog\s*<\/summary>/i);
   if (summaryEnd >= 0) return extractReleaseNoteSummary(note.slice(0, summaryEnd));
+  const generated = GITHUB_LIST.test(note);
+  const lines = stripMarkup(note).split("\n");
+  const listsChanges =
+    !generated && lines.some((line) => HEADING.test(line.trim()) && CHANGES_HEADING.test(line));
   const items: string[] = [];
-  let totalItems = 0;
-  for (const rawLine of stripMarkup(note).split("\n")) {
+  let listed = !listsChanges;
+  for (const rawLine of lines) {
     const item = rawLine
       .trim()
       .replace(/^[-*]\s+/, "")
@@ -151,13 +161,19 @@ function extractReleaseNoteItems(note: string | null | undefined): ExtractedRele
       .replace(/\s+/g, " ");
     const normalized = normalizeReleaseNoteLine(item);
     if (normalized === "new contributors" || normalized === "full changelog") break;
-    if (/^#{1,6}\s+/.test(item)) continue;
-    if (isIgnoredReleaseNoteLine(item)) continue;
-    totalItems += 1;
+    if (HEADING.test(item)) {
+      if (listsChanges) listed = CHANGES_HEADING.test(item);
+      continue;
+    }
+    if (!listed || isIgnoredReleaseNoteLine(item)) continue;
     items.push(truncateReleaseNoteItem(item));
-    if (items.length > MAX_RELEASE_NOTE_ITEMS_PER_GROUP) items.shift();
   }
-  return { items: items.toReversed(), totalItems };
+  return {
+    items: generated
+      ? items.slice(-MAX_RELEASE_NOTE_ITEMS_PER_GROUP).toReversed()
+      : items.slice(0, MAX_RELEASE_NOTE_ITEMS_PER_GROUP),
+    totalItems: items.length,
+  };
 }
 
 // The update feed dates only the offered version; prerelease versions carry their UTC build day.
