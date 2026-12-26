@@ -26,12 +26,12 @@ interface TranslationHost {
   readonly arch: NodeJS.Architecture;
   readonly home: string;
   readonly systemRoot: string | undefined;
+  readonly freeMemoryBytes?: () => number;
 }
 
 async function localRuntime(signal: AbortSignal, host: TranslationHost) {
   if (host.platform !== "win32" || host.arch !== "x64" || !host.systemRoot)
     return "unsupported" as const;
-  if (NodeOS.freemem() < 3 * 1024 ** 3) return "lowMemory" as const;
   const root = NodePath.join(
     host.home,
     ".gemini",
@@ -48,6 +48,8 @@ async function localRuntime(signal: AbortSignal, host: TranslationHost) {
   if (!stat.isFile() || stat.size !== 1348432160 || !(await NodeFSP.lstat(bin)).isDirectory())
     return "unverified" as const;
   const names = (await NodeFSP.readdir(bin)).filter((name) => /\.(dll|exe)$/i.test(name)).sort();
+  if (!names.some((name) => name.toLowerCase() === "llama-server.exe")) return "missing" as const;
+  if ((host.freeMemoryBytes?.() ?? NodeOS.freemem()) < 3 * 1024 ** 3) return "lowMemory" as const;
   const hash = NodeCrypto.createHash("sha256");
   for (const name of names) {
     const path = NodePath.join(bin, name);
