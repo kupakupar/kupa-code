@@ -553,6 +553,8 @@ function collect(
 function commandActions(command: string): ReadonlyArray<Action> {
   const actions = new Map<Kind, Action>();
   collect(commandDisplayText(command).slice(0, MAX_SCRIPT), actions, new Map(), 0);
+  // A pause between two things is not one of them.
+  if (actions.size > 1) actions.delete("wait");
   return [...actions.values()].sort((a, b) => RANK.indexOf(a.kind) - RANK.indexOf(b.kind));
 }
 

@@ -79,7 +79,7 @@ export function StopRuns({
           />
         }
       />
-      <PopoverPopup side="top" align="end" sideOffset={8} width="sm">
+      <PopoverPopup side="top" sideOffset={8} width="sm">
         <PopoverTitle>{gt`Stop ${{ names }}?`}</PopoverTitle>
         <p className="kupa-label mt-1.5 text-muted-foreground">
           <T>

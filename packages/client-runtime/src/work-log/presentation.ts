@@ -289,6 +289,13 @@ function commandTitle(entry: WorkLogPresentationEntry, command: string, resolve:
 
 export function workEntryCommandDescription(entry: WorkLogPresentationEntry, resolve: M) {
   const item = entry.structuredPayload;
+  if (item?.type === "approval_request" && item.requestKind === "command" && item.prompt) {
+    // Whoever still has to answer needs the whole command. This is the step it leaves behind.
+    if (entry.toolLifecycleStatus === "inProgress") return undefined;
+    const command = item.prompt.replace(/\ncwd [^\n]*$/u, "");
+    const label = commandTitle(entry, command, resolve);
+    return label && resolve(msg`Approval · ${{ label }}`);
+  }
   if (item?.type !== "command_execution") return undefined;
   const label = item.description?.trim() || commandTitle(entry, item.input, resolve);
   if (!label) return undefined;

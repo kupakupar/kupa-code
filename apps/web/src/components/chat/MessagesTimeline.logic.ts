@@ -205,7 +205,7 @@ function workEntryLabel(
   }
   const toolPresentation = resolveWorkEntryToolPresentation(entry, undefined, resolve);
   if (toolPresentation) return toolPresentation.displayName;
-  if (entry.itemType === "command_execution") {
+  if (entry.itemType === "command_execution" || entry.itemType === "approval_request") {
     const label = workEntryCommandDescription(entry, resolve);
     if (label) return label;
   }

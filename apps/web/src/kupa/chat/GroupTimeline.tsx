@@ -597,7 +597,9 @@ function Activity({ item, member }: { item: ItemOf<"activity">; member: GroupCha
   const m = useMessages();
   const { unfolded } = useCommands();
   const { entries } = item;
-  const latest = entries.at(-1);
+  // The step a request was about says more than the request.
+  const latest =
+    entries.findLast(({ itemType }) => itemType !== "approval_request") ?? entries.at(-1);
   const failed = entries.filter((entry) => entry.tone === "error").length;
   const folder = useMemberFolders()(member);
   const thought = useTranslatedOpening(
