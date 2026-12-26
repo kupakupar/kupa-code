@@ -1,0 +1,151 @@
+import { EnvironmentId, MessageId, ThreadId } from "@t3tools/contracts";
+import { expect, it, vi } from "vite-plus/test";
+import { page, userEvent } from "vite-plus/test/browser";
+
+import "~/index.css";
+import { ToastProvider } from "~/components/ui/toast";
+import { makeThreadFixture } from "~/test-fixtures";
+import { render } from "../../../test/render";
+import { withQuote } from "../model/quote";
+import { deriveGroupChats } from "../model/rooms";
+import type { GroupChat, GroupTimelineItem, LoadBackResult } from "../model/types";
+import { GroupTimeline } from "./GroupTimeline";
+
+const environmentId = EnvironmentId.make("local");
+
+function groupNamed(id: string): GroupChat {
+  const threads = ["Claude", "Codex"].map((title, index) =>
+    makeThreadFixture({
+      environmentId,
+      id: ThreadId.make(`${id}-${index}`),
+      title,
+      group: { id, name: "Launch" },
+    }),
+  );
+  return deriveGroupChats(threads, [environmentId])[0]!;
+}
+
+const reply = (memberKey: string, id: string, second: number): GroupTimelineItem => ({
+  kind: "reply",
+  id: `${memberKey}:${id}`,
+  createdAt: `2026-01-01T00:00:${String(second).padStart(2, "0")}.000Z`,
+  memberKey,
+  itemId: undefined,
+  text: id,
+  streaming: false,
+  isProgress: false,
+  attachments: [],
+});
+
+const answerTo = (group: GroupChat, itemId: string): GroupTimelineItem => ({
+  kind: "message",
+  id: `${group.members[1]!.key}:message:group:v1:1`,
+  createdAt: "2026-01-01T00:01:00.000Z",
+  sender: { kind: "member", memberKey: group.members[0]!.key },
+  text: withQuote({ itemId, author: "Codex", text: "The old plan" }, "Do that one."),
+  attachments: [],
+  notes: [],
+  deliveries: [
+    {
+      memberKey: group.members[1]!.key,
+      messageId: MessageId.make("message:group:v1:1"),
+      runId: null,
+      queuedRunId: null,
+      state: "queued",
+    },
+  ],
+  outgoing: [],
+  localImages: [],
+  imagesLost: false,
+  recalledFrom: [],
+});
+
+const noop = () => {};
+const view = (
+  group: GroupChat,
+  items: ReadonlyArray<GroupTimelineItem>,
+  onLoadBackTo: (itemId: string, signal: AbortSignal) => Promise<LoadBackResult>,
+) => (
+  <ToastProvider>
+    <div className="flex h-[400px] flex-col">
+      <GroupTimeline
+        ref={null}
+        group={group}
+        timeline={{
+          items: [...items],
+          hiddenCount: 0,
+          hiddenIds: new Set(),
+          loading: false,
+          unavailableMembers: [],
+          earlierMembers: [...group.members],
+          heldMembers: [],
+        }}
+        commands={{
+          canOperate: false,
+          copy: noop,
+          quote: noop,
+          mention: noop,
+          recall: noop,
+          retry: noop,
+          rewrite: noop,
+          discard: noop,
+          hide: noop,
+          tracking: () => null,
+          openChat: noop,
+        }}
+        onLoadEarlier={noop}
+        onLoadBackTo={onLoadBackTo}
+        onOpenMember={noop}
+        onOpenAttachment={noop}
+        onRetry={noop}
+        onContinueRun={async () => true}
+        operable={[]}
+        onCarryOutPlan={async () => true}
+        onReedit={noop}
+        requirements={[]}
+        onOpenRequirements={noop}
+      />
+    </div>
+  </ToastProvider>
+);
+
+it("goes back to a quoted message that was not loaded yet", async () => {
+  const group = groupNamed("far");
+  const author = group.members[1]!.key;
+  const original = reply(author, "The old plan in full", 1);
+  const recent = Array.from({ length: 30 }, (_, index) =>
+    reply(author, `Step ${index}`, index + 2),
+  );
+  const answer = answerTo(group, original.id);
+  const search = Promise.withResolvers<LoadBackResult>();
+  const onLoadBackTo = vi.fn(() => search.promise);
+  await using screen = await render(view(group, [...recent, answer], onLoadBackTo));
+
+  await userEvent.click(screen.getByRole("button", { name: "Codex: The old plan" }));
+  await expect.element(page.getByText("Looking for the original…")).toBeVisible();
+  expect(onLoadBackTo).toHaveBeenCalledExactlyOnceWith(original.id, expect.any(AbortSignal));
+
+  await screen.rerender(view(group, [original, ...recent, answer], onLoadBackTo));
+  search.resolve("found");
+  await expect.element(page.getByText("The old plan in full")).toBeInViewport();
+  await expect.element(page.getByText("Looking for the original…")).not.toBeInTheDocument();
+});
+
+it("says why the original cannot be shown, and offers to go on when there is more", async () => {
+  const group = groupNamed("missing");
+  const gone = answerTo(group, "local\u0000left-the-group:1");
+  const onLoadBackTo = vi.fn(async (): Promise<LoadBackResult> => "absent");
+  await using screen = await render(view(group, [gone], onLoadBackTo));
+  await userEvent.click(screen.getByRole("button", { name: "Codex: The old plan" }));
+  await expect
+    .element(page.getByText("It belongs to a member who is no longer in this group."))
+    .toBeVisible();
+
+  onLoadBackTo.mockResolvedValue("further");
+  await screen.rerender(
+    view(group, [answerTo(group, `${group.members[1]!.key}:old`)], onLoadBackTo),
+  );
+  await userEvent.click(screen.getByRole("button", { name: "Codex: The old plan" }));
+  await userEvent.click(page.getByRole("button", { name: "Keep looking" }));
+  expect(onLoadBackTo).toHaveBeenCalledTimes(3);
+});

@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vite-plus/test";
 
-import { quotedSource, splitQuote, withQuote, withUncheckedQuote } from "./quote";
+import { quotedSource, splitQuote, withoutQuoteId, withQuote, withUncheckedQuote } from "./quote";
 
 describe("quotes", () => {
   it("come back out of the stored message with the text that answers them", () => {
@@ -17,6 +17,7 @@ describe("quotes", () => {
 
   it("read the same once marked as one the server cannot check", () => {
     const sent = withQuote({ itemId: "a:b", author: "Codex", text: "计划" }, "照做");
+    expect(withoutQuoteId(sent)).toBe("> 引用 Codex\n> 计划\n\n照做");
     const unchecked = withUncheckedQuote(sent);
     expect(unchecked.startsWith("> 引用 ")).toBe(false);
     expect(splitQuote(unchecked)).toEqual(splitQuote(sent));

@@ -322,4 +322,13 @@ export interface GroupChatController {
   /** Continues queues that a stop left on hold. */
   readonly resumeQueues: (members: ReadonlyArray<GroupChatMember>) => Promise<boolean>;
   readonly loadEarlier: (members: ReadonlyArray<GroupChatMember>) => Promise<boolean>;
+  /** Loads earlier pages until one holds the item, and stops after a few that do not. */
+  readonly loadBackTo: (
+    group: GroupChat,
+    itemId: string,
+    signal: AbortSignal,
+  ) => Promise<LoadBackResult>;
 }
+
+/** `further`: there is more history than one search goes through. */
+export type LoadBackResult = "found" | "further" | "absent" | "failed";

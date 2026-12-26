@@ -22,9 +22,9 @@ import {
 } from "../gateway/processTranslation";
 import { plainNotes } from "../model/notes";
 import { splitPeerReviewDisplay } from "../model/peerReview";
-import { type Quote, quotedSource, quoteExcerpt, splitQuote } from "../model/quote";
+import { type Quote, quotedSource, quoteExcerpt } from "../model/quote";
 import { requirementTitle } from "../model/requirements";
-import { hasUndelivered, itemText } from "../model/rooms";
+import { hasUndelivered, quoteOf } from "../model/rooms";
 import { needsTranslation } from "../model/translation";
 import type { GroupChatMember, GroupMemberKey, GroupTimelineItem } from "../model/types";
 
@@ -89,8 +89,7 @@ export function useMessageActions({
         : "memberKey" in current
           ? (members.get(current.memberKey) ?? null)
           : null;
-    const stored = itemText(current);
-    const said = stored === null ? "" : splitQuote(stored).text;
+    const said = quoteOf(current).text;
     const whole = (splitPeerReviewDisplay(said)?.task ?? said).trim();
     const text = selection || whole;
     const actions: ContextMenuAction[] = [];

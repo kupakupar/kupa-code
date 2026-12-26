@@ -31,7 +31,6 @@ import {
   useRef,
   useState,
 } from "react";
-import { flushSync } from "react-dom";
 
 import { filePreviewKind } from "@t3tools/shared/filePreview";
 import { voiceMessageDuration } from "@t3tools/shared/speech";
@@ -57,7 +56,7 @@ import { Button } from "~/components/ui/button";
 import { Collapsible, CollapsiblePanel, CollapsibleTrigger } from "~/components/ui/collapsible";
 import { SharedTooltipTrigger } from "~/components/ui/shared-tooltip";
 import { Spinner } from "~/components/ui/spinner";
-import { toastManager } from "~/components/ui/toast";
+import { stackedThreadToast, toastManager } from "~/components/ui/toast";
 import { useNowMinute } from "~/hooks/useNowMinute";
 import { usePrimarySettings } from "~/hooks/useSettings";
 import { useFormattingLocale } from "~/i18n/I18nProvider";
@@ -91,9 +90,9 @@ import type { HandoffStage } from "../model/handoff";
 import { isUndelivered } from "../model/outbox";
 import { plainNotes, splitNotes } from "../model/notes";
 import { splitPeerReviewDisplay } from "../model/peerReview";
-import { type Quote, splitQuote } from "../model/quote";
+import { type Quote, quotesUser } from "../model/quote";
 import type { Requirement } from "../model/requirements";
-import { isMemberRunning, isMessageLike } from "../model/rooms";
+import { holdersOf, isMemberRunning, isMessageLike, quoteOf } from "../model/rooms";
 import type {
   GroupChat,
   GroupChatController,
@@ -101,6 +100,7 @@ import type {
   GroupMemberKey,
   GroupMessageDelivery,
   GroupTimelineItem,
+  LoadBackResult,
   SessionNotice,
 } from "../model/types";
 import { AgentSettingsLink } from "./AgentSettingsLink";
@@ -144,6 +144,8 @@ export interface TimelineHandle {
 interface TimelineCommands {
   readonly openMember: (key: GroupMemberKey) => void;
   readonly reveal: (itemId: string) => void;
+  /** The item a click asked for while older messages are read to find it. */
+  readonly lookingFor: string | null;
   readonly expandImages: (preview: ExpandedImagePreview) => void;
   readonly retry: (messageId: string) => void;
   readonly continueRun: GroupChatController["continueRun"];
@@ -660,9 +662,10 @@ function OpenThread({ member, children }: { member: GroupChatMember; children: R
   );
 }
 
-/** What a message answers, small and under it. It goes back to the original when that is loaded. */
+/** What a message answers, small and under it. A click goes back to the original. */
 function QuotedMessage({ quote }: { quote: Quote }) {
-  const { reveal, withdrawn } = useCommands();
+  const gt = useGT();
+  const { reveal, lookingFor, withdrawn } = useCommands();
   const gone = withdrawn(quote.itemId);
   if (gone !== null) {
     return (
@@ -682,8 +685,14 @@ function QuotedMessage({ quote }: { quote: Quote }) {
       className="kupa-label max-w-[min(100%,46rem)] cursor-pointer rounded-md bg-secondary px-2.5 py-1.5 text-start text-muted-foreground outline-none hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-inset"
     >
       <span className="line-clamp-2 wrap-anywhere" dir="auto">
-        {quote.author}: {markdownPlainText(quote.text)}
+        {quotesUser(quote) ? gt`User` : quote.author}: {markdownPlainText(quote.text)}
       </span>
+      {lookingFor === quote.itemId ? (
+        <span role="status" className="mt-1 flex items-center gap-1.5">
+          <Spinner size="sm" />
+          <T>Looking for the original…</T>
+        </span>
+      ) : null}
     </button>
   );
 }
@@ -869,7 +878,7 @@ function Message({
   members: Members;
   newest: boolean;
 }) {
-  const { quote, text } = splitQuote(item.text);
+  const { quote, text } = quoteOf(item);
   const recipient = members.get(item.deliveries[0]?.memberKey ?? "");
   const own = item.sender.kind === "you";
   const { requirementOf, openRequirements, unfolded } = useCommands();
@@ -1176,6 +1185,7 @@ export function GroupTimeline({
   timeline,
   commands,
   onLoadEarlier,
+  onLoadBackTo,
   onOpenMember,
   onOpenAttachment,
   onRetry,
@@ -1191,6 +1201,7 @@ export function GroupTimeline({
   timeline: ReturnType<typeof useGroupTimeline>;
   commands: MessageCommands;
   onLoadEarlier: () => void;
+  onLoadBackTo: (itemId: string, signal: AbortSignal) => Promise<LoadBackResult>;
   onOpenMember: (key: GroupMemberKey) => void;
   onOpenAttachment: (member: GroupChatMember, attachment: ChatAttachment) => void;
   onRetry: (messageId: string) => void;
@@ -1210,48 +1221,90 @@ export function GroupTimeline({
   const [returnTo, setReturnTo] = useState(view.place);
   const [limit, setLimit] = useState(returnTo?.limit ?? PAGE);
   const [flashing, setFlashing] = useState<string | null>(null);
+  /** What to jump to, once its row is on the page. */
+  const [sought, setSought] = useState<string | null>(null);
+  const [lookingFor, setLookingFor] = useState<string | null>(null);
+  const lookup = useRef<AbortController | null>(null);
   // The last item seen before the user scrolled away from the end; null while they are there.
   const [leftAt, setLeftAt] = useState<string | null>(returnTo?.leftAt ?? null);
   const [expanded, setExpanded] = useState<ExpandedImagePreview | null>(null);
   const members = new Map(group.members.map((member) => [member.key, member]));
   const { items, hiddenIds, loading, earlierMembers, unavailableMembers } = timeline;
   const recalledIds = new Set(items.flatMap((item) => (item.kind === "recalled" ? [item.id] : [])));
-  const shown = items.slice(-limit);
+  const soughtIndex = sought === null ? -1 : items.findIndex((item) => item.id === sought);
+  const arrivedId = soughtIndex < 0 ? null : sought;
+  // The row may be further back than what is drawn, and it can only be scrolled to once it is.
+  const drawn = soughtIndex < 0 ? limit : Math.max(limit, items.length - soughtIndex + 10);
+  const shown = items.slice(-drawn);
   const lastId = items.at(-1)?.id ?? null;
   const newestReplyId = items.findLast(isMessageLike)?.id;
-  const wantedId = returnTo?.itemId ?? flashing;
+  const wantedId = returnTo?.itemId ?? sought ?? flashing;
   const wantedIndex = shown.findIndex((item) => item.id === wantedId);
   const leftIndex = leftAt === null ? -1 : items.findIndex((item) => item.id === leftAt);
   const missed = leftIndex < 0 ? 0 : items.slice(leftIndex + 1).filter(isMessageLike).length;
   const menu = useMessageActions({ items, members, commands });
 
+  const stopLooking = () => {
+    lookup.current?.abort();
+    setLookingFor(null);
+    setSought(null);
+  };
   const toLatest = () => {
+    stopLooking();
     scrollerRef.current?.scrollTo({ top: 0 });
     setLeftAt(null);
   };
-  const reveal = (itemId: string) => {
-    const index = items.findIndex((item) => item.id === itemId);
-    if (index < 0) {
+  const lookFor = async (itemId: string) => {
+    const search = new AbortController();
+    lookup.current = search;
+    setLookingFor(itemId);
+    const result = await onLoadBackTo(itemId, search.signal);
+    if (search.signal.aborted) return;
+    setLookingFor(null);
+    if (result === "found") return;
+    setSought(null);
+    if (result === "failed") return;
+    if (result === "absent") {
       toastManager.add({
         type: "info",
         title: gt`The original message is not here`,
-        description: gt`It may be further back than what is loaded, hidden, or recalled.`,
+        description:
+          holdersOf(itemId, group.members).length === 0
+            ? gt`It belongs to a member who is no longer in this group.`
+            : gt`It is not in the history of this group any more.`,
       });
       return;
     }
-    // The row may be further back than what is drawn, and it can only be scrolled to once it is.
-    flushSync(() => {
-      setLimit(Math.max(limit, items.length - index + 10));
-      setFlashing(itemId);
-      setLeftAt(lastId);
-    });
-    const scroller = scrollerRef.current;
-    const row = scroller === null ? undefined : findRow(scroller, itemId);
-    if (!scroller || !row) return;
-    // The middle of a report longer than the window says nothing about which message it is.
-    row.scrollIntoView({ block: row.clientHeight > scroller.clientHeight ? "start" : "center" });
+    toastManager.add(
+      stackedThreadToast({
+        type: "info",
+        title: gt`The original message is further back`,
+        description: gt`It is not in the messages loaded so far.`,
+        actionProps: { children: gt`Keep looking`, onClick: () => reveal(itemId) },
+        actionVariant: "outline",
+      }),
+    );
+  };
+  const reveal = (itemId: string) => {
+    stopLooking();
+    setSought(itemId);
+    if (!items.some(({ id }) => id === itemId)) void lookFor(itemId);
   };
   useImperativeHandle(ref, () => ({ toLatest, reveal }));
+
+  // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- the row can only be scrolled to once it is drawn
+  useLayoutEffect(() => {
+    const scroller = scrollerRef.current;
+    if (arrivedId === null || scroller === null) return;
+    const row = findRow(scroller, arrivedId);
+    if (row === undefined) return;
+    // The middle of a report longer than the window says nothing about which message it is.
+    row.scrollIntoView({ block: row.clientHeight > scroller.clientHeight ? "start" : "center" });
+    setLimit(drawn);
+    setFlashing(arrivedId);
+    setLeftAt(lastId);
+    setSought(null);
+  }, [arrivedId, drawn, lastId]);
 
   // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- the row can only be scrolled to once it is drawn
   useLayoutEffect(() => {
@@ -1277,13 +1330,20 @@ export function GroupTimeline({
     );
   });
   // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- reads where the rows are while they are still on the page
-  useLayoutEffect(() => () => onLeave(), []);
+  useLayoutEffect(
+    () => () => {
+      onLeave();
+      lookup.current?.abort();
+    },
+    [],
+  );
 
   return (
     <CommandsContext
       value={{
         openMember: onOpenMember,
         reveal,
+        lookingFor,
         expandImages: setExpanded,
         retry: onRetry,
         continueRun: onContinueRun,

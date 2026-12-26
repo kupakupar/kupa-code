@@ -538,6 +538,7 @@ function GroupConversation({
           timeline={timeline}
           commands={commands}
           onLoadEarlier={() => void controller.loadEarlier(timeline.earlierMembers)}
+          onLoadBackTo={(itemId, signal) => controller.loadBackTo(group, itemId, signal)}
           onOpenMember={(member) => openPanel({ member })}
           onOpenAttachment={(member, attachment) => {
             if (isFileAttachment(attachment)) openMemberAttachment(member, attachment);

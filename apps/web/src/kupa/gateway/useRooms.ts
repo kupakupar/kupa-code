@@ -24,6 +24,7 @@ import { toastManager } from "~/components/ui/toast";
 import { useMarkThreadVisited } from "~/hooks/useThreadActions";
 import { useFormattingLocale } from "~/i18n/I18nProvider";
 import { newMessageId, newThreadId, randomUUID } from "~/lib/utils";
+import { appAtomRegistry } from "~/rpc/atomRegistry";
 import {
   deriveTimelineEntriesFromVisibleTurnItems,
   deriveTimelineEntriesFromVisibleTurnItemsWithState,
@@ -55,10 +56,12 @@ import {
   activeRunOf,
   deriveGroupChats,
   groupMessageId,
+  holdersOf,
   latestActiveMember,
   latestGroupMessage,
   memberBranchName,
   mergeGroupTimeline,
+  messageItemId,
 } from "../model/rooms";
 import type {
   GroupChat,
@@ -88,6 +91,8 @@ import { useAgentTrouble } from "./useAgentTrouble";
 const isDispatchRefusal = Schema.is(OrchestrationV2DispatchCommandError);
 /** Long enough for the server's copy of a sent message to reach the timeline. */
 const SENT_COPY_LINGER_MS = 15_000;
+/** How far back one click on a quote reads. Each page is a request to every member's server. */
+const LOAD_BACK_PAGES = 6;
 const NOTHING: ReadonlyArray<never> = [];
 
 /** The groups alone, for views that list them and send nothing. */
@@ -154,6 +159,28 @@ export function useGroupChatController(): GroupChatController {
     const failure = results.find((result): result is CommandFailure => result._tag === "Failure");
     if (failure !== undefined) report(title, failure);
     return failure === undefined;
+  };
+
+  const loadEarlier = async (members: ReadonlyArray<GroupChatMember>): Promise<boolean> => {
+    const title = gt`Could not load earlier messages`;
+    const results = await Promise.all(
+      members.map(({ threadRef }) =>
+        loadEarlierHistory({
+          environmentId: threadRef.environmentId,
+          input: { threadId: threadRef.threadId },
+        }),
+      ),
+    );
+    if (!succeeded(title, results)) return false;
+    // A page that did not arrive is an answer of the command, not a failure of it.
+    if (!results.some((result) => result._tag === "Success" && result.value._tag === "error"))
+      return true;
+    toastManager.add({
+      type: "error",
+      title,
+      description: gt`Check the connection and try again.`,
+    });
+    return false;
   };
 
   const createMember = async (group: ThreadGroup, draft: GroupMemberDraft): Promise<boolean> => {
@@ -482,18 +509,32 @@ export function useGroupChatController(): GroupChatController {
         ),
       ),
 
-    loadEarlier: async (members: ReadonlyArray<GroupChatMember>) =>
-      succeeded(
-        gt`Could not load earlier messages`,
-        await Promise.all(
-          members.map(({ threadRef }) =>
-            loadEarlierHistory({
-              environmentId: threadRef.environmentId,
-              input: { threadId: threadRef.threadId },
-            }),
-          ),
-        ),
-      ),
+    loadEarlier,
+
+    loadBackTo: async (group, itemId, signal) => {
+      const holders = holdersOf(itemId, group.members);
+      const found = () =>
+        holders.some(({ key, threadRef }) =>
+          appAtomRegistry
+            .get(environmentThreadDetails.isolatedTimelineVisibleTurnItemsAtom(threadRef))
+            .some(
+              ({ item }) => "messageId" in item && messageItemId(key, item.messageId) === itemId,
+            ),
+        );
+      const withEarlier = (members: ReadonlyArray<GroupChatMember>) =>
+        members.filter(
+          ({ threadRef }) =>
+            appAtomRegistry.get(environmentThreadDetails.historyAtom(threadRef)).hasMoreHistory,
+        );
+      for (let page = 0; page < LOAD_BACK_PAGES; page++) {
+        if (found()) return "found";
+        if (withEarlier(holders).length === 0) return "absent";
+        // Every member goes back together, so what was said around the original is there too.
+        if (!(await loadEarlier(withEarlier(group.members)))) return "failed";
+        if (signal.aborted) return "further";
+      }
+      return found() ? "found" : withEarlier(holders).length === 0 ? "absent" : "further";
+    },
   };
 }
 

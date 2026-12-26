@@ -50,6 +50,7 @@ import { useQuietThreadProjection, useQuietThreadShellSelector } from "../../sta
 import { useEnvironment } from "../../state/environments";
 import { useAtomCommand } from "../../state/use-atom-command";
 import { isImageAttachment, type ChatImageAttachment, type ChatMessage } from "../../types";
+import { splitQuote } from "~/kupa/model/quote";
 import { cn } from "~/lib/utils";
 import { markdownProseDirection } from "~/textDirection";
 import { trimMessageText } from "@t3tools/shared/model";
@@ -614,7 +615,7 @@ function QueuedMessage(props: {
   const senderTitle = senderShellTitle || props.message?.linkedSender?.title.trim();
   const summaryText =
     attribution === "automation" || attribution === "agent"
-      ? assistantCitationsToPlainText(props.previewText).trim()
+      ? splitQuote(assistantCitationsToPlainText(props.previewText).trim()).text
       : "";
   const fold =
     attribution === "automation"

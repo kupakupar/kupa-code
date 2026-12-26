@@ -22,7 +22,7 @@ import {
 import { failureKind } from "./failures";
 import { type MessageNote, plainNotes } from "./notes";
 import { isUndelivered, outgoingFiles, type OutgoingMessage } from "./outbox";
-import type { Quote } from "./quote";
+import { type Quote, splitQuote } from "./quote";
 import type {
   AgentTrouble,
   GroupChat,
@@ -61,6 +61,19 @@ export function memberBranchName(name: string, threadId: string): string {
 function sharedGroupMessage(messageId: string): string | null {
   return GROUP_MESSAGE_ID.exec(messageId)?.[1] ?? null;
 }
+
+/** The timeline id of a message in a member's thread. A quote carries it, so a click can go back. */
+export const messageItemId = (memberKey: GroupMemberKey, messageId: string): string =>
+  sharedGroupMessage(messageId) ?? `${memberKey}:${messageId}`;
+
+/** The members whose history can hold an item: one for a member's own, all for a group message. */
+export const holdersOf = (
+  itemId: string,
+  members: ReadonlyArray<GroupChatMember>,
+): ReadonlyArray<GroupChatMember> => {
+  const owner = members.find(({ key }) => itemId.startsWith(`${key}:`));
+  return owner !== undefined ? [owner] : itemId.includes("\u0000") ? [] : members;
+};
 
 /** Whether a message was sent to the group, and not typed in one member's own chat. */
 export const isSentToGroup = ({
@@ -880,6 +893,22 @@ export function canCheckQuote(
       member.threadRef.environmentId === recipient.threadRef.environmentId &&
       member.thread.projectId === recipient.thread.projectId,
   );
+}
+
+/** The server writes these ids itself, together with the quote it looked up. */
+const PEER_MESSAGE_ID = "message:group:v1:";
+
+/**
+ * What a message quotes, and its words without that. An agent can type the same opening to put
+ * words in someone's mouth, so only one this app or its server wrote counts as a quote.
+ */
+export function quoteOf(item: GroupTimelineItem): ReturnType<typeof splitQuote> {
+  const text = itemText(item) ?? "";
+  const vouched =
+    item.kind === "message" &&
+    (item.sender.kind === "you" ||
+      item.deliveries.some(({ messageId }) => messageId.startsWith(PEER_MESSAGE_ID)));
+  return vouched ? splitQuote(text) : { quote: null, text };
 }
 
 /** What an item says, for copying and quoting; null when it is not a message. */

@@ -24,6 +24,9 @@ export function quoteExcerpt(text: string): string {
         .trimEnd()}…`;
 }
 
+/** The id of a message to the group names no member, because the user wrote it. */
+export const quotesUser = ({ itemId }: Quote): boolean => !itemId.includes("\u0000");
+
 const bare = (text: string) => text.replace(/[^\p{L}\p{N}]+/gu, "");
 
 const shownText = (line: string) =>
@@ -73,6 +76,10 @@ export function withQuote(quote: Quote | null, text: string): string {
 export function withUncheckedQuote(text: string): string {
   return text.startsWith(CHECKED) ? UNCHECKED + text.slice(CHECKED.length) : text;
 }
+
+/** The text as a member's own chat shows it: the id in a quote is for programs. */
+export const withoutQuoteId = (text: string): string =>
+  text.replace(/^(> (?:引用|摘自) .+?)（#[^\s（）]+）(?=\n)/, "$1");
 
 /** Splits a stored message back into what it quotes and what it says. */
 export function splitQuote(text: string): { readonly quote: Quote | null; readonly text: string } {

@@ -115,6 +115,7 @@ import {
 } from "./TimelineUserMessageRow.logic";
 import { SharedTooltipTrigger } from "../ui/shared-tooltip";
 import { OwnAvatar } from "~/kupa/design/Avatar";
+import { splitQuote, withoutQuoteId } from "~/kupa/model/quote";
 
 // Drawn inside the media so dark screenshots keep an edge on the dark background.
 const MEDIA_EDGE_CLASS_NAME =
@@ -823,8 +824,8 @@ function UserTimelineRow({
   const promptLink = promptLinkFor(plainText);
   const foldSummary = folded
     ? composerFileLinksToPlainText(
-        plainText
-          .split(/\r?\n/)
+        splitQuote(plainText)
+          .text.split(/\r?\n/)
           .find((line) => line.trim().length > 0)
           ?.trim() ?? "",
       ).trim()
@@ -1358,7 +1359,7 @@ function UserTimelineRow({
               {fileCardsOnly || audioOnly ? null : (
                 <div onCopyCapture={onBodyCopyCapture}>
                   <CollapsibleUserMessageBody
-                    text={body.text}
+                    text={withoutQuoteId(body.text)}
                     quotes={body.quotes}
                     renderContextReference={renderContextReference}
                     skills={ctx.skills}
