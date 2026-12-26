@@ -20734,6 +20734,41 @@
   "4a380ec78d71fb7e": "Konta i limity",
   "79a8c9aacb5e5204": "Przełącz na tryb jasny",
   "dc61b1d8d0d50db5": "Przełącz na tryb ciemny",
+  "f90ab3275e5ea0c5": [
+    [
+      "count",
+      "plural",
+      {
+        "one": [["count"], " niezatwierdzony plik"],
+        "few": [["count"], " niezatwierdzone pliki"],
+        "many": [["count"], " niezatwierdzonych plików"],
+        "other": [["count"], " niezatwierdzonego pliku"]
+      }
+    ]
+  ],
+  "fdcf26a33767bef3": ["Więcej dla: ", ["name"]],
+  "4d76c55c33a91e34": ["Jeszcze ", ["count"]],
+  "994985765c9d39a5": [
+    [
+      "count",
+      "plural",
+      {
+        "one": [["count"], " czat"],
+        "few": [["count"], " czaty"],
+        "many": [["count"], " czatów"],
+        "other": [["count"], " czatu"]
+      }
+    ]
+  ],
+  "bd831a78e138f40e": "Znajdź projekt",
+  "bd9f182a772e54f1": "Zmień nazwę projektu",
+  "7d96f32f3f7e753d": "Zmienia się tylko nazwa widoczna tutaj. Folder zachowuje swoją.",
+  "179f840f2ad274ff": "Czeka na ciebie",
+  "7d2a7e68d954e401": "Otwórz folder",
+  "98b19d8445e57d01": "W tym projekcie nic jeszcze nie zaczęto.",
+  "ed5756b7754ce66c": "Dodaj folder, nad którym pracujesz, a jego czaty i zadania zbiorą się tutaj.",
+  "ff348e934b30783e": "Żaden projekt nie ma takiej nazwy ani folderu.",
+  "1d0e611677cc337c": "Wszystkie wątki",
   "9eaa2e0f79d7d599": "Nazwa wątku",
   "84b33d1d1a1abbc1": "Zmień nazwę wątku",
   "15a26434f5e76347": ["Warsztat: ", ["name"], ". Zmień członka"],
@@ -20901,6 +20936,7 @@
   "e1596db977e8acf8": "Archiwizuj grupę",
   "d81dbda718fd1e8e": "Usuń grupę…",
   "ef393e72a3626e20": ["Ustaw obraz: ", ["name"], "…"],
+  "64c9bbfb72297b34": "Nie udało się zmienić nazwy projektu",
   "faffb5cbd77f0368": "Nie udało się zaktualizować wymagania",
   "f3e9203bc32941bd": "Oryginalna wiadomość została wycofana albo żaden członek już jej nie ma.",
   "86ab0ce271fe2c9c": "Zostało zmienione w innym miejscu. Lista jest już aktualna, więc spróbuj ponownie.",

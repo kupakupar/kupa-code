@@ -19310,6 +19310,37 @@
   "4a380ec78d71fb7e": "Konten und Limits",
   "79a8c9aacb5e5204": "Zum hellen Modus wechseln",
   "dc61b1d8d0d50db5": "Zum dunklen Modus wechseln",
+  "f90ab3275e5ea0c5": [
+    [
+      "count",
+      "plural",
+      {
+        "one": [["count"], " nicht committete Datei"],
+        "other": [["count"], " nicht committete Dateien"]
+      }
+    ]
+  ],
+  "fdcf26a33767bef3": ["Mehr für ", ["name"]],
+  "4d76c55c33a91e34": [["count"], " weitere"],
+  "994985765c9d39a5": [
+    [
+      "count",
+      "plural",
+      {
+        "one": [["count"], " Chat"],
+        "other": [["count"], " Chats"]
+      }
+    ]
+  ],
+  "bd831a78e138f40e": "Projekt suchen",
+  "bd9f182a772e54f1": "Projekt umbenennen",
+  "7d96f32f3f7e753d": "Nur der hier angezeigte Name ändert sich. Der Ordner behält seinen Namen.",
+  "179f840f2ad274ff": "Braucht dich",
+  "7d2a7e68d954e401": "Ordner öffnen",
+  "98b19d8445e57d01": "In diesem Projekt wurde noch nichts begonnen.",
+  "ed5756b7754ce66c": "Füge einen Ordner hinzu, dann sammeln sich seine Chats und Aufgaben hier.",
+  "ff348e934b30783e": "Kein Projekt hat diesen Namen oder Ordner.",
+  "1d0e611677cc337c": "Alle Threads",
   "9eaa2e0f79d7d599": "Thread-Name",
   "84b33d1d1a1abbc1": "Thread umbenennen",
   "15a26434f5e76347": ["Werkbank von ", ["name"], ". Mitglied wechseln"],
@@ -19477,6 +19508,7 @@
   "e1596db977e8acf8": "Gruppe archivieren",
   "d81dbda718fd1e8e": "Gruppe löschen…",
   "ef393e72a3626e20": ["Bild von ", ["name"], " festlegen…"],
+  "64c9bbfb72297b34": "Projekt konnte nicht umbenannt werden",
   "faffb5cbd77f0368": "Anforderung konnte nicht aktualisiert werden",
   "f3e9203bc32941bd": "Die ursprüngliche Nachricht wurde zurückgerufen, oder kein Mitglied hat sie mehr.",
   "86ab0ce271fe2c9c": "Sie wurde an anderer Stelle geändert. Die Liste ist jetzt aktuell, versuche es also erneut.",

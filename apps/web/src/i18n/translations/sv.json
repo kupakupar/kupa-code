@@ -19139,6 +19139,37 @@
   "4a380ec78d71fb7e": "Konton och gränser",
   "79a8c9aacb5e5204": "Byt till ljust läge",
   "dc61b1d8d0d50db5": "Byt till mörkt läge",
+  "f90ab3275e5ea0c5": [
+    [
+      "count",
+      "plural",
+      {
+        "one": [["count"], " fil utan commit"],
+        "other": [["count"], " filer utan commit"]
+      }
+    ]
+  ],
+  "fdcf26a33767bef3": ["Mer för ", ["name"]],
+  "4d76c55c33a91e34": [["count"], " till"],
+  "994985765c9d39a5": [
+    [
+      "count",
+      "plural",
+      {
+        "one": [["count"], " chatt"],
+        "other": [["count"], " chattar"]
+      }
+    ]
+  ],
+  "bd831a78e138f40e": "Hitta ett projekt",
+  "bd9f182a772e54f1": "Byt namn på projektet",
+  "7d96f32f3f7e753d": "Bara namnet som visas här ändras. Mappen behåller sitt namn.",
+  "179f840f2ad274ff": "Behöver dig",
+  "7d2a7e68d954e401": "Öppna mapp",
+  "98b19d8445e57d01": "Inget har startats i det här projektet än.",
+  "ed5756b7754ce66c": "Lägg till en mapp att arbeta med, så samlas dess chattar och uppgifter här.",
+  "ff348e934b30783e": "Inget projekt har det namnet eller den mappen.",
+  "1d0e611677cc337c": "Alla trådar",
   "9eaa2e0f79d7d599": "Trådens namn",
   "84b33d1d1a1abbc1": "Byt namn på tråd",
   "15a26434f5e76347": ["Arbetsbänk för ", ["name"], ". Byt medlem"],
@@ -19303,6 +19334,7 @@
   "e1596db977e8acf8": "Arkivera grupp",
   "d81dbda718fd1e8e": "Ta bort grupp…",
   "ef393e72a3626e20": ["Ange bild för ", ["name"], "…"],
+  "64c9bbfb72297b34": "Det gick inte att byta namn på projektet",
   "faffb5cbd77f0368": "Det gick inte att uppdatera kravet",
   "f3e9203bc32941bd": "Det ursprungliga meddelandet har återkallats eller så har ingen medlem det längre.",
   "86ab0ce271fe2c9c": "Det har ändrats någon annanstans. Listan är nu uppdaterad, så försök igen.",

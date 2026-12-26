@@ -19282,6 +19282,39 @@
   "4a380ec78d71fb7e": "Contas e limites",
   "79a8c9aacb5e5204": "Mudar para o modo claro",
   "dc61b1d8d0d50db5": "Mudar para o modo escuro",
+  "f90ab3275e5ea0c5": [
+    [
+      "count",
+      "plural",
+      {
+        "one": [["count"], " arquivo sem commit"],
+        "many": [["count"], " arquivos sem commit"],
+        "other": [["count"], " arquivos sem commit"]
+      }
+    ]
+  ],
+  "fdcf26a33767bef3": ["Mais opções de ", ["name"]],
+  "4d76c55c33a91e34": ["Mais ", ["count"]],
+  "994985765c9d39a5": [
+    [
+      "count",
+      "plural",
+      {
+        "one": [["count"], " chat"],
+        "many": [["count"], " chats"],
+        "other": [["count"], " chats"]
+      }
+    ]
+  ],
+  "bd831a78e138f40e": "Encontrar um projeto",
+  "bd9f182a772e54f1": "Renomear projeto",
+  "7d96f32f3f7e753d": "Só muda o nome mostrado aqui. A pasta mantém o dela.",
+  "179f840f2ad274ff": "Precisa de você",
+  "7d2a7e68d954e401": "Abrir pasta",
+  "98b19d8445e57d01": "Nada foi iniciado neste projeto ainda.",
+  "ed5756b7754ce66c": "Adicione uma pasta de trabalho, e os chats e tarefas dela ficam reunidos aqui.",
+  "ff348e934b30783e": "Nenhum projeto tem esse nome ou pasta.",
+  "1d0e611677cc337c": "Todas as conversas",
   "9eaa2e0f79d7d599": "Nome da thread",
   "84b33d1d1a1abbc1": "Renomear thread",
   "15a26434f5e76347": ["Bancada de ", ["name"], ". Trocar de membro"],
@@ -19446,6 +19479,7 @@
   "e1596db977e8acf8": "Arquivar grupo",
   "d81dbda718fd1e8e": "Excluir grupo…",
   "ef393e72a3626e20": ["Definir imagem de ", ["name"], "…"],
+  "64c9bbfb72297b34": "Não foi possível renomear o projeto",
   "faffb5cbd77f0368": "Não foi possível atualizar o requisito",
   "f3e9203bc32941bd": "A mensagem original foi retirada ou nenhum membro a tem mais.",
   "86ab0ce271fe2c9c": "Ele foi alterado em outro lugar. A lista já está atualizada, então tente novamente.",

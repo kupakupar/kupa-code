@@ -19353,6 +19353,39 @@
   "4a380ec78d71fb7e": "Comptes et limites",
   "79a8c9aacb5e5204": "Passer en mode clair",
   "dc61b1d8d0d50db5": "Passer en mode sombre",
+  "f90ab3275e5ea0c5": [
+    [
+      "count",
+      "plural",
+      {
+        "one": [["count"], " fichier non validé"],
+        "many": [["count"], " fichiers non validés"],
+        "other": [["count"], " fichiers non validés"]
+      }
+    ]
+  ],
+  "fdcf26a33767bef3": ["Plus d’options pour ", ["name"]],
+  "4d76c55c33a91e34": [["count"], " de plus"],
+  "994985765c9d39a5": [
+    [
+      "count",
+      "plural",
+      {
+        "one": [["count"], " discussion"],
+        "many": [["count"], " discussions"],
+        "other": [["count"], " discussions"]
+      }
+    ]
+  ],
+  "bd831a78e138f40e": "Rechercher un projet",
+  "bd9f182a772e54f1": "Renommer le projet",
+  "7d96f32f3f7e753d": "Seul le nom affiché ici change. Le dossier garde le sien.",
+  "179f840f2ad274ff": "A besoin de vous",
+  "7d2a7e68d954e401": "Ouvrir le dossier",
+  "98b19d8445e57d01": "Rien n’a encore été commencé dans ce projet.",
+  "ed5756b7754ce66c": "Ajoutez un dossier de travail : ses discussions et tâches seront réunies ici.",
+  "ff348e934b30783e": "Aucun projet n’a ce nom ou ce dossier.",
+  "1d0e611677cc337c": "Tous les fils",
   "9eaa2e0f79d7d599": "Nom du fil",
   "84b33d1d1a1abbc1": "Renommer le fil",
   "15a26434f5e76347": ["Atelier de ", ["name"], ". Changer de membre"],
@@ -19520,6 +19553,7 @@
   "e1596db977e8acf8": "Archiver le groupe",
   "d81dbda718fd1e8e": "Supprimer le groupe…",
   "ef393e72a3626e20": ["Définir l’image de ", ["name"], "…"],
+  "64c9bbfb72297b34": "Impossible de renommer le projet",
   "faffb5cbd77f0368": "Impossible de mettre à jour la demande",
   "f3e9203bc32941bd": "Le message d’origine a été rappelé, ou plus aucun membre ne le possède.",
   "86ab0ce271fe2c9c": "Elle a été modifiée ailleurs. La liste est maintenant à jour, réessayez.",

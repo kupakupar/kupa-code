@@ -19253,6 +19253,39 @@
   "4a380ec78d71fb7e": "Cuentas y límites",
   "79a8c9aacb5e5204": "Cambiar al modo claro",
   "dc61b1d8d0d50db5": "Cambiar al modo oscuro",
+  "f90ab3275e5ea0c5": [
+    [
+      "count",
+      "plural",
+      {
+        "one": [["count"], " archivo sin confirmar"],
+        "many": [["count"], " archivos sin confirmar"],
+        "other": [["count"], " archivos sin confirmar"]
+      }
+    ]
+  ],
+  "fdcf26a33767bef3": ["Más opciones de ", ["name"]],
+  "4d76c55c33a91e34": [["count"], " más"],
+  "994985765c9d39a5": [
+    [
+      "count",
+      "plural",
+      {
+        "one": [["count"], " chat"],
+        "many": [["count"], " chats"],
+        "other": [["count"], " chats"]
+      }
+    ]
+  ],
+  "bd831a78e138f40e": "Buscar un proyecto",
+  "bd9f182a772e54f1": "Cambiar el nombre del proyecto",
+  "7d96f32f3f7e753d": "Solo cambia el nombre que se muestra aquí. La carpeta conserva el suyo.",
+  "179f840f2ad274ff": "Te necesita",
+  "7d2a7e68d954e401": "Abrir carpeta",
+  "98b19d8445e57d01": "Aún no se ha empezado nada en este proyecto.",
+  "ed5756b7754ce66c": "Añade una carpeta de trabajo y sus chats y tareas se reunirán aquí.",
+  "ff348e934b30783e": "Ningún proyecto tiene ese nombre o carpeta.",
+  "1d0e611677cc337c": "Todos los hilos",
   "9eaa2e0f79d7d599": "Nombre del hilo",
   "84b33d1d1a1abbc1": "Cambiar nombre del hilo",
   "15a26434f5e76347": ["Mesa de trabajo de ", ["name"], ". Cambiar de miembro"],
@@ -19420,6 +19453,7 @@
   "e1596db977e8acf8": "Archivar grupo",
   "d81dbda718fd1e8e": "Eliminar grupo…",
   "ef393e72a3626e20": ["Establecer imagen de ", ["name"], "…"],
+  "64c9bbfb72297b34": "No se pudo cambiar el nombre del proyecto",
   "faffb5cbd77f0368": "No se pudo actualizar el requisito",
   "f3e9203bc32941bd": "El mensaje original se retiró o ningún miembro lo conserva.",
   "86ab0ce271fe2c9c": "Se cambió en otro lugar. La lista ya está actualizada, así que inténtalo de nuevo.",

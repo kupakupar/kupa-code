@@ -188,7 +188,8 @@ export function AppNavRail({ onShowList }: { onShowList: (view: WorkbenchView) =
         <OwnAvatar />
       </div>
       {lists.map(({ view: list, label, Icon, count }) => {
-        const active = !onAppPage && view === list;
+        const shown = view === "threads" ? "projects" : view;
+        const active = !onAppPage && shown === list;
         return (
           <RailItem
             key={list}

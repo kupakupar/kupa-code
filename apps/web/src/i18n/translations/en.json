@@ -24160,6 +24160,37 @@
   "4a380ec78d71fb7e": "Accounts and limits",
   "79a8c9aacb5e5204": "Switch to light mode",
   "dc61b1d8d0d50db5": "Switch to dark mode",
+  "f90ab3275e5ea0c5": [
+    [
+      "count",
+      "plural",
+      {
+        "one": [["count"], " uncommitted file"],
+        "other": [["count"], " uncommitted files"]
+      }
+    ]
+  ],
+  "fdcf26a33767bef3": ["More for ", ["name"]],
+  "4d76c55c33a91e34": [["count"], " more"],
+  "994985765c9d39a5": [
+    [
+      "count",
+      "plural",
+      {
+        "one": [["count"], " chat"],
+        "other": [["count"], " chats"]
+      }
+    ]
+  ],
+  "bd831a78e138f40e": "Find a project",
+  "bd9f182a772e54f1": "Rename project",
+  "7d96f32f3f7e753d": "Only the name shown here changes. The folder keeps its name.",
+  "179f840f2ad274ff": "Needs you",
+  "7d2a7e68d954e401": "Open folder",
+  "98b19d8445e57d01": "Nothing has been started in this project yet.",
+  "ed5756b7754ce66c": "Add a folder to work on, and its chats and tasks gather here.",
+  "ff348e934b30783e": "No project has that name or folder.",
+  "1d0e611677cc337c": "All threads",
   "9eaa2e0f79d7d599": "Thread name",
   "84b33d1d1a1abbc1": "Rename thread",
   "15a26434f5e76347": ["Workbench of ", ["name"], ". Change member"],
@@ -24325,6 +24356,7 @@
   "e1596db977e8acf8": "Archive group",
   "d81dbda718fd1e8e": "Delete group…",
   "ef393e72a3626e20": ["Set picture of ", ["name"], "…"],
+  "64c9bbfb72297b34": "Could not rename the project",
   "faffb5cbd77f0368": "Could not update the requirement",
   "f3e9203bc32941bd": "The original message was recalled, or no member still has it.",
   "86ab0ce271fe2c9c": "It was changed somewhere else. The list is up to date now, so try again.",
