@@ -1,4 +1,8 @@
 import { useAtomValue } from "@effect/atom-react";
+import {
+  connectionErrorText,
+  type EnvironmentConnectionPresentation,
+} from "@t3tools/client-runtime/connection";
 import { parseScopedThreadKey, scopedThreadKey } from "@t3tools/client-runtime/environment";
 import { parseThreadKey, threadKey } from "@t3tools/client-runtime/state/entities";
 import {
@@ -8,7 +12,7 @@ import {
 } from "@t3tools/client-runtime/state/threads";
 import type { ScopedThreadRef } from "@t3tools/contracts";
 import * as Option from "effect/Option";
-import { Link, Navigate, useNavigate, useRouterState } from "@tanstack/react-router";
+import { Link, Navigate } from "@tanstack/react-router";
 import { T, useMessages } from "gt-react";
 import { useEffect, useState } from "react";
 
@@ -22,7 +26,7 @@ import { useComposerDraftStore } from "../composerDraftStore";
 import { useSidebarPendingFileDropStore } from "../sidebarPendingFileDropStore";
 import { useThreadPopout } from "../threadPopoutStore";
 import { useAnyEnvironmentHiding, useQuietThreadShell } from "../state/entities";
-import { environmentUnreachableAtom } from "../state/presentation";
+import { environmentUnreachableAtom, useEnvironmentConnection } from "../state/presentation";
 import { appAtomRegistry } from "../rpc/atomRegistry";
 import { useEnvironmentShellStatus } from "../state/shell";
 import { environmentThreadShells, threadFamilies, useEnvironmentThread } from "../state/threads";
@@ -88,9 +92,6 @@ export function ThreadRouteView({
   target: ThreadRouteTarget;
   background?: boolean;
 }) {
-  const navigate = useNavigate();
-  // Matches still name the thread being left while a navigation away from it loads.
-  const navigating = useRouterState({ select: (state) => state.isLoading });
   const draftId = target.kind === "draft" ? target.draftId : null;
   const draftSession = useComposerDraftStore((store) =>
     draftId === null ? null : store.getDraftSession(draftId),
@@ -106,6 +107,8 @@ export function ThreadRouteView({
   const environmentUnreachable = useAtomValue(
     environmentUnreachableAtom(serverThreadRef?.environmentId ?? null),
   );
+  const { isReady: connectionCatalogReady, connection: environmentConnection } =
+    useEnvironmentConnection(serverThreadRef?.environmentId ?? null);
   const bootstrapComplete = isThreadRouteSnapshotAuthoritative(shellStatus);
   const draftThread = useComposerDraftStore((store) =>
     serverThreadRef ? store.getDraftThreadByRef(serverThreadRef) : null,
@@ -171,6 +174,7 @@ export function ThreadRouteView({
     unlistedThreadDetail,
     draftThreadExists: draftThread !== null,
     environmentUnreachable,
+    environmentConnectionPhase: connectionCatalogReady ? environmentConnection?.phase : null,
   });
   const loadFailure = useThreadLoadFailure(
     unlistedThreadRef,
@@ -178,20 +182,16 @@ export function ThreadRouteView({
     unlistedThreadDetail.error,
   );
 
-  // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- clears pending file drops and navigates the router home once a server thread is confirmed missing
+  // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- clears pending file drops once a server thread is confirmed missing or archived
   useEffect(() => {
     if (target.kind !== "server" || !bootstrapComplete) {
       return;
     }
-    if (renderState === "missing") {
+    if (renderState === "missing" || renderState === "archived") {
       const { clearPendingFileDropsForThread } = useSidebarPendingFileDropStore.getState();
       clearPendingFileDropsForThread(target.threadRef);
-      // A navigation under way, such as archive opening the project's draft, is not replaced.
-      if (!background && !navigating) {
-        void navigate({ to: "/", replace: true });
-      }
     }
-  }, [background, bootstrapComplete, navigate, navigating, renderState, target]);
+  }, [bootstrapComplete, renderState, target]);
 
   let view: React.ReactNode = null;
   let redirect: React.ReactNode = null;
@@ -249,8 +249,14 @@ export function ThreadRouteView({
     }
   } else if (renderState === "unreachable") {
     view = <UnreachableEnvironmentState />;
+  } else if (renderState === "disconnected") {
+    view = <DisconnectedEnvironmentState connection={environmentConnection} />;
   } else if (hiddenByTagFilter) {
     redirect = <Navigate to="/" replace />;
+  } else if (renderState === "archived") {
+    view = <ArchivedThreadState />;
+  } else if (renderState === "missing") {
+    view = <MissingThreadState />;
   } else if (loadFailure !== null) {
     view = <ThreadLoadFailedState error={loadFailure} />;
   } else if (offShellBlocked) {
@@ -292,6 +298,11 @@ function ThreadLoadFailedState({ error }: { error: ThreadSyncError }) {
         </EmptyTitle>
         <EmptyDescription>{threadErrorText(error, messages)}</EmptyDescription>
       </EmptyHeader>
+      <EmptyContent>
+        <Button render={<Link to="/groups" />} size="sm" variant="outline">
+          <T>Back to groups</T>
+        </Button>
+      </EmptyContent>
     </Empty>
   );
 }
@@ -308,8 +319,96 @@ function UnreachableEnvironmentState() {
         </EmptyDescription>
       </EmptyHeader>
       <EmptyContent>
-        <Button render={<Link to="/settings/connections" />} size="sm">
-          <T>Open Environments</T>
+        <div className="flex flex-wrap items-center justify-center gap-2">
+          <Button render={<Link to="/settings/connections" />} size="sm">
+            <T>Open Environments</T>
+          </Button>
+          <Button render={<Link to="/groups" />} size="sm" variant="outline">
+            <T>Back to groups</T>
+          </Button>
+        </div>
+      </EmptyContent>
+    </Empty>
+  );
+}
+
+function DisconnectedEnvironmentState({
+  connection,
+}: {
+  readonly connection: EnvironmentConnectionPresentation | null;
+}) {
+  const messages = useMessages();
+  const detail = connection !== null ? connectionErrorText(connection, messages) : null;
+  return (
+    <Empty className="flex-1">
+      <EmptyHeader>
+        <EmptyTitle>
+          <T>Environment not connected</T>
+        </EmptyTitle>
+        <EmptyDescription>
+          <T>
+            Connect this environment, then try again. This thread will open automatically once it
+            connects.
+          </T>
+        </EmptyDescription>
+        {detail !== null ? <EmptyDescription>{detail}</EmptyDescription> : null}
+      </EmptyHeader>
+      <EmptyContent>
+        <div className="flex flex-wrap items-center justify-center gap-2">
+          <Button render={<Link to="/settings/connections" />} size="sm">
+            <T>Open Environments</T>
+          </Button>
+          <Button render={<Link to="/groups" />} size="sm" variant="outline">
+            <T>Back to groups</T>
+          </Button>
+        </div>
+      </EmptyContent>
+    </Empty>
+  );
+}
+
+function ArchivedThreadState() {
+  return (
+    <Empty className="flex-1">
+      <EmptyHeader>
+        <EmptyTitle>
+          <T>This thread is archived</T>
+        </EmptyTitle>
+        <EmptyDescription>
+          <T>Archived threads stay out of the active list. Open Archived threads to restore it.</T>
+        </EmptyDescription>
+      </EmptyHeader>
+      <EmptyContent>
+        <div className="flex flex-wrap items-center justify-center gap-2">
+          <Button render={<Link to="/settings/archived" />} size="sm">
+            <T>Archived threads</T>
+          </Button>
+          <Button render={<Link to="/groups" />} size="sm" variant="outline">
+            <T>Back to groups</T>
+          </Button>
+        </div>
+      </EmptyContent>
+    </Empty>
+  );
+}
+
+function MissingThreadState() {
+  return (
+    <Empty className="flex-1">
+      <EmptyHeader>
+        <EmptyTitle>
+          <T>Thread not found</T>
+        </EmptyTitle>
+        <EmptyDescription>
+          <T>
+            This environment is connected, but this thread is not here. It may have been deleted, or
+            the link may be out of date.
+          </T>
+        </EmptyDescription>
+      </EmptyHeader>
+      <EmptyContent>
+        <Button render={<Link to="/groups" />} size="sm">
+          <T>Back to groups</T>
         </Button>
       </EmptyContent>
     </Empty>

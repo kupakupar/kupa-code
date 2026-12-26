@@ -458,7 +458,11 @@ export default function SideThreadPane(props: {
           }
         />
       )}
-      {renderState === "missing" ? (
+      {renderState === "archived" ? (
+        <p className="p-3 text-xs text-muted-foreground">
+          <T>This thread is archived</T>
+        </p>
+      ) : renderState === "missing" ? (
         <p className="p-3 text-xs text-muted-foreground">
           {isSideChat ? (
             <T>This side chat was deleted.</T>

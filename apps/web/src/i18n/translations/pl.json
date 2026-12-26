@@ -26646,5 +26646,13 @@
   "b9327bf64b826b53": "Nie udało się uruchomić agenta",
   "8f3c9e88c9d88f5a": "Limit użycia prawie wyczerpany",
   "1c698dce97f012db": [["name"], " · pozostało ", ["remaining"], "%"],
-  "943dfddf5cff5db7": "Nie udało się zweryfikować wersji do cofnięcia. Lista została odświeżona; w razie potrzeby otwórz ją ponownie w Wynikach."
+  "943dfddf5cff5db7": "Nie udało się zweryfikować wersji do cofnięcia. Lista została odświeżona; w razie potrzeby otwórz ją ponownie w Wynikach.",
+  "8a67175adafe4e24": "Środowisko nie jest połączone",
+  "41ca8500cc13a101": "Połącz to środowisko i spróbuj ponownie. Ten wątek otworzy się automatycznie po nawiązaniu połączenia.",
+  "59c1a967296c0087": "Ten wątek jest zarchiwizowany",
+  "50bcd6611d9791af": "Zarchiwizowane wątki nie wyświetlają się na aktywnej liście. Otwórz Zarchiwizowane wątki, aby go przywrócić.",
+  "d921f0dd54834f4b": "Zarchiwizowane wątki",
+  "131006b68c8ae626": "Nie znaleziono wątku",
+  "8c58d3442cbbffb4": "To środowisko jest połączone, ale nie ma tu tego wątku. Mógł zostać usunięty albo link jest nieaktualny.",
+  "7562274e4e606641": "Wróć do grup"
 }
