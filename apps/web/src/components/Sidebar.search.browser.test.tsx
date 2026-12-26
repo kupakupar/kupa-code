@@ -10,6 +10,7 @@ import { AppRoot } from "~/AppRoot";
 import { __setClientSettingsForTests } from "~/hooks/useSettings";
 import * as primaryAuth from "~/environments/primary/auth";
 import { getRouter } from "~/router";
+import { showWorkbenchView } from "~/kupa/shell/workbenchStore";
 import { useSearchQueryHistoryStore } from "~/searchQueryHistoryStore";
 import {
   ENVIRONMENT_ID,
@@ -42,6 +43,7 @@ async function openSearchApp(history: ReadonlyArray<string> = []) {
   const searchHistory = useSearchQueryHistoryStore.getState();
   searchHistory.clear();
   for (const query of history) searchHistory.remember(query);
+  showWorkbenchView("projects");
   stack.use(installFakeEnvironment([first, second]));
   __setClientSettingsForTests({
     ...DEFAULT_CLIENT_SETTINGS,
