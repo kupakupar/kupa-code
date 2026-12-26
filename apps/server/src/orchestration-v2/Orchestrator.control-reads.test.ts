@@ -3283,10 +3283,32 @@ it.effect("refuses a live question answer keyed by an unknown question id", () =
               { label: "Stop", description: "Stop" },
             ],
             multiSelect: false,
+            required: true,
           },
         ],
       },
     });
+    for (const invalid of [
+      { answers: {} },
+      { answers: { [questionId]: " " } },
+      { answers: { [questionId]: "Continue" }, decision: "cancel" as const },
+    ]) {
+      const invalidId = CommandId.make(
+        `invalid-live-response-${invalid.decision ?? Object.keys(invalid.answers).length}`,
+      );
+      const attempt = yield* orchestrator
+        .dispatch({
+          type: "runtime-request.respond",
+          commandId: invalidId,
+          threadId,
+          requestId,
+          ...invalid,
+        })
+        .pipe(Effect.result);
+      assert.isTrue(Result.isFailure(attempt));
+      assert.equal((yield* projections.getRuntimeRequest(threadId, requestId))?.status, "pending");
+      assert.deepEqual(yield* outbox.listByCommandId(invalidId), []);
+    }
     const commandId = CommandId.make("respond-unknown-answer-key");
     const result = yield* orchestrator
       .dispatch({
@@ -3294,7 +3316,7 @@ it.effect("refuses a live question answer keyed by an unknown question id", () =
         commandId,
         threadId,
         requestId,
-        answers: { [`"${questionId}"`]: "Continue" },
+        answers: { [questionId]: "Continue", [`"${questionId}"`]: "Continue" },
       })
       .pipe(Effect.result);
     assert.isTrue(Result.isFailure(result));

@@ -13317,11 +13317,31 @@ const makeOrchestrator = Effect.fn("orchestrationV2.Orchestrator.layer")(functio
       // Adapters forward answer keys verbatim, so a key that names no question is lost silently.
       if (
         runtimeRequest.responseCapability.type === "live" &&
-        approvalTurnItem?.type === "user_input_request" &&
-        answers !== undefined
+        approvalTurnItem?.type === "user_input_request"
       ) {
+        const cancelled = command.decision === "cancel" || command.decision === "decline";
+        if (cancelled && Object.keys(answers ?? {}).length > 0) {
+          return yield* new OrchestratorDispatchError({
+            commandId: command.commandId,
+            commandType: command.type,
+            cause: "取消提问时不能同时提交答案。",
+          });
+        }
+        if (
+          !cancelled &&
+          approvalTurnItem.questions.some(
+            (question) =>
+              question.required === true && !isMessageQuestionAnswer(answers?.[question.id]),
+          )
+        ) {
+          return yield* new OrchestratorDispatchError({
+            commandId: command.commandId,
+            commandType: command.type,
+            cause: "请先回答所有必答题。",
+          });
+        }
         const questionIds = new Set(approvalTurnItem.questions.map((question) => question.id));
-        const unknownKey = Object.keys(answers).find((key) => !questionIds.has(key));
+        const unknownKey = Object.keys(answers ?? {}).find((key) => !questionIds.has(key));
         if (unknownKey !== undefined) {
           return yield* new OrchestratorDispatchError({
             commandId: command.commandId,

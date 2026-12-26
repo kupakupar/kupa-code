@@ -1300,6 +1300,78 @@ export const resolveCodexForkBoundary = Effect.fn("CodexAdapter.resolveForkBound
   return { lastTurnId: nativeTurnId, rollbackTurnCount: 0 };
 });
 
+const decodeAttachedRoot = Schema.decodeUnknownEffect(
+  Schema.Struct({
+    thread: Schema.Struct({
+      id: Schema.String,
+      historyMode: Schema.optional(Schema.String),
+      originator: Schema.optional(Schema.NullOr(Schema.String)),
+      threadSource: Schema.optional(Schema.NullOr(Schema.String)),
+    }),
+  }),
+);
+const decodeAttachedFork = Schema.decodeUnknownEffect(
+  Schema.Struct({
+    thread: Schema.Struct({
+      id: Schema.String,
+      createdAt: Schema.Number,
+      updatedAt: Schema.Number,
+      attachedToThreadId: Schema.optional(Schema.NullOr(Schema.String)),
+    }),
+    instructionSources: Schema.optional(Schema.Array(Schema.String)),
+  }),
+);
+
+// An empty, named paginated root persists without a user message. A private root per new
+// conversation prevents a fork from ever inheriting another conversation's instructions or turns.
+const startAttachedCodexThread = Effect.fn("CodexAdapter.startAttachedThread")(function* (
+  client: Pick<CodexClient.CodexAppServerClient["Service"], "raw" | "request">,
+  params: ReturnType<typeof codexThreadRuntimeParams>,
+  supported: boolean,
+) {
+  const unsupported = new CodexErrors.CodexAppServerRequestError({
+    code: -32602,
+    method: "thread/fork",
+    errorMessage: "当前 Codex 不支持或未确认会话收纳。请更新 Codex 或关闭收纳新会话后再试。",
+  });
+  if (!supported) return yield* unsupported;
+  const root = yield* client.raw.request("thread/start", {
+    cwd: params.cwd,
+    historyMode: "paginated",
+    threadSource: "kupa",
+  });
+  const metadata = yield* decodeAttachedRoot(root).pipe(Effect.mapError(() => unsupported));
+  const threadId = metadata.thread.id;
+  yield* Effect.gen(function* () {
+    if (
+      metadata.thread.historyMode !== "paginated" ||
+      metadata.thread.originator !== "Kupa Code" ||
+      metadata.thread.threadSource !== "kupa"
+    )
+      return yield* unsupported;
+    yield* client.request("thread/name/set", { threadId, name: "Kupa Code" });
+  }).pipe(
+    Effect.ensuring(
+      client
+        .request("thread/unsubscribe", { threadId })
+        .pipe(Effect.timeout("5 seconds"), Effect.ignore),
+    ),
+  );
+  const fork = yield* client.raw.request("thread/fork", {
+    ...params,
+    threadId,
+    attachToSource: true,
+    threadSource: "user",
+    excludeTurns: true,
+  });
+  const result = yield* decodeAttachedFork(fork).pipe(Effect.mapError(() => unsupported));
+  if (result.thread.attachedToThreadId !== threadId || result.thread.id === threadId) {
+    yield* client.request("thread/unsubscribe", { threadId: result.thread.id }).pipe(Effect.ignore);
+    return yield* unsupported;
+  }
+  return result;
+});
+
 /** Generated thread/read schemas omit historyMode; probe through the raw request channel. */
 const CodexThreadHistoryMetadata = Schema.Struct({
   thread: Schema.Struct({
@@ -1717,6 +1789,7 @@ type PendingCodexRuntimeRequest =
     }
   | {
       readonly type: "user_input";
+      readonly questionIds: ReadonlyMap<string, string>;
       readonly answers: Deferred.Deferred<ProviderUserInputAnswers, never>;
     };
 
@@ -1775,10 +1848,10 @@ const CODEX_LATE_BACKGROUND_COMPACTION_CONFIG = {
 
 // request_secret can wait an hour; keep Codex's MCP timeout above that.
 const CODEX_T3_MCP_TOOL_TIMEOUT_SEC = 65 * 60;
-const CODEX_T3_MCP_SERVER = "t3-code";
+const CODEX_T3_MCP_SERVER = "kupa-code";
 // Holds T3 tools Codex must call directly, never from Code Mode. Calls arrive as
-// `t3-code-direct.<tool>`; t3McpToolPresentation.ts must keep resolving that form.
-const CODEX_T3_DIRECT_MCP_SERVER = "t3-code-direct";
+// `kupa-code-direct.<tool>`; t3McpToolPresentation.ts must keep resolving that form.
+const CODEX_T3_DIRECT_MCP_SERVER = "kupa-code-direct";
 // The names this adapter registers T3's MCP server under, and so the ones Codex gives for it.
 const CODEX_T3_MCP_SERVERS: ReadonlySet<string> = new Set([
   CODEX_T3_MCP_SERVER,
@@ -1856,7 +1929,10 @@ function codexThreadRuntimeParams(input: {
       : {
           // Override only T3's servers so launch-argument MCP servers survive;
           // the user's servers go in the same way, one key each.
-          ...codexUserMcpServers(tools.servers, input.threadId),
+          ...codexUserMcpServers(
+            McpProviderSession.providerMcpServers(tools.servers),
+            input.threadId,
+          ),
           [`mcp_servers.${CODEX_T3_MCP_SERVER}`]: {
             ...t3Server,
             disabled_tools: CODEX_DIRECT_ONLY_T3_TOOLS,
@@ -2470,6 +2546,7 @@ export const makeCodexAdapter = Effect.fn("makeCodexAdapter")(function* (
         let compactionKeepsAdditionalContext = false;
         let supportsRestartSteerReceipts = false;
         let supportsCompactionThreshold = false;
+        let supportsAttachedThreads = false;
         // Older Codex drops client developer messages during compaction but only resends additionalContext
         // when it changes. Restore after turn/completed: items injected mid-turn make the turn sample again.
         const restoreAdditionalContext = Effect.fn("CodexAdapter.restoreAdditionalContext")(
@@ -2560,6 +2637,7 @@ export const makeCodexAdapter = Effect.fn("makeCodexAdapter")(function* (
             const version = userAgent && /\/(\S+)/u.exec(userAgent)?.[1];
             const parsedVersion = version ? parseSemver(version) : null;
             if (parsedVersion) {
+              supportsAttachedThreads = parsedVersion.major > 0 || parsedVersion.minor >= 180;
               compactionKeepsAdditionalContext =
                 parsedVersion.major > 0 || parsedVersion.minor >= 171;
               supportsRestartSteerReceipts = parsedVersion.major > 0 || parsedVersion.minor >= 166;
@@ -5818,6 +5896,7 @@ export const makeCodexAdapter = Effect.fn("makeCodexAdapter")(function* (
             id: nonEmptyText(question.id, `question-${index + 1}`),
             header: nonEmptyText(question.header, "Question"),
             question: nonEmptyText(question.question, "Choose an answer."),
+            ...(input.responseMode === "message" ? {} : { required: true }),
             options:
               question.options?.map((option, optionIndex) => ({
                 label: nonEmptyText(option.label, `Option ${optionIndex + 1}`),
@@ -7339,7 +7418,9 @@ export const makeCodexAdapter = Effect.fn("makeCodexAdapter")(function* (
                 ? {
                     projectId: context.input.appThread.projectId,
                     instanceId: adapterOptions.instanceId,
-                    server,
+                    // Persist the established approval keys. Only the exact live registration
+                    // above may consume one, never a presentation alias from historical data.
+                    server: server === CODEX_T3_MCP_SERVER ? "t3-code" : "t3-code-direct",
                     tool,
                   }
                 : undefined;
@@ -7590,24 +7671,49 @@ export const makeCodexAdapter = Effect.fn("makeCodexAdapter")(function* (
         yield* client.handleServerRequest("item/tool/requestUserInput", (payload) =>
           Effect.gen(function* () {
             const context = yield* awaitActiveTurn(payload.turnId);
-            if (context === undefined) {
+            if (
+              context === undefined ||
+              context.providerThread.nativeThreadRef?.nativeId !== payload.threadId
+            ) {
               return yield* toProtocolError(
                 `No active Codex turn context for user input request turn ${payload.turnId}.`,
                 payload,
               );
             }
 
+            // Group answers are durable events. Never turn a secret prompt into a public card.
+            if (payload.questions.some((question) => question.isSecret === true)) {
+              yield* emitSystemNotice(
+                context,
+                `private-question:${payload.itemId}`,
+                "已阻止在群聊中收集敏感信息",
+                "这组提问包含私密字段，已取消。请使用专用的安全输入工具。",
+                "warning",
+              );
+              return { answers: {} };
+            }
             const artifacts = yield* buildUserInputRequestArtifacts({
               context,
               nativeItemId: payload.itemId,
               nativeRequestId: payload.itemId,
               questions: payload.questions,
             });
+            if (artifacts.nativeQuestionIds.size !== payload.questions.length) {
+              yield* emitSystemNotice(
+                context,
+                `ambiguous-question:${payload.itemId}`,
+                "提问编号重复",
+                "无法可靠匹配答案，已取消这组提问。",
+                "warning",
+              );
+              return { answers: {} };
+            }
             const answers = yield* Deferred.make<ProviderUserInputAnswers, never>();
             yield* Ref.update(pendingRuntimeRequests, (current) => {
               const updated = new Map(current);
               updated.set(String(artifacts.request.id), {
                 type: "user_input",
+                questionIds: artifacts.nativeQuestionIds,
                 answers,
               });
               return updated;
@@ -9755,37 +9861,50 @@ export const makeCodexAdapter = Effect.fn("makeCodexAdapter")(function* (
                 ]),
               ),
               Effect.flatMap(
-                ([mcpSession, mcpServerNames, models, backgroundCompaction, requestedAtMs]) =>
-                  client
-                    .request("thread/start", {
-                      ...codexThreadRuntimeParams({
-                        backgroundCompaction,
-                        lateBackgroundCompaction: supportsCompactionThreshold,
-                        threadId: threadInput.threadId,
-                        mcpSession,
-                        mcpServerNames,
-                        modelSelection: threadInput.modelSelection,
-                        runtimePolicy: threadInput.runtimePolicy,
-                        reasoningEffort: codexReasoningEffort(models, threadInput.modelSelection),
+                ([mcpSession, mcpServerNames, models, backgroundCompaction, requestedAtMs]) => {
+                  const params = codexThreadRuntimeParams({
+                    backgroundCompaction,
+                    lateBackgroundCompaction: supportsCompactionThreshold,
+                    threadId: threadInput.threadId,
+                    mcpSession,
+                    mcpServerNames,
+                    modelSelection: threadInput.modelSelection,
+                    runtimePolicy: threadInput.runtimePolicy,
+                    reasoningEffort: codexReasoningEffort(models, threadInput.modelSelection),
+                  });
+                  const delegated = IdAllocator.isDelegatedTaskThread(threadInput.threadId);
+                  const attach =
+                    (resolvedRuntime?.config ?? adapterOptions.settings).attachNewThreads === true;
+                  const start: Effect.Effect<
+                    {
+                      readonly thread: Pick<
+                        CodexSchema.V2ThreadStartResponse["thread"],
+                        "id" | "createdAt" | "updatedAt"
+                      >;
+                    },
+                    CodexErrors.CodexAppServerError
+                  > =
+                    attach && !delegated
+                      ? startAttachedCodexThread(client, params, supportsAttachedThreads)
+                      : client.request("thread/start", {
+                          ...params,
+                          threadSource: delegated ? "subagent" : "user",
+                        });
+                  return start.pipe(
+                    Effect.tap((response) =>
+                      Effect.sync(() => {
+                        recordLoad(
+                          response.thread.id,
+                          mcpServerNames,
+                          backgroundCompaction,
+                          mcpSession !== undefined,
+                          response,
+                          requestedAtMs,
+                        );
                       }),
-                      threadSource: IdAllocator.isDelegatedTaskThread(threadInput.threadId)
-                        ? "subagent"
-                        : "user",
-                    })
-                    .pipe(
-                      Effect.tap((response) =>
-                        Effect.sync(() => {
-                          recordLoad(
-                            response.thread.id,
-                            mcpServerNames,
-                            backgroundCompaction,
-                            mcpSession !== undefined,
-                            response,
-                            requestedAtMs,
-                          );
-                        }),
-                      ),
                     ),
+                  );
+                },
               ),
               Effect.tap((response) => {
                 appThreadByNativeThread.set(response.thread.id, threadInput.threadId);
@@ -10791,16 +10910,37 @@ export const makeCodexAdapter = Effect.fn("makeCodexAdapter")(function* (
                 });
               }
               if (pending.type === "user_input") {
-                if (requestInput.answers === undefined) {
+                const cancelled =
+                  requestInput.decision === "cancel" || requestInput.decision === "decline";
+                const answers = requestInput.answers;
+                if (
+                  cancelled
+                    ? answers !== undefined && Object.keys(answers).length > 0
+                    : answers === undefined ||
+                      Object.keys(answers).length !== pending.questionIds.size ||
+                      Array.from(pending.questionIds.keys()).some(
+                        (key) =>
+                          !Object.hasOwn(answers, key) ||
+                          !answerValueToStrings(answers[key]).some(
+                            (answer) => answer.trim().length > 0,
+                          ),
+                      )
+                ) {
                   return yield* new ProviderAdapter.ProviderAdapterRuntimeRequestResponseError({
                     driver: CODEX_PROVIDER,
                     requestId: requestInput.requestId,
                     cause: toProtocolError(
-                      `Codex user input request ${requestInput.requestId} requires answers.`,
+                      `Codex user input request ${requestInput.requestId} requires a complete answer for each question or cancellation.`,
                     ),
                   });
                 }
-                yield* Deferred.succeed(pending.answers, requestInput.answers);
+                if (!(yield* Deferred.succeed(pending.answers, answers ?? {}))) {
+                  return yield* new ProviderAdapter.ProviderAdapterRuntimeRequestResponseError({
+                    driver: CODEX_PROVIDER,
+                    requestId: requestInput.requestId,
+                    cause: toProtocolError("This Codex question has already been answered."),
+                  });
+                }
                 return;
               }
               if (requestInput.decision === undefined) {

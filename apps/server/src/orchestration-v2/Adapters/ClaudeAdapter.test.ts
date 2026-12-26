@@ -744,7 +744,7 @@ describe("ClaudeAdapter query policy, launch args, MCP config & redaction", () =
   });
 
   const T3_MCP_SERVERS = {
-    "t3-code": {
+    "kupa-code": {
       type: "http",
       url: "http://127.0.0.1:43123/mcp",
       headers: { Authorization: "Bearer secret-claude-token" },
@@ -752,7 +752,7 @@ describe("ClaudeAdapter query policy, launch args, MCP config & redaction", () =
     },
   } as const;
 
-  it("pre-approves only read-only t3-code tools in a read-only sandbox and matches toolkit annotations", () => {
+  it("pre-approves only read-only kupa-code tools in a read-only sandbox and matches toolkit annotations", () => {
     const mcpSession = makeMcpSession(ThreadId.make("thread-claude-mcp-read-only"));
     const overrides = ClaudeAdapter.claudeMcpQueryOverrides({
       mcpSession,
@@ -781,10 +781,10 @@ describe("ClaudeAdapter query policy, launch args, MCP config & redaction", () =
       ...Object.values(MessageToolkit.tools),
     ]
       .filter((tool) => Context.get(tool.annotations, Tool.Readonly))
-      .map((tool) => `mcp__t3-code__${tool.name}`)
+      .map((tool) => `mcp__kupa-code__${tool.name}`)
       .sort();
     // regression: #32022 Claude Plan mode asks before every non-read-only MCP call
-    assert.include(readOnlyToolNames, "mcp__t3-code__t3_background_wait");
+    assert.include(readOnlyToolNames, "mcp__kupa-code__t3_background_wait");
     assert.deepEqual(
       [...ClaudeAdapter.CLAUDE_READ_ONLY_T3_MCP_ALLOWED_TOOLS].sort(),
       readOnlyToolNames,
@@ -833,7 +833,7 @@ describe("ClaudeAdapter query policy, launch args, MCP config & redaction", () =
     assert.equal(keyFor("/repos/api"), keyFor("/repos/api"));
   });
 
-  it("adds user servers and skill switches next to t3-code, and reopens when they change", () => {
+  it("adds user servers and skill switches next to kupa-code, and reopens when they change", () => {
     const threadId = ThreadId.make("thread-claude-user-tools");
     const mcpSession = makeMcpSession(threadId, {
       tools: {
@@ -957,7 +957,7 @@ describe("ClaudeAdapter query policy, launch args, MCP config & redaction", () =
         resume: false,
         cwd: "/workspace",
         ...(input.mcp
-          ? { mcpServers: { "t3-code": { type: "http" as const, url: "http://127.0.0.1/mcp" } } }
+          ? { mcpServers: { "kupa-code": { type: "http" as const, url: "http://127.0.0.1/mcp" } } }
           : {}),
         deviceToolsAvailable: input.deviceToolsAvailable,
         browserToolsAvailable: input.browserToolsAvailable ?? false,
@@ -1252,7 +1252,7 @@ describe("ClaudeAdapter query policy, launch args, MCP config & redaction", () =
             resume: false,
             cwd: null,
             environment: { PATH: "/usr/bin" },
-            mcpServers: { "t3-code": t3McpServer },
+            mcpServers: { "kupa-code": t3McpServer },
           }),
           pathToClaudeCodeExecutable: "/opt/claude/cli.js",
           spawnClaudeCodeProcess: spawn,
@@ -1261,7 +1261,7 @@ describe("ClaudeAdapter query policy, launch args, MCP config & redaction", () =
       yield* session.close;
       assert.deepInclude(controlRequests, {
         subtype: "mcp_set_servers",
-        servers: { "t3-code": t3McpServer },
+        servers: { "kupa-code": t3McpServer },
       });
       assert.deepInclude(
         controlRequests.find((r) => Reflect.get(r, "subtype") === "initialize"),
@@ -2954,6 +2954,7 @@ describe("ClaudeAdapter attachments, native fork & background compaction", () =>
       assert.equal(forked.forkedFrom?.providerTurnId, providerTurnId);
 
       yield* h.startTurn("Respond with fork ok", {
+        runtimePolicy: { cwd: NodePath.resolve("/workspace") },
         providerThread: forked,
         appThread: {
           id: targetThreadId,
@@ -4325,9 +4326,20 @@ describe("ClaudeAdapter skills, steering & model/selection updates", () => {
     Effect.gen(function* () {
       const fileSystem = yield* FileSystem.FileSystem;
       const root = yield* fileSystem.makeTempDirectoryScoped({ prefix: "claude-program-" });
-      const link = NodePath.join(root, "claude");
+      const windows = NodePath.sep === "\\";
+      const current = NodePath.join(root, "current");
+      const link = windows ? NodePath.join(current, "claude.exe") : NodePath.join(root, "claude");
       const install = (version: string) => {
-        const file = NodePath.join(root, version);
+        const target = NodePath.join(root, version);
+        if (windows) {
+          // Swap the resolved executable with an unprivileged directory junction on Windows.
+          NodeFS.mkdirSync(target);
+          NodeFS.writeFileSync(NodePath.join(target, "claude.exe"), version);
+          if (NodeFS.existsSync(current)) NodeFS.unlinkSync(current);
+          NodeFS.symlinkSync(target, current, "junction");
+          return;
+        }
+        const file = target;
         NodeFS.writeFileSync(file, "#!/bin/sh\n", { mode: 0o755 });
         NodeFS.rmSync(link, { force: true });
         NodeFS.symlinkSync(file, link);
@@ -5197,7 +5209,7 @@ describe("ClaudeAdapter MCP apps, startup status & elicitations", () => {
           const message = "Push tools and run this repository's hook file .husky/pre-push?";
           const pushHooks = { branch: "tools", files: [".husky/pre-push"], commands: [] };
           const own: ElicitationRequest = {
-            serverName: "t3-code",
+            serverName: "kupa-code",
             message,
             mode: "form",
             requestedSchema: { type: "object", properties: {} },
@@ -5248,7 +5260,7 @@ describe("ClaudeAdapter MCP apps, startup status & elicitations", () => {
             approved: false,
           });
 
-          // Unregistered server or unrecorded t3-code prompt shows server name without pushHooks.
+          // Unregistered server or unrecorded kupa-code prompt shows server name without pushHooks.
           const foreign = yield* h.claude
             .requestElicitation({ ...own, serverName: "deploys", displayName: "Kupa Code" })
             .pipe(Effect.forkScoped);
@@ -5272,7 +5284,7 @@ describe("ClaudeAdapter MCP apps, startup status & elicitations", () => {
             "turn_item.updated",
             (e) => e.turnItem.type === "approval_request" && e.turnItem.prompt === "Push tools?",
           );
-          assert.deepInclude(card4.turnItem, { prompt: "Push tools?", appName: "t3-code" });
+          assert.deepInclude(card4.turnItem, { prompt: "Push tools?", appName: "kupa-code" });
           assert.notProperty(card4.turnItem, "pushHooks");
           yield* h.runtime.respondToRuntimeRequest({ requestId: req4.id, decision: "decline" });
           yield* Fiber.join(unrecorded);

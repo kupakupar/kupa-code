@@ -43,8 +43,21 @@ export const ServerProviderResetCredits = Schema.Struct({
 });
 export type ServerProviderResetCredits = typeof ServerProviderResetCredits.Type;
 
+const LimitsUnavailable = Schema.Struct({
+  reason: Schema.Literals(["unsupported", "probeFailed"]),
+  message: Schema.optional(TrimmedNonEmptyString),
+});
+
 /** Clear bars for unavailable accounts; retain last good bars after a failed probe. */
 export const ServerProviderUsageLimits = Schema.Struct({
+  /** A signed-in subscription, independent of the selected model route. Display only. */
+  subscription: Schema.optional(
+    Schema.Struct({
+      checkedAt: IsoDateTime,
+      windows: ForwardCompatibleArray(ServerProviderUsageWindow),
+      unavailable: Schema.optional(LimitsUnavailable),
+    }),
+  ),
   checkedAt: IsoDateTime,
   windows: ForwardCompatibleArray(ServerProviderUsageWindow),
   /** A $0 monthly spend cap has no percentage, so it cannot be a window. */
@@ -59,12 +72,7 @@ export const ServerProviderUsageLimits = Schema.Struct({
   ),
   /** Limits need T3 to read the provider's sign-in, and the user has not allowed usage access yet. */
   needsUsageAccess: Schema.optional(Schema.Literal(true)),
-  unavailable: Schema.optional(
-    Schema.Struct({
-      reason: Schema.Literals(["unsupported", "probeFailed"]),
-      message: Schema.optional(TrimmedNonEmptyString),
-    }),
-  ),
+  unavailable: Schema.optional(LimitsUnavailable),
 });
 export type ServerProviderUsageLimits = typeof ServerProviderUsageLimits.Type;
 
@@ -87,6 +95,8 @@ export const UsageLimitSourceAccount = Schema.Struct({
 export type UsageLimitSourceAccount = typeof UsageLimitSourceAccount.Type;
 
 export const HttpQuotaAccount = Schema.Struct({
+  checkedAt: Schema.optional(IsoDateTime),
+  status: Schema.optional(Schema.Literals(["available", "unavailable", "stale"])),
   id: TrimmedNonEmptyString,
   label: TrimmedNonEmptyString,
   providerInstanceId: Schema.optional(ProviderInstanceId),

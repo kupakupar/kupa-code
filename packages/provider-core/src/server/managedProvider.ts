@@ -433,6 +433,9 @@ export const makeManagedServerProvider = Effect.fn("makeManagedServerProvider")(
       const snapshotToPublish = yield* Ref.modify(snapshotStateRef, (state) => {
         const complete = update.complete && update.windows.length > 0;
         const previous = state.snapshot.usageLimits;
+        // A routed provider can still report its signed-in account's limits mid-turn.
+        // An unscoped tick cannot identify which account it belongs to.
+        if (previous?.subscription) return [null, state] as const;
         const usageLimits = update.needsUsageAccess
           ? previous?.needsUsageAccess
             ? previous
@@ -506,7 +509,8 @@ export const makeManagedServerProvider = Effect.fn("makeManagedServerProvider")(
     }
     return (
       snapshot.usageLimits !== undefined &&
-      snapshot.usageLimits.unavailable?.reason !== "unsupported"
+      (snapshot.usageLimits.subscription !== undefined ||
+        snapshot.usageLimits.unavailable?.reason !== "unsupported")
     );
   };
 

@@ -1761,7 +1761,7 @@ export const layerTools = Layer.mergeAll(
 const enabledWhenFallbackClient = {
   protocolVersion: "2025-06-18",
   capabilities: {},
-  clientInfo: { name: "t3-code", version: packageJson.version },
+  clientInfo: { name: "kupa-code", version: packageJson.version },
 } as const;
 
 const isToolRegistrationEnabled = (

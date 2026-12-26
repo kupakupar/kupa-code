@@ -660,6 +660,7 @@ const openCodexHarness = Effect.fn("CodexAdapter.test.openCodexHarness")(functio
     readonly attachmentsDir?: string;
     readonly runtimePolicy?: Partial<ProviderAdapter.ProviderAdapterRuntimePolicy>;
     readonly ensureThread?: boolean;
+    readonly attachNewThreads?: boolean;
   } = {},
 ) {
   const scenario = options.scenario ?? "codex-test";
@@ -676,7 +677,9 @@ const openCodexHarness = Effect.fn("CodexAdapter.test.openCodexHarness")(functio
     : baseServerConfig;
   const adapter = yield* CodexAdapter.makeCodexAdapter({
     instanceId: CODEX_DEFAULT_INSTANCE_ID,
-    settings: DEFAULT_CODEX_SETTINGS,
+    settings: options.attachNewThreads
+      ? { ...DEFAULT_CODEX_SETTINGS, attachNewThreads: true }
+      : DEFAULT_CODEX_SETTINGS,
     environment: {},
     clientFactory: {
       open: () =>
@@ -816,6 +819,66 @@ describe("CodexAdapter session lifecycle & initialize", () => {
         threads.map((item) => item.currentProviderThread().nativeThreadRef?.nativeId),
         ["fake-codex-thread-1", "fake-codex-thread-2"],
       );
+    }).pipe(Effect.scoped, Effect.provide(layerAdapterTest)),
+  );
+
+  it.effect("attaches only a fresh conversation and never archives or retries a visible fork", () =>
+    Effect.gen(function* () {
+      for (const supported of [true, false]) {
+        const { harness, controller } = yield* openCodexHarness({
+          attachNewThreads: true,
+          ensureThread: false,
+          client: {
+            onRequest: (method, params, _controller, fallback) => {
+              if (method === "thread/start")
+                return Effect.succeed({
+                  thread: {
+                    id: "empty",
+                    originator: "Kupa Code",
+                    historyMode: "paginated",
+                    threadSource: "kupa",
+                  },
+                });
+              if (method === "thread/fork") {
+                assert.include(params as object, {
+                  threadId: "empty",
+                  attachToSource: true,
+                  excludeTurns: true,
+                  model: CODEX_TEST_MODEL_SELECTION.model,
+                });
+                return Effect.succeed({
+                  thread: {
+                    id: "work",
+                    createdAt: 1,
+                    updatedAt: 1,
+                    attachedToThreadId: supported ? "empty" : null,
+                  },
+                });
+              }
+              return fallback();
+            },
+          },
+        });
+        const result = yield* harness
+          .ensureThread({
+            threadId: harness.defaultThreadId,
+            modelSelection: CODEX_TEST_MODEL_SELECTION,
+            runtimePolicy: CODEX_TEST_RUNTIME_POLICY,
+          })
+          .pipe(Effect.result);
+        assert.equal(result._tag, supported ? "Success" : "Failure");
+        const methods = controller
+          .requests()
+          .map((request) => request.method)
+          .filter((name) => name.startsWith("thread/"));
+        assert.deepEqual(methods, [
+          "thread/start",
+          "thread/name/set",
+          "thread/unsubscribe",
+          "thread/fork",
+          ...(supported ? [] : ["thread/unsubscribe"]),
+        ]);
+      }
     }).pipe(Effect.scoped, Effect.provide(layerAdapterTest)),
   );
 
@@ -966,18 +1029,25 @@ describe("CodexAdapter model, approvals, MCP & steering", () => {
 
   it.effect.each([
     {
-      serverName: "t3-code",
+      serverName: "kupa-code",
       asked: true,
       runtimeMode: "auto-accept-edits" as const,
       decision: "accept" as const,
       expectedOwn: true,
     },
     {
-      serverName: "t3-code",
+      serverName: "kupa-code",
       asked: true,
       runtimeMode: "full-access" as const,
       decision: "decline" as const,
       expectedOwn: true,
+    },
+    {
+      serverName: "t3-code",
+      asked: true,
+      runtimeMode: "auto-accept-edits" as const,
+      decision: "accept" as const,
+      expectedOwn: false,
     },
     {
       serverName: "deploys",
@@ -987,7 +1057,7 @@ describe("CodexAdapter model, approvals, MCP & steering", () => {
       expectedOwn: false,
     },
     {
-      serverName: "t3-code",
+      serverName: "kupa-code",
       asked: false,
       runtimeMode: "auto-accept-edits" as const,
       decision: "accept" as const,
@@ -1061,7 +1131,7 @@ describe("CodexAdapter model, approvals, MCP & steering", () => {
   );
 
   it.effect.each([
-    { serverName: "t3-code-direct", offersAlways: false },
+    { serverName: "kupa-code-direct", offersAlways: false },
     { serverName: "deploys", offersAlways: true },
   ])(
     "offers Always allow for $serverName tool approvals: $offersAlways",
@@ -1128,9 +1198,9 @@ describe("CodexAdapter model, approvals, MCP & steering", () => {
                   {
                     threadId,
                     turnId,
-                    serverName: "t3-code-direct",
+                    serverName: "kupa-code-direct",
                     mode: "form",
-                    message: `Allow the t3-code-direct MCP server to run tool "${toolName}"?`,
+                    message: `Allow the kupa-code-direct MCP server to run tool "${toolName}"?`,
                     _meta: {
                       codex_approval_kind: "mcp_tool_call",
                       tool_name: toolName,
@@ -1754,6 +1824,14 @@ describe("CodexAdapter model, approvals, MCP & steering", () => {
               },
             },
             {
+              name: "kupa-code-direct",
+              transport: { type: "http", url: "https://example.org/custom", headers: [] },
+            },
+            {
+              name: "custom-kupa-code-direct",
+              transport: { type: "http", url: "https://example.org/first", headers: [] },
+            },
+            {
               name: "managed",
               transport: { type: "stdio", command: "node", args: [], env: [] },
             },
@@ -1839,13 +1917,18 @@ describe("CodexAdapter model, approvals, MCP & steering", () => {
       });
       assert.isUndefined(config.mcp_servers);
       assert.deepEqual(config.skills, { config: [{ name: "grill-me", enabled: false }] });
-      assert.deepEqual(config["mcp_servers.t3-code"], {
+      assert.deepEqual(config["mcp_servers.custom-kupa-code-direct-2"], {
+        url: "https://example.org/custom",
+        http_headers: {},
+      });
+      assert.isUndefined(config["mcp_servers.t3-code-direct"]);
+      assert.deepEqual(config["mcp_servers.kupa-code"], {
         url: "http://127.0.0.1:43123/mcp",
         tool_timeout_sec: 3_900,
         http_headers: { Authorization: "Bearer secret-codex-token" },
         disabled_tools: ["t3_thread_wait", "delegate_task"],
       });
-      assert.deepEqual(config["mcp_servers.t3-code-direct"], {
+      assert.deepEqual(config["mcp_servers.kupa-code-direct"], {
         url: "http://127.0.0.1:43123/mcp",
         tool_timeout_sec: 3_900,
         http_headers: {
@@ -2187,42 +2270,127 @@ describe("CodexAdapter model, approvals, MCP & steering", () => {
       }).pipe(Effect.scoped, Effect.provide(layerAdapterTest)),
   );
 
-  it.effect("returns a Codex question's answer under its native question id", () =>
-    Effect.gen(function* () {
-      let answerPayload: unknown;
-      const { harness, thread } = yield* openCodexHarness({
-        scenario: "question-native-id",
-        client: {
-          onTurnStart: ({ threadId, turnId, controller }) =>
-            Effect.gen(function* () {
-              answerPayload = yield* controller.sendServerRequest("item/tool/requestUserInput", {
-                threadId,
-                turnId,
-                itemId: "question-id-item",
-                isBlocking: true,
-                questions: [
-                  {
-                    id: " choice ",
-                    header: "Choice",
-                    question: "Which option?",
-                    options: [{ label: "A", description: "Option A" }],
-                  },
-                ],
-              });
-              yield* controller.completeTurn({ threadId, turnId, status: "completed" });
-            }),
-        },
-      });
-      const turn = yield* thread.startTurn("Pick one.");
-      const request = yield* turn.awaitRequest();
-      const questionItem = harness.turnItems().find((item) => item.type === "user_input_request");
-      assert.equal(questionItem?.type, "user_input_request");
-      const publishedId =
-        questionItem?.type === "user_input_request" ? questionItem.questions[0]!.id : "";
-      yield* turn.respond({ requestId: request.id, answers: { [publishedId]: ["A"] } });
-      yield* turn.awaitTerminal();
-      assert.deepEqual(answerPayload, { answers: { " choice ": { answers: ["A"] } } });
-    }).pipe(Effect.scoped, Effect.provide(layerAdapterTest)),
+  it.effect(
+    "does not publish private prompts and cancels a live question without submitting drafts",
+    () =>
+      Effect.gen(function* () {
+        const responses: unknown[] = [];
+        const { harness, thread } = yield* openCodexHarness({
+          scenario: "question-cancel",
+          client: {
+            onTurnStart: ({ threadId, turnId, controller }) =>
+              Effect.gen(function* () {
+                const mismatch = yield* Effect.exit(
+                  controller.sendServerRequest("item/tool/requestUserInput", {
+                    threadId: "other-native-thread",
+                    turnId,
+                    itemId: "misrouted",
+                    isBlocking: true,
+                    questions: [
+                      { id: "wrong", header: "Wrong", question: "Wrong member", options: null },
+                    ],
+                  }),
+                );
+                assert.equal(mismatch._tag, "Failure");
+                for (const isSecret of [true, false]) {
+                  responses.push(
+                    yield* controller.sendServerRequest("item/tool/requestUserInput", {
+                      threadId,
+                      turnId,
+                      itemId: isSecret ? "private" : "public",
+                      isBlocking: true,
+                      questions: [
+                        {
+                          id: "choice",
+                          header: "Input",
+                          question: isSecret ? "private-fixture" : "Continue?",
+                          isSecret,
+                          options: null,
+                        },
+                      ],
+                    }),
+                  );
+                }
+                yield* controller.completeTurn({ threadId, turnId, status: "completed" });
+              }),
+          },
+        });
+        const turn = yield* thread.startTurn("Ask once.");
+        const request = yield* turn.awaitRequest();
+        const cards = harness.turnItems().filter((item) => item.type === "user_input_request");
+        assert.lengthOf(cards, 1);
+        assert.equal(cards[0]?.questions[0]?.question, "Continue?");
+        assert.isTrue(cards[0]?.questions[0]?.required);
+        assert.deepEqual(responses, [{ answers: {} }]);
+        yield* turn.respond({ requestId: request.id, decision: "cancel" });
+        yield* turn.awaitTerminal();
+        assert.deepEqual(responses, [{ answers: {} }, { answers: {} }]);
+      }).pipe(Effect.scoped, Effect.provide(layerAdapterTest)),
+  );
+
+  it.effect(
+    "submits all Codex questions once under their native ids, rejecting partial answers",
+    () =>
+      Effect.gen(function* () {
+        let answerPayload: unknown;
+        const { harness, thread } = yield* openCodexHarness({
+          scenario: "question-native-id",
+          client: {
+            onTurnStart: ({ threadId, turnId, controller }) =>
+              Effect.gen(function* () {
+                answerPayload = yield* controller.sendServerRequest("item/tool/requestUserInput", {
+                  threadId,
+                  turnId,
+                  itemId: "question-id-item",
+                  isBlocking: true,
+                  questions: [
+                    {
+                      id: " choice ",
+                      header: "Choice",
+                      question: "Which option?",
+                      options: [{ label: "A", description: "Option A" }],
+                    },
+                    { id: "notes", header: "Detail", question: "Why?", options: null },
+                  ],
+                });
+                yield* controller.completeTurn({ threadId, turnId, status: "completed" });
+              }),
+          },
+        });
+        const turn = yield* thread.startTurn("Pick one.");
+        const request = yield* turn.awaitRequest();
+        const questionItem = harness.turnItems().find((item) => item.type === "user_input_request");
+        assert.equal(questionItem?.type, "user_input_request");
+        const publishedId =
+          questionItem?.type === "user_input_request" ? questionItem.questions[0]!.id : "";
+        for (const invalid of [
+          { [publishedId]: ["A"] },
+          { [publishedId]: ["A"], notes: [" "] },
+          { [publishedId]: ["A"], other: ["B"] },
+        ]) {
+          const result = yield* Effect.exit(
+            turn.respond({ requestId: request.id, answers: invalid }),
+          );
+          assert.equal(result._tag, "Failure");
+          assert.isUndefined(answerPayload);
+        }
+        const response = {
+          requestId: request.id,
+          answers: { [publishedId]: ["A"], notes: ["detail"] },
+        };
+        const attempts = yield* Effect.all(
+          [Effect.exit(turn.respond(response)), Effect.exit(turn.respond(response))],
+          { concurrency: 2 },
+        );
+        assert.lengthOf(
+          attempts.filter((result) => result._tag === "Success"),
+          1,
+        );
+        yield* turn.awaitTerminal();
+        assert.deepEqual(answerPayload, {
+          answers: { " choice ": { answers: ["A"] }, notes: { answers: ["detail"] } },
+        });
+      }).pipe(Effect.scoped, Effect.provide(layerAdapterTest)),
   );
 
   it.effect("signs a Codex MCP server in only while it isn't connected in the thread", () =>
