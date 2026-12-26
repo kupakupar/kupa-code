@@ -10628,6 +10628,12 @@
   "f59ed74b460db5b1": "Wöchentlich",
   "0f79982882e4aa27": "Monatlich",
   "ee38a0b7698ad471": "Claude und GPT",
+  "5d863c61be012491": "Limits des angemeldeten Abos. Dieser Agent schickt seine Anfragen woandershin.",
+  "b31242914ba0ac38": [
+    "Anfragen gehen an ",
+    ["endpoint"],
+    ". Die Abo-Limits auf dieser Seite werden vom angemeldeten Konto gelesen und nicht aus diesen Anfragen berechnet."
+  ],
   "5d5b381c0a3af26a": [
     "Anfragen gehen an ",
     ["endpoint"],
@@ -10638,6 +10644,14 @@
   "8d4299c18369f2e4": "Dieses Konto hat keine Abonnementlimits.",
   "b44af9ec1c794684": "Limits konnten nicht gelesen werden.",
   "7f885e0e9626b3d2": "Keine Limits gemeldet.",
+  "312e8a302b95b9ab": "Codex konnte zum Lesen der Nutzung nicht gestartet werden.",
+  "8c8ce4b14a7c1384": "Codex wurde beendet, bevor es die Nutzung melden konnte.",
+  "9528a3ad247f5862": "Codex hat die Nutzungsanfrage nicht beantwortet.",
+  "23c6cea828757326": "Die HTTP-Kontingentquelle konnte nicht gelesen werden.",
+  "bc7a1a3d922b75eb": "Die Abo-Limits konnten nicht von Magpie gelesen werden.",
+  "8239cbe0ad11f1a3": "Magpie meldet keine Codex-Abo-Limits.",
+  "29c746600e2066b6": "Magpie auf diesem Rechner braucht keinen Schlüssel. Entferne ihn aus der Quelle.",
+  "20ee9fdc8bd41083": ["Codex konnte die Nutzung nicht lesen (", ["code"], ")."],
   "0c6e1cc420310b66": [
     ["source"],
     ": Keine Codex-, Claude- oder Grok-Konten. Übersprungen: ",

@@ -1,3 +1,4 @@
+import { type EnvironmentId, KUPA_MAGPIE_QUOTAS_URL } from "@t3tools/contracts";
 import {
   CHATGPT_USAGE_URL,
   collectHttpQuotaSources,
@@ -32,8 +33,9 @@ import {
 import { ensureLocalApi } from "../../localApi";
 import { useClientSettings, usePrimarySettings } from "../../hooks/useSettings";
 import { cn } from "../../lib/utils";
-import { formatUpcomingTimestamp } from "../../timestampFormat";
+import { formatRelativeTimeLabel, formatUpcomingTimestamp } from "../../timestampFormat";
 import { ProviderInstanceIcon } from "../chat/ProviderInstanceIcon";
+import { LocalMagpieButton } from "../settings/LocalMagpieButton";
 import { providerClients } from "../settings/providerDriverMeta";
 import { RedactedSensitiveText } from "../settings/RedactedSensitiveText";
 import { Button } from "../ui/button";
@@ -204,6 +206,9 @@ function SegmentPopover({
             {where}
           </Row>
         ) : null}
+        <Row label={gt({ context: "when the usage limits were read" })`Read`}>
+          {formatRelativeTimeLabel(account.limits.checkedAt, now, m)}
+        </Row>
       </dl>
       <dl className="flex flex-col gap-1 border-t border-border/60 pt-2.5">
         <Row
@@ -813,8 +818,6 @@ export function UsageLimitsPooled({
   readonly presentations: Parameters<typeof collectLimitAccounts>[0];
   readonly now: number;
 }) {
-  const showUsed = useClientSettings((settings) => settings.usageLimitsShowUsed);
-  const gt = useGT();
   const m = useMessages();
   const [segmentPopover] = useState(() => PopoverCreateHandle<SegmentPayload>());
   const segmentPopoverActions = useRef<PopoverPrimitive.Root.Actions | null>(null);
@@ -862,32 +865,7 @@ export function UsageLimitsPooled({
         }
       </Popover>
       {quotaSources.map((source) => (
-        <section key={source.key} className="space-y-3 rounded-xl border p-4">
-          <h2 className="text-sm font-medium">{source.label}</h2>
-          {source.quotaAccounts?.map((account) => (
-            <div key={account.id} className="space-y-1">
-              <h3 className="text-sm font-medium">{account.label}</h3>
-              {account.windows.map((window) => {
-                const remaining = remainingPercent(window);
-                const reset = formatResetsIn(window, now, m);
-                return (
-                  <div
-                    key={window.id}
-                    className="flex justify-between gap-3 text-sm text-muted-foreground"
-                  >
-                    <span>{usageWindowLabel(window.label, m)}</span>
-                    <span>
-                      {showUsed
-                        ? gt`${{ used: usageLimitDisplayPercent(remaining, true) }}% used`
-                        : gt`${{ remaining }}% left`}
-                      {reset ? ` · ${reset}` : ""}
-                    </span>
-                  </div>
-                );
-              })}
-            </div>
-          ))}
-        </section>
+        <QuotaSource key={source.key} source={source} now={now} />
       ))}
       {unplacedLinks.map((link) => (
         <section
@@ -917,8 +895,82 @@ export function UsageLimitsPooled({
   );
 }
 
+/** What a source the user connected says is left. It is named, dated, and never mixed in above. */
+function QuotaSource({
+  source,
+  now,
+}: {
+  readonly source: ReturnType<typeof collectHttpQuotaSources>[number];
+  readonly now: number;
+}) {
+  const gt = useGT();
+  const m = useMessages();
+  const showUsed = useClientSettings((settings) => settings.usageLimitsShowUsed);
+  const timestampFormat = usePrimarySettings((settings) => settings.timestampFormat);
+  return (
+    <section className="space-y-3 rounded-xl border p-4">
+      <div className="space-y-0.5">
+        <h2 className="text-sm font-medium">{source.label}</h2>
+        <p className="text-xs text-muted-foreground">
+          <T>Reported by this source, not by an agent.</T>
+        </p>
+      </div>
+      {source.quotaAccounts?.map((account) => {
+        const read = formatRelativeTimeLabel(account.checkedAt ?? source.checkedAt, now, m);
+        return (
+          <div key={account.id} className="space-y-1">
+            <div className="flex flex-wrap items-baseline justify-between gap-x-3">
+              <h3 className="text-sm font-medium">{account.label}</h3>
+              <span className="text-xs text-muted-foreground">{gt`Read ${{ time: read }}`}</span>
+            </div>
+            {account.status === "stale" ? (
+              <p className="text-sm text-warning-foreground">
+                <T>Out of date. What is left is unknown until the source reads it again.</T>
+              </p>
+            ) : account.windows.length === 0 ? (
+              <p className="text-sm text-muted-foreground">
+                <T>The source could not say what is left.</T>
+              </p>
+            ) : (
+              account.windows.map((window) => {
+                const remaining = remainingPercent(window);
+                const reset = formatResetsIn(window, now, m);
+                return (
+                  <div
+                    key={window.id}
+                    className="flex justify-between gap-3 text-sm text-muted-foreground"
+                  >
+                    <span>{usageWindowLabel(window.label, m)}</span>
+                    <span className="text-end tabular-nums">
+                      <span className="text-foreground">
+                        {showUsed
+                          ? gt`${{ used: usageLimitDisplayPercent(remaining, true) }}% used`
+                          : gt`${{ remaining }}% left`}
+                      </span>
+                      {reset && window.resetsAt
+                        ? ` · ${reset} · ${formatUpcomingTimestamp(window.resetsAt, timestampFormat, now, undefined, m)}`
+                        : ""}
+                    </span>
+                  </div>
+                );
+              })
+            )}
+          </div>
+        );
+      })}
+    </section>
+  );
+}
+
+const MAGPIE_ORIGIN = new URL(KUPA_MAGPIE_QUOTAS_URL).origin;
+const isLocalMagpie = (endpoint: string | undefined) =>
+  endpoint?.replace("//localhost:", "//127.0.0.1:") === MAGPIE_ORIGIN;
+
 function UnlimitedProviders({ providers }: { readonly providers: readonly UnlimitedProvider[] }) {
   const gt = useGT();
+  const magpieRow = (environmentId: EnvironmentId) =>
+    providers.find((row) => row.environmentId === environmentId && isLocalMagpie(row.endpoint))
+      ?.key;
   return providers.map(({ key, environmentId, instanceId, driver, name, reason }) => (
     <section key={key} className="flex items-center gap-3 rounded-lg border border-border/60 p-4">
       <ProviderInstanceIcon
@@ -931,6 +983,9 @@ function UnlimitedProviders({ providers }: { readonly providers: readonly Unlimi
         <h2 className="text-sm font-medium">{name}</h2>
         <p className="text-xs text-muted-foreground wrap-anywhere">{reason}</p>
       </div>
+      {key === magpieRow(environmentId) ? (
+        <LocalMagpieButton environmentId={environmentId} />
+      ) : null}
       <Button
         size="xs"
         variant="outline"

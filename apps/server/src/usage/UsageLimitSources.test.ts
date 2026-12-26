@@ -164,26 +164,29 @@ it.effect(
         return HttpClientResponse.fromWeb(
           request,
           Response.json(
-            [
-              { ...entry, user: "first" },
-              { ...entry, user: "second", windows: [{ name: "5 hours", used: 100 }] },
-              { ...entry, kind: "balance" },
-              { ...entry, kind: "plan" },
-              { ...entry, provider: "another" },
-              { ...entry, error: "sensitive diagnostic" },
-              { ...entry, asOf: DateTime.formatIso(DateTime.makeUnsafe(now - 660_000)) },
-              {
-                ...entry,
-                windows: [
-                  {
-                    name: "Expired",
-                    used: 40,
-                    resetsAt: DateTime.formatIso(DateTime.makeUnsafe(now)),
-                  },
-                  { name: "Invalid", used: 101 },
-                ],
-              },
-            ],
+            {
+              object: "list",
+              data: [
+                { ...entry, user: "first" },
+                { ...entry, user: "second", windows: [{ name: "7 days", used: 100 }] },
+                { ...entry, kind: "balance" },
+                { ...entry, kind: "plan" },
+                { ...entry, provider: "another" },
+                { ...entry, error: "sensitive diagnostic" },
+                { ...entry, asOf: DateTime.formatIso(DateTime.makeUnsafe(now - 660_000)) },
+                {
+                  ...entry,
+                  windows: [
+                    {
+                      name: "Expired",
+                      used: 40,
+                      resetsAt: DateTime.formatIso(DateTime.makeUnsafe(now)),
+                    },
+                    { name: "Invalid", used: 101 },
+                  ],
+                },
+              ],
+            },
             { status: fail ? 503 : 200 },
           ),
         );
@@ -204,6 +207,7 @@ it.effect(
           ["unavailable", []],
         ],
       );
+      expect(s?.quotaAccounts?.[1]?.windows[0]).toMatchObject({ kind: "weekly", label: "Weekly" });
       expect(JSON.stringify(s)).not.toMatch(/first|second|sensitive diagnostic/);
       fail = true;
       yield* sources.refresh;

@@ -10420,6 +10420,12 @@
   "f59ed74b460db5b1": "Weekly",
   "0f79982882e4aa27": "Monthly",
   "ee38a0b7698ad471": "Claude and GPT",
+  "5d863c61be012491": "Limits of the signed-in subscription. This agent sends its requests somewhere else.",
+  "b31242914ba0ac38": [
+    "Requests go to ",
+    ["endpoint"],
+    ". The subscription limits on this page are read from the signed-in account and are not worked out from those requests."
+  ],
   "5d5b381c0a3af26a": [
     "Requests go to ",
     ["endpoint"],
@@ -10430,6 +10436,14 @@
   "8d4299c18369f2e4": "This account has no subscription limits.",
   "b44af9ec1c794684": "Could not read limits.",
   "7f885e0e9626b3d2": "No limits reported.",
+  "312e8a302b95b9ab": "Codex could not be started to read usage.",
+  "8c8ce4b14a7c1384": "Codex exited before it could report usage.",
+  "9528a3ad247f5862": "Codex did not answer the usage request.",
+  "23c6cea828757326": "Could not read the HTTP quota source.",
+  "bc7a1a3d922b75eb": "Could not read the subscription limits from Magpie.",
+  "8239cbe0ad11f1a3": "Magpie reports no Codex subscription limits.",
+  "29c746600e2066b6": "Magpie on this machine needs no key. Remove it from the source.",
+  "20ee9fdc8bd41083": ["Codex could not read usage (", ["code"], ")."],
   "0c6e1cc420310b66": [
     ["source"],
     ": No Codex, Claude, or Grok accounts. Skipped ",

@@ -10515,6 +10515,12 @@
   "f59ed74b460db5b1": "Vecka",
   "0f79982882e4aa27": "Månad",
   "ee38a0b7698ad471": "Claude och GPT",
+  "5d863c61be012491": "Gränser för den inloggade prenumerationen. Den här agenten skickar sina förfrågningar någon annanstans.",
+  "b31242914ba0ac38": [
+    "Förfrågningar går till ",
+    ["endpoint"],
+    ". Prenumerationsgränserna på den här sidan läses från det inloggade kontot och räknas inte fram från de förfrågningarna."
+  ],
   "5d5b381c0a3af26a": [
     "Förfrågningar går till ",
     ["endpoint"],
@@ -10525,6 +10531,14 @@
   "8d4299c18369f2e4": "Det här kontot har inga prenumerationsgränser.",
   "b44af9ec1c794684": "Kunde inte läsa gränser.",
   "7f885e0e9626b3d2": "Inga gränser rapporterades.",
+  "312e8a302b95b9ab": "Det gick inte att starta Codex för att läsa användningen.",
+  "8c8ce4b14a7c1384": "Codex avslutades innan det hann rapportera användningen.",
+  "9528a3ad247f5862": "Codex svarade inte på användningsförfrågan.",
+  "23c6cea828757326": "Det gick inte att läsa HTTP-kvotkällan.",
+  "bc7a1a3d922b75eb": "Det gick inte att läsa prenumerationsgränserna från Magpie.",
+  "8239cbe0ad11f1a3": "Magpie rapporterar inga prenumerationsgränser för Codex.",
+  "29c746600e2066b6": "Magpie på den här datorn behöver ingen nyckel. Ta bort den från källan.",
+  "20ee9fdc8bd41083": ["Codex kunde inte läsa användningen (", ["code"], ")."],
   "0c6e1cc420310b66": [
     ["source"],
     ": inga Codex-, Claude- eller Grok-konton. Hoppade över ",

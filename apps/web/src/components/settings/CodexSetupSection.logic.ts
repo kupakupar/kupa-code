@@ -3,6 +3,7 @@ import type {
   ProviderAuthState,
   ProviderInstallState,
 } from "@t3tools/contracts";
+import { parseSemver } from "@t3tools/shared/semver";
 
 export function readCodexSetupMode(config: unknown): "managed" | "existing" {
   return config !== null &&
@@ -58,4 +59,17 @@ export function settleHandoffAuthorizationPage(
 ): string | null | undefined {
   if (state === null) return undefined;
   return state.phase === "finished" ? null : settleAuthorizationPage(state.state, null);
+}
+
+/** Whether new threads of this Codex stay out of the recent list of the Codex app. */
+export const attachesNewThreads = (config: unknown) =>
+  typeof config === "object" &&
+  config !== null &&
+  "attachNewThreads" in config &&
+  config.attachNewThreads === true;
+
+/** Codex can start a thread that its own list leaves out since 0.180. */
+export function canAttachThreads(version: string | null | undefined): boolean {
+  const parsed = version ? parseSemver(version) : null;
+  return parsed === null || parsed.major > 0 || parsed.minor >= 180;
 }

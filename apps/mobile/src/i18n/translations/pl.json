@@ -11387,6 +11387,12 @@
   "f59ed74b460db5b1": "Tygodniowy",
   "0f79982882e4aa27": "Miesięczny",
   "ee38a0b7698ad471": "Claude i GPT",
+  "5d863c61be012491": "Limity zalogowanej subskrypcji. Ten agent wysyła żądania gdzie indziej.",
+  "b31242914ba0ac38": [
+    "Żądania trafiają do ",
+    ["endpoint"],
+    ". Limity subskrypcji na tej stronie są odczytywane z zalogowanego konta, a nie obliczane na podstawie tych żądań."
+  ],
   "5d5b381c0a3af26a": [
     "Żądania trafiają do ",
     ["endpoint"],
@@ -11397,6 +11403,14 @@
   "8d4299c18369f2e4": "To konto nie ma limitów subskrypcji.",
   "b44af9ec1c794684": "Nie udało się odczytać limitów.",
   "7f885e0e9626b3d2": "Brak zgłoszonych limitów.",
+  "312e8a302b95b9ab": "Nie udało się uruchomić Codexa, aby odczytać użycie.",
+  "8c8ce4b14a7c1384": "Codex zakończył działanie, zanim podał użycie.",
+  "9528a3ad247f5862": "Codex nie odpowiedział na zapytanie o użycie.",
+  "23c6cea828757326": "Nie udało się odczytać źródła limitów HTTP.",
+  "bc7a1a3d922b75eb": "Nie udało się odczytać limitów subskrypcji z Magpie.",
+  "8239cbe0ad11f1a3": "Magpie nie podaje limitów subskrypcji Codex.",
+  "29c746600e2066b6": "Magpie na tym komputerze nie wymaga klucza. Usuń go ze źródła.",
+  "20ee9fdc8bd41083": ["Codex nie mógł odczytać użycia (", ["code"], ")."],
   "0c6e1cc420310b66": [
     ["source"],
     ": brak kont Codex, Claude lub Grok. Pominięto ",

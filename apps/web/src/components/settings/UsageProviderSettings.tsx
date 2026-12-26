@@ -16,6 +16,7 @@ import {
 } from "../ui/alert-dialog";
 import { Button } from "../ui/button";
 import { AddUsageLimitSourceDialog } from "./AddUsageLimitSourceDialog";
+import { LocalMagpieButton } from "./LocalMagpieButton";
 import { useSearchableSetting } from "./settingsSearch";
 import { SettingsRow, SettingsSection } from "./settingsLayout";
 
@@ -45,6 +46,7 @@ export function UsageProviderSettings({
         headerAction={
           !readOnly ? (
             <div className="flex flex-wrap justify-end gap-2">
+              <LocalMagpieButton environmentId={environmentId} />
               <Button size="xs" variant="outline" onClick={() => setAdding("cliproxy")}>
                 <PlusIcon className="size-3" aria-hidden />
                 <T>Add hub</T>

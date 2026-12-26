@@ -81,12 +81,35 @@ export interface UnlimitedProvider {
   readonly instanceId: ServerProvider["instanceId"];
   readonly driver: ServerProvider["driver"];
   readonly name: string;
+  /** Where its requests go instead, when that is known. */
+  readonly endpoint: string | undefined;
   readonly reason: string;
 }
 
+/** Says that the limits shown are not a measure of what the agent sends. */
+export const separateSubscriptionNote = (resolve: M = mSource) =>
+  resolve(
+    msg("Limits of the signed-in subscription. This agent sends its requests somewhere else."),
+  );
+
+function unspentReason(signedIn: boolean, endpoint: string | undefined, resolve: M): string {
+  if (signedIn) {
+    return endpoint
+      ? resolve(
+          msg`Requests go to ${{ endpoint }}. The subscription limits on this page are read from the signed-in account and are not worked out from those requests.`,
+        )
+      : separateSubscriptionNote(resolve);
+  }
+  return endpoint
+    ? resolve(
+        msg`Requests go to ${{ endpoint }}, not to a subscription plan, so there are no plan limits to read.`,
+      )
+    : resolve(msg("This account has no subscription limits."));
+}
+
 /**
- * Enabled agents that report no subscription limits, and why. Without this an agent whose requests
- * go to a custom endpoint would be missing from the page with no explanation.
+ * Enabled agents whose requests spend no subscription limits, and why. Without this an agent whose
+ * requests go to a custom endpoint would be missing from the page with no explanation.
  * @public
  */
 export function collectUnlimitedProviders(
@@ -96,8 +119,11 @@ export function collectUnlimitedProviders(
   return [...presentations].flatMap(([environmentId, { entry, serverConfig }]) =>
     providersWithLimits(serverConfig?.providers ?? []).flatMap((provider): UnlimitedProvider[] => {
       const limits = provider.usageLimits;
-      if (limits?.unavailable?.reason !== "unsupported") return [];
-      if (limits.unavailable.message || limits.externalUsage) return [];
+      const subscription = limits?.subscription;
+      if (!subscription) {
+        if (limits?.unavailable?.reason !== "unsupported") return [];
+        if (limits.unavailable.message || limits.externalUsage) return [];
+      }
       const name = provider.displayName?.trim() || String(provider.driver);
       const { endpoint } = provider.auth;
       return [
@@ -107,11 +133,8 @@ export function collectUnlimitedProviders(
           instanceId: provider.instanceId,
           driver: provider.driver,
           name: presentations.size > 1 ? `${entry.target.label} · ${name}` : name,
-          reason: endpoint
-            ? resolve(
-                msg`Requests go to ${{ endpoint }}, not to a subscription plan, so there are no plan limits to read.`,
-              )
-            : resolve(msg("This account has no subscription limits.")),
+          endpoint,
+          reason: unspentReason(subscription !== undefined, endpoint, resolve),
         },
       ];
     }),
@@ -137,9 +160,34 @@ export function limitsNotice(
     return limits.unavailable.message ?? resolve(msg("This account has no subscription limits."));
   }
   if (limits.unavailable?.reason === "probeFailed") {
-    return limits.unavailable.message ?? resolve(msg("Could not read limits."));
+    const { message } = limits.unavailable;
+    return message ? readErrorText(message, resolve) : resolve(msg("Could not read limits."));
   }
   return limits.windows.length === 0 ? resolve(msg("No limits reported.")) : null;
+}
+
+const READ_ERRORS = [
+  msg("Codex could not be started to read usage."),
+  msg("Codex exited before it could report usage."),
+  msg("Codex did not answer the usage request."),
+  msg("Could not read the HTTP quota source."),
+  msg("Could not read the subscription limits from Magpie."),
+  msg("Magpie reports no Codex subscription limits."),
+  msg("Magpie on this machine needs no key. Remove it from the source."),
+];
+
+/** Servers report why a read failed in English. Reasons this does not know stay as they are. */
+function readErrorText(error: string, resolve: M): string {
+  const code = /^Codex could not read usage \((.+)\)\.$/.exec(error)?.[1];
+  if (code) return resolve(msg`Codex could not read usage (${{ code }}).`);
+  const known = READ_ERRORS.find((message) => mSource(message) === error);
+  return known ? resolve(known) : error;
+}
+
+/** A usage report names its source in front of the reason, as "source: reason". */
+export function limitsReportNotice(notice: string, resolve: M = mSource): string {
+  const reasonAt = notice.lastIndexOf(": ") + 2;
+  return notice.slice(0, reasonAt) + readErrorText(notice.slice(reasonAt), resolve);
 }
 
 /** @public */
@@ -169,7 +217,9 @@ export function collectLimitNotices(
     }
     for (const source of presentation.serverConfig?.usageLimitSources ?? []) {
       if (source.error) {
-        notices.add(`${label(environmentLabel, source.label)}: ${source.error}`);
+        notices.add(
+          `${label(environmentLabel, source.label)}: ${readErrorText(source.error, resolve)}`,
+        );
       } else if (source.accounts.length === 0 && source.unreadProviders?.length) {
         notices.add(
           resolve(

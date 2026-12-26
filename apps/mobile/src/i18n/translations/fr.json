@@ -10638,6 +10638,12 @@
   "f59ed74b460db5b1": "Hebdomadaire",
   "0f79982882e4aa27": "Mensuel",
   "ee38a0b7698ad471": "Claude et GPT",
+  "5d863c61be012491": "Limites de l’abonnement connecté. Cet agent envoie ses requêtes ailleurs.",
+  "b31242914ba0ac38": [
+    "Les requêtes sont envoyées à ",
+    ["endpoint"],
+    ". Les limites d’abonnement de cette page sont lues sur le compte connecté et ne sont pas calculées à partir de ces requêtes."
+  ],
   "5d5b381c0a3af26a": [
     "Les requêtes sont envoyées à ",
     ["endpoint"],
@@ -10648,6 +10654,14 @@
   "8d4299c18369f2e4": "Ce compte n’a pas de limites d’abonnement.",
   "b44af9ec1c794684": "Impossible de lire les limites.",
   "7f885e0e9626b3d2": "Aucune limite signalée.",
+  "312e8a302b95b9ab": "Impossible de démarrer Codex pour lire l’utilisation.",
+  "8c8ce4b14a7c1384": "Codex s’est arrêté avant d’indiquer l’utilisation.",
+  "9528a3ad247f5862": "Codex n’a pas répondu à la demande d’utilisation.",
+  "23c6cea828757326": "Impossible de lire la source de quota HTTP.",
+  "bc7a1a3d922b75eb": "Impossible de lire les limites d’abonnement depuis Magpie.",
+  "8239cbe0ad11f1a3": "Magpie n’indique aucune limite d’abonnement Codex.",
+  "29c746600e2066b6": "Magpie sur cette machine n’a pas besoin de clé. Retirez-la de la source.",
+  "20ee9fdc8bd41083": ["Codex n’a pas pu lire l’utilisation (", ["code"], ")."],
   "0c6e1cc420310b66": [
     ["source"],
     " : aucun compte Codex, Claude ou Grok. Ignorés : ",

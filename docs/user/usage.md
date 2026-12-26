@@ -41,11 +41,18 @@ Usage aggregates history across Codex, Claude Code, Grok Build, OpenCode, Antigr
   - **Antigravity**: Google sign-ins report the Gemini and Claude/GPT 5-hour and weekly limits through `agy usage`, which needs Antigravity 1.5.22 or newer. The same Google account is not matched across environments, so it can appear once per environment.
   - **Muse Code**: Reports session/weekly limits after running in a thread (not persisted across restarts).
   - Pure API-key accounts generally do not report subscription limits.
+  - **Codex through a proxy**: If Codex is signed in to ChatGPT but sends its requests to another address, such as Magpie, this page still shows the limits of the signed-in subscription. They come from the account, not from those requests, and using them up does not stop the thread.
 - **Mobile widget**: Add the **Subscription usage** widget on iOS or Android to monitor Codex and Claude quotas from your home screen.
 
 ## Connect a CLIProxyAPI hub
 
 Open **Settings → Providers → Usage providers → Add hub**, choose the environment, and enter the hub URL and management key. Pools Codex, Claude, and Grok accounts under **Usage → Limits** (including Codex **Use reset**). Configure the provider's endpoint to the same URL if you want threads to display that hub's limits.
+
+## Show Magpie limits
+
+When Codex sends its requests to Magpie on the same machine, choose **Show Magpie limits** under **Usage → Limits**. It adds the Codex subscriptions Magpie reports, without an address or key. Accounts are numbered instead of named, each with the time it was read. A reading older than 10 minutes shows as out of date, with no amount left.
+
+Remove it under **Settings → Providers → Usage providers**.
 
 ## Connect an HTTP quota source
 

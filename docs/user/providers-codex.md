@@ -37,16 +37,13 @@ To switch accounts mid-thread, pick another compatible Codex instance sharing th
 
 ## Keep new threads out of the Codex app
 
-Codex lists every session in its home folder as recent, so threads you start here also show up in the Codex app. A separate Codex keeps its sessions, search index, and settings in its own folder.
+Threads you start here also show up in the recent list of the Codex app. To keep new ones out of it, turn on **Settings → Providers → Codex → Keep new threads out of the Codex app**. It needs Codex 0.180 or newer.
 
-1. In **Settings → Providers → Codex**, choose **Set up** next to **Separate sessions**.
-2. Sign in on the page that opens. This sign-in is separate from the one of the Codex app, and both stay signed in.
-3. Turn on **Use for new threads** so new threads start with it.
+- New threads still use the same sign-in, memory, skills, MCP servers, rules, and permissions. You do not sign in again.
+- The Codex app does not list these threads, so open and search them here.
+- Threads you already have do not change. If you turn this off, later threads show up in the Codex app again.
 
-- Threads you already have stay with the Codex they started with and still work. Nothing is moved or deleted.
-- To go back, pick the original Codex for new threads. Keep both instances, so threads from each one can continue.
-- Your personal Codex settings, such as MCP servers, skills, and `AGENTS.md`, are not copied. Set them up again for the separate Codex. Project rules still apply.
-- Both use the same account limits if you sign in with the same account.
+If you set up a separate Codex in an earlier version, it keeps its own sign-in and settings, and its threads still work.
 
 ## Connect a ChatGPT account
 

@@ -6081,6 +6081,12 @@
   "f59ed74b460db5b1": "Hebdomadaire",
   "0f79982882e4aa27": "Mensuel",
   "ee38a0b7698ad471": "Claude et GPT",
+  "5d863c61be012491": "Limites de l’abonnement connecté. Cet agent envoie ses requêtes ailleurs.",
+  "b31242914ba0ac38": [
+    "Les requêtes sont envoyées à ",
+    ["endpoint"],
+    ". Les limites d’abonnement de cette page sont lues sur le compte connecté et ne sont pas calculées à partir de ces requêtes."
+  ],
   "5d5b381c0a3af26a": [
     "Les requêtes sont envoyées à ",
     ["endpoint"],
@@ -6091,6 +6097,14 @@
   "8d4299c18369f2e4": "Ce compte n’a pas de limites d’abonnement.",
   "b44af9ec1c794684": "Impossible de lire les limites.",
   "7f885e0e9626b3d2": "Aucune limite signalée.",
+  "312e8a302b95b9ab": "Impossible de démarrer Codex pour lire l’utilisation.",
+  "8c8ce4b14a7c1384": "Codex s’est arrêté avant d’indiquer l’utilisation.",
+  "9528a3ad247f5862": "Codex n’a pas répondu à la demande d’utilisation.",
+  "23c6cea828757326": "Impossible de lire la source de quota HTTP.",
+  "bc7a1a3d922b75eb": "Impossible de lire les limites d’abonnement depuis Magpie.",
+  "8239cbe0ad11f1a3": "Magpie n’indique aucune limite d’abonnement Codex.",
+  "29c746600e2066b6": "Magpie sur cette machine n’a pas besoin de clé. Retirez-la de la source.",
+  "20ee9fdc8bd41083": ["Codex n’a pas pu lire l’utilisation (", ["code"], ")."],
   "0c6e1cc420310b66": [
     ["source"],
     " : aucun compte Codex, Claude ou Grok. Ignorés : ",
@@ -16678,10 +16692,16 @@
     }
   ],
   "a9346ae6fb2973e6": "Sessions",
+  "55e5e40413d548a3": "Garder les nouveaux fils hors de l’app Codex",
+  "89b5df9e58626dba": [
+    "Nécessite Codex 0.180 ou une version ultérieure. Version actuelle : ",
+    ["version"],
+    "."
+  ],
+  "d1efa08d27d880f7": "Les nouveaux fils n’apparaissent que dans Kupa Code, pas dans la liste des fils récents de l’app Codex. Ils utilisent toujours la connexion, la mémoire, les skills, les serveurs MCP, les règles et les autorisations de ce Codex. Si vous désactivez cette option, les fils suivants y réapparaîtront.",
+  "d11b4656416c7e86": "Les fils que vous démarrez ici apparaissent aussi dans la liste des fils récents de l’app Codex. Activez cette option pour que les nouveaux n’y figurent plus. Ils utilisent toujours la connexion, la mémoire, les skills, les serveurs MCP, les règles et les autorisations de ce Codex, et les fils existants ne changent pas.",
   "f24b03a984d341f2": "Sessions séparées",
-  "39f03e1d94fea609": "Les fils qui utilisent ce Codex sont enregistrés avec ceux de l’app Codex et apparaissent donc dans sa liste récente. Configurez un Codex séparé pour que les nouveaux n’y figurent plus. Les fils existants restent ici et fonctionnent toujours.",
-  "e92be2cf38445e18": "Les fils qui utilisent ce Codex apparaissent toujours dans l’app Codex. Le Codex séparé évite que les nouveaux y figurent. Les fils existants restent ici et fonctionnent toujours.",
-  "6587b4a2ac8b1f0f": "Codex (séparé)",
+  "62a84bb7f26f6f81": "Vous avez aussi configuré un Codex distinct, avec sa propre connexion et ses propres réglages. Ses fils fonctionnent toujours.",
   "23e370af4b08da0b": "Utiliser pour les nouveaux fils",
   "2199b57b2e26b8dd": "Les nouveaux fils démarrent avec ce Codex sauf si un projet choisit un autre modèle. Les fils existants gardent le leur.",
   "7f2231a653dd9323": "Connectez-vous d’abord à ce Codex. Sa connexion est distincte de celle de l’app Codex.",
@@ -18079,6 +18099,7 @@
   "9b042cda34843042": "Kupa Code va redémarrer et exécuter à nouveau un serveur sur cet ordinateur.",
   "ad4c0dc7cb149010": "Redémarrer et désactiver",
   "6cf55bab5d92fa90": "Redémarrer et activer",
+  "fa7013e786d5af4b": "Afficher les limites de Magpie",
   "46d479d1b152442f": [["server"], " enregistré"],
   "d4a54e392cc7b9aa": [["server"], " ajouté"],
   "f59c4eab59b5c8dd": "Ajouter un serveur MCP",
@@ -23045,6 +23066,7 @@
   "41f3328940bf1211": ["Compte ", ["initials"]],
   "21fbd82ecb2862c7": "Forfait",
   "542b6cc324265cb6": "Via",
+  "b329150cb41fca65": "Lecture",
   "b542cf2e60ab1a0a": "Restant",
   "d842db45f35ec58e": "Réinitialisation",
   "e686e0ac1986b577": "Rythme régulier",
@@ -23056,6 +23078,7 @@
   "a8a79aa2f38c0d46": "Segment",
   "6bbf019322d4310a": "Plafond de 0 $",
   "809a44f7d19a7a67": "Gérer l’utilisation",
+  "39a45383425ca66d": ["Lecture : ", ["time"]],
   "a00e74aaa421c524": "restant",
   "79dc57b3b1a40f91": [
     {
@@ -23079,6 +23102,9 @@
   ],
   "1e504c58abed2c2a": "Kupa Code ne peut pas afficher les limites des connexions ChatGPT. Consultez votre utilisation dans ChatGPT ou utilisez une connexion par abonnement Codex CLI pour voir les limites ici.",
   "8bd6f07136317c8f": "Aucun fournisseur des environnements sélectionnés ne signale de limites d’abonnement.",
+  "d8384ef7b31f03cb": "Indiqué par cette source, et non par un agent.",
+  "981eebf58bf95249": "Données périmées. Le reste est inconnu tant que la source ne l’a pas relu.",
+  "00f4bd4d208a271f": "La source n’a pas pu indiquer ce qui reste.",
   "d57eef71f53204b9": "Coût",
   "794c799ae95f95cd": "Sans prix",
   "f22f04439026c7a9": "Tokens",

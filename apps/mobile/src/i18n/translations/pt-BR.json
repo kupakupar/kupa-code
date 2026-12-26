@@ -10591,6 +10591,12 @@
   "f59ed74b460db5b1": "Semanal",
   "0f79982882e4aa27": "Mensal",
   "ee38a0b7698ad471": "Claude e GPT",
+  "5d863c61be012491": "Limites da assinatura conectada. Este agente envia as solicitações para outro lugar.",
+  "b31242914ba0ac38": [
+    "As solicitações vão para ",
+    ["endpoint"],
+    ". Os limites de assinatura desta página são lidos da conta conectada e não são calculados a partir dessas solicitações."
+  ],
   "5d5b381c0a3af26a": [
     "As solicitações vão para ",
     ["endpoint"],
@@ -10601,6 +10607,14 @@
   "8d4299c18369f2e4": "Esta conta não tem limites de assinatura.",
   "b44af9ec1c794684": "Não foi possível ler os limites.",
   "7f885e0e9626b3d2": "Nenhum limite informado.",
+  "312e8a302b95b9ab": "Não foi possível iniciar o Codex para ler o uso.",
+  "8c8ce4b14a7c1384": "O Codex foi encerrado antes de informar o uso.",
+  "9528a3ad247f5862": "O Codex não respondeu à consulta de uso.",
+  "23c6cea828757326": "Não foi possível ler a fonte de cota HTTP.",
+  "bc7a1a3d922b75eb": "Não foi possível ler os limites de assinatura do Magpie.",
+  "8239cbe0ad11f1a3": "O Magpie não informa limites de assinatura do Codex.",
+  "29c746600e2066b6": "O Magpie nesta máquina não precisa de chave. Remova-a da fonte.",
+  "20ee9fdc8bd41083": ["O Codex não conseguiu ler o uso (", ["code"], ")."],
   "0c6e1cc420310b66": [
     ["source"],
     ": nenhuma conta do Codex, Claude ou Grok. Ignorados: ",

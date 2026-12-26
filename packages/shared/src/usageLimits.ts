@@ -222,16 +222,31 @@ function cursorUsageWindowRank(id: string): number {
   return rank < 0 ? CURSOR_USAGE_WINDOWS.length : rank;
 }
 
+/**
+ * The limits to show for an agent. One that sends its requests elsewhere can still be signed in to a
+ * subscription, whose limits are read on their own. Whether a turn can run goes by `usageLimits`
+ * itself, never by these.
+ */
+export function shownUsageLimits(
+  provider: Pick<ServerProvider, "usageLimits">,
+): ServerProviderUsageLimits | undefined {
+  const subscription = provider.usageLimits?.subscription;
+  return subscription ? { ...subscription, subscription } : provider.usageLimits;
+}
+
+/** Agents whose limits can be shown, each with the ones to show. */
 export function providersWithLimits(
   providers: readonly ServerProvider[],
 ): readonly ServerProvider[] {
-  return providers.filter(
-    (provider) =>
-      provider.enabled &&
+  return providers.flatMap((provider) => {
+    const usageLimits = shownUsageLimits(provider);
+    return provider.enabled &&
       provider.installed &&
       isProviderAvailable(provider) &&
-      provider.usageLimits !== undefined,
-  );
+      usageLimits !== undefined
+      ? [usageLimits === provider.usageLimits ? provider : { ...provider, usageLimits }]
+      : [];
+  });
 }
 
 export type LimitPresentations = ReadonlyMap<

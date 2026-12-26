@@ -1,6 +1,10 @@
 import type { EnvironmentId, UsageLimitsReport } from "@t3tools/contracts";
 import type { TimestampFormat } from "@t3tools/contracts/settings";
-import { limitsNotice } from "@t3tools/shared/usageLimitsCopy";
+import {
+  limitsNotice,
+  limitsReportNotice,
+  separateSubscriptionNote,
+} from "@t3tools/shared/usageLimitsCopy";
 import { mSource, msg, T, useGT, useMessages, plural, part } from "gt-react";
 import { GaugeIcon } from "lucide-react";
 
@@ -165,6 +169,11 @@ function UsageLimitsBannerBody({
                   now={now}
                 />
               )}
+              {account.limits.subscription && !notice ? (
+                <span className="text-xs text-muted-foreground">
+                  {separateSubscriptionNote(messages)}
+                </span>
+              ) : null}
               {externalUsage ? (
                 <Button
                   size="sm"
@@ -188,7 +197,7 @@ function UsageLimitsBannerBody({
         })}
         {report.notices.map((notice) => (
           <span key={notice} className="text-xs text-muted-foreground">
-            {notice}
+            {limitsReportNotice(notice, messages)}
           </span>
         ))}
       </ComposerBanner.Body>

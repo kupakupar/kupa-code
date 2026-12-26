@@ -16,7 +16,12 @@ import {
   remainingPercent,
   usageLimitDisplayPercent,
 } from "@t3tools/shared/usageLimits";
-import { formatDuration, limitsNotice, usageWindowLabel } from "@t3tools/shared/usageLimitsCopy";
+import {
+  formatDuration,
+  limitsNotice,
+  separateSubscriptionNote,
+  usageWindowLabel,
+} from "@t3tools/shared/usageLimitsCopy";
 import { Link } from "@tanstack/react-router";
 import { groupBy } from "effect/Array";
 import * as Schema from "effect/Schema";
@@ -294,6 +299,9 @@ export function ThreadDetailsUsage({
             </Collapsible>
           );
         })}
+        {limits?.subscription && windows.length > 0 ? (
+          <p className="col-span-3 px-2.5 text-muted-foreground">{separateSubscriptionNote(m)}</p>
+        ) : null}
       </div>
     </ThreadDetailsSection>
   );

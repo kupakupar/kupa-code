@@ -1457,20 +1457,16 @@ function ProviderInstanceRow({
       }
       canWriteSettings={canWriteSettings}
       sessions={
-        mode === "editor" && codexSetupMode === "existing" ? (
+        mode === "editor" && codexSetupMode !== null ? (
           <CodexSessionsSection
             environmentId={environmentId}
             instanceId={instanceId}
-            binaryPath={configuredBinaryPath(instance.config)}
+            config={instance.config}
             provider={liveProvider}
             readOnly={readOnly}
-            onCreate={(isolated) => {
-              void actions
-                .enableInstance(KUPA_ISOLATED_CODEX_INSTANCE_ID, isolated)
-                .then((created) => {
-                  if (created) actions.selectInstance(KUPA_ISOLATED_CODEX_INSTANCE_ID);
-                });
-            }}
+            onChange={(config) =>
+              void actions.updateInstance(instanceId, instance, { ...instance, config })
+            }
             onShow={() => actions.selectInstance(KUPA_ISOLATED_CODEX_INSTANCE_ID)}
           />
         ) : undefined

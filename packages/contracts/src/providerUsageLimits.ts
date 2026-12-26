@@ -94,6 +94,9 @@ export const UsageLimitSourceAccount = Schema.Struct({
 });
 export type UsageLimitSourceAccount = typeof UsageLimitSourceAccount.Type;
 
+/** Where Magpie on the same machine reports the limits of the subscriptions it holds. */
+export const KUPA_MAGPIE_QUOTAS_URL = "http://127.0.0.1:3425/v1/magpie/quotas";
+
 export const HttpQuotaAccount = Schema.Struct({
   checkedAt: Schema.optional(IsoDateTime),
   status: Schema.optional(Schema.Literals(["available", "unavailable", "stale"])),

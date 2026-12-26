@@ -1,6 +1,7 @@
 import {
   DEFAULT_PROVIDER_HEALTH_REFRESH_INTERVAL,
   HttpQuotaResponse,
+  KUPA_MAGPIE_QUOTAS_URL,
   UsageLimitSourceError,
   type UsageLimitSourceConsumeResetCreditInput,
   type ProviderConsumeResetCreditResult,
@@ -33,7 +34,7 @@ import * as SecretResolverLayer from "../secrets/SecretResolver.ts";
 import { resolveSettingsSecrets } from "../secrets/settingsSecretValue.ts";
 import * as Settings from "../serverSettings.ts";
 import { makeCliproxyApi } from "./cliproxyApi.ts";
-import { decodeMagpieQuota, magpieSubscriptions, MAGPIE_QUOTAS_URL } from "./magpieQuota.ts";
+import { decodeMagpieQuota, magpieSubscriptions } from "./magpieQuota.ts";
 
 const decodeHttpQuotaJson = Schema.decodeUnknownEffect(Schema.fromJsonString(HttpQuotaResponse));
 const decodeHttpQuotaResponse = Effect.fn("UsageLimitSources.decodeHttpQuotaResponse")(function* (
@@ -199,7 +200,7 @@ export const make = Effect.gen(function* () {
   ) {
     const checkedAt = DateTime.formatIso(yield* DateTime.now);
     const url = URL.parse(config.url);
-    const magpie = config.kind === "http" && url?.href === MAGPIE_QUOTAS_URL;
+    const magpie = config.kind === "http" && url?.href === KUPA_MAGPIE_QUOTAS_URL;
     const base = {
       id,
       kind: config.kind,
@@ -223,7 +224,11 @@ export const make = Effect.gen(function* () {
       checkedAt,
     } as const;
     if (magpie && config.managementKey !== "")
-      return { ...base, accounts: [], error: "本机 Magpie 额度查询不使用密钥。" };
+      return {
+        ...base,
+        accounts: [],
+        error: "Magpie on this machine needs no key. Remove it from the source.",
+      };
     const managementKey = yield* readManagementKey(config);
     if (config.kind === "http") {
       if (!url || !/^https?:$/.test(url.protocol) || url.username || url.password) {
@@ -256,8 +261,8 @@ export const make = Effect.gen(function* () {
           accounts: [],
           error:
             result._tag === "Failure"
-              ? "无法读取本机 Magpie 的订阅额度。"
-              : "Magpie 未提供 Codex 订阅额度。",
+              ? "Could not read the subscription limits from Magpie."
+              : "Magpie reports no Codex subscription limits.",
         };
       }
       return result._tag === "Success"

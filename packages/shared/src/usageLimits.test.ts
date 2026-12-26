@@ -22,6 +22,7 @@ import {
   paceRemainingPercent,
   usageLimitDisplayPercent,
   resolveNewThreadModelSelection,
+  shownUsageLimits,
   unshownFailedHubAccounts,
 } from "./usageLimits.ts";
 
@@ -309,6 +310,29 @@ describe("pools", () => {
       ],
     });
     expect(accounts[0]?.limits.windows[0]?.usedPercent).toBe(55);
+  });
+
+  it("shows the subscription of an agent that sends its requests elsewhere once, never as its own limits", () => {
+    const auth = { status: "authenticated", email: "same@example.com" } as const;
+    const direct = provider({ auth, usageLimits: { checkedAt, windows: [window] } });
+    const routed = provider({
+      instanceId: ProviderInstanceId.make("codex_routed"),
+      auth: { ...auth, endpoint: "http://127.0.0.1:3425" },
+      usageLimits: {
+        checkedAt,
+        windows: [],
+        unavailable: { reason: "unsupported" },
+        subscription: { checkedAt, windows: [{ ...window, usedPercent: 100 }] },
+      },
+    });
+    const read = (providers: ServerProvider[]) =>
+      collectLimitAccounts(
+        new Map([[EnvironmentId.make("env-a"), { ...laptop, serverConfig: { providers } }]]),
+      );
+    expect(read([routed])[0]?.limits.windows[0]?.usedPercent).toBe(100);
+    expect(read([direct, routed])).toHaveLength(1);
+    expect(shownUsageLimits(direct)).toBe(direct.usageLimits);
+    expect(exhaustedUsageWindow(routed, now)).toBeUndefined();
   });
 
   it("merges OpenCode Go limits from machines with the same API key", () => {

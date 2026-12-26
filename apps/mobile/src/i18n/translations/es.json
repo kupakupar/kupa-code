@@ -10597,6 +10597,12 @@
   "f59ed74b460db5b1": "Semanal",
   "0f79982882e4aa27": "Mensual",
   "ee38a0b7698ad471": "Claude y GPT",
+  "5d863c61be012491": "Límites de la suscripción con sesión iniciada. Este agente envía sus solicitudes a otro lugar.",
+  "b31242914ba0ac38": [
+    "Las solicitudes van a ",
+    ["endpoint"],
+    ". Los límites de suscripción de esta página se leen de la cuenta con sesión iniciada y no se calculan a partir de esas solicitudes."
+  ],
   "5d5b381c0a3af26a": [
     "Las solicitudes van a ",
     ["endpoint"],
@@ -10607,6 +10613,14 @@
   "8d4299c18369f2e4": "Esta cuenta no tiene límites de suscripción.",
   "b44af9ec1c794684": "No se pudieron leer los límites.",
   "7f885e0e9626b3d2": "No se informaron límites.",
+  "312e8a302b95b9ab": "No se pudo iniciar Codex para leer el uso.",
+  "8c8ce4b14a7c1384": "Codex se cerró antes de informar del uso.",
+  "9528a3ad247f5862": "Codex no respondió a la consulta de uso.",
+  "23c6cea828757326": "No se pudo leer la fuente de cuota HTTP.",
+  "bc7a1a3d922b75eb": "No se pudieron leer los límites de suscripción de Magpie.",
+  "8239cbe0ad11f1a3": "Magpie no informa de límites de suscripción de Codex.",
+  "29c746600e2066b6": "Magpie en este equipo no necesita clave. Quítala de la fuente.",
+  "20ee9fdc8bd41083": ["Codex no pudo leer el uso (", ["code"], ")."],
   "0c6e1cc420310b66": [
     ["source"],
     ": no hay cuentas de Codex, Claude ni Grok. Se omitieron: ",

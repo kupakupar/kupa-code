@@ -5,7 +5,6 @@ import * as Schema from "effect/Schema";
 
 // Magpie's documented /v1/magpie/quotas format. Never forward arbitrary response fields,
 // provider diagnostics, account names, balances or keys to the client.
-export const MAGPIE_QUOTAS_URL = "http://127.0.0.1:3425/v1/magpie/quotas";
 const percent = Schema.Number.check(Schema.isBetween({ minimum: 0, maximum: 100 }));
 const windowSchema = Schema.Struct({
   name: Schema.String,
@@ -23,9 +22,15 @@ const entry = Schema.Struct({
   asOf: Schema.optional(Schema.NullOr(Schema.String)),
   error: Schema.optional(Schema.Unknown),
 });
-const parse = Schema.decodeUnknownEffect(Schema.fromJsonString(Schema.Array(Schema.Unknown)));
+const parse = Schema.decodeUnknownEffect(
+  Schema.fromJsonString(Schema.Struct({ data: Schema.Array(Schema.Unknown) })),
+);
 const isEntry = Schema.is(entry);
 const isWindow = Schema.is(windowSchema);
+const KNOWN_WINDOWS = new Map([
+  ["5 hours", { kind: "session", label: "Session" }],
+  ["7 days", { kind: "weekly", label: "Weekly" }],
+] as const);
 
 function timestamp(value: string) {
   return /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}(?:\.\d+)?(?:Z|[+-]\d{2}:\d{2})$/u.test(value)
@@ -34,12 +39,12 @@ function timestamp(value: string) {
 }
 
 export function magpieSubscriptions(
-  rows: readonly unknown[],
+  { data }: { readonly data: readonly unknown[] },
   checkedAt: string,
 ): typeof HttpQuotaResponse.Type {
   const now = Date.parse(checkedAt);
   const seen = new Map<string, number>();
-  const accounts = rows.filter(isEntry).map((row, index) => {
+  const accounts = data.filter(isEntry).map((row, index) => {
     const observed = timestamp(row.asOf ?? row.readAt ?? checkedAt);
     const anonymous = row.user ? (Hash.string(row.user) >>> 0).toString(36) : "account";
     const occurrence = (seen.get(anonymous) ?? 0) + 1;
@@ -67,11 +72,11 @@ export function magpieSubscriptions(
               return [];
             const reset = window.resetsAt == null ? undefined : timestamp(window.resetsAt);
             if (reset !== undefined && (!Number.isFinite(reset) || reset <= now)) return [];
+            const name = window.name.trim();
             return [
               {
                 id: `window-${i}`,
-                kind: "other" as const,
-                label: window.name.trim(),
+                ...(KNOWN_WINDOWS.get(name as never) ?? { kind: "other" as const, label: name }),
                 usedPercent,
                 ...(reset === undefined
                   ? {}

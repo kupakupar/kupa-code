@@ -14,7 +14,7 @@ import {
   remainingPercent,
   usageLimitDisplayPercent,
 } from "@t3tools/shared/usageLimits";
-import { limitsNotice } from "@t3tools/shared/usageLimitsCopy";
+import { limitsNotice, limitsReportNotice } from "@t3tools/shared/usageLimitsCopy";
 import { msg } from "gt-i18n";
 import { type ReactNode, useState } from "react";
 import { ScrollView, ScrollViewContent, Text, View } from "nitro-ui-renderer";
@@ -121,7 +121,7 @@ export function ComposerUsageLimits(props: {
               numberOfLines={0}
               layout={{ paddingLeft: 16, paddingRight: 16, paddingTop: 12, paddingBottom: 12 }}
             >
-              {notice}
+              {limitsReportNotice(notice, m)}
             </Text>
           ))}
         </ScrollViewContent>

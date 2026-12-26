@@ -1,6 +1,7 @@
 import { providerClients } from "@t3tools/client-runtime/provider-clients";
 import type { EnvironmentId, UsageLimitsReport } from "@t3tools/contracts";
-import { T, useGT } from "gt-react-native";
+import { limitsReportNotice } from "@t3tools/shared/usageLimitsCopy";
+import { T, useGT, useMessages } from "gt-react-native";
 import { Pressable, ScrollView, View } from "react-native";
 
 import { SymbolView } from "../../components/ui/AppSymbol";
@@ -19,6 +20,7 @@ export function ComposerUsageLimits({
   readonly onClose: () => void;
 }) {
   const gt = useGT();
+  const m = useMessages();
   const now = Date.parse(report.createdAt);
   const close = (
     <Pressable
@@ -90,7 +92,7 @@ export function ComposerUsageLimits({
                 : "border-t border-border-subtle px-4 py-3 text-xs text-foreground-muted"
             }
           >
-            {notice}
+            {limitsReportNotice(notice, m)}
           </Text>
         ))}
       </ScrollView>

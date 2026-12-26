@@ -23,6 +23,7 @@ import {
   resolveRuntimeModeOptions,
 } from "~/components/chat/runtimeModeConfig";
 import { TraitsPicker } from "~/components/chat/TraitsPicker";
+import { attachesNewThreads } from "~/components/settings/CodexSetupSection.logic";
 import { scheduledTaskDefaultModel } from "~/components/settings/scheduledTasksSettings.logic";
 import { SETTINGS_PICKER_TRIGGER_CLASSNAME } from "~/components/settings/settingsLayout";
 import { Input } from "~/components/ui/input";
@@ -47,11 +48,22 @@ export function useMemberModelOptions(
   const working = entries.filter((entry) => entry.status !== "error");
   const startingChoice = (entry: (typeof entries)[number]) =>
     scheduledTaskDefaultModel(settings, project, [entry]);
-  // Set up to keep new threads out of the Codex app's list, so it stands in for the shared one.
-  const separateCodex = working.some(
+  const isSeparateCodex = (entry: (typeof entries)[number]) =>
+    entry.instanceId === KUPA_ISOLATED_CODEX_INSTANCE_ID;
+  const isSharedCodex = (entry: (typeof entries)[number]) =>
+    entry.driverKind === "codex" && entry.isDefault;
+  // One Codex is enough: the shared one once it keeps new threads out of the Codex app's list, and
+  // until then the separate one, which was set up for that.
+  const spareCodex = working.some(
     (entry) =>
-      entry.instanceId === KUPA_ISOLATED_CODEX_INSTANCE_ID && startingChoice(entry) !== null,
-  );
+      isSharedCodex(entry) &&
+      startingChoice(entry) !== null &&
+      attachesNewThreads(settings.providerInstances?.[entry.instanceId]?.config),
+  )
+    ? isSeparateCodex
+    : working.some((entry) => isSeparateCodex(entry) && startingChoice(entry) !== null)
+      ? isSharedCodex
+      : null;
   return {
     providers,
     settings,
@@ -59,7 +71,7 @@ export function useMemberModelOptions(
     defaultSelection: scheduledTaskDefaultModel(settings, project, working),
     /** One starting choice for every agent that is installed and signed in here. */
     readySelections: working
-      .filter((entry) => !(separateCodex && entry.driverKind === "codex" && entry.isDefault))
+      .filter((entry) => !spareCodex?.(entry))
       .flatMap((entry) => startingChoice(entry) ?? []),
     /** Installed and turned on, but signed out, never checked, or failing to run. */
     unfinishedAgents: entries.filter(
