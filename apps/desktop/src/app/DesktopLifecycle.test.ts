@@ -490,7 +490,7 @@ describe("DesktopLifecycle", () => {
             yield* Deferred.await(quitRequested);
             assert.equal(destroyed, 1);
             assert.equal(asked.length, 3);
-            assert.include(asked[2]?.detail, "Claude · Stopped ×2");
+            assert.include(asked[2]?.detail, "Claude · Stopped");
             assert.include(asked[2]?.detail, "Eligible tasks with resume records: 1");
             assert.isFalse(yield* DesktopPause.allowStartup(stateDir, Effect.succeed(false)));
           }),

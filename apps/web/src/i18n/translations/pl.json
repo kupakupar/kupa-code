@@ -20772,7 +20772,8 @@
   "0631b41824f6342b": "Nie potwierdzono zatrzymania wszystkiego",
   "39b79c84f768fa5c": "Wszystkie programy uruchomione przez Kupa Code na tym komputerze zakończyły działanie.",
   "56cde01026b04ac6": "Coś może jeszcze działać. Sprawdź to przed zmianą sieci.",
-  "c84891a1485742af": ["Zatrzymano w trakcie: ", ["names"]],
+  "9c109309cc28a9f2": "Zatrzymane w trakcie",
+  "ba4bd5d138ce24af": "No task will go on by itself next time.",
   "3bac6f30f8537c49": [
     [
       "count",
@@ -20787,7 +20788,6 @@
   ],
   "5b84a0a4653decc5": "Zamknij",
   "ae4790484fb7939d": "Kupa Code nie otrzymał odpowiedzi, co zostało zatrzymane.",
-  "7fcb29c1d0c27de0": "Następnym razem żadne zadanie nie ruszy samo.",
   "3474a31601d05dca": "Nie potwierdzono zapisania niedokończonych zadań. Następnym razem sprawdź „Do zrobienia”.",
   "d6730ddf09cf6b95": "Przerwane polecenie mogło wykonać się tylko częściowo, więc sprawdź je przed ponownym uruchomieniem. Zadania na innych komputerach nie zostają zatrzymane.",
   "9eaa2e0f79d7d599": "Nazwa wątku",

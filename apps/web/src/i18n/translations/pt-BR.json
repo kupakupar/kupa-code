@@ -19318,7 +19318,8 @@
   "0631b41824f6342b": "Nem tudo foi confirmado como parado",
   "39b79c84f768fa5c": "Todos os programas que o Kupa Code iniciou neste computador foram encerrados.",
   "56cde01026b04ac6": "Algo ainda pode estar em execução. Verifique antes de trocar de rede.",
-  "c84891a1485742af": ["Parado no meio: ", ["names"]],
+  "9c109309cc28a9f2": "Parado no meio",
+  "ba4bd5d138ce24af": "No task will go on by itself next time.",
   "3bac6f30f8537c49": [
     [
       "count",
@@ -19332,7 +19333,6 @@
   ],
   "5b84a0a4653decc5": "Sair",
   "ae4790484fb7939d": "O Kupa Code não recebeu resposta sobre o que parou.",
-  "7fcb29c1d0c27de0": "Nenhuma tarefa continuará sozinha na próxima vez.",
   "3474a31601d05dca": "Não foi confirmado que as tarefas inacabadas foram salvas. Confira Pendências na próxima vez.",
   "d6730ddf09cf6b95": "Um comando interrompido pode ter ficado pela metade, então confira antes de executá-lo de novo. As tarefas em outros computadores não são paradas por isso.",
   "9eaa2e0f79d7d599": "Nome da thread",

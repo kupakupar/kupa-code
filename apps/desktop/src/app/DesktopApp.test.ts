@@ -249,7 +249,7 @@ const runStubbedDesktop = (stub: StubbedDesktop) =>
           Layer.mock(DesktopWslEnvironment.DesktopWslEnvironment, {}),
           Layer.mock(ElectronMenu.ElectronMenu, {}),
           Layer.mock(ElectronShell.ElectronShell, {}),
-          Layer.mock(ElectronTheme.ElectronTheme, {}),
+          Layer.mock(ElectronTheme.ElectronTheme, { setSource: () => Effect.void }),
           Layer.mock(ElectronWindow.ElectronWindow, {}),
           Layer.mock(MacPermissions.MacPermissions, {}),
           Layer.mock(AppleSpeech.AppleSpeech, {}),
@@ -417,7 +417,10 @@ it.effect(
       const fs = yield* FileSystem.FileSystem;
       const stateDir = yield* fs.makeTempDirectoryScoped({ prefix: "kupa-pause-" });
       yield* DesktopPause.request(stateDir);
-      assert.isTrue(yield* Effect.isFailure(DesktopPause.request(stateDir)));
+      const marker = (yield* Path.Path).join(stateDir, "desktop-pause-v1");
+      const first = yield* fs.readFileString(marker);
+      yield* DesktopPause.request(stateDir);
+      assert.equal(yield* fs.readFileString(marker), first);
       for (const response of [0, 1]) {
         yield* Effect.gen(function* () {
           const events: string[] = [];

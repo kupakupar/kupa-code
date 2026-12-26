@@ -1,7 +1,7 @@
 import type { DesktopQuitStage } from "@t3tools/contracts";
 import { useNavigate } from "@tanstack/react-router";
 import { part, plural, T, useGT, useMessages } from "gt-react";
-import { type ReactNode, useEffect, useState } from "react";
+import { useEffect, useState } from "react";
 
 import { Button } from "~/components/ui/button";
 import {
@@ -28,10 +28,11 @@ import {
 } from "../gateway/agentPrograms";
 import { useNameList } from "../gateway/useNameList";
 import { useRunStatus } from "../gateway/useRunStatus";
+import { liveAgentPrograms } from "../model/agentPrograms";
 import { isMemberRunning } from "../model/rooms";
 import type { RunRow } from "../model/runStatus";
-import { AgentPrograms, Warning } from "./AgentPrograms";
-import { QuitResult } from "./QuitResult";
+import { AgentPrograms, Section, Warning } from "./AgentPrograms";
+import { type BeforePause, QuitResult } from "./QuitResult";
 import { usePlaceName } from "./useChatName";
 import {
   endQuitStage,
@@ -41,15 +42,6 @@ import {
 } from "./workbenchStore";
 
 type RunStatus = ReturnType<typeof useRunStatus>;
-
-function Section({ title, children }: { title: string; children: ReactNode }) {
-  return (
-    <section>
-      <h3 className="kupa-label pb-1 text-muted-foreground">{title}</h3>
-      <ul className="-mx-2">{children}</ul>
-    </section>
-  );
-}
 
 function Row({
   row,
@@ -192,7 +184,7 @@ function RunStatusDialog({ stage }: { stage: DesktopQuitStage | null }) {
   const status = useRunStatus();
   const { running, waiting, unfinished, subtasks, unknownEnvironmentIds } = status;
   const [step, setStep] = useState<"idle" | "asking" | "stopping" | "refused">("idle");
-  const [cutOff, setCutOff] = useState<ReadonlyArray<string>>([]);
+  const [before, setBefore] = useState<BeforePause>({ tasks: [], programs: [] });
   const [leaving, setLeaving] = useState(false);
   const quitting = stage?.stage === "ask";
   const stopping = step === "stopping" && (stage === null || quitting);
@@ -235,7 +227,10 @@ function RunStatusDialog({ stage }: { stage: DesktopQuitStage | null }) {
     endQuitStage(stage.id);
   };
   const pause = async () => {
-    setCutOff(atStake.map(placeName));
+    setBefore({
+      tasks: atStake.map((row) => ({ key: row.chat.key, name: placeName(row) })),
+      programs: programs.jobs ? liveAgentPrograms(programs.jobs) : [],
+    });
     setStep("stopping");
     if (stage === null) {
       if (!(await pauseAndQuit())) setStep("refused");
@@ -286,7 +281,7 @@ function RunStatusDialog({ stage }: { stage: DesktopQuitStage | null }) {
     >
       <DialogPopup className="sm:max-w-md" showCloseButton={!stopping && !leaving}>
         {stage?.stage === "result" ? (
-          <QuitResult jobs={stage.jobs} cutOff={cutOff} leaving={leaving} onQuit={close} />
+          <QuitResult jobs={stage.jobs} before={before} leaving={leaving} onQuit={close} />
         ) : stage?.stage === "not-saved" ? (
           <>
             <DialogHeader>

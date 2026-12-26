@@ -19344,7 +19344,8 @@
   "0631b41824f6342b": "Nicht alles ist bestätigt beendet",
   "39b79c84f768fa5c": "Alle Programme, die Kupa Code auf diesem Computer gestartet hat, sind beendet.",
   "56cde01026b04ac6": "Möglicherweise läuft noch etwas. Prüfe das, bevor du das Netzwerk wechselst.",
-  "c84891a1485742af": ["Mittendrin gestoppt: ", ["names"]],
+  "9c109309cc28a9f2": "Mittendrin angehalten",
+  "ba4bd5d138ce24af": "No task will go on by itself next time.",
   "3bac6f30f8537c49": [
     [
       "count",
@@ -19357,7 +19358,6 @@
   ],
   "5b84a0a4653decc5": "Beenden",
   "ae4790484fb7939d": "Kupa Code hat keine Antwort erhalten, was beendet wurde.",
-  "7fcb29c1d0c27de0": "Beim nächsten Mal läuft keine Aufgabe von selbst weiter.",
   "3474a31601d05dca": "Es ist nicht bestätigt, dass unfertige Aufgaben gespeichert wurden. Sieh beim nächsten Mal unter „Zu erledigen“ nach.",
   "d6730ddf09cf6b95": "Ein abgebrochener Befehl kann halb fertig sein. Sieh nach, bevor du ihn erneut ausführst. Aufgaben auf anderen Computern werden dadurch nicht beendet.",
   "9eaa2e0f79d7d599": "Thread-Name",

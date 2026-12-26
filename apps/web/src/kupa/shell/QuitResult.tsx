@@ -10,26 +10,29 @@ import {
   DialogTitle,
 } from "~/components/ui/dialog";
 import { Spinner } from "~/components/ui/spinner";
-import { useNameList } from "../gateway/useNameList";
-import { pauseOutcome } from "../model/agentPrograms";
-import { ProgramList, Warning } from "./AgentPrograms";
+import { type AgentProgram, pauseOutcome } from "../model/agentPrograms";
+import { ProgramList, Section, Warning } from "./AgentPrograms";
+
+export interface BeforePause {
+  /** The tasks that were still going. */
+  readonly tasks: ReadonlyArray<{ readonly key: string; readonly name: string }>;
+  readonly programs: ReadonlyArray<AgentProgram>;
+}
 
 /** What the app could confirm after a pause. A stop nobody saw happen is never called a stop. */
 export function QuitResult({
   jobs,
-  cutOff,
+  before,
   leaving,
   onQuit,
 }: {
   jobs: DesktopAgentJobs | null;
-  /** The tasks that were still going when the pause began. */
-  cutOff: ReadonlyArray<string>;
+  before: BeforePause;
   leaving: boolean;
   onQuit: () => void;
 }) {
   const gt = useGT();
-  const nameList = useNameList();
-  const { verified, programs, resumable } = pauseOutcome(jobs);
+  const { verified, programs, resumable } = pauseOutcome(jobs, before.programs);
   return (
     <>
       <DialogHeader>
@@ -43,32 +46,41 @@ export function QuitResult({
         </DialogDescription>
       </DialogHeader>
       <DialogPanel>
-        <ProgramList programs={programs} />
+        {before.tasks.length === 0 ? null : (
+          <Section title={gt`Stopped midway`}>
+            {before.tasks.map(({ key, name }) => (
+              <li key={key} className="px-2 py-0.5 text-sm wrap-anywhere">
+                {name}
+              </li>
+            ))}
+          </Section>
+        )}
+        {programs.length === 0 ? null : (
+          <section>
+            <h3 className="kupa-label text-muted-foreground">
+              <T>Programs on this computer</T>
+            </h3>
+            <ProgramList programs={programs} />
+          </section>
+        )}
         {jobs === null ? (
           <Warning>
             <T>Kupa Code got no answer about what has stopped.</T>
           </Warning>
         ) : null}
-        <div className="space-y-1 text-sm">
-          {cutOff.length === 0 ? null : (
-            <p className="wrap-anywhere">{gt`Stopped midway: ${{ names: nameList(cutOff) }}`}</p>
-          )}
-          {resumable === null ? null : resumable === 0 ? (
-            <p>
-              <T>No task will go on by itself next time.</T>
-            </p>
-          ) : (
-            <p>
-              {gt`${plural(
-                { count: resumable },
-                {
-                  one: part`${{ count: resumable }} task goes on once you resume next time.`,
-                  other: part`${{ count: resumable }} tasks go on once you resume next time.`,
-                },
-              )}`}
-            </p>
-          )}
-        </div>
+        {resumable === null ? null : (
+          <p className="text-sm">
+            {resumable === 0
+              ? gt`No task will go on by itself next time.`
+              : gt`${plural(
+                  { count: resumable },
+                  {
+                    one: part`${{ count: resumable }} task goes on once you resume next time.`,
+                    other: part`${{ count: resumable }} tasks go on once you resume next time.`,
+                  },
+                )}`}
+          </p>
+        )}
         {resumable === null ? (
           <Warning>
             <T>It is not confirmed that unfinished tasks were saved. Check To do next time.</T>

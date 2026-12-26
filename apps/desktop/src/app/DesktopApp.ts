@@ -14,6 +14,7 @@ import * as ElectronApp from "../electron/ElectronApp.ts";
 import * as ElectronDialog from "../electron/ElectronDialog.ts";
 import * as ElectronProtocol from "../electron/ElectronProtocol.ts";
 import * as ElectronSafeStorage from "../electron/ElectronSafeStorage.ts";
+import * as ElectronTheme from "../electron/ElectronTheme.ts";
 import { installDesktopIpcHandlers } from "../ipc/DesktopIpcHandlers.ts";
 import * as DesktopAppActivation from "./DesktopAppActivation.ts";
 import * as DesktopAppIdentity from "./DesktopAppIdentity.ts";
@@ -49,6 +50,7 @@ import { msg } from "gt-i18n";
 import { applyLanguage, m } from "../i18n/messages.ts";
 import * as DesktopClientSettings from "../settings/DesktopClientSettings.ts";
 import * as DesktopPause from "./DesktopPause.ts";
+import * as DesktopResumePrompt from "./DesktopResumePrompt.ts";
 
 const DEFAULT_DESKTOP_BACKEND_PORT = 3773;
 const MAX_TCP_PORT = 65_535;
@@ -366,21 +368,7 @@ const confirmResume = Effect.gen(function* () {
     Effect.orElseSucceed(() => Option.none()),
   );
   if (Option.isSome(settings)) yield* applyLanguage(settings.value.language);
-  const dialog = yield* ElectronDialog.ElectronDialog;
-  const { response } = yield* dialog.showMessageBox({
-    type: "question",
-    message: m(msg("Resume Kupa Code?")),
-    detail: m(
-      msg(
-        "You requested a pause. Starting the app may reconnect agents and continue queued tasks. Check interrupted commands before running them again.",
-      ),
-    ),
-    buttons: [m(msg("Stay paused and quit")), m(msg("Resume"))],
-    defaultId: 0,
-    cancelId: 0,
-    noLink: true,
-  });
-  return response === 1;
+  return yield* DesktopResumePrompt.confirm;
 });
 
 const startup = Effect.gen(function* () {
@@ -394,6 +382,7 @@ const startup = Effect.gen(function* () {
   const desktopSettings = yield* DesktopAppSettings.DesktopAppSettings;
   const preReadyElectronOptions = yield* DesktopPreReadyPlatform.DesktopPreReadyElectronOptions;
   const safeStorage = yield* ElectronSafeStorage.ElectronSafeStorage;
+  const electronTheme = yield* ElectronTheme.ElectronTheme;
   const updates = yield* DesktopUpdates.DesktopUpdates;
   const environment = yield* DesktopEnvironment.DesktopEnvironment;
   const previewPasskeys = yield* PreviewPasskeys.PreviewPasskeys;
@@ -425,6 +414,8 @@ const startup = Effect.gen(function* () {
   yield* electronApp.setPath("userData", userDataPath);
   yield* logStartupInfo("runtime logging configured", { logDir: environment.logDir });
   yield* desktopSettings.load;
+  // The page sets its theme only once it is up, and some windows open before that.
+  yield* electronTheme.setSource((yield* desktopSettings.get).theme).pipe(Effect.ignore);
 
   if (linuxElectronOptions !== null) {
     const xdgDesktop = yield* LinuxDesktopSessionConfig;

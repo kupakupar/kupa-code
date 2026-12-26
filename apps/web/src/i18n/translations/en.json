@@ -24210,7 +24210,8 @@
   "0631b41824f6342b": "Not everything is confirmed stopped",
   "39b79c84f768fa5c": "Every program Kupa Code started on this computer has ended.",
   "56cde01026b04ac6": "Something may still be running. Check before you switch networks.",
-  "c84891a1485742af": ["Stopped midway: ", ["names"]],
+  "9c109309cc28a9f2": "Stopped midway",
+  "ba4bd5d138ce24af": "No task will go on by itself next time.",
   "3bac6f30f8537c49": [
     [
       "count",
@@ -24223,7 +24224,6 @@
   ],
   "5b84a0a4653decc5": "Quit",
   "ae4790484fb7939d": "Kupa Code got no answer about what has stopped.",
-  "7fcb29c1d0c27de0": "No task will go on by itself next time.",
   "3474a31601d05dca": "It is not confirmed that unfinished tasks were saved. Check To do next time.",
   "d6730ddf09cf6b95": "A command that was cut off may be half done, so look before you run it again. Tasks on other computers are not stopped by this.",
   "9eaa2e0f79d7d599": "Thread name",

@@ -419,6 +419,12 @@ export const setTheme = DesktopIpc.makeIpcMethod({
   handler: Effect.fn("desktop.ipc.window.setTheme")(function* (theme) {
     const electronTheme = yield* ElectronTheme.ElectronTheme;
     yield* electronTheme.setSource(theme);
+    const settings = yield* DesktopAppSettings.DesktopAppSettings;
+    yield* settings
+      .setTheme(theme)
+      .pipe(
+        Effect.catch((error) => Effect.logWarning("Could not save the theme for startup", error)),
+      );
   }),
 });
 

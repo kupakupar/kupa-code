@@ -48,7 +48,14 @@ export interface PauseOutcome {
   readonly resumable: number | null;
 }
 
-export function pauseOutcome(jobs: Jobs | null): PauseOutcome {
+/**
+ * `before` is what still ran when the pause began. The app also reports every program that ended
+ * earlier, so its own count of stopped ones grows all day and says nothing about this pause.
+ */
+export function pauseOutcome(
+  jobs: Jobs | null,
+  before: ReadonlyArray<AgentProgram> = [],
+): PauseOutcome {
   if (jobs === null) return { verified: false, programs: [], resumable: null };
   const { groups, incomplete, preparedContinuations } = jobs;
   return {
@@ -57,9 +64,17 @@ export function pauseOutcome(jobs: Jobs | null): PauseOutcome {
       preparedContinuations !== undefined &&
       groups.length > 0 &&
       groups.every(({ phase }) => phase === "stopped"),
-    programs: countPrograms(groups).filter(
-      ({ running, stopping, stopped, unverified }) => running + stopping + stopped + unverified > 0,
-    ),
+    programs: countPrograms(groups)
+      .map((program) => {
+        const left = program.running + program.stopping + program.unverified;
+        const then = before.find(({ agent }) => agent === program.agent);
+        const ran = then ? then.running + then.stopping + then.unverified : 0;
+        return { ...program, stopped: Math.max(0, ran - left) };
+      })
+      .filter(
+        ({ running, stopping, stopped, unverified }) =>
+          running + stopping + stopped + unverified > 0,
+      ),
     resumable: preparedContinuations ?? null,
   };
 }

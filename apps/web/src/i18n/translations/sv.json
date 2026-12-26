@@ -19173,7 +19173,8 @@
   "0631b41824f6342b": "Allt är inte bekräftat stoppat",
   "39b79c84f768fa5c": "Alla program som Kupa Code startat på den här datorn har avslutats.",
   "56cde01026b04ac6": "Något kan fortfarande köras. Kontrollera innan du byter nätverk.",
-  "c84891a1485742af": ["Stoppat mitt i: ", ["names"]],
+  "9c109309cc28a9f2": "Stoppades mitt i",
+  "ba4bd5d138ce24af": "No task will go on by itself next time.",
   "3bac6f30f8537c49": [
     [
       "count",
@@ -19186,7 +19187,6 @@
   ],
   "5b84a0a4653decc5": "Avsluta",
   "ae4790484fb7939d": "Kupa Code fick inget svar om vad som har stoppats.",
-  "7fcb29c1d0c27de0": "Ingen uppgift fortsätter av sig själv nästa gång.",
   "3474a31601d05dca": "Det är inte bekräftat att oavslutade uppgifter sparades. Kontrollera Att göra nästa gång.",
   "d6730ddf09cf6b95": "Ett avbrutet kommando kan vara halvklart, så kontrollera innan du kör det igen. Uppgifter på andra datorer stoppas inte av detta.",
   "9eaa2e0f79d7d599": "Trådens namn",

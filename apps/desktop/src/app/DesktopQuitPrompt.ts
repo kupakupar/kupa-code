@@ -33,9 +33,11 @@ const jobStatus = (report: Option.Option<DesktopAgentJobs>) => {
     stopped: m(msg("Stopped")),
     unverified: m(msg("Unverified")),
   };
-  const groups = report.value.groups.map(
-    ({ agent, phase, count }) => `${names[agent]} · ${phases[phase]} ×${count}`,
-  );
+  const groups = report.value.groups.map(({ agent, phase, count }) => {
+    const state = `${names[agent]} · ${phases[phase]}`;
+    // This covers every program that ended since launch, so a count would read as this quit's.
+    return phase === "stopped" ? state : `${state} ×${count}`;
+  });
   if (report.value.incomplete) groups.push(unavailable);
   return [m(msg("Tracked local CLI groups at this moment")), ...groups].join("\n");
 };

@@ -19389,7 +19389,8 @@
   "0631b41824f6342b": "Tout n’est pas confirmé comme arrêté",
   "39b79c84f768fa5c": "Tous les programmes lancés par Kupa Code sur cet ordinateur sont terminés.",
   "56cde01026b04ac6": "Quelque chose est peut-être encore en cours. Vérifiez avant de changer de réseau.",
-  "c84891a1485742af": ["Arrêté en cours de route : ", ["names"]],
+  "9c109309cc28a9f2": "Arrêté en cours de route",
+  "ba4bd5d138ce24af": "No task will go on by itself next time.",
   "3bac6f30f8537c49": [
     [
       "count",
@@ -19403,7 +19404,6 @@
   ],
   "5b84a0a4653decc5": "Quitter",
   "ae4790484fb7939d": "Kupa Code n’a reçu aucune réponse sur ce qui s’est arrêté.",
-  "7fcb29c1d0c27de0": "Aucune tâche ne reprendra d’elle-même la prochaine fois.",
   "3474a31601d05dca": "L’enregistrement des tâches inachevées n’est pas confirmé. Consultez À faire la prochaine fois.",
   "d6730ddf09cf6b95": "Une commande interrompue est peut-être à moitié faite : vérifiez avant de la relancer. Les tâches sur d’autres ordinateurs ne sont pas arrêtées.",
   "9eaa2e0f79d7d599": "Nom du fil",

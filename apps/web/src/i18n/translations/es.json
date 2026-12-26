@@ -19289,7 +19289,8 @@
   "0631b41824f6342b": "No se confirmó que todo se detuviera",
   "39b79c84f768fa5c": "Todos los programas que Kupa Code inició en este equipo han terminado.",
   "56cde01026b04ac6": "Puede que algo siga en ejecución. Compruébalo antes de cambiar de red.",
-  "c84891a1485742af": ["Detenido a medias: ", ["names"]],
+  "9c109309cc28a9f2": "Detenido a medias",
+  "ba4bd5d138ce24af": "No task will go on by itself next time.",
   "3bac6f30f8537c49": [
     [
       "count",
@@ -19303,7 +19304,6 @@
   ],
   "5b84a0a4653decc5": "Salir",
   "ae4790484fb7939d": "Kupa Code no recibió respuesta sobre qué se detuvo.",
-  "7fcb29c1d0c27de0": "Ninguna tarea continuará por sí sola la próxima vez.",
   "3474a31601d05dca": "No se confirmó que se guardaran las tareas sin terminar. Revisa Pendientes la próxima vez.",
   "d6730ddf09cf6b95": "Un comando interrumpido puede haber quedado a medias, así que revísalo antes de repetirlo. Las tareas en otros equipos no se detienen con esto.",
   "9eaa2e0f79d7d599": "Nombre del hilo",

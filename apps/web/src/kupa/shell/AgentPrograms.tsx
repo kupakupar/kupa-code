@@ -17,6 +17,15 @@ export function Warning({ children }: { children: ReactNode }) {
   );
 }
 
+export function Section({ title, children }: { title: string; children: ReactNode }) {
+  return (
+    <section>
+      <h3 className="kupa-label pb-1 text-muted-foreground">{title}</h3>
+      <ul className="-mx-2">{children}</ul>
+    </section>
+  );
+}
+
 export function ProgramList({ programs }: { programs: ReadonlyArray<AgentProgram> }) {
   const gt = useGT();
   const nameOf = ({ agent }: AgentProgram) =>
