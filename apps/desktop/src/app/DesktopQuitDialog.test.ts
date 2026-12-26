@@ -14,6 +14,7 @@ import * as DesktopState from "./DesktopState.ts";
 
 const openWindow = () => {
   const sent: DesktopQuitStage[] = [];
+  const attention: string[] = [];
   const contents = Object.assign(new NodeEvents.EventEmitter(), {
     isCrashed: () => false,
     isDestroyed: () => false,
@@ -22,13 +23,15 @@ const openWindow = () => {
   });
   const window = Object.assign(new NodeEvents.EventEmitter(), {
     isDestroyed: () => false,
+    isFocused: () => false,
+    flashFrame: () => void attention.push("flash"),
     webContents: contents,
   });
   const provide = Effect.provideService(ElectronWindow.ElectronWindow, {
     main: Effect.succeedSome(window),
-    reveal: () => Effect.void,
+    reveal: () => Effect.sync(() => void attention.push("focus")),
   } as unknown as ElectronWindow.ElectronWindow["Service"]);
-  return { contents, provide, sent, window };
+  return { attention, contents, provide, sent, window };
 };
 
 const answer = Effect.fn("test.answer")(function* (
@@ -54,6 +57,23 @@ it.effect("takes the answer from the page once the page has drawn the question",
     assert.isTrue(yield* answer(id, "pause"));
     assert.deepEqual(yield* Fiber.join(asking), Option.some("pause"));
     assert.isFalse(yield* answer(id, "cancel"));
+  }).pipe(Effect.provide(DesktopState.layer)),
+);
+
+it.effect("takes the focus to ask, but not to report the outcome", () =>
+  Effect.gen(function* () {
+    for (const [stage, expected] of [
+      [{ stage: "ask" }, "focus"],
+      [{ stage: "result", jobs: null }, "flash"],
+    ] as const) {
+      const page = openWindow();
+      const shown = yield* Effect.forkChild(DesktopQuitDialog.show(stage).pipe(page.provide));
+      yield* Effect.yieldNow;
+      yield* answer(page.sent[0]!.id, "seen");
+      yield* answer(page.sent[0]!.id, "close");
+      assert.deepEqual(yield* Fiber.join(shown), Option.some("close"));
+      assert.deepEqual(page.attention, [expected]);
+    }
   }).pipe(Effect.provide(DesktopState.layer)),
 );
 

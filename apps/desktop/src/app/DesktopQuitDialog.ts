@@ -63,7 +63,9 @@ export const show = Effect.fn("DesktopQuitDialog.show")(
             ...stage,
             id,
           } satisfies DesktopQuitStage);
-          yield* electronWindow.reveal(window);
+          // Stopping takes a while. Someone who has moved on to another app keeps their focus.
+          if (stage.stage === "ask") yield* electronWindow.reveal(window);
+          else if (!window.isFocused()) window.flashFrame(true);
           const drawn = yield* Effect.raceFirst(
             Effect.as(Deferred.await(seen), true),
             Effect.as(Deferred.await(answered), false),
