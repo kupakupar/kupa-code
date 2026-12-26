@@ -5,6 +5,7 @@ import type {
   ServerProviderResetCredits,
   ServerProviderUsageLimits,
   ServerProviderUsageWindow,
+  UsageLimitSourceSnapshot,
 } from "@t3tools/contracts";
 import { mSource, msg, plural, part, type Msg } from "gt-i18n";
 import type { M } from "gt-i18n";
@@ -334,6 +335,19 @@ export function resetCreditChoices(
  * `full` reads "resets in 2h 5m", `in` reads "in 2h 5m", `refill` reads "↻ 2h 5m".
  * @public
  */
+/** Why a quota source has nothing to show for an account. Null when it says what is left. */
+export function quotaNotice(
+  account: NonNullable<UsageLimitSourceSnapshot["quotaAccounts"]>[number],
+  resolve: M = mSource,
+): string | null {
+  if (account.status === "stale") {
+    return resolve(msg("Out of date. What is left is unknown until the source reads it again."));
+  }
+  return account.windows.length === 0
+    ? resolve(msg("The source could not say what is left."))
+    : null;
+}
+
 export function formatResetsIn(
   window: ServerProviderUsageWindow,
   now: number,

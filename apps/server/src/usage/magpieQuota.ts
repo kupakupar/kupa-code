@@ -1,4 +1,5 @@
 import { HttpQuotaResponse } from "@t3tools/contracts";
+import { QUOTA_READING_TTL_MS } from "@t3tools/shared/usageLimits";
 import * as DateTime from "effect/DateTime";
 import * as Hash from "effect/Hash";
 import * as Schema from "effect/Schema";
@@ -51,7 +52,9 @@ export function magpieSubscriptions(
     seen.set(anonymous, occurrence);
     const id = `codex-${anonymous}-${occurrence}`;
     const stale =
-      !Number.isFinite(observed) || observed > now + 60_000 || now - observed > 10 * 60_000;
+      !Number.isFinite(observed) ||
+      observed > now + 60_000 ||
+      now - observed > QUOTA_READING_TTL_MS;
     const windows =
       row.error || stale
         ? []

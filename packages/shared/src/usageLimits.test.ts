@@ -678,9 +678,48 @@ describe("pools", () => {
         },
       ],
     ]);
-    const sources = collectHttpQuotaSources(input);
+    const sources = collectHttpQuotaSources(input, now);
     expect(sources.map((quotaSource) => quotaSource.label)).toEqual(labels);
     expect(sources.at(-1)?.quotaAccounts?.[0]?.label).toBe("2026-09-03T11:30:00.000Z");
+  });
+
+  it("stops saying what is left once a dated reading is too old", () => {
+    const read = Date.parse("2026-09-03T11:55:00.000Z");
+    const account = { label: "Codex", windows: [window], checkedAt: "2026-09-03T11:55:00.000Z" };
+    const input = new Map([
+      [
+        EnvironmentId.make("env-a"),
+        {
+          ...laptop,
+          serverConfig: {
+            providers: [],
+            usageLimitSources: [
+              {
+                ...source,
+                kind: "http" as const,
+                accounts: [],
+                quotaAccounts: [
+                  { ...account, id: "dated", status: "available" as const },
+                  { ...account, id: "undated" },
+                ],
+              },
+            ],
+          },
+        },
+      ],
+    ]);
+    const at = (minutes: number) =>
+      collectHttpQuotaSources(input, read + minutes * 60_000)[0]?.quotaAccounts?.map(
+        ({ id, status, windows }) => [id, status, windows.length],
+      );
+    expect(at(10)).toEqual([
+      ["dated", "available", 1],
+      ["undated", undefined, 1],
+    ]);
+    expect(at(11)).toEqual([
+      ["dated", "stale", 0],
+      ["undated", undefined, 1],
+    ]);
   });
 
   it("names a failed account of a hub shared by two environments once", () => {

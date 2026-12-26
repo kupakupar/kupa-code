@@ -10707,6 +10707,8 @@
   ],
   "c654435483563cc5": "Utiliser une réinitialisation",
   "6db8626a6ba79629": "Cela utilise un crédit de votre compte et efface les fenêtres de limite de débit actuelles. Cette action est irréversible.",
+  "a4c08461055ab01f": "Données périmées. Le reste est inconnu tant que la source ne l’a pas relu.",
+  "658b38ae95d84990": "La source n’a pas pu indiquer ce qui reste.",
   "83f1507db48c66df": "réinitialisation maintenant",
   "39adbae8d6cc5a6e": ["dans ", ["duration"]],
   "ef8e07afd76da1f0": ["↻ ", ["duration"]],

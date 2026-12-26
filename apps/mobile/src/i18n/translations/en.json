@@ -10481,6 +10481,8 @@
   ],
   "c654435483563cc5": "Use reset",
   "6db8626a6ba79629": "This redeems one credit on your account and clears the current rate-limit windows. It cannot be undone.",
+  "a4c08461055ab01f": "Out of date. What is left is unknown until the source reads it again.",
+  "658b38ae95d84990": "The source could not say what is left.",
   "83f1507db48c66df": "resets now",
   "39adbae8d6cc5a6e": ["in ", ["duration"]],
   "ef8e07afd76da1f0": ["↻ ", ["duration"]],

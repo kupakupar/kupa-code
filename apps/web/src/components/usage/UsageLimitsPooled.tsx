@@ -50,6 +50,7 @@ import {
   cursorUsageWindowDetails,
   formatDuration,
   formatResetsIn,
+  quotaNotice,
   resetCreditChoices,
   type UnlimitedProvider,
   usageWindowLabel,
@@ -822,7 +823,7 @@ export function UsageLimitsPooled({
   const [segmentPopover] = useState(() => PopoverCreateHandle<SegmentPayload>());
   const segmentPopoverActions = useRef<PopoverPrimitive.Root.Actions | null>(null);
   const pools = collectLimitPools(collectLimitAccounts(presentations), now);
-  const quotaSources = collectHttpQuotaSources(presentations);
+  const quotaSources = collectHttpQuotaSources(presentations, now);
   const notices = collectLimitNotices(presentations, m);
   const unlimited = collectUnlimitedProviders(presentations, m);
   const externalLinks = collectExternalUsageLinks(presentations, m);
@@ -917,19 +918,22 @@ function QuotaSource({
       </div>
       {source.quotaAccounts?.map((account) => {
         const read = formatRelativeTimeLabel(account.checkedAt ?? source.checkedAt, now, m);
+        const notice = quotaNotice(account, m);
         return (
           <div key={account.id} className="space-y-1">
             <div className="flex flex-wrap items-baseline justify-between gap-x-3">
               <h3 className="text-sm font-medium">{account.label}</h3>
               <span className="text-xs text-muted-foreground">{gt`Read ${{ time: read }}`}</span>
             </div>
-            {account.status === "stale" ? (
-              <p className="text-sm text-warning-foreground">
-                <T>Out of date. What is left is unknown until the source reads it again.</T>
-              </p>
-            ) : account.windows.length === 0 ? (
-              <p className="text-sm text-muted-foreground">
-                <T>The source could not say what is left.</T>
+            {notice !== null ? (
+              <p
+                className={
+                  account.status === "stale"
+                    ? "text-sm text-warning-foreground"
+                    : "text-sm text-muted-foreground"
+                }
+              >
+                {notice}
               </p>
             ) : (
               account.windows.map((window) => {

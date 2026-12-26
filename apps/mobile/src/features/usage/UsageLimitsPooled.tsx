@@ -19,6 +19,7 @@ import {
   collectExternalUsageLinks,
   collectLimitNotices,
   cursorUsageWindowDetails,
+  quotaNotice,
   usageWindowLabel,
 } from "@t3tools/shared/usageLimitsCopy";
 import { msg, T, useGT, useMessages, Var, plural, part } from "gt-react-native";
@@ -558,7 +559,7 @@ export function UsageLimitsSection({
       ? presentations
       : new Map([...presentations].filter(([id]) => selectedEnvironmentIds.has(id)));
   const pools = collectLimitPools(collectLimitAccounts(selected), now);
-  const quotaSources = collectHttpQuotaSources(selected);
+  const quotaSources = collectHttpQuotaSources(selected, now);
   const m = useMessages();
   const notices = collectLimitNotices(selected, m);
   const externalLinks = collectExternalUsageLinks(selected, m);
@@ -583,6 +584,9 @@ export function UsageLimitsSection({
           {source.quotaAccounts?.map((account) => (
             <View key={account.id} className="gap-1">
               <Text className="text-sm font-t3-medium text-foreground">{account.label}</Text>
+              {quotaNotice(account, m) === null ? null : (
+                <Text className="text-sm text-foreground-muted">{quotaNotice(account, m)}</Text>
+              )}
               {account.windows.map((window) => {
                 const remaining = remainingPercent(window);
                 const reset = resetLabels(window, now, m);

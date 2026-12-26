@@ -530,7 +530,7 @@ function QuestionCard({
                   void answers.submit();
                 }}
               >
-                {gt`Submit to ${{ name: member.name }}`}
+                {gt`Submit to ${{ name }}`}
               </Button>
             )}
           </div>
@@ -554,6 +554,8 @@ export function QuestionCards({
 }) {
   // Undefined until the user unfolds, folds or submits a card. Null while they are all folded.
   const [chosen, setChosen] = useState<string | null>();
+  // Once all are answered the next one to come in unfolds again.
+  if (questions.length === 0 && chosen !== undefined) setChosen(undefined);
   const open = chosen === undefined ? questions[0]?.key : chosen;
   return questions.map((asked) => (
     <QuestionCard

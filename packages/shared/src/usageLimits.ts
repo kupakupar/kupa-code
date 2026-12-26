@@ -402,7 +402,24 @@ export interface LimitAccount {
   readonly limits: ServerProviderUsageLimits;
 }
 
-export function collectHttpQuotaSources(presentations: Parameters<typeof collectLimitAccounts>[0]) {
+/** How long what a source last read still says what is left. */
+export const QUOTA_READING_TTL_MS = 10 * MINUTE;
+
+/** A page left open outlives the reading it was sent, so its age is checked again here. */
+function datedQuota<Account extends NonNullable<UsageLimitSourceSnapshot["quotaAccounts"]>[number]>(
+  account: Account,
+  now: number,
+): Account {
+  if (account.status === undefined || account.checkedAt === undefined) return account;
+  return now - Date.parse(account.checkedAt) > QUOTA_READING_TTL_MS
+    ? { ...account, status: "stale", windows: [] }
+    : account;
+}
+
+export function collectHttpQuotaSources(
+  presentations: Parameters<typeof collectLimitAccounts>[0],
+  now: number,
+) {
   const sources = new Map<
     string,
     { source: UsageLimitSourceSnapshot; environmentLabels: Set<string> }
@@ -423,6 +440,7 @@ export function collectHttpQuotaSources(presentations: Parameters<typeof collect
   }
   return [...sources].map(([key, { source, environmentLabels }]) => ({
     ...source,
+    quotaAccounts: source.quotaAccounts?.map((account) => datedQuota(account, now)),
     key,
     label:
       presentations.size > 1 && environmentLabels.size === 1

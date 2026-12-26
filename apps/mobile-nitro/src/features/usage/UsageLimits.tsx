@@ -19,6 +19,7 @@ import {
   collectExternalUsageLinks,
   collectLimitNotices,
   cursorUsageWindowDetails,
+  quotaNotice,
 } from "@t3tools/shared/usageLimitsCopy";
 import { Atom } from "effect/reactivity";
 import { msg } from "gt-i18n";
@@ -475,6 +476,11 @@ const QuotaSourceCard = memo(function QuotaSourceCard(props: {
             <Text fontSize={14} fontWeight="medium" color={theme.foreground}>
               {account.label}
             </Text>
+            {account.status !== "stale" && account.windows.length > 0 ? null : (
+              <Text fontSize={14} color={theme.secondary} numberOfLines={0}>
+                {quotaNotice(account, m) ?? ""}
+              </Text>
+            )}
             {account.windows.map((window) => {
               const remaining = remainingPercent(window);
               const reset = resetLabels(window, now, m);
@@ -612,7 +618,7 @@ export function useUsageLimitBlocks(props: {
     if (!enabled) return [];
     const selected = selectPresentations(presentations, selectedEnvironmentIds);
     const pools = collectLimitPools(collectLimitAccounts(selected), now);
-    const quotaSources = collectHttpQuotaSources(selected);
+    const quotaSources = collectHttpQuotaSources(selected, now);
     const notices = collectLimitNotices(selected, m);
     const externalLinks = collectExternalUsageLinks(selected, m);
     const blocks: { readonly key: string; readonly node: ReactNode; readonly signature: string }[] =
