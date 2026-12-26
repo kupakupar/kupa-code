@@ -404,6 +404,7 @@ function GroupConversation({
           ),
           notes: item.notes,
           from: [...new Set([...item.recalledFrom, ...recalled.map(({ key }) => key)])],
+          elsewhere: tooLate.length + unknown.length > 0 || item.moreCopies === true,
         });
         updateDraft(group.id, (current) =>
           current.quote?.itemId === item.id ? { ...current, quote: null } : current,

@@ -332,5 +332,8 @@ export interface GroupChatController {
   ) => Promise<LoadBackResult>;
 }
 
-/** `further`: there is more history than one search goes through. */
-export type LoadBackResult = "found" | "further" | "absent" | "failed";
+/**
+ * `further`: there is more history than one search goes through. `unread`: a member that may hold
+ * the item cannot be read now. `failed`: already reported.
+ */
+export type LoadBackResult = "found" | "further" | "absent" | "unread" | "failed";

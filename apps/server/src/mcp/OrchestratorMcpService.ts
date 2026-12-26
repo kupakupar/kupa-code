@@ -78,6 +78,7 @@ import {
   SECRET_REQUEST_UNSAVED_NOTE,
 } from "@t3tools/contracts";
 import { expandAssistantCitationsForProvider } from "@t3tools/shared/assistantCitations";
+import { GROUP_MESSAGE_ID } from "@t3tools/shared/groupQuote";
 import { getProviderOptionCurrentValue, withLegacyUltracodeEffort } from "@t3tools/shared/model";
 import { backgroundWorkHoldsCompletion } from "@t3tools/shared/orchestrationV2PendingBackgroundWork";
 import { runRanAfter } from "@t3tools/shared/orchestrationV2ThreadError";
@@ -4229,7 +4230,7 @@ const make = Effect.gen(function* () {
       const messagesByThreadId = new Map(sourceMessages);
       // A targeted read may request zero recent runs. Only fetch the exact local handoffs on this page.
       const handoffIds = (messagesByThreadId.get(shell.id) ?? []).flatMap((message) =>
-        message.senderThreadId && message.id.startsWith("message:group:v1:") && message.runId
+        message.senderThreadId && message.id.startsWith(GROUP_MESSAGE_ID) && message.runId
           ? [message.runId]
           : [],
       );

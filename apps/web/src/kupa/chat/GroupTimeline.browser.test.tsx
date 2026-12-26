@@ -39,7 +39,7 @@ const reply = (memberKey: string, id: string, second: number): GroupTimelineItem
 
 const answerTo = (group: GroupChat, itemId: string): GroupTimelineItem => ({
   kind: "message",
-  id: `${group.members[1]!.key}:message:group:v1:1`,
+  id: `${group.members[1]!.key}:message:group:v1:reply:1`,
   createdAt: "2026-01-01T00:01:00.000Z",
   sender: { kind: "member", memberKey: group.members[0]!.key },
   text: withQuote({ itemId, author: "Codex", text: "The old plan" }, "Do that one."),
@@ -48,7 +48,7 @@ const answerTo = (group: GroupChat, itemId: string): GroupTimelineItem => ({
   deliveries: [
     {
       memberKey: group.members[1]!.key,
-      messageId: MessageId.make("message:group:v1:1"),
+      messageId: MessageId.make("message:group:v1:reply:1"),
       runId: null,
       queuedRunId: null,
       state: "queued",

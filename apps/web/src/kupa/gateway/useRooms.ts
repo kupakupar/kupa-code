@@ -93,6 +93,7 @@ const isDispatchRefusal = Schema.is(OrchestrationV2DispatchCommandError);
 const SENT_COPY_LINGER_MS = 15_000;
 /** How far back one click on a quote reads. Each page is a request to every member's server. */
 const LOAD_BACK_PAGES = 6;
+const LATEST_TURNS = 3;
 const NOTHING: ReadonlyArray<never> = [];
 
 /** The groups alone, for views that list them and send nothing. */
@@ -161,13 +162,19 @@ export function useGroupChatController(): GroupChatController {
     return failure === undefined;
   };
 
-  const loadEarlier = async (members: ReadonlyArray<GroupChatMember>): Promise<boolean> => {
+  const loadEarlier = async (
+    members: ReadonlyArray<GroupChatMember>,
+    foldedTurn?: string,
+  ): Promise<boolean> => {
     const title = gt`Could not load earlier messages`;
     const results = await Promise.all(
       members.map(({ threadRef }) =>
         loadEarlierHistory({
           environmentId: threadRef.environmentId,
-          input: { threadId: threadRef.threadId },
+          input: {
+            threadId: threadRef.threadId,
+            ...(foldedTurn === undefined ? {} : { workAnchorId: foldedTurn }),
+          },
         }),
       ),
     );
@@ -513,27 +520,53 @@ export function useGroupChatController(): GroupChatController {
 
     loadBackTo: async (group, itemId, signal) => {
       const holders = holdersOf(itemId, group.members);
-      const found = () =>
-        holders.some(({ key, threadRef }) =>
-          appAtomRegistry
-            .get(environmentThreadDetails.isolatedTimelineVisibleTurnItemsAtom(threadRef))
-            .some(
-              ({ item }) => "messageId" in item && messageItemId(key, item.messageId) === itemId,
-            ),
+      const unread = await untilRead(holders, signal);
+      const rowsOf = ({ threadRef }: GroupChatMember) =>
+        appAtomRegistry.get(
+          environmentThreadDetails.isolatedTimelineVisibleTurnItemsAtom(threadRef),
         );
+      const found = () =>
+        holders.some((member) =>
+          rowsOf(member).some(
+            ({ item }) =>
+              `${member.key}:${item.id}` === itemId ||
+              ("messageId" in item && messageItemId(member.key, item.messageId) === itemId),
+          ),
+        );
+      // What a member said on the way to an answer is left out once that turn is over.
+      const foldedTurns = () =>
+        (itemId.includes("\u0000") ? holders : [])
+          .flatMap((member) =>
+            rowsOf(member).flatMap(({ item, sourceItemId }) =>
+              item.deferredWork?.deferredTurn === true ? [{ member, sourceItemId }] : [],
+            ),
+          )
+          .reverse();
+      const unfold = async (limit: number) => {
+        for (const { member, sourceItemId } of foldedTurns().slice(0, limit)) {
+          if (signal.aborted || found()) return true;
+          if (!(await loadEarlier([member], sourceItemId))) return false;
+        }
+        return true;
+      };
       const withEarlier = (members: ReadonlyArray<GroupChatMember>) =>
         members.filter(
           ({ threadRef }) =>
             appAtomRegistry.get(environmentThreadDetails.historyAtom(threadRef)).hasMoreHistory,
         );
+      // An answer usually follows soon, so try the latest turns before going further back.
+      if (!found() && !(await unfold(LATEST_TURNS))) return "failed";
       for (let page = 0; page < LOAD_BACK_PAGES; page++) {
+        if (signal.aborted) return "further";
         if (found()) return "found";
-        if (withEarlier(holders).length === 0) return "absent";
+        if (withEarlier(holders).length === 0) break;
         // Every member goes back together, so what was said around the original is there too.
         if (!(await loadEarlier(withEarlier(group.members)))) return "failed";
-        if (signal.aborted) return "further";
       }
-      return found() ? "found" : withEarlier(holders).length === 0 ? "absent" : "further";
+      if (withEarlier(holders).length === 0 && !(await unfold(LOAD_BACK_PAGES))) return "failed";
+      if (found()) return "found";
+      if (withEarlier(holders).length + foldedTurns().length > 0) return "further";
+      return unread ? "unread" : "absent";
     },
   };
 }
@@ -569,6 +602,33 @@ const memberFeedsAtom = Atom.family((keys: string) =>
     }),
   ).pipe(Atom.setIdleTTL(0), Atom.withLabel("web-group-member-feeds")),
 );
+
+/** Waits for the members' newest messages. True when some of them cannot be read now. */
+const untilRead = (members: ReadonlyArray<GroupChatMember>, signal: AbortSignal) =>
+  new Promise<boolean>((resolve) => {
+    const offline = new Set(
+      members
+        .filter(({ status }) => status === "offline")
+        .map(({ threadRef }) => threadKey(threadRef)),
+    );
+    let stop = () => {};
+    const done = (unread: boolean) => {
+      signal.removeEventListener("abort", onAbort);
+      queueMicrotask(() => stop());
+      resolve(unread);
+    };
+    const onAbort = () => done(true);
+    signal.addEventListener("abort", onAbort);
+    stop = appAtomRegistry.subscribe(
+      memberFeedsAtom(JSON.stringify(members.map(({ threadRef }) => threadKey(threadRef)))),
+      (feeds) => {
+        const waiting = feeds.filter(({ loaded }) => !loaded);
+        if (waiting.every(({ key, failed }) => failed || offline.has(key)))
+          done(waiting.length > 0);
+      },
+      { immediate: true },
+    );
+  });
 
 const NO_MESSAGE_ATOM: Atom.Atom<OrchestrationV2ProjectedTurnItem | null> = Atom.make(null);
 

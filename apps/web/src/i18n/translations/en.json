@@ -23987,6 +23987,8 @@
   ],
   "17efe9df367436a9": [["name"], " compacted its context"],
   "389d876740293910": [["name"], " was stopped"],
+  "f306179209a9a0e5": "The original message cannot be loaded right now",
+  "633d47790d77640b": "Not all of this group's history could be read. Try again once every member is connected.",
   "0e2977da0f603be4": "The original message is not here",
   "289efbae44470205": "It belongs to a member who is no longer in this group.",
   "abe55fcd25699820": "It is not in the history of this group any more.",

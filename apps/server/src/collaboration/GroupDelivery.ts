@@ -5,7 +5,7 @@ import {
   type ProjectId,
   ThreadId,
 } from "@t3tools/contracts";
-import { withQuote } from "@t3tools/shared/groupQuote";
+import { GROUP_MESSAGE_ID, GROUP_REPLY_ID, withQuote } from "@t3tools/shared/groupQuote";
 import * as Digest from "effect/crypto/Digest";
 import * as Effect from "effect/Effect";
 import * as Schema from "effect/Schema";
@@ -93,7 +93,7 @@ export const make = Effect.gen(function* () {
         threadId,
         senderThreadId,
         commandId,
-        messageId: MessageId.make(`message:group:v1:${messageKey}`),
+        messageId: MessageId.make(`${reply ? GROUP_REPLY_ID : GROUP_MESSAGE_ID}${messageKey}`),
         text,
         attachments: [],
         mode: "queue",

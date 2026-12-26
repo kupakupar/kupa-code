@@ -7,6 +7,7 @@ import {
   type ServerProvider,
   ThreadId,
 } from "@t3tools/contracts";
+import { GROUP_MESSAGE_ID, GROUP_REPLY_ID } from "@t3tools/shared/groupQuote";
 import { describe, expect, it } from "vite-plus/test";
 
 import { deriveTimelineEntriesFromVisibleTurnItems, type TimelineEntry } from "~/session-logic";
@@ -361,14 +362,17 @@ describe("mergeGroupTimeline", () => {
         member: second!,
         entries: [
           message("message:mcp:1", 2, fromPeer),
-          message("message:group:v1:2", 3, fromPeer),
-          message("answer", 4, { text, role: "assistant" }),
+          // Sent by an earlier version, which let the member write this itself.
+          message(`${GROUP_MESSAGE_ID}2`, 3, fromPeer),
+          message(`${GROUP_REPLY_ID}3`, 4, fromPeer),
+          message("answer", 5, { text, role: "assistant" }),
         ],
         queued: [],
       },
     ]);
     expect(items.map((item) => quoteOf(item).quote?.text ?? null)).toEqual([
       "可以发布",
+      null,
       null,
       "可以发布",
       null,
@@ -446,6 +450,13 @@ describe("messages only this app knows about", () => {
         outgoing: [{ memberKey: gemini!.key, state: "lost" }],
         recalledFrom: [claude!.key],
       },
+    ]);
+    // Codex had read it, but that part of its history is not loaded.
+    const unread = { member: codex!, entries: [message("later", 5)], queued: [], partial: true };
+    const kept = recalled.map((message) => ({ ...message, elsewhere: true }));
+    expect(mergeGroupTimeline([unread], { outgoing: [], recalled: kept })).toMatchObject([
+      { kind: "message", id: shared, text: "hi", recalledFrom: [claude!.key] },
+      { kind: "message" },
     ]);
     // Once nobody has it, only the note is left.
     expect(mergeGroupTimeline([], { outgoing: [], recalled })).toMatchObject([

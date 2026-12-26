@@ -6,7 +6,7 @@ import {
   type OrchestrationV2TurnItem,
   type RunId,
 } from "@t3tools/contracts";
-import { type Quote, splitQuote } from "@t3tools/shared/groupQuote";
+import { GROUP_REPLY_ID, type Quote, splitQuote, withQuote } from "@t3tools/shared/groupQuote";
 
 import type { ChatAttachment, ChatMessage } from "~/types";
 import {
@@ -509,6 +509,8 @@ export interface RecalledMessage {
   readonly notes?: ReadonlyArray<MessageNote>;
   /** Whose copies were taken back. Absent when it was all of them. */
   readonly from?: ReadonlyArray<GroupMemberKey>;
+  /** Someone kept a copy, or may have: not every copy was loaded when it was taken back. */
+  readonly elsewhere?: boolean;
 }
 
 function sessionNotice(item: OrchestrationV2TurnItem): SessionNotice | null {
@@ -823,7 +825,17 @@ export function mergeGroupTimeline(
       },
     });
   }
-  for (const { id, createdAt, text, quote, notes = [], from } of local.recalled) {
+  const unloaded = timelines.flatMap(({ member, entries, partial }) =>
+    partial === true ? [{ memberKey: member.key, until: entries[0]?.createdAt }] : [],
+  );
+  /** Whether a member outside `known` may have a copy from `sentAt` in history that is not here. */
+  const mayHoldCopy = (sentAt: string, known: ReadonlyArray<GroupMemberKey>) =>
+    unloaded.some(
+      ({ memberKey, until }) =>
+        (until === undefined || sentAt < until) && !known.includes(memberKey),
+    );
+  for (const message of local.recalled) {
+    const { id, createdAt, text, quote, notes = [], from } = message;
     const recalled: PlacedItem = {
       sortAt: createdAt,
       item: { kind: "recalled", id: `recalled:${id}`, createdAt, text, quote, notes },
@@ -831,7 +843,27 @@ export function mergeGroupTimeline(
     const index = messageIndex.get(id);
     const kept = index === undefined ? undefined : placed[index];
     if (index === undefined || kept?.item.kind !== "message") {
-      placed.push(recalled);
+      placed.push(
+        from !== undefined && message.elsewhere === true && mayHoldCopy(createdAt, from)
+          ? {
+              sortAt: createdAt,
+              item: {
+                kind: "message",
+                id,
+                createdAt,
+                sender: { kind: "you" },
+                text: withQuote(quote, text),
+                attachments: [],
+                notes,
+                deliveries: [],
+                outgoing: [],
+                localImages: [],
+                imagesLost: false,
+                recalledFrom: from,
+              },
+            }
+          : recalled,
+      );
       continue;
     }
     // Someone else still has it, so it stays a message and says whom it was taken back from.
@@ -842,18 +874,14 @@ export function mergeGroupTimeline(
         ? recalled
         : { ...kept, item: { ...kept.item, deliveries, recalledFrom: [...takenBack] } };
   }
-  const unloaded = timelines.flatMap(({ member, entries, partial }) =>
-    partial === true ? [{ memberKey: member.key, until: entries[0]?.createdAt }] : [],
-  );
   return placed
     .toSorted((a, b) => (a.sortAt < b.sortAt ? -1 : a.sortAt > b.sortAt ? 1 : 0))
     .map(({ sortAt, item }) =>
       item.kind === "message" &&
       isSentToGroup(item) &&
-      unloaded.some(
-        ({ memberKey, until }) =>
-          (until === undefined || sortAt < until) &&
-          !item.deliveries.some((delivery) => delivery.memberKey === memberKey),
+      mayHoldCopy(
+        sortAt,
+        item.deliveries.map(({ memberKey }) => memberKey),
       )
         ? { ...item, moreCopies: true }
         : item,
@@ -910,9 +938,6 @@ export function canCheckQuote(
   );
 }
 
-/** The server writes these ids itself, together with the quote it looked up. */
-const PEER_MESSAGE_ID = "message:group:v1:";
-
 /**
  * What a message quotes, and its words without that. An agent can type the same opening to put
  * words in someone's mouth, so only one this app or its server wrote counts as a quote.
@@ -922,7 +947,7 @@ export function quoteOf(item: GroupTimelineItem): ReturnType<typeof splitQuote> 
   const vouched =
     item.kind === "message" &&
     (item.sender.kind === "you" ||
-      item.deliveries.some(({ messageId }) => messageId.startsWith(PEER_MESSAGE_ID)));
+      item.deliveries.some(({ messageId }) => messageId.startsWith(GROUP_REPLY_ID)));
   return vouched ? splitQuote(text) : { quote: null, text };
 }
 

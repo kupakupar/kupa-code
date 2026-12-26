@@ -1,4 +1,9 @@
 /** A message another one answers. It travels inside the text, because that is all an agent reads. */
+/** One member's message to another. */
+export const GROUP_MESSAGE_ID = "message:group:v1:";
+/** The same, with a quote the server looked up. Earlier versions let a member write one itself. */
+export const GROUP_REPLY_ID = `${GROUP_MESSAGE_ID}reply:`;
+
 export interface Quote {
   /** The quoted item's id in the group timeline, so a click can go back to it. */
   readonly itemId: string;
@@ -57,4 +62,10 @@ export function splitQuote(text: string): { readonly quote: Quote | null; readon
     },
     text: text.slice(match[0].length),
   };
+}
+
+/** `next` as an edit of a reply: a quote other than the one that was looked up becomes plain text. */
+export function editedReply(previous: string, next: string): string {
+  const quoted = previous.slice(0, previous.length - splitQuote(previous).text.length);
+  return quoted !== "" && next.startsWith(quoted) ? next : withQuote(null, next);
 }

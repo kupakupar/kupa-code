@@ -21580,6 +21580,8 @@
   ],
   "17efe9df367436a9": [["name"], " compactó su contexto"],
   "389d876740293910": ["Se detuvo a ", ["name"]],
+  "f306179209a9a0e5": "Ahora no se puede cargar el mensaje original",
+  "633d47790d77640b": "No se pudo leer todo el historial de este grupo. Inténtalo de nuevo cuando todos los miembros estén conectados.",
   "0e2977da0f603be4": "El mensaje original no está aquí",
   "289efbae44470205": "Pertenece a un miembro que ya no está en este grupo.",
   "abe55fcd25699820": "Ya no está en el historial de este grupo.",

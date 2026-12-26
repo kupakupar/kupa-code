@@ -26,6 +26,7 @@ import {
 } from "@t3tools/contracts";
 import type * as ProviderAdapter from "@t3tools/provider-core/server/ProviderAdapter";
 import { makeSubagentChildThread } from "@t3tools/provider-core/server/subagentProjection";
+import { GROUP_REPLY_ID } from "@t3tools/shared/groupQuote";
 import * as Context from "effect/Context";
 import * as DateTime from "effect/DateTime";
 import * as Deferred from "effect/Deferred";
@@ -878,6 +879,23 @@ it.layer(makeTestLayer())("work a link starts", (it) => {
         assert.equal(
           yield* bodyOf(nested.messageId),
           `> 引用 Reviewer（#${encodeURIComponent(`${boxEnvironmentId}\u0000${higher}:${answer.messageId}`)}）\n> Checked.\n\nChecked.`,
+        );
+        const edit = (id: string, text: string) =>
+          orchestrator.dispatch({
+            type: "queued-run.edit",
+            commandId: CommandId.make(`edit:${id}`),
+            threadId: higher,
+            runId: nested.runId,
+            text,
+          });
+        const head = (yield* bodyOf(nested.messageId))!.replace("Checked.\n\nChecked.", "");
+        assert.isTrue(nested.messageId.startsWith(GROUP_REPLY_ID));
+        yield* edit("words", `${head}Checked.\n\nChecked twice.`);
+        assert.equal(yield* bodyOf(nested.messageId), `${head}Checked.\n\nChecked twice.`);
+        yield* edit("quote", `${head}Ship it.\n\nChecked twice.`);
+        assert.equal(
+          yield* bodyOf(nested.messageId),
+          `${head.replace("> 引用", ">引用")}Ship it.\n\nChecked twice.`,
         );
         for (const word of ["引用", "摘自"]) {
           const forged = yield* call(agent, "t3_group_send", {

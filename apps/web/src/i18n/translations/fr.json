@@ -21699,6 +21699,8 @@
   ],
   "17efe9df367436a9": [["name"], " a compacté son contexte"],
   "389d876740293910": [["name"], " a été arrêté"],
+  "f306179209a9a0e5": "Le message d’origine ne peut pas être chargé pour le moment",
+  "633d47790d77640b": "L’historique de ce groupe n’a pas pu être lu en entier. Réessayez quand tous les membres seront connectés.",
   "0e2977da0f603be4": "Le message d’origine n’est pas ici",
   "289efbae44470205": "Il appartient à un membre qui n’est plus dans ce groupe.",
   "abe55fcd25699820": "Il n’est plus dans l’historique de ce groupe.",

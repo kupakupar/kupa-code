@@ -1246,10 +1246,13 @@ export function GroupTimeline({
   const missed = leftIndex < 0 ? 0 : items.slice(leftIndex + 1).filter(isMessageLike).length;
   const menu = useMessageActions({ items, members, commands });
 
-  const stopLooking = () => {
+  const dropLookup = () => {
     lookup.current?.abort();
     if (furtherToast.current !== null) toastManager.close(furtherToast.current);
     furtherToast.current = null;
+  };
+  const stopLooking = () => {
+    dropLookup();
     setLookingFor(null);
     setSought(null);
   };
@@ -1268,6 +1271,14 @@ export function GroupTimeline({
     if (result === "found") return;
     setSought(null);
     if (result === "failed") return;
+    if (result === "unread") {
+      toastManager.add({
+        type: "info",
+        title: gt`The original message cannot be loaded right now`,
+        description: gt`Not all of this group's history could be read. Try again once every member is connected.`,
+      });
+      return;
+    }
     if (result === "absent") {
       toastManager.add({
         type: "info",
@@ -1332,12 +1343,12 @@ export function GroupTimeline({
         ? null
         : { itemId, offset: topWithin(scroller, top), limit, leftAt },
     );
+    dropLookup();
   });
   // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- reads where the rows are while they are still on the page
   useLayoutEffect(
     () => () => {
       onLeave();
-      lookup.current?.abort();
     },
     [],
   );
