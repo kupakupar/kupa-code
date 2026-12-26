@@ -1,5 +1,6 @@
 import { assert, it } from "@effect/vitest";
 import {
+  DESKTOP_UPDATE_IN_PROGRESS_MARKER_FILE,
   CheckpointId,
   CheckpointScopeId,
   CommandId,
@@ -25,6 +26,10 @@ import * as SqlClient from "effect/sql/SqlClient";
 import * as Statement from "effect/sql/Statement";
 import * as TestClock from "effect/testing/TestClock";
 
+import * as NodeServices from "@effect/platform-node/NodeServices";
+import * as Path from "effect/Path";
+import * as FileSystem from "effect/FileSystem";
+import * as SqlitePersistence from "../persistence/Sqlite.ts";
 import * as ServerSettings from "../serverSettings.ts";
 import * as EffectOutbox from "./EffectOutbox.ts";
 import * as EffectWorker from "./EffectWorker.ts";
@@ -64,6 +69,43 @@ function makeWorkerLayer(
     ),
   );
 }
+
+it.effect("holds admission at a desktop checkpoint and resumes exactly once after removal", () =>
+  Effect.scoped(
+    Effect.gen(function* () {
+      const fs = yield* FileSystem.FileSystem;
+      const path = yield* Path.Path;
+      const base = yield* fs.makeTempDirectoryScoped({ prefix: "kupa-outbox-update-" });
+      const runtime = path.join(base, "runtime");
+      yield* fs.makeDirectory(runtime);
+      const marker = path.join(runtime, DESKTOP_UPDATE_IN_PROGRESS_MARKER_FILE);
+      const db = path.join(base, "userdata", "statev2.sqlite");
+      const now = DateTime.toEpochMillis(yield* DateTime.now);
+      yield* fs.writeFileString(marker, `{"startedAt":${now},"expiresAt":${now + 60000}}`);
+      const item = {
+        id: "effect:update",
+        commandId: CommandId.make("cmd:update"),
+        threadId: ThreadId.make("thread:update"),
+        request: { type: "provider-turn.start" as const, runId: RunId.make("run:update") },
+      };
+      yield* Effect.gen(function* () {
+        const outbox = yield* EffectOutbox.EffectOutboxV2;
+        const sql = yield* SqlClient.SqlClient;
+        const enqueue = sql.withTransaction(outbox.enqueue([item]));
+        assert.equal((yield* enqueue.pipe(Effect.flip))._tag, "EffectOutboxError");
+        assert.isEmpty(yield* outbox.listByCommandId(item.commandId));
+        yield* fs.remove(marker);
+        yield* enqueue;
+        yield* enqueue;
+        assert.lengthOf(yield* outbox.listByCommandId(item.commandId), 1);
+      }).pipe(
+        Effect.provide(
+          EffectOutbox.layer.pipe(Layer.provideMerge(SqlitePersistence.layerFromPath(db))),
+        ),
+      );
+    }),
+  ).pipe(Effect.provide(NodeServices.layer)),
+);
 
 it.layer(layerTest)("EffectOutboxV2 and EffectWorkerV2", (it) => {
   it.effect("keeps one durable effect across command retries and executes it once", () =>

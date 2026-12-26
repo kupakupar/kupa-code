@@ -1,5 +1,7 @@
 // oxlint-disable effecttsgo/node-builtin-import -- Runs the same shell command electron-updater would, without blocking.
 import * as NodeChildProcess from "node:child_process";
+import * as NodeWorkerThreads from "node:worker_threads";
+import * as NodePath from "node:path";
 
 import * as Context from "effect/Context";
 import * as Deferred from "effect/Deferred";
@@ -9,7 +11,26 @@ import * as Schema from "effect/Schema";
 import * as Scope from "effect/Scope";
 
 import * as Electron from "electron";
-import { AppImageUpdater, autoUpdater, DebUpdater, MacUpdater } from "electron-updater";
+import {
+  AppImageUpdater,
+  autoUpdater,
+  DebUpdater,
+  MacUpdater,
+  NsisUpdater,
+  type UpdateInfo,
+} from "electron-updater";
+import { Provider, type ProviderRuntimeOptions } from "electron-updater/out/providers/Provider.js";
+import {
+  permitsUpdateRequest,
+  readWindowsRelease,
+  type KupaRelease,
+} from "../updates/kupaRelease.ts";
+import {
+  authenticode,
+  checkTasks,
+  verifyBytes,
+  type WindowsSafety,
+} from "../updates/windowsUpdateSafety.ts";
 
 type AutoUpdater = typeof autoUpdater;
 type SpawnLog = (cmd: string, args?: Array<string>, ...rest: Array<unknown>) => Promise<boolean>;
@@ -185,7 +206,8 @@ export type ElectronUpdaterError = typeof ElectronUpdaterError.Type;
 export class ElectronUpdater extends Context.Service<
   ElectronUpdater,
   {
-    readonly setFeedURL: (options: ElectronUpdaterFeedUrl) => Effect.Effect<void>;
+    readonly windows?: WindowsSafety;
+    readonly setFeedURL: (options: ElectronUpdaterFeedUrl, arch: string) => Effect.Effect<void>;
     readonly setAutoDownload: (value: boolean) => Effect.Effect<void>;
     readonly setAutoInstallOnAppQuit: (value: boolean) => Effect.Effect<void>;
     readonly setChannel: (channel: string) => Effect.Effect<void>;
@@ -274,11 +296,101 @@ const prepareInstall = (() => {
   );
 })();
 
+let pendingInstaller: UpdateInfo | undefined;
+function configureWindows(updater: NsisUpdater, options: ElectronUpdaterFeedUrl, arch: string) {
+  if (typeof options === "string" || !("provider" in options)) throw new Error("Unsupported feed");
+  const local =
+    options.provider === "generic" && "url" in options && typeof options.url === "string"
+      ? options.url
+      : undefined;
+  updater.disableWebInstaller = true;
+  updater.netSession.webRequest.onBeforeRequest((details, done) => {
+    done({ cancel: details.method !== "GET" || !permitsUpdateRequest(details.url, local) });
+  });
+  class WindowsReleaseProvider extends Provider<UpdateInfo> {
+    private current?: KupaRelease;
+    constructor(_options: unknown, _updater: unknown, runtime: ProviderRuntimeOptions) {
+      super(runtime);
+    }
+    override async getLatestVersion() {
+      this.current = await readWindowsRelease({
+        currentVersion: updater.currentVersion.version,
+        arch,
+        ...(local ? { local } : {}),
+        request: (url) =>
+          this.httpRequest(url, {
+            "User-Agent": "Kupa-Code-Updater",
+            ...(url.pathname.endsWith("/latest") ? { Accept: "application/json" } : {}),
+          }),
+      });
+      return this.current.info;
+    }
+    override resolveFiles(info: UpdateInfo) {
+      if (this.current?.info !== info || !this.current.asset || !info.files[0])
+        throw new Error("No verified Kupa release");
+      pendingInstaller = info;
+      return [{ url: this.current.asset, info: info.files[0] }];
+    }
+  }
+  updater.setFeedURL({ provider: "custom", updateProvider: WindowsReleaseProvider });
+}
+
 /** @public */
 export const make = ElectronUpdater.of({
-  setFeedURL: Effect.fn("ElectronUpdater.setFeedURL")(function (options) {
+  windows: {
+    check: checkTasks,
+    snapshot: (...args) =>
+      new Promise<void>((resolve, reject) => {
+        // integrity_check scans the whole database synchronously. Keep it off the Electron loop.
+        const worker = new NodeWorkerThreads.Worker(
+          NodePath.join(__dirname, "updates", "WindowsUpdateBackupWorker.cjs"),
+          {
+            workerData: args,
+            execArgv: [],
+            env: {},
+          },
+        );
+        let verified = false;
+        worker.once("message", (status: unknown) => {
+          verified = status === "verified";
+        });
+        worker.once("error", reject);
+        worker.once("exit", (code) => {
+          if (code === 0 && verified) resolve();
+          else reject(new Error("Update backup did not finish"));
+        });
+      }),
+    verify: async (version) => {
+      const path = (autoUpdater as unknown as { readonly installerPath: string | null })
+        .installerPath;
+      const file = pendingInstaller?.files[0];
+      if (!path || !file?.size || pendingInstaller?.version !== version)
+        throw new Error("Missing Kupa installer");
+      await verifyBytes(path, file.size, file.sha512);
+      return authenticode(path);
+    },
+    confirm: async (version, signature) => {
+      const result = await Electron.dialog.showMessageBox({
+        type: "warning",
+        title: "Kupa Code 更新",
+        message: "安装 Kupa Code " + version + " 并重启？",
+        detail:
+          (signature === "signed"
+            ? "Windows 签名有效。"
+            : "此安装包未签名，Windows 无法验证发布者。") +
+          "已核对文件大小和 SHA-512。将再次检查运行任务，备份会话数据库并关闭客户端，更新通常需要约一分钟。",
+        buttons: ["取消", "安装并重启"],
+        cancelId: 0,
+        defaultId: 0,
+        noLink: true,
+      });
+      return result.response === 1;
+    },
+  },
+  setFeedURL: Effect.fn("ElectronUpdater.setFeedURL")(function (options, arch) {
     return Effect.suspend(() => {
-      autoUpdater.setFeedURL(options);
+      if (autoUpdater instanceof NsisUpdater) configureWindows(autoUpdater, options, arch);
+      else autoUpdater.setFeedURL(options);
       return Effect.void;
     });
   }),

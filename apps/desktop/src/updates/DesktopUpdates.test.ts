@@ -999,7 +999,7 @@ describe("DesktopUpdates under a managed policy", () => {
     ).pipe(Effect.provide(Layer.merge(TestClock.layer(), harness.layer)));
   });
 
-  it.effect("updates from the administrator's feed", () => {
+  it.effect("refuses any administrator feed that can override the fixed release origin", () => {
     const harness = makeHarness({
       // Any user can set the mock flag; it must not redirect a managed feed.
       env: { T3CODE_DESKTOP_MOCK_UPDATES: "true" },
@@ -1010,10 +1010,8 @@ describe("DesktopUpdates under a managed policy", () => {
       Effect.gen(function* () {
         const updates = yield* DesktopUpdates.DesktopUpdates;
         yield* updates.configure;
-        assert.equal((yield* updates.getState).status, "idle");
-        assert.deepEqual(harness.feedUrls(), [
-          { provider: "generic", url: "https://updates.example.com/t3code" },
-        ]);
+        assert.equal((yield* updates.getState).status, "disabled");
+        assert.deepEqual(harness.feedUrls(), []);
       }),
     ).pipe(Effect.provide(Layer.merge(TestClock.layer(), harness.layer)));
   });
@@ -1036,7 +1034,8 @@ describe("DesktopUpdates under a managed policy", () => {
     const harness = makeHarness({
       appVersion: "1.2.3-nightly.20261028.1",
       // A managed app ignores the mock feed, so give it a real one.
-      policy: managed({ allowNightly: false, feedUrl: "https://updates.example.com/t3code" }),
+      appUpdateYml: "provider: github\nowner: kupakupar\nrepo: kupa-code",
+      policy: managed({ allowNightly: false }),
     });
 
     return Effect.scoped(
@@ -1062,4 +1061,204 @@ describe("DesktopUpdates under a managed policy", () => {
       }),
     ).pipe(Effect.provide(Layer.merge(TestClock.layer(), harness.layer)));
   });
+});
+
+describe("Kupa Windows installation safety", () => {
+  const version = "1.2.4";
+  const makeWindows = (
+    options: {
+      held?: boolean;
+      lateTask?: boolean;
+      failBackup?: boolean;
+      failVerify?: boolean;
+      approve?: boolean;
+      offline?: boolean;
+    } = {},
+  ) => {
+    let held = options.held;
+    const calls: string[] = [];
+    const harness = makeHarness({
+      platform: "win32",
+      backendDesiredRunning: !options.offline,
+      windows: {
+        verify: async () => {
+          calls.push("verify");
+          if (options.failVerify) throw new Error("hash mismatch");
+          return "unsigned";
+        },
+        confirm: async () => {
+          calls.push("confirm");
+          return options.approve !== false;
+        },
+        check: async (_dir, final, offline) => {
+          calls.push(offline ? "offline" : final ? "final" : "check");
+          if (held || (options.lateTask && final)) return { reason: "active-work" };
+          return undefined;
+        },
+        snapshot: async () => {
+          calls.push("snapshot");
+          if (options.failBackup) throw new Error("backup");
+        },
+      },
+      stopBackend: Effect.sync(() => {
+        calls.push("stop");
+      }),
+      quitAndInstall: Effect.sync(() => {
+        calls.push("install");
+      }),
+      checkForUpdates: Effect.sync(() => harness.emit("update-available", { version })),
+      downloadUpdate: Effect.sync(() => harness.emit("update-downloaded", { version })),
+    });
+    const ready = Effect.gen(function* () {
+      const updates = yield* DesktopUpdates.DesktopUpdates;
+      yield* updates.configure;
+      harness.emit("update-downloaded", { version });
+      yield* flushCallbacks;
+      return updates;
+    });
+    return {
+      harness,
+      ready,
+      calls,
+      release: () => {
+        held = false;
+      },
+      layer: Layer.merge(TestClock.layer(), harness.layer),
+    };
+  };
+  it.effect(
+    "keeps an official feed pinned even with a simulation flag and refuses foreign feeds",
+    () =>
+      Effect.gen(function* () {
+        for (const trusted of [true, false]) {
+          const h = makeHarness({
+            platform: "win32",
+            appUpdateYml: trusted
+              ? "provider: github\nowner: kupakupar\nrepo: kupa-code"
+              : "provider: github\nowner: pingdotgg\nrepo: t3code",
+          });
+          yield* Effect.scoped(
+            Effect.gen(function* () {
+              const updates = yield* DesktopUpdates.DesktopUpdates;
+              yield* updates.configure;
+              assert.equal((yield* updates.getState).enabled, trusted);
+              assert.deepEqual(
+                h.feedUrls(),
+                trusted
+                  ? [{ provider: "github", owner: "kupakupar", repo: "kupa-code", private: false }]
+                  : [],
+              );
+            }),
+          ).pipe(Effect.provide(Layer.merge(TestClock.layer(), h.layer)));
+        }
+      }),
+  );
+  it.effect(
+    "downloads without stopping active work, permits cancellation and never installs on quit",
+    () => {
+      const h = makeWindows({ held: true });
+      return Effect.scoped(
+        Effect.gen(function* () {
+          const updates = yield* DesktopUpdates.DesktopUpdates;
+          yield* updates.configure;
+          yield* updates.check("menu");
+          const result = yield* updates.download;
+          assert.isTrue(result.completed);
+          assert.equal(result.state.packageSignature, "unsigned");
+          const pending = yield* updates.installPrepared(version, true);
+          assert.equal(pending.state.installHold?.reason, "active-work");
+          assert.isTrue(pending.state.installWhenIdle);
+          assert.isUndefined((yield* updates.cancelPendingInstall).installWhenIdle);
+          h.release();
+          yield* TestClock.adjust("30 seconds");
+          assert.deepEqual(h.calls, ["verify", "check"]);
+        }),
+      ).pipe(Effect.provide(h.layer));
+    },
+  );
+  it.effect(
+    "requires a single local confirmation after becoming idle, even for a prepared update",
+    () => {
+      const h = makeWindows({ held: true, approve: false });
+      return Effect.scoped(
+        Effect.gen(function* () {
+          const updates = yield* h.ready;
+          yield* updates.installPrepared(version, true);
+          h.release();
+          yield* TestClock.adjust("1 minute");
+          assert.deepEqual(
+            h.calls.filter((call) => call === "confirm"),
+            ["confirm"],
+          );
+          assert.isUndefined((yield* updates.getState).installWhenIdle);
+          assert.equal(h.harness.quitAndInstalls(), 0);
+          assert.notInclude(h.calls, "stop");
+        }),
+      ).pipe(Effect.provide(h.layer));
+    },
+  );
+  it.effect("refuses a task arriving while the confirmation is open", () => {
+    const h = makeWindows({ lateTask: true });
+    return Effect.scoped(
+      Effect.gen(function* () {
+        const updates = yield* h.ready;
+        const result = yield* updates.installPrepared(version);
+        assert.isFalse(result.accepted);
+        assert.equal(result.state.installHold?.reason, "active-work");
+        assert.deepEqual(h.calls, ["check", "verify", "confirm", "final"]);
+        assert.isUndefined(h.harness.updateInProgressMarker());
+      }),
+    ).pipe(Effect.provide(h.layer));
+  });
+  it.effect("returns tampered downloads to retry without closing anything", () => {
+    const h = makeWindows({ failVerify: true });
+    return Effect.scoped(
+      Effect.gen(function* () {
+        const updates = yield* h.ready;
+        const result = yield* updates.installPrepared(version);
+        assert.isTrue(result.failed);
+        assert.equal(result.state.errorContext, "download");
+        assert.isNull(result.state.downloadedVersion);
+        assert.deepEqual(h.calls, ["check", "verify"]);
+      }),
+    ).pipe(Effect.provide(h.layer));
+  });
+  it.effect("restarts the previous backend on backup failure and omits the install", () => {
+    const h = makeWindows({ failBackup: true });
+    return Effect.scoped(
+      Effect.gen(function* () {
+        const updates = yield* h.ready;
+        const result = yield* updates.installPrepared(version);
+        assert.isTrue(result.failed);
+        assert.equal(result.state.installHold?.reason, "backup-failed");
+        assert.include(h.harness.installSteps, "startBackend");
+        assert.equal(h.harness.quitAndInstalls(), 0);
+        assert.isUndefined(h.harness.updateInProgressMarker());
+      }),
+    ).pipe(Effect.provide(h.layer));
+  });
+  it.effect(
+    "checks an offline backend, snapshots and revalidates before handing off exactly once",
+    () => {
+      const h = makeWindows({ offline: true });
+      return Effect.scoped(
+        Effect.gen(function* () {
+          const updates = yield* h.ready;
+          assert.isFalse((yield* updates.installPrepared("9.9.9")).accepted);
+          assert.isTrue((yield* updates.installPrepared(version)).accepted);
+          assert.isFalse((yield* updates.installPrepared(version)).accepted);
+          assert.deepEqual(h.calls, [
+            "offline",
+            "verify",
+            "confirm",
+            "offline",
+            "stop",
+            "snapshot",
+            "verify",
+            "install",
+          ]);
+        }),
+      ).pipe(Effect.provide(h.layer));
+    },
+  );
 });
