@@ -296,6 +296,21 @@ export const NotificationMode = Schema.Literals([
 ]);
 export type NotificationMode = typeof NotificationMode.Type;
 
+export const NotificationCategoriesSchema = Schema.Struct({
+  /** Approvals, questions, and plans waiting for a user decision. */
+  needsAction: Schema.Boolean.pipe(Schema.withDecodingDefault(Effect.succeed(true))),
+  /** Explicit blockers: failed work, paused queues, sign-in or usage limits. */
+  blockers: Schema.Boolean.pipe(Schema.withDecodingDefault(Effect.succeed(true))),
+  /** Tracked group deliverables whose runs all finished and await acceptance. */
+  deliverables: Schema.Boolean.pipe(Schema.withDecodingDefault(Effect.succeed(true))),
+  /** Ordinary direct-chat completions; individual group member replies never notify. */
+  completions: Schema.Boolean.pipe(Schema.withDecodingDefault(Effect.succeed(false))),
+});
+export type NotificationCategories = typeof NotificationCategoriesSchema.Type;
+export const DEFAULT_NOTIFICATION_CATEGORIES: NotificationCategories = Schema.decodeSync(
+  NotificationCategoriesSchema,
+)({});
+
 export const QuitConfirmationMode = Schema.Literals(["direct", "hold", "double-click"]);
 export type QuitConfirmationMode = typeof QuitConfirmationMode.Type;
 const DEFAULT_QUIT_CONFIRMATION_MODE: QuitConfirmationMode = "hold";
@@ -434,7 +449,14 @@ export type VoiceTranscriptionDestination = typeof VoiceTranscriptionDestination
 
 export const ClientSettingsSchema = Schema.Struct({
   notificationMode: NotificationMode.pipe(
-    Schema.withDecodingDefault(Effect.succeed("off" as const)),
+    Schema.withDecodingDefault(Effect.succeed("notifications" as const)),
+  ),
+  notificationCategories: NotificationCategoriesSchema.pipe(
+    Schema.withDecodingDefault(Effect.succeed(DEFAULT_NOTIFICATION_CATEGORIES)),
+  ),
+  notificationTaskbarFlash: Schema.Boolean.pipe(Schema.withDecodingDefault(Effect.succeed(true))),
+  mutedNotificationProjectKeys: Schema.Array(Schema.String).pipe(
+    Schema.withDecodingDefault(Effect.succeed([])),
   ),
   inAppNotificationsEnabled: Schema.Boolean.pipe(Schema.withDecodingDefault(Effect.succeed(false))),
   diffColorScheme: DiffColorScheme.pipe(

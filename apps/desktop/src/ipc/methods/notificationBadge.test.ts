@@ -6,6 +6,7 @@ import * as HostProcess from "@t3tools/shared/HostProcess";
 const native = vi.hoisted(() => ({
   setBadgeCount: vi.fn(),
   setOverlayIcon: vi.fn(),
+  flashFrame: vi.fn(),
   isDestroyed: vi.fn(() => false),
   getFocusedWindow: vi.fn(() => null as object | null),
   image: { isEmpty: vi.fn(() => false) },
@@ -96,4 +97,75 @@ it.effect("validates IPC and clears on native focus, quit, and disposal", () =>
     expect(native.listeners.size).toBe(0);
     expect(handlers.size).toBe(0);
   }),
+);
+
+it.effect(
+  "flashes Windows taskbar only while unfocused, stops flash on focus, and keeps persistent todo badge until cleared",
+  () =>
+    Effect.gen(function* () {
+      const handlers = new Map<string, DesktopIpc.DesktopIpcHandleListener>();
+      yield* Effect.scoped(
+        Effect.gen(function* () {
+          yield* installNotificationBadge();
+          const handler = handlers.get("desktop:set-notification-badge")!;
+          const event = { sender: { id: 1 } };
+
+          // Unfocused + flash=true -> overlay icon + taskbar flash (never steals focus).
+          yield* Effect.promise(() =>
+            Promise.resolve(handler(event, { ...badge, flash: true, persistentCount: true })),
+          );
+          expect(native.setOverlayIcon).toHaveBeenLastCalledWith(
+            native.image,
+            "2 items waiting on you",
+          );
+          expect(native.flashFrame).toHaveBeenLastCalledWith(true);
+
+          // Focusing window stops taskbar flash immediately, but keeps persistent todo badge.
+          native.getFocusedWindow.mockReturnValue({});
+          native.listeners.get("browser-window-focus")!();
+          expect(native.flashFrame).toHaveBeenLastCalledWith(false);
+          expect(native.setOverlayIcon).toHaveBeenCalledTimes(1);
+          expect(native.webContents.send).not.toHaveBeenCalled();
+
+          // While focused, a new persistent badge update updates overlay count without flashing.
+          yield* Effect.promise(() =>
+            Promise.resolve(
+              handler(event, { count: 1, image: badge.image, flash: true, persistentCount: true }),
+            ),
+          );
+          expect(native.setOverlayIcon).toHaveBeenLastCalledWith(
+            native.image,
+            "1 items waiting on you",
+          );
+          expect(native.flashFrame).toHaveBeenLastCalledWith(false);
+
+          // Server receipt clears count to 0 -> overlay cleared and flash stays off.
+          native.getFocusedWindow.mockReturnValue(null);
+          yield* Effect.promise(() =>
+            Promise.resolve(
+              handler(event, { count: 0, image: null, flash: false, persistentCount: true }),
+            ),
+          );
+          expect(native.setOverlayIcon).toHaveBeenLastCalledWith(null, "");
+          expect(native.flashFrame).toHaveBeenLastCalledWith(false);
+        }),
+      ).pipe(
+        Effect.provideService(HostProcess.Platform, "win32"),
+        Effect.provide([
+          ElectronApp.layer,
+          DesktopIpc.layerTest({
+            handle: (channel, handler) => {
+              handlers.set(channel, handler);
+            },
+            removeHandler: (channel) => {
+              handlers.delete(channel);
+            },
+            on: vi.fn(),
+            removeAllListeners: vi.fn(),
+          }),
+        ]),
+      );
+      expect(native.flashFrame).toHaveBeenLastCalledWith(false);
+      expect(native.setOverlayIcon).toHaveBeenLastCalledWith(null, "");
+    }),
 );

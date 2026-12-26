@@ -1,23 +1,26 @@
-import { useAtomValue } from "@effect/atom-react";
-import { squashAtomCommandFailure } from "@t3tools/client-runtime/state/runtime";
+import { RegistryContext, useAtomValue } from "@effect/atom-react";
+import {
+  type AtomCommandResult,
+  squashAtomCommandFailure,
+} from "@t3tools/client-runtime/state/runtime";
 import {
   AuthOrchestrationOperateScope,
+  type AuthSessionState,
   type EnvironmentId,
   type KupaRequirement,
   KupaRequirementError,
   type UpdateKupaRequirementInput,
 } from "@t3tools/contracts";
 import * as Option from "effect/Option";
-import { AsyncResult, Atom } from "effect/reactivity";
+import { AsyncResult, Atom, type AtomRegistry } from "effect/reactivity";
 import * as Schema from "effect/Schema";
 import { useGT } from "gt-react";
-import { useEffect, useRef } from "react";
+import { createContext, useContext, useEffect, useRef } from "react";
 
 import { toastManager } from "~/components/ui/toast";
-import { appAtomRegistry } from "~/rpc/atomRegistry";
-import { useServerConfigs } from "~/state/entities";
 import { environmentIdsKey } from "~/state/environmentAtomList";
 import { orchestrationEnvironment } from "~/state/orchestration";
+import { environmentPresentations, environmentSummaries } from "~/state/presentation";
 import { environmentSessionStatesAtom, sessionHasScope } from "~/state/session";
 import { useAtomCommand } from "~/state/use-atom-command";
 import { deriveActionableRequirements, type RequirementTask } from "../model/inbox";
@@ -32,40 +35,187 @@ import {
 import type { GroupChat, GroupChatMember } from "../model/types";
 
 const isRequirementError = Schema.is(KupaRequirementError);
-const FRESH_REVISION_TIMEOUT_MS = 5_000;
 
-const listAtom = ({ environmentId, projectId }: RequirementScope, groupId: string) =>
-  orchestrationEnvironment.kupaRequirements({ environmentId, input: { projectId, groupId } });
+type RequirementListAtomResult = AsyncResult.AsyncResult<ReadonlyArray<KupaRequirement>, unknown>;
 
-interface ScopedRequirementEntry extends RequirementList {
-  readonly failed: boolean;
-  readonly outdated: boolean;
+interface RequirementServerConfig {
+  readonly environment: {
+    readonly capabilities: { readonly kupaRequirements?: boolean };
+  };
 }
 
-// Hooks cannot run once per project, so one atom reads every project the group works in.
-const listsAtom = Atom.family((key: string) => {
-  const asked = JSON.parse(key) as ReadonlyArray<{
-    groupId: string;
-    scopes: ReadonlyArray<RequirementScope>;
-  }>;
-  return Atom.make((get) =>
-    asked.map(({ groupId, scopes }) =>
-      scopes.map((scope): ScopedRequirementEntry => {
-        const result = get(listAtom(scope, groupId));
-        const requirements = Option.getOrNull(AsyncResult.value(result));
-        return {
-          scope,
-          requirements,
-          failed: requirements === null && !AsyncResult.isInitial(result),
-          outdated: false,
-        };
-      }),
-    ),
-  ).pipe(Atom.setIdleTTL(0), Atom.withLabel("web-group-requirements"));
-});
+export interface RequirementsGateway {
+  readonly listAtom: (
+    scope: RequirementScope,
+    groupId: string,
+  ) => Atom.Atom<RequirementListAtomResult>;
+  readonly connectedEnvironmentIdsAtom: Atom.Atom<ReadonlyArray<EnvironmentId>>;
+  readonly serverConfigsAtom: Atom.Atom<ReadonlyMap<EnvironmentId, RequirementServerConfig>>;
+  readonly sessionStatesAtom: (
+    idsKey: string,
+  ) => Atom.Atom<ReadonlyArray<AsyncResult.AsyncResult<AuthSessionState, unknown>>>;
+  readonly updateRequirement?: (input: {
+    readonly environmentId: EnvironmentId;
+    readonly input: UpdateKupaRequirementInput;
+  }) => Promise<AtomCommandResult<void, unknown>>;
+}
+
+const defaultRequirementsGateway: RequirementsGateway = {
+  listAtom: ({ environmentId, projectId }, groupId) =>
+    orchestrationEnvironment.kupaRequirements({ environmentId, input: { projectId, groupId } }),
+  connectedEnvironmentIdsAtom: environmentSummaries.connectedEnvironmentIdsAtom,
+  serverConfigsAtom: environmentPresentations.serverConfigsAtom,
+  sessionStatesAtom: environmentSessionStatesAtom,
+};
+
+export const RequirementsGatewayContext = createContext<RequirementsGateway>(
+  defaultRequirementsGateway,
+);
+
+interface ScopedRequirementEntry extends RequirementList {
+  readonly fresh: boolean;
+  readonly failed: boolean;
+  readonly waiting: boolean;
+  readonly outdated: boolean;
+  readonly initial: boolean;
+}
+
+const listsAtomByGateway = new WeakMap<
+  RequirementsGateway,
+  ReturnType<typeof createListsAtomFamily>
+>();
+
+function createListsAtomFamily(gateway: RequirementsGateway) {
+  // Hooks cannot run once per project, so one atom reads every project the group works in.
+  return Atom.family((key: string) => {
+    const asked = JSON.parse(key) as ReadonlyArray<{
+      groupId: string;
+      scopes: ReadonlyArray<RequirementScope>;
+    }>;
+    return Atom.make((get) =>
+      asked.map(({ groupId, scopes }) =>
+        scopes.map((scope): ScopedRequirementEntry => {
+          const result = get(gateway.listAtom(scope, groupId));
+          const requirements = Option.getOrNull(AsyncResult.value(result));
+          const waiting = AsyncResult.isWaiting(result);
+          const failed = AsyncResult.isFailure(result);
+          const initial = AsyncResult.isInitial(result);
+          // Only a live, non-waiting Success counts as fresh for completeness and write safety;
+          // stale previousSuccess on Failure or waiting stays visible read-only.
+          const fresh = AsyncResult.isSuccess(result) && !waiting;
+          return {
+            scope,
+            requirements,
+            fresh,
+            failed,
+            waiting,
+            outdated: false,
+            initial,
+          };
+        }),
+      ),
+    ).pipe(Atom.setIdleTTL(0), Atom.withLabel("web-group-requirements"));
+  });
+}
+
+function getListsAtom(gateway: RequirementsGateway, key: string) {
+  let family = listsAtomByGateway.get(gateway);
+  if (family === undefined) {
+    family = createListsAtomFamily(gateway);
+    listsAtomByGateway.set(gateway, family);
+  }
+  return family(key);
+}
 
 const scopeKey = ({ environmentId, projectId }: RequirementScope) =>
   `${environmentId}:${projectId}`;
+
+function dedupeScopes(scopes: ReadonlyArray<RequirementScope>): ReadonlyArray<RequirementScope> {
+  const byKey = new Map<string, RequirementScope>();
+  for (const scope of scopes) {
+    byKey.set(scopeKey(scope), scope);
+  }
+  return [...byKey.values()];
+}
+
+function isOutdatedScope(
+  configs: ReadonlyMap<EnvironmentId, RequirementServerConfig>,
+  { environmentId }: RequirementScope,
+): boolean {
+  const config = configs.get(environmentId);
+  return config != null && config.environment.capabilities.kupaRequirements !== true;
+}
+
+function isGroupListIncomplete(groupLists: ReadonlyArray<ScopedRequirementEntry>): boolean {
+  return (
+    groupLists.some(
+      ({ fresh, outdated, initial, failed }) => !fresh && !outdated && (!initial || failed),
+    ) ||
+    (groupLists.some(({ outdated }) => outdated) && groupLists.some(({ outdated }) => !outdated))
+  );
+}
+
+/** Shared operate-permission lookup across all environments referenced by these groups. */
+function useOperableRequirementEnvironments(
+  groups: ReadonlyArray<GroupChat>,
+  gateway: RequirementsGateway,
+): ReadonlySet<EnvironmentId> {
+  const environmentIds = [
+    ...new Set(
+      groups.flatMap((group) => group.members.map(({ threadRef }) => threadRef.environmentId)),
+    ),
+  ];
+  const sessions = useAtomValue(gateway.sessionStatesAtom(environmentIdsKey(environmentIds)));
+  return new Set<EnvironmentId>(
+    environmentIds.filter((_, index) => {
+      const session = sessions[index];
+      return session !== undefined && sessionHasScope(session, AuthOrchestrationOperateScope);
+    }),
+  );
+}
+
+function canOperateAllScopes(
+  scopes: ReadonlyArray<RequirementScope>,
+  operableEnvironments: ReadonlySet<EnvironmentId>,
+): boolean {
+  return (
+    scopes.length > 0 &&
+    scopes.every(({ environmentId }) => operableEnvironments.has(environmentId))
+  );
+}
+
+/**
+ * Re-checks live registry state right before sending any mutation so partial cross-environment
+ * writes cannot fire if a scope lost permission, disconnected, failed refresh, or is waiting.
+ */
+function canSubmitToScopes(
+  registry: AtomRegistry.AtomRegistry,
+  gateway: RequirementsGateway,
+  groupId: string,
+  scopes: ReadonlyArray<RequirementScope>,
+): boolean {
+  const uniqueScopes = dedupeScopes(scopes);
+  if (uniqueScopes.length === 0) return false;
+  const connected = new Set(registry.get(gateway.connectedEnvironmentIdsAtom));
+  const configs = registry.get(gateway.serverConfigsAtom);
+  const environmentIds = [...new Set(uniqueScopes.map(({ environmentId }) => environmentId))];
+  const sessions = registry.get(gateway.sessionStatesAtom(environmentIdsKey(environmentIds)));
+  const operable = new Set<EnvironmentId>(
+    environmentIds.filter((_, index) => {
+      const session = sessions[index];
+      return session !== undefined && sessionHasScope(session, AuthOrchestrationOperateScope);
+    }),
+  );
+
+  for (const scope of uniqueScopes) {
+    if (!connected.has(scope.environmentId)) return false;
+    if (isOutdatedScope(configs, scope)) return false;
+    if (!operable.has(scope.environmentId)) return false;
+    const result = registry.get(gateway.listAtom(scope, groupId));
+    if (!AsyncResult.isSuccess(result) || AsyncResult.isWaiting(result)) return false;
+  }
+  return true;
+}
 
 // The files of a run are recorded just after it ends, which moves the thread once more.
 const progressOf = (group: GroupChat) =>
@@ -77,16 +227,16 @@ const progressOf = (group: GroupChat) =>
 
 /**
  * Every group's lists, in the order of the groups, read again when a member's run moves on.
- * Outdated scopes stay in the returned list as `requirements: null` so cross-environment merges
- * never treat a partial read as complete.
+ * Disconnected, failed, waiting, or outdated scopes stay read-only (`fresh: false`) so
+ * cross-environment merges never treat stale or partial reads as complete.
  */
 function useRequirementLists(groups: ReadonlyArray<GroupChat>) {
-  const configs = useServerConfigs();
+  const registry = useContext(RegistryContext);
+  const gateway = useContext(RequirementsGatewayContext);
+  const configs = useAtomValue(gateway.serverConfigsAtom);
+  const connectedSet = new Set(useAtomValue(gateway.connectedEnvironmentIdsAtom));
   // A server that never connected has no config yet, so whether it keeps any is not known.
-  const outdated = ({ environmentId }: RequirementScope) => {
-    const config = configs.get(environmentId);
-    return config != null && config.environment.capabilities.kupaRequirements !== true;
-  };
+  const outdated = (scope: RequirementScope) => isOutdatedScope(configs, scope);
   const allByGroup = groups.map((group) => ({
     groupId: group.id,
     allScopes: requirementScopes(group.members),
@@ -95,25 +245,38 @@ function useRequirementLists(groups: ReadonlyArray<GroupChat>) {
     groupId,
     scopes: allScopes.filter((scope) => !outdated(scope)),
   }));
-  const queried = useAtomValue(listsAtom(JSON.stringify(asked)));
+  const queried = useAtomValue(getListsAtom(gateway, JSON.stringify(asked)));
   const lists: ReadonlyArray<ReadonlyArray<ScopedRequirementEntry>> = allByGroup.map(
     ({ allScopes }, groupIndex) => {
       const entries = queried[groupIndex] ?? [];
       const byScope = new Map(entries.map((entry) => [scopeKey(entry.scope), entry]));
-      return allScopes.map(
-        (scope): ScopedRequirementEntry =>
-          byScope.get(scopeKey(scope)) ?? {
+      return allScopes.map((scope): ScopedRequirementEntry => {
+        const entry = byScope.get(scopeKey(scope));
+        const isOutdated = outdated(scope);
+        const connected = connectedSet.has(scope.environmentId);
+        if (entry === undefined) {
+          return {
             scope,
             requirements: null,
-            failed: true,
-            outdated: outdated(scope),
-          },
-      );
+            fresh: false,
+            failed: !isOutdated,
+            waiting: false,
+            outdated: isOutdated,
+            initial: false,
+          };
+        }
+        return {
+          ...entry,
+          fresh: connected && !isOutdated && entry.fresh,
+          failed: !connected || entry.failed,
+          outdated: isOutdated,
+        };
+      });
     },
   );
   const refresh = (groupId: string) => {
     for (const scope of asked.find((entry) => entry.groupId === groupId)?.scopes ?? []) {
-      appAtomRegistry.refresh(listAtom(scope, groupId));
+      registry.refresh(gateway.listAtom(scope, groupId));
     }
   };
 
@@ -127,59 +290,16 @@ function useRequirementLists(groups: ReadonlyArray<GroupChat>) {
     }
     seen.current = progress;
   });
-  return { lists, refresh, outdated };
-}
-
-function readFreshRequirementRevision(
-  scope: RequirementScope,
-  groupId: string,
-  requirementId: string,
-  previousRevision: string,
-): Promise<string | null> {
-  const atom = listAtom(scope, groupId);
-  const findRevision = (
-    result: AsyncResult.AsyncResult<ReadonlyArray<KupaRequirement>, unknown>,
-  ): string | null => {
-    const list = Option.getOrNull(AsyncResult.value(result));
-    return list?.find((item) => item.id === requirementId)?.revision ?? null;
-  };
-  const current = appAtomRegistry.get(atom);
-  const initialRevision = findRevision(current);
-  if (
-    !AsyncResult.isWaiting(current) &&
-    initialRevision !== null &&
-    initialRevision !== previousRevision
-  ) {
-    return Promise.resolve(initialRevision);
-  }
-  return new Promise((resolve) => {
-    let settled = false;
-    let unsubscribe: (() => void) | undefined;
-    const finish = (revision: string | null) => {
-      if (settled) return;
-      settled = true;
-      clearTimeout(timer);
-      unsubscribe?.();
-      resolve(revision);
-    };
-    const timer = setTimeout(() => {
-      finish(findRevision(appAtomRegistry.get(atom)));
-    }, FRESH_REVISION_TIMEOUT_MS);
-    unsubscribe = appAtomRegistry.subscribe(atom, (next) => {
-      if (AsyncResult.isWaiting(next)) return;
-      finish(findRevision(next));
-    });
-    if (!AsyncResult.isWaiting(current)) {
-      appAtomRegistry.refresh(atom);
-    }
-  });
+  return { registry, gateway, lists, refresh, outdated };
 }
 
 function useRequirementSender() {
   const gt = useGT();
-  const update = useAtomCommand(orchestrationEnvironment.updateKupaRequirement, {
+  const gateway = useContext(RequirementsGatewayContext);
+  const defaultUpdate = useAtomCommand(orchestrationEnvironment.updateKupaRequirement, {
     reportFailure: false,
   });
+  const update = gateway.updateRequirement ?? defaultUpdate;
 
   return async (
     inputs: ReadonlyArray<RequirementScope & UpdateKupaRequirementInput>,
@@ -209,17 +329,26 @@ function useRequirementSender() {
 
 export interface ActionableRequirements {
   readonly items: ReadonlyArray<RequirementTask>;
-  /** Number of groups where an offline or outdated server prevents reading all requirements. */
+  /** Number of groups where an offline, failed, waiting, or outdated server prevents fresh reads. */
   readonly incompleteGroups: number;
+  /** Group ids whose requirement queries have finished their initial read. */
+  readonly settledGroupIds: ReadonlySet<string>;
   readonly accept: (task: RequirementTask) => Promise<boolean>;
-  readonly reopenAccepted: (task: RequirementTask) => Promise<boolean>;
+  /**
+   * Reopens an acceptance only when `verifiedRevisions` proves the exact revision produced by
+   * our own write for every copy. Never guesses from a later list read.
+   */
+  readonly reopenAccepted: (
+    task: RequirementTask,
+    verifiedRevisions?: ReadonlyMap<string, string>,
+  ) => Promise<boolean>;
   readonly remove: (task: RequirementTask) => Promise<boolean>;
   readonly restoreRemoved: (task: RequirementTask) => Promise<boolean>;
 }
 
 /**
  * Tracked requirements waiting for user action (ready to accept or unfinished), plus mutations
- * gated on complete cross-environment reads and full operate permission.
+ * gated on complete fresh cross-environment reads and full operate permission.
  */
 export function useActionableRequirements(
   groups: ReadonlyArray<GroupChat>,
@@ -227,44 +356,43 @@ export function useActionableRequirements(
   const gt = useGT();
   // Groups move with every message; a steady order keeps the lists that are already loaded.
   const steady = groups.toSorted((a, b) => a.id.localeCompare(b.id));
-  const { lists, refresh } = useRequirementLists(steady);
+  const { registry, gateway, lists, refresh } = useRequirementLists(steady);
   const send = useRequirementSender();
-
-  const environmentIds = [
-    ...new Set(
-      steady.flatMap((group) => group.members.map(({ threadRef }) => threadRef.environmentId)),
-    ),
-  ];
-  const sessions = useAtomValue(environmentSessionStatesAtom(environmentIdsKey(environmentIds)));
-  const operableEnvironments = new Set<EnvironmentId>(
-    environmentIds.filter((_, index) => {
-      const session = sessions[index];
-      return session !== undefined && sessionHasScope(session, AuthOrchestrationOperateScope);
-    }),
-  );
+  const operableEnvironments = useOperableRequirementEnvironments(steady, gateway);
 
   const items = deriveActionableRequirements(steady, lists, ({ environmentId }) =>
     operableEnvironments.has(environmentId),
   );
-  const incompleteGroups = lists.filter(
-    (groupLists) =>
-      groupLists.some(({ failed, outdated }) => failed && !outdated) ||
-      (groupLists.some(({ outdated }) => outdated) && groupLists.some(({ outdated }) => !outdated)),
-  ).length;
+  const incompleteGroups = lists.filter(isGroupListIncomplete).length;
+  const settledGroupIds = new Set(
+    steady
+      .filter((_, index) => (lists[index] ?? []).every(({ initial }) => !initial))
+      .map((group) => group.id),
+  );
 
   const refreshCopies = (groupId: string, copies: Requirement["copies"]) => {
     refresh(groupId);
     for (const copy of copies) {
-      appAtomRegistry.refresh(listAtom(copy, groupId));
+      registry.refresh(gateway.listAtom(copy, groupId));
     }
   };
+
+  const requiredScopesOf = (group: GroupChat, copies: Requirement["copies"]) =>
+    dedupeScopes([...requirementScopes(group.members), ...copies]);
 
   return {
     items,
     incompleteGroups,
+    settledGroupIds,
     accept: async (task) => {
-      if (!task.canOperate || !task.requirement.complete) return false;
       const { group, requirement } = task;
+      if (
+        !task.canOperate ||
+        !requirement.complete ||
+        !canSubmitToScopes(registry, gateway, group.id, requiredScopesOf(group, requirement.copies))
+      ) {
+        return false;
+      }
       return send(
         requirement.copies.map(({ revision, ...scope }) => ({
           ...scope,
@@ -277,30 +405,37 @@ export function useActionableRequirements(
         () => refreshCopies(group.id, requirement.copies),
       );
     },
-    reopenAccepted: async (task) => {
+    reopenAccepted: async (task, verifiedRevisions) => {
       const { group, requirement } = task;
-      const freshRevisions = await Promise.all(
-        requirement.copies.map(async (copy) => ({
-          scope: { environmentId: copy.environmentId, projectId: copy.projectId },
-          revision: await readFreshRequirementRevision(
-            copy,
-            group.id,
-            requirement.id,
-            copy.revision,
-          ),
-        })),
-      );
-      if (freshRevisions.some((entry) => entry.revision === null)) {
+      const expectedRevisions = requirement.copies.map((copy) => ({
+        scope: { environmentId: copy.environmentId, projectId: copy.projectId },
+        revision: verifiedRevisions?.get(scopeKey(copy)) ?? null,
+      }));
+      if (
+        expectedRevisions.length === 0 ||
+        expectedRevisions.some((entry) => entry.revision === null)
+      ) {
+        refreshCopies(group.id, requirement.copies);
         toastManager.add({
           type: "error",
           title: gt`Could not undo the change`,
-          description: gt`It was changed somewhere else. The list is up to date now, so try again.`,
+          description: gt`Could not verify the version to undo. The list has been refreshed; reopen it from Results if needed.`,
         });
+        return false;
+      }
+      if (
+        !canSubmitToScopes(registry, gateway, group.id, requiredScopesOf(group, requirement.copies))
+      ) {
         refreshCopies(group.id, requirement.copies);
+        toastManager.add({
+          type: "error",
+          title: gt`Could not undo the change`,
+          description: gt`Check the connection and try again.`,
+        });
         return false;
       }
       return send(
-        freshRevisions.map(({ scope, revision }) => ({
+        expectedRevisions.map(({ scope, revision }) => ({
           ...scope,
           groupId: group.id,
           id: requirement.id,
@@ -312,8 +447,14 @@ export function useActionableRequirements(
       );
     },
     remove: async (task) => {
-      if (!task.canOperate || !task.requirement.complete) return false;
       const { group, requirement } = task;
+      if (
+        !task.canOperate ||
+        !requirement.complete ||
+        !canSubmitToScopes(registry, gateway, group.id, requiredScopesOf(group, requirement.copies))
+      ) {
+        return false;
+      }
       return send(
         requirement.copies.map(({ revision, ...scope }) => ({
           ...scope,
@@ -328,6 +469,17 @@ export function useActionableRequirements(
     },
     restoreRemoved: async (task) => {
       const { group, requirement } = task;
+      if (
+        !canSubmitToScopes(registry, gateway, group.id, requiredScopesOf(group, requirement.copies))
+      ) {
+        refreshCopies(group.id, requirement.copies);
+        toastManager.add({
+          type: "error",
+          title: gt`Could not undo the change`,
+          description: gt`Check the connection and try again.`,
+        });
+        return false;
+      }
       return send(
         requirement.copies.map((copy) => ({
           environmentId: copy.environmentId,
@@ -346,8 +498,10 @@ export function useActionableRequirements(
 
 export interface GroupRequirements {
   readonly requirements: ReadonlyArray<Requirement>;
-  /** Whether part of the group could not be read, so something may be missing here. */
+  /** Whether part of the group could not be read freshly, so something may be missing or stale here. */
   readonly incomplete: boolean;
+  /** True only when the requirement is freshly read across all scopes and every scope is writable. */
+  readonly canOperateRequirement: (requirement: Requirement) => boolean;
   /** Why these members' servers cannot keep a requirement now, or null when they can. */
   readonly blocked: (members: ReadonlyArray<GroupChatMember>) => "outdated" | "unreachable" | null;
   readonly track: (
@@ -364,20 +518,29 @@ export interface GroupRequirements {
 /** The group messages the user tracks, with the state of the runs they started. */
 export function useRequirements(group: GroupChat): GroupRequirements {
   const send = useRequirementSender();
-  const { lists, refresh, outdated } = useRequirementLists([group]);
+  const { registry, gateway, lists, refresh, outdated } = useRequirementLists([group]);
+  const operableEnvironments = useOperableRequirementEnvironments([group], gateway);
   const read = lists[0] ?? [];
   const expectedScopes = requirementScopes(group.members);
+  const groupOperable = canOperateAllScopes(expectedScopes, operableEnvironments);
+
+  const canOperateRequirement = (requirement: Requirement) =>
+    requirement.complete &&
+    groupOperable &&
+    canOperateAllScopes(requirement.copies, operableEnvironments);
 
   return {
     requirements: mergeRequirements(group, read, expectedScopes),
-    incomplete: read.some(({ failed }) => failed),
+    incomplete: isGroupListIncomplete(read),
+    canOperateRequirement,
     blocked: (members) => {
       const scopes = requirementScopes(members);
       if (scopes.some(outdated)) return "outdated";
       return scopes.every(({ environmentId, projectId }) =>
         read.some(
-          ({ scope, requirements }) =>
+          ({ scope, requirements, fresh }) =>
             requirements !== null &&
+            fresh &&
             scope.environmentId === environmentId &&
             scope.projectId === projectId,
         ),
@@ -386,8 +549,10 @@ export function useRequirements(group: GroupChat): GroupRequirements {
         : "unreachable";
     },
     track: async (id, text, members) => {
+      const scopes = requirementScopes(members);
+      if (!canSubmitToScopes(registry, gateway, group.id, scopes)) return;
       await send(
-        requirementScopes(members).map((scope) => ({
+        scopes.map((scope) => ({
           ...scope,
           groupId: group.id,
           id,
@@ -398,7 +563,15 @@ export function useRequirements(group: GroupChat): GroupRequirements {
         () => refresh(group.id),
       );
     },
-    change: async ({ id, title, copies }, status) => {
+    change: async (requirement, status) => {
+      const { id, title, copies } = requirement;
+      const requiredScopes = dedupeScopes([...expectedScopes, ...copies]);
+      if (
+        !canOperateRequirement(requirement) ||
+        !canSubmitToScopes(registry, gateway, group.id, requiredScopes)
+      ) {
+        return;
+      }
       await send(
         copies.map(({ revision, ...scope }) => ({
           ...scope,
@@ -408,7 +581,12 @@ export function useRequirements(group: GroupChat): GroupRequirements {
           status,
           expectedRevision: revision,
         })),
-        () => refresh(group.id),
+        () => {
+          refresh(group.id);
+          for (const copy of copies) {
+            registry.refresh(gateway.listAtom(copy, group.id));
+          }
+        },
       );
     },
   };

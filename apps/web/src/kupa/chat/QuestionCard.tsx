@@ -16,6 +16,7 @@ import { textDirection } from "~/textDirection";
 import { buildThreadRouteParams } from "~/threadRoutes";
 import { GroupMemberAvatar } from "../design/Avatar";
 import type { ThreadUserInputQuestion } from "../gateway/upstream";
+import { useChatStore } from "../gateway/chatStore";
 import { type GroupQuestion, useQuestionAnswers } from "../gateway/useGroupQuestions";
 import { activeRunOf } from "../model/rooms";
 import { useMemberFolders } from "../gateway/useMemberFolders";
@@ -559,6 +560,15 @@ export function QuestionCards({
 }) {
   // Undefined until the user unfolds, folds or submits a card. Null while they are all folded.
   const [chosen, setChosen] = useState<string | null>();
+  const focusedQuestion = useChatStore((state) => state.focusedQuestion);
+  const [appliedFocusNonce, setAppliedFocusNonce] = useState(0);
+  if (focusedQuestion !== null && focusedQuestion.nonce !== appliedFocusNonce) {
+    const match = questions.find((asked) => asked.member.key === focusedQuestion.memberKey);
+    if (match !== undefined) {
+      setAppliedFocusNonce(focusedQuestion.nonce);
+      setChosen(match.key);
+    }
+  }
   // Once all are answered the next one to come in unfolds again.
   if (questions.length === 0 && chosen !== undefined) setChosen(undefined);
   const open = chosen === undefined ? questions[0]?.key : chosen;

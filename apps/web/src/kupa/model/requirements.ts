@@ -52,6 +52,8 @@ export interface Requirement {
 export interface RequirementList {
   readonly scope: RequirementScope;
   readonly requirements: ReadonlyArray<KupaRequirement> | null;
+  /** False when `requirements` is cached/stale (offline, failed refresh, or still waiting). */
+  readonly fresh?: boolean;
 }
 
 const TITLE_CHARS = 160;
@@ -102,18 +104,20 @@ export function mergeRequirements(
   lists: ReadonlyArray<RequirementList>,
   expectedScopes?: ReadonlyArray<RequirementScope>,
 ): ReadonlyArray<Requirement> {
+  const isFreshScope = ({ requirements, fresh }: RequirementList) =>
+    requirements !== null && fresh !== false;
   const complete =
     expectedScopes !== undefined
       ? expectedScopes.length > 0 &&
         expectedScopes.every((expected) =>
           lists.some(
-            ({ scope, requirements }) =>
-              requirements !== null &&
-              scope.environmentId === expected.environmentId &&
-              scope.projectId === expected.projectId,
+            (entry) =>
+              isFreshScope(entry) &&
+              entry.scope.environmentId === expected.environmentId &&
+              entry.scope.projectId === expected.projectId,
           ),
         )
-      : lists.length > 0 && lists.every(({ requirements }) => requirements !== null);
+      : lists.length > 0 && lists.every(isFreshScope);
   const byId = new Map<string, Array<{ scope: RequirementScope; requirement: KupaRequirement }>>();
   for (const { scope, requirements } of lists) {
     for (const requirement of requirements ?? []) {

@@ -1,5 +1,6 @@
 import type {
   DesktopBridge,
+  DesktopNotificationTarget,
   DesktopPreviewAnnotationVoiceEvent,
   DesktopPreviewFindResultEvent,
   DesktopPreviewOpenLinkEvent,
@@ -31,6 +32,30 @@ function isSnapShotEvent(value: unknown): value is DesktopSnapShotEvent {
     SNAP_SHOT_EVENT_TYPES.has(type) &&
     (id === undefined || typeof id === "string")
   );
+}
+
+function isDesktopNotificationTarget(value: unknown): value is DesktopNotificationTarget {
+  if (typeof value !== "object" || value === null) return false;
+  const candidate = value as Record<string, unknown>;
+  switch (candidate.kind) {
+    case "group":
+      return (
+        typeof candidate.groupId === "string" &&
+        candidate.groupId.length > 0 &&
+        (candidate.panel === undefined || candidate.panel === "results") &&
+        (candidate.focusMemberKey === undefined || typeof candidate.focusMemberKey === "string")
+      );
+    case "thread":
+      return typeof candidate.environmentId === "string" && typeof candidate.threadId === "string";
+    case "usage":
+      return true;
+    case "agent-settings":
+      return (
+        typeof candidate.environmentId === "string" && typeof candidate.instanceId === "string"
+      );
+    default:
+      return false;
+  }
 }
 
 exposeClerkBridge({ passkeys: true });
@@ -135,6 +160,20 @@ contextBridge.exposeInMainWorld("desktopBridge", {
     const handler = () => listener();
     ipcRenderer.on(IpcChannels.SET_NOTIFICATION_BADGE_CHANNEL, handler);
     return () => ipcRenderer.removeListener(IpcChannels.SET_NOTIFICATION_BADGE_CHANNEL, handler);
+  },
+  showSystemNotification: (request) =>
+    ipcRenderer.invoke(IpcChannels.SHOW_SYSTEM_NOTIFICATION_CHANNEL, request),
+  closeSystemNotification: (tag) =>
+    ipcRenderer.invoke(IpcChannels.CLOSE_SYSTEM_NOTIFICATION_CHANNEL, tag),
+  onSystemNotificationClick: (listener) => {
+    const wrappedListener = (_event: Electron.IpcRendererEvent, target: unknown) => {
+      if (!isDesktopNotificationTarget(target)) return;
+      listener(target);
+    };
+    ipcRenderer.on(IpcChannels.SYSTEM_NOTIFICATION_CLICK_CHANNEL, wrappedListener);
+    return () => {
+      ipcRenderer.removeListener(IpcChannels.SYSTEM_NOTIFICATION_CLICK_CHANNEL, wrappedListener);
+    };
   },
   onSystemResume: (listener) => {
     const handler = () => listener();

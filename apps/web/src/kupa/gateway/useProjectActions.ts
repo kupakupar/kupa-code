@@ -4,7 +4,7 @@ import { useGT } from "gt-react";
 
 import { useCopyToClipboard } from "~/hooks/useCopyToClipboard";
 import { useNewThreadHandler } from "~/hooks/useHandleNewThread";
-import { useClientSettings } from "~/hooks/useSettings";
+import { updateClientSettings, useClientSettings } from "~/hooks/useSettings";
 import { useProjectGroupUpdate } from "~/hooks/useProjectGroupUpdate";
 import { useRemoteOpenState } from "~/remoteOpen";
 import { useAtomCommand } from "~/state/use-atom-command";
@@ -20,12 +20,21 @@ import type { EnvironmentProject } from "./upstream";
 
 export const useProjectList = useProjects;
 
+export const projectNotificationKey = (project: Pick<EnvironmentProject, "environmentId" | "id">) =>
+  `${project.environmentId}:${project.id}`;
+
+export function useMutedNotificationProjects(): ReadonlySet<string> {
+  const keys = useClientSettings((settings) => settings.mutedNotificationProjectKeys);
+  return new Set(keys);
+}
+
 /** What can be done with a project from its row. Nothing here touches its files or stops work. */
 export function useProjectActions(project: EnvironmentProject) {
   const gt = useGT();
   const { environmentId, id, workspaceRoot } = project;
   const projects = useProjects();
   const grouping = useClientSettings(selectProjectGroupingSettings);
+  const mutedProjectKeys = useClientSettings((settings) => settings.mutedNotificationProjectKeys);
   const startThread = useNewThreadHandler();
   const { updateProjectGroup } = useProjectGroupUpdate();
   const { copyToClipboard } = useCopyToClipboard();
@@ -33,8 +42,18 @@ export function useProjectActions(project: EnvironmentProject) {
   const canOperate = useEnvironmentScope(environmentId, AuthOrchestrationOperateScope);
   // The folder opens on the computer it is on, so only from that computer.
   const isHere = useRemoteOpenState(environmentId).mode === "local-exec";
+  const notificationKey = projectNotificationKey(project);
+  const notificationsMuted = mutedProjectKeys.includes(notificationKey);
   return {
     canOperate,
+    notificationsMuted,
+    toggleNotificationsMuted: () => {
+      void updateClientSettings({
+        mutedNotificationProjectKeys: notificationsMuted
+          ? mutedProjectKeys.filter((entry) => entry !== notificationKey)
+          : [...mutedProjectKeys, notificationKey],
+      });
+    },
     /** Folder copies on several computers share one page of settings. */
     settingsKey: () =>
       buildPhysicalToLogicalProjectKeyMap({

@@ -3,7 +3,8 @@ import type { DatabaseMigrationProgress } from "./server.ts";
 import type { PreviewCaptureFailureEncoded } from "./previewCapture.ts";
 
 import { SnapShotSource } from "./chatAttachment.ts";
-import { EnvironmentId, PortSchema, TrimmedNonEmptyString } from "./baseSchemas.ts";
+import { EnvironmentId, PortSchema, ThreadId, TrimmedNonEmptyString } from "./baseSchemas.ts";
+import { ProviderInstanceId } from "./providerInstance.ts";
 import { BrowserProfileId } from "./browserProfile.ts";
 import type {
   BrowserImportResult,
@@ -1304,6 +1305,44 @@ export const DesktopQuitAnswer = Schema.Struct({
 });
 export type DesktopQuitAnswer = typeof DesktopQuitAnswer.Type;
 
+export const DesktopNotificationTargetSchema = Schema.Union([
+  Schema.Struct({
+    kind: Schema.Literal("group"),
+    groupId: TrimmedNonEmptyString.check(Schema.isMaxLength(128)),
+    panel: Schema.optionalKey(Schema.Literal("results")),
+    focusMemberKey: Schema.optionalKey(TrimmedNonEmptyString.check(Schema.isMaxLength(256))),
+  }),
+  Schema.Struct({
+    kind: Schema.Literal("thread"),
+    environmentId: EnvironmentId,
+    threadId: ThreadId,
+  }),
+  Schema.Struct({
+    kind: Schema.Literal("usage"),
+  }),
+  Schema.Struct({
+    kind: Schema.Literal("agent-settings"),
+    environmentId: EnvironmentId,
+    instanceId: ProviderInstanceId,
+  }),
+]);
+export type DesktopNotificationTarget = typeof DesktopNotificationTargetSchema.Type;
+
+export const DesktopSystemNotificationRequestSchema = Schema.Struct({
+  tag: TrimmedNonEmptyString.check(Schema.isMaxLength(128)),
+  title: TrimmedNonEmptyString.check(Schema.isMaxLength(160)),
+  body: Schema.String.check(Schema.isMaxLength(240)),
+  silent: Schema.Boolean,
+  urgency: Schema.optionalKey(Schema.Literals(["normal", "critical", "low"])),
+  target: DesktopNotificationTargetSchema,
+});
+export type DesktopSystemNotificationRequest = typeof DesktopSystemNotificationRequestSchema.Type;
+
+export const DesktopSystemNotificationResultSchema = Schema.Struct({
+  shown: Schema.Boolean,
+});
+export type DesktopSystemNotificationResult = typeof DesktopSystemNotificationResultSchema.Type;
+
 export interface DesktopBridge {
   /** Tells the app which tasks a quit would interrupt, so it can ask first. */
   setRunningTasks?: (names: ReadonlyArray<string>) => Promise<void>;
@@ -1349,8 +1388,18 @@ export interface DesktopBridge {
   getPathForFile: (file: File) => string;
   getClientPlatform: () => string;
   restartAudioService?: () => Promise<boolean>;
-  setNotificationBadge: (badge: { count: number; image: string | null }) => Promise<void>;
+  setNotificationBadge: (badge: {
+    count: number;
+    image: string | null;
+    flash?: boolean;
+    persistentCount?: boolean;
+  }) => Promise<void>;
   onNotificationBadgeClear: (listener: () => void) => () => void;
+  showSystemNotification?: (
+    request: DesktopSystemNotificationRequest,
+  ) => Promise<DesktopSystemNotificationResult>;
+  closeSystemNotification?: (tag: string) => Promise<void>;
+  onSystemNotificationClick?: (listener: (target: DesktopNotificationTarget) => void) => () => void;
   onSystemResume: (listener: () => void) => () => void;
   onTrackpadScrollBegin: (listener: () => void) => () => void;
   onTrackpadScrollEnd: (listener: () => void) => () => void;

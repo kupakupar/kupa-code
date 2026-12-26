@@ -1,6 +1,8 @@
 import { Link, useNavigate } from "@tanstack/react-router";
 import { part, plural, T, useGT, useMessages } from "gt-react";
 import {
+  BellIcon,
+  BellOffIcon,
   ChevronRightIcon,
   CopyIcon,
   EllipsisIcon,
@@ -39,7 +41,12 @@ import { buildThreadRouteParams } from "~/threadRoutes";
 import { formatRelativeTimeLabel } from "~/timestampFormat";
 import { GroupChatAvatar, GroupMemberAvatar, GroupMemberStatusLabel } from "../design/Avatar";
 import { useConversations } from "../gateway/useInbox";
-import { useProjectActions, useProjectList } from "../gateway/useProjectActions";
+import {
+  projectNotificationKey,
+  useMutedNotificationProjects,
+  useProjectActions,
+  useProjectList,
+} from "../gateway/useProjectActions";
 import { useProjectGit } from "../gateway/useProjectBranch";
 import { type ProjectOverview, projectOverviews } from "../model/projects";
 import { type Conversation, isUntitled } from "../model/rooms";
@@ -262,6 +269,10 @@ function ProjectWork({
             <EllipsisIcon />
           </MenuTrigger>
           <MenuPopup align="end">
+            <MenuItem onClick={actions.toggleNotificationsMuted}>
+              {actions.notificationsMuted ? <BellIcon /> : <BellOffIcon />}
+              {actions.notificationsMuted ? <T>Unmute notifications</T> : <T>Mute notifications</T>}
+            </MenuItem>
             <MenuItem disabled={!actions.canOperate} onClick={() => setRenaming(true)}>
               <PencilIcon />
               <T>Rename project</T>
@@ -314,7 +325,15 @@ function ProjectWork({
   );
 }
 
-function ProjectRow({ overview, onOpen }: { overview: ProjectOverview; onOpen: () => void }) {
+function ProjectRow({
+  overview,
+  muted,
+  onOpen,
+}: {
+  overview: ProjectOverview;
+  muted: boolean;
+  onOpen: () => void;
+}) {
   const gt = useGT();
   const m = useMessages();
   const now = Date.parse(`${useNowMinute()}Z`);
@@ -331,6 +350,20 @@ function ProjectRow({ overview, onOpen }: { overview: ProjectOverview; onOpen: (
             <span className="min-w-0 flex-1 truncate text-sm" dir={textDirection(project.title)}>
               {project.title}
             </span>
+            {muted ? (
+              <SharedTooltipTrigger
+                label={gt`Notifications muted`}
+                side="top"
+                render={
+                  <span
+                    className="inline-flex shrink-0 self-center text-sidebar-muted-foreground"
+                    aria-label={gt`Notifications muted`}
+                  />
+                }
+              >
+                <BellOffIcon aria-hidden className="size-3.5" />
+              </SharedTooltipTrigger>
+            ) : null}
             {at === null ? null : (
               <span className="shrink-0 text-2xs text-sidebar-muted-foreground">
                 {formatRelativeTimeLabel(at, now, m)}
@@ -390,6 +423,7 @@ export function ProjectsPanel() {
   const { isMobile, setOpenMobile } = useSidebarMobile();
   const { conversations } = useConversations();
   const overviews = projectOverviews(useProjectList(), conversations);
+  const mutedProjects = useMutedNotificationProjects();
   const [query, setQuery] = useState("");
   const needle = query.trim().toLowerCase();
   const shown = overviews.filter(
@@ -447,11 +481,14 @@ export function ProjectsPanel() {
         </p>
       ) : (
         <ul aria-label={gt`Projects`} className="min-h-0 flex-1 overflow-y-auto">
-          {shown.map((overview) => (
-            <li key={`${overview.project.environmentId}:${overview.project.id}`}>
-              <ProjectRow overview={overview} onOpen={leave} />
-            </li>
-          ))}
+          {shown.map((overview) => {
+            const key = projectNotificationKey(overview.project);
+            return (
+              <li key={key}>
+                <ProjectRow overview={overview} muted={mutedProjects.has(key)} onOpen={leave} />
+              </li>
+            );
+          })}
         </ul>
       )}
       <div className="shrink-0 border-t p-2">

@@ -6,7 +6,7 @@ import {
 import { AuthOrchestrationOperateScope, type ScopedThreadRef } from "@t3tools/contracts";
 import { Link } from "@tanstack/react-router";
 import { msg, T, useGT, useMessages } from "gt-react";
-import { MessageSquareIcon, PlayIcon, SettingsIcon, SquareIcon, UserMinusIcon } from "lucide-react";
+import { MessageSquareIcon, PlayIcon, SettingsIcon, UserMinusIcon } from "lucide-react";
 import { useState } from "react";
 
 import { useFormattingLocale } from "~/i18n/I18nProvider";
@@ -29,6 +29,7 @@ import type { AgentTrouble, GroupChatController, GroupChatMember } from "~/kupa/
 import { CommitInput, GroupMemberFields, MemberField } from "~/kupa/chat/GroupMemberFields";
 import { ContinueRun } from "~/kupa/chat/ContinueRun";
 import { MemberProgress } from "~/kupa/chat/MemberProgress";
+import { StopGlyph, StopRuns } from "~/kupa/chat/StopRuns";
 import {
   EditableAvatar,
   GroupMemberAvatar,
@@ -240,15 +241,18 @@ export function GroupMemberSettings({
           <T>Provider and CLI settings</T>
         </Button>
         {running ? (
-          <Button
-            size="sm"
-            variant="outline"
+          <StopRuns
+            members={[member]}
             disabled={disabled}
-            onClick={() => void controller.stop([member])}
-          >
-            <SquareIcon className="fill-current" />
-            <T context="stops a group member's current run">Stop</T>
-          </Button>
+            label={gt`Stop ${{ name: member.name }}`}
+            button={
+              <Button size="sm" variant="outline">
+                <StopGlyph />
+                <T context="stops a group member's current run">Stop</T>
+              </Button>
+            }
+            onStop={(members) => void controller.stop(members)}
+          />
         ) : null}
         <ContinueRun member={member} size="sm" onContinue={controller.continueRun} />
         {held ? (
