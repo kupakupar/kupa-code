@@ -74,6 +74,8 @@ function groupMemberStatus(
     | "hasPendingApprovals"
     | "hasPendingUserInput"
     | "pendingSubagentRequest"
+    | "interactionMode"
+    | "hasActionableProposedPlan"
   >,
   connected: boolean,
   turnedOff: boolean,
@@ -102,8 +104,13 @@ function groupMemberStatus(
     case "cancelled":
       return "stopped";
   }
-  return "idle";
+  return thread.interactionMode === "plan" && thread.hasActionableProposedPlan
+    ? "plan-ready"
+    : "idle";
 }
+
+const waitsOnUser = ({ status }: Pick<GroupChatMember, "status">) =>
+  status === "needs-approval" || status === "needs-input" || status === "plan-ready";
 
 const RUNNING: ReadonlySet<string | undefined> = new Set([
   "preparing",
@@ -188,9 +195,7 @@ export function deriveGroupChats(
         group,
         members,
         workingCount: members.filter(({ status }) => status === "working").length,
-        attentionCount: members.filter(
-          ({ status }) => status === "needs-approval" || status === "needs-input",
-        ).length,
+        attentionCount: members.filter(waitsOnUser).length,
         unreadCount: grouped.filter(hasUnseenCompletion).length,
         lastActivityAt: grouped.map(lastActivityAt).reduce((a, b) => (a > b ? a : b)),
       };
@@ -295,9 +300,6 @@ export function deriveConversations(
 }
 
 export type ConversationFilter = "all" | "unread" | "waiting" | "groups";
-
-const waitsOnUser = ({ status }: GroupChatMember) =>
-  status === "needs-approval" || status === "needs-input";
 
 function passesFilter(conversation: Conversation, filter: ConversationFilter): boolean {
   if (filter === "all") return true;
@@ -604,6 +606,7 @@ export function mergeGroupTimeline(
   for (const { member, entries, queued } of timelines) {
     const memberKey = member.key;
     const progress = progressReplies(entries);
+    const latestPlan = entries.findLast((entry) => entry.kind === "proposed-plan");
     let sortAt = "";
     let work: WorkLogEntry[] | null = null;
     for (const entry of entries) {
@@ -667,7 +670,13 @@ export function mergeGroupTimeline(
             entry.kind === "html-render"
               ? { kind: "page", ...common, page: entry.htmlRender }
               : entry.kind === "proposed-plan"
-                ? { kind: "plan", ...common, markdown: entry.proposedPlan.planMarkdown }
+                ? {
+                    kind: "plan",
+                    ...common,
+                    planId: entry.proposedPlan.id,
+                    unanswered: entry === latestPlan && entry.proposedPlan.status === "active",
+                    markdown: entry.proposedPlan.planMarkdown,
+                  }
                 : notice !== null
                   ? {
                       kind: "notice",
@@ -775,16 +784,24 @@ export function mergeGroupTimeline(
     .map(({ item }) => item);
 }
 
-/** The newest message or reply with something to show, as the group list previews it. */
+/** The newest message, reply or plan with something to show, as the group list previews it. */
 export function latestGroupMessage(
   items: ReadonlyArray<GroupTimelineItem>,
 ): GroupMessagePreview | null {
   const item = items.findLast(
-    (candidate): candidate is Extract<GroupTimelineItem, { kind: "message" | "reply" }> =>
-      (candidate.kind === "message" || candidate.kind === "reply") &&
-      (candidate.text.trim() !== "" || candidate.attachments.length > 0),
+    (candidate): candidate is Extract<GroupTimelineItem, { kind: "message" | "reply" | "plan" }> =>
+      candidate.kind === "plan" ||
+      ((candidate.kind === "message" || candidate.kind === "reply") &&
+        (candidate.text.trim() !== "" || candidate.attachments.length > 0)),
   );
   if (item === undefined) return null;
+  if (item.kind === "plan") {
+    return {
+      sender: { kind: "member", memberKey: item.memberKey },
+      text: item.markdown,
+      markdown: true,
+    };
+  }
   return {
     sender: item.kind === "reply" ? { kind: "member", memberKey: item.memberKey } : item.sender,
     text:
@@ -832,7 +849,9 @@ export function itemText(item: GroupTimelineItem): string | null {
 
 /** The items the user would call messages, which is what "3 new messages" counts. */
 export function isMessageLike(item: GroupTimelineItem): boolean {
-  return item.kind === "reply" || item.kind === "message" || item.kind === "page";
+  return (
+    item.kind === "reply" || item.kind === "message" || item.kind === "page" || item.kind === "plan"
+  );
 }
 
 export const hasUndelivered = (item: GroupTimelineItem) =>

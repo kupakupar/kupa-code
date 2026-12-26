@@ -1,8 +1,9 @@
 import { thrownErrorMessage } from "@t3tools/client-runtime/errors";
 import { proposedPlanTitle, stripDisplayedPlanMarkdown } from "@t3tools/shared/proposedPlanText";
 import { msg, T, useGT, useMessages, Var } from "gt-react";
-import { memo, useState, useId, type ComponentProps } from "react";
+import { memo, use, useState, useId, type ComponentProps } from "react";
 import { AssistantCitationSource } from "./AssistantCitationSource";
+import { PlanAnswer, PlanModeContext } from "./planMode";
 import { findRevealRef } from "./markdownFindContext";
 import {
   isAtomCommandInterrupted,
@@ -11,6 +12,7 @@ import {
 import {
   AuthFilesystemWriteScope,
   type EnvironmentId,
+  type PlanId,
   type ScopedThreadRef,
 } from "@t3tools/contracts";
 import {
@@ -43,6 +45,7 @@ import { useAtomCommand } from "~/state/use-atom-command";
 import { readEnvironmentScope, useEnvironmentScope } from "~/state/session";
 
 export const ProposedPlanCard = memo(function ProposedPlanCard({
+  planId,
   planMarkdown,
   environmentId,
   threadRef,
@@ -51,6 +54,7 @@ export const ProposedPlanCard = memo(function ProposedPlanCard({
   findActive = false,
   citationSource,
 }: {
+  planId: PlanId;
   planMarkdown: string;
   environmentId: EnvironmentId;
   threadRef?: ScopedThreadRef | undefined;
@@ -61,6 +65,7 @@ export const ProposedPlanCard = memo(function ProposedPlanCard({
 }) {
   const gt = useGT();
   const messages = useMessages();
+  const planMode = use(PlanModeContext);
   const [expanded, setExpanded] = useState(false);
   const expandKey =
     citationSource?.request?.citation.messageId === citationSource?.messageId
@@ -274,6 +279,9 @@ export const ProposedPlanCard = memo(function ProposedPlanCard({
           </div>
         ) : null}
       </div>
+      {planMode?.openPlanId === planId ? (
+        <PlanAnswer onCarryOut={() => planMode.carryOut(planId)} />
+      ) : null}
 
       <Dialog
         open={isSaveDialogOpen}

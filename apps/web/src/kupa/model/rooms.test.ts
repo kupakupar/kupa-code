@@ -100,6 +100,18 @@ describe("a member whose agent is turned off", () => {
   });
 });
 
+it("counts a member whose plan waits for approval, until plan mode ends", () => {
+  const thread = {
+    ...makeThreadFixture({ environmentId, id: ThreadId.make("plans") }),
+    group: { id: "group-1", name: "Launch" },
+    hasActionableProposedPlan: true,
+  };
+  const group = (interactionMode: "plan" | "default") =>
+    deriveGroupChats([{ ...thread, interactionMode }], [environmentId])[0]!;
+  expect(group("plan")).toMatchObject({ attentionCount: 1, members: [{ status: "plan-ready" }] });
+  expect(group("default")).toMatchObject({ attentionCount: 0, members: [{ status: "idle" }] });
+});
+
 describe("isMemberRunning", () => {
   it("has nothing to stop when a question outlived its run", () => {
     const thread = {
@@ -377,6 +389,23 @@ describe("messages only this app knows about", () => {
       { kind: "notice", notice: { type: "system", text: "Resumed thread" } },
     ]);
     expect(resumed("Background work stopped")).toMatchObject([{ kind: "activity" }]);
+  });
+
+  it("leaves only a member's newest plan open, until it is carried out", () => {
+    const member = groupOf("Claude").members[0]!;
+    const plan = (id: string, status: "active" | "completed") =>
+      ({
+        id,
+        kind: "proposed-plan",
+        createdAt: "2026-01-01T00:00:01.000Z",
+        proposedPlan: { id, planMarkdown: id, status },
+      }) as unknown as TimelineEntry;
+    const open = (...entries: TimelineEntry[]) =>
+      mergeGroupTimeline([{ member, entries, queued: [] }]).flatMap((item) =>
+        item.kind === "plan" && item.unanswered ? [item.markdown] : [],
+      );
+    expect(open(plan("first", "active"), plan("second", "active"))).toEqual(["second"]);
+    expect(open(plan("first", "active"), plan("second", "completed"))).toEqual([]);
   });
 
   it("shows a stop once, and names a request that waits in the member's own chat", () => {

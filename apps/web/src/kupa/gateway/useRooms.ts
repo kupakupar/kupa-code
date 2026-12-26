@@ -10,6 +10,7 @@ import {
   isListedThreadLineage,
   OrchestrationV2DispatchCommandError,
   type OrchestrationV2ProjectedTurnItem,
+  type PlanId,
   type ThreadGroup,
 } from "@t3tools/contracts";
 import * as DateTime from "effect/DateTime";
@@ -124,6 +125,9 @@ export function useGroupChatController(): GroupChatController {
     reportFailure: false,
   });
   const setRuntimeMode = useOrchestrationCommand(threadEnvironment.setRuntimeMode, {
+    reportFailure: false,
+  });
+  const setInteractionMode = useOrchestrationCommand(threadEnvironment.setInteractionMode, {
     reportFailure: false,
   });
   const startTurn = useOrchestrationCommand(threadEnvironment.startTurn, { reportFailure: false });
@@ -325,7 +329,7 @@ export function useGroupChatController(): GroupChatController {
 
     updateMember: async (member: GroupChatMember, change: GroupMemberChange) => {
       const { environmentId, threadId } = member.threadRef;
-      const { name, modelSelection, runtimeMode } = change;
+      const { name, modelSelection, runtimeMode, interactionMode } = change;
       const results = await Promise.all([
         ...(name === undefined
           ? []
@@ -336,6 +340,9 @@ export function useGroupChatController(): GroupChatController {
         ...(runtimeMode === undefined
           ? []
           : [setRuntimeMode({ environmentId, input: { threadId, runtimeMode } })]),
+        ...(interactionMode === undefined
+          ? []
+          : [setInteractionMode({ environmentId, input: { threadId, interactionMode } })]),
       ]);
       return succeeded(gt`Could not update ${{ name: member.name }}`, results);
     },
@@ -433,6 +440,34 @@ export function useGroupChatController(): GroupChatController {
       ]);
     },
 
+    carryOutPlan: async ({ name, threadRef, thread }: GroupChatMember, planId: PlanId) => {
+      const { environmentId, threadId } = threadRef;
+      const interactionMode = DEFAULT_INTERACTION_MODE;
+      const left = await setInteractionMode({
+        environmentId,
+        input: { threadId, interactionMode },
+      });
+      return succeeded(gt`${{ name }} could not carry out the plan`, [
+        left._tag === "Failure"
+          ? left
+          : await startTurn({
+              environmentId,
+              input: {
+                threadId,
+                message: {
+                  messageId: newMessageId(),
+                  role: "user",
+                  text: gt`Carry out the plan.`,
+                  attachments: [],
+                },
+                runtimeMode: thread.runtimeMode,
+                interactionMode,
+                sourceProposedPlan: { threadId, planId },
+              },
+            }),
+      ]);
+    },
+
     resumeQueues: async (members: ReadonlyArray<GroupChatMember>) =>
       succeeded(
         gt`Could not resume every queue`,
@@ -502,10 +537,11 @@ const latestMessageItemAtom = Atom.family((key: GroupMemberKey) =>
         environmentThreadDetails.isolatedTimelineVisibleTurnItemsAtom(parseThreadKey(key)),
       ).findLast(
         ({ item }) =>
-          ((item.type === "assistant_message" && !item.streaming) ||
+          (item.type === "proposed_plan" && !item.streaming) ||
+          (((item.type === "assistant_message" && !item.streaming) ||
             (item.type === "user_message" &&
               !(item.inputIntent === "queued_turn" && item.status === "pending"))) &&
-          (item.text.trim() !== "" || (item.attachments?.length ?? 0) > 0),
+            (item.text.trim() !== "" || (item.attachments?.length ?? 0) > 0)),
       ) ?? null,
   ).pipe(Atom.setIdleTTL(0), Atom.withLabel("web-group-latest-message")),
 );

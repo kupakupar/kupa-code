@@ -107,6 +107,7 @@ import {
   type EnvironmentId,
   type MessageId,
   type ModelSelection,
+  type PlanId,
   type PreviewAnnotationPayload,
   ProviderInstanceId,
   type ServerProvider,
@@ -378,6 +379,7 @@ import type {
 import { ThreadTimeline } from "./chat/ThreadTimeline";
 import { NativeChildWorkDialog } from "./chat/NativeChildWorkDialog";
 import { ProviderSubagentBar } from "./chat/ProviderSubagentBar";
+import { hasPlanMode, PlanModeContext, planModeBannerItem } from "./chat/planMode";
 import { getTriggerDisplayModelName } from "./chat/providerIconUtils";
 import { resolveScrollToEndClearance } from "./composerFooterLayout";
 import { ChatHeader } from "./chat/ChatHeader";
@@ -1722,6 +1724,9 @@ export default function ChatView(props: ChatViewProps) {
   const selectedProvider = selectedProviderEntry?.driverKind ?? requestedDriverKind;
   const activeProviderInstanceId = selectedProviderEntry?.instanceId ?? null;
   const activeProviderStatus = selectedProviderEntry?.snapshot ?? null;
+  const planModeOffered = multipleModelSelections === null && hasPlanMode(activeProviderStatus);
+  const planning = planModeOffered && activeThread?.interactionMode === "plan";
+  const interactionMode = planning ? "plan" : DEFAULT_INTERACTION_MODE;
   const activeUsageModel =
     [
       composerModelSelectionApplies ? composerSelectedModelSelection : null,
@@ -2348,7 +2353,7 @@ export default function ChatView(props: ChatViewProps) {
         threadId: activeThreadId,
         message: { messageId: newMessageId(), role: "user", text, attachments: [] },
         runtimeMode,
-        interactionMode: DEFAULT_INTERACTION_MODE,
+        interactionMode,
         dispatchMode: "queue",
       },
     });
@@ -2641,6 +2646,22 @@ export default function ChatView(props: ChatViewProps) {
     }
     return result;
   };
+  const setPlanning = async (on: boolean) => {
+    const next = on ? "plan" : DEFAULT_INTERACTION_MODE;
+    if (isLocalDraftThread) {
+      setDraftThreadContext(composerDraftTarget, { interactionMode: next });
+      return;
+    }
+    if (activeThreadId === null) return;
+    const result = await setThreadInteractionMode({
+      environmentId,
+      input: { threadId: activeThreadId, interactionMode: next },
+    });
+    if (result._tag === "Failure" && !isAtomCommandInterrupted(result)) {
+      setThreadError(activeThreadId, gt`Could not change plan mode.`);
+    }
+  };
+  const setPlanningStable = useStableCallback((on: boolean) => void setPlanning(on));
 
   const {
     showScrollToBottom,
@@ -3008,6 +3029,7 @@ export default function ChatView(props: ChatViewProps) {
     activeProjectCwd,
     serverConfig,
     runtimeMode,
+    interactionMode,
     isWorking,
     // A waiting run is checkpoint drain; Stop there reaches its background work.
     runIsLive: (isWorking && activeRuntime?.status !== "waiting") || phase === "connecting",
@@ -3234,6 +3256,9 @@ export default function ChatView(props: ChatViewProps) {
       freshSessionPending && activePendingApproval === null
         ? [freshSessionBannerItem(() => disarmFreshSession(routeThreadKey), messages)]
         : [];
+    const planModeItems = planning
+      ? [planModeBannerItem(() => setPlanningStable(false), messages)]
+      : [];
     const heldSendItems = composerSendHeld
       ? [
           heldComposerSendBannerItem(
@@ -3250,6 +3275,7 @@ export default function ChatView(props: ChatViewProps) {
         ...extensionStatusItems,
         ...usageLimitsItems,
         ...projectCloneItems,
+        ...planModeItems,
         ...freshSessionItems,
         ...heldSendItems,
         ...systemComposerBannerItems,
@@ -3263,6 +3289,7 @@ export default function ChatView(props: ChatViewProps) {
       ...extensionStatusItems,
       ...usageLimitsItems,
       ...projectCloneItems,
+      ...planModeItems,
       ...freshSessionItems,
       ...heldSendItems,
       ...systemComposerBannerItems,
@@ -3574,6 +3601,27 @@ export default function ChatView(props: ChatViewProps) {
     if (compactDisabled) return;
     void sendStandaloneCommand("/compact", gt`Failed to compact context.`);
   };
+  const latestPlanItem = serverVisibleTurnItems.findLast(
+    (row) => row.item.type === "proposed_plan",
+  );
+  const latestPlanId =
+    latestPlanItem?.item.type === "proposed_plan" ? latestPlanItem.item.planId : null;
+  const latestPlan = serverProjection?.plans.find((plan) => plan.id === latestPlanId);
+  const planMode =
+    planModeOffered && canOperateThread
+      ? {
+          on: planning,
+          setOn: setPlanningStable,
+          openPlanId:
+            planning && !isWorking && latestPlan?.status === "active" ? latestPlan.id : null,
+          carryOut: (planId: PlanId) =>
+            void sendStandaloneCommand(
+              gt`Carry out the plan.`,
+              gt`Could not carry out the plan.`,
+              planId,
+            ),
+        }
+      : null;
 
   const {
     getModelDisabledReason,
@@ -3614,6 +3662,7 @@ export default function ChatView(props: ChatViewProps) {
     threadDetailLoading,
     activeEnvironmentUnavailable,
     runtimeMode,
+    interactionMode,
     localCheckoutBranchMismatch,
     composerRef,
     persistThreadSettingsForNextTurn,
@@ -3641,6 +3690,7 @@ export default function ChatView(props: ChatViewProps) {
     knownIsGitRepo,
     phase,
     runtimeMode,
+    interactionMode,
     sendEnvMode,
     worktreeRepositories,
     startFromOrigin,
@@ -4974,7 +5024,7 @@ export default function ChatView(props: ChatViewProps) {
       checkpoints={serverProjection?.checkpoints}
       checkpointScopes={serverProjection?.checkpointScopes}
     >
-      {content}
+      <PlanModeContext value={planMode}>{content}</PlanModeContext>
     </FileMetadataThreadProvider>
   );
 }

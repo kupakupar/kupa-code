@@ -516,6 +516,8 @@ function GroupConversation({
           }}
           onRetry={commands.retry}
           onContinueRun={controller.continueRun}
+          operable={operable}
+          onCarryOutPlan={controller.carryOutPlan}
           onReedit={reedit}
           requirements={tracking.requirements}
           onOpenRequirements={() => openPanel("results")}
@@ -563,6 +565,11 @@ function GroupConversation({
             timelineRef.current?.toLatest();
           }}
           onStop={(members) => void controller.stop(allowed(members))}
+          onPlanMode={(members, on) => {
+            for (const member of members) {
+              void controller.updateMember(member, { interactionMode: on ? "plan" : "default" });
+            }
+          }}
         />
       </div>
       {workbench.member !== null ? (

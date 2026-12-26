@@ -34,7 +34,7 @@ import { prepareImageForAttachment, readFileAsDataUrl } from "~/lib/imageCompres
 import { cn, randomUUID } from "~/lib/utils";
 import { textDirection } from "~/textDirection";
 import { markdownPlainText } from "~/components/chat/timelineMinimapItems";
-import { Button } from "~/components/ui/button";
+import { Button, InlineButton } from "~/components/ui/button";
 import {
   Menu,
   MenuItem,
@@ -170,6 +170,7 @@ export function GroupComposer({
   onOpenMember,
   onSend,
   onStop,
+  onPlanMode,
 }: {
   ref: Ref<ComposerHandle>;
   groupId: string;
@@ -184,6 +185,7 @@ export function GroupComposer({
   onOpenMember: (member: GroupChatMember) => void;
   onSend: (message: Omit<GroupMessageDraft, "groupId" | "uncheckedQuoteFor">) => void;
   onStop: (members: ReadonlyArray<GroupChatMember>) => void;
+  onPlanMode: (members: ReadonlyArray<GroupChatMember>, on: boolean) => void;
 }) {
   const gt = useGT();
   const nameList = useNameList();
@@ -214,6 +216,7 @@ export function GroupComposer({
     (member) =>
       !offline.includes(member) && !turnedOff.includes(member) && !viewOnly.includes(member),
   );
+  const planning = reachable.filter((member) => member.thread.interactionMode === "plan");
   const everyoneReachable = reachable.length === recipients.members.length;
   const teamworkReady =
     teamwork === undefined || (everyoneReachable && canUseTeamwork(teamwork, reachable));
@@ -687,6 +690,18 @@ export function GroupComposer({
           {gt`Has no command /${{ name: command.name }} and reads it as plain text: ${{
             names: nameList(without.map(({ member }) => member.name)),
           }}`}
+        </p>
+      ) : null}
+      {planning.length > 0 ? (
+        <p className="kupa-label flex flex-wrap items-center gap-x-2 px-3 pt-1 text-muted-foreground">
+          <span>
+            {gt`In plan mode, no file changes until you approve: ${{
+              names: nameList(planning.map((member) => member.name)),
+            }}`}
+          </span>
+          <InlineButton onClick={() => onPlanMode(planning, false)}>
+            <T context="switches a mode off">Turn off</T>
+          </InlineButton>
         </p>
       ) : null}
       {offline.length > 0 ? (

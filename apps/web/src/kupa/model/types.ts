@@ -2,7 +2,9 @@ import type {
   EnvironmentId,
   MessageId,
   ModelSelection,
+  PlanId,
   ProjectId,
+  ProviderInteractionMode,
   RunId,
   RuntimeMode,
   ScopedThreadRef,
@@ -31,6 +33,8 @@ export type GroupMemberStatus =
   | "working"
   | "needs-approval"
   | "needs-input"
+  /** It handed in a plan and waits for the user to approve it. */
+  | "plan-ready"
   | "failed"
   | "stopped"
   /** Its agent is switched off in Settings, for the project or everywhere. */
@@ -140,6 +144,9 @@ export type GroupTimelineItem =
       readonly id: string;
       readonly createdAt: string;
       readonly memberKey: GroupMemberKey;
+      readonly planId: PlanId;
+      /** The member's newest plan, not carried out yet. */
+      readonly unanswered: boolean;
       readonly markdown: string;
     }
   /** Something that happened to the member's session, drawn as a line between messages. */
@@ -209,6 +216,7 @@ export interface GroupMemberChange {
   readonly name?: string;
   readonly modelSelection?: ModelSelection;
   readonly runtimeMode?: RuntimeMode;
+  readonly interactionMode?: ProviderInteractionMode;
 }
 
 /**
@@ -288,6 +296,8 @@ export interface GroupChatController {
   readonly stop: (members: ReadonlyArray<GroupChatMember>) => Promise<boolean>;
   /** Picks up a run that was cut short, or sends again what its agent never received. */
   readonly continueRun: (member: GroupChatMember, run: UnfinishedRun) => Promise<boolean>;
+  /** Approves a member's plan: it leaves plan mode and starts the work. */
+  readonly carryOutPlan: (member: GroupChatMember, planId: PlanId) => Promise<boolean>;
   /** Continues queues that a stop left on hold. */
   readonly resumeQueues: (members: ReadonlyArray<GroupChatMember>) => Promise<boolean>;
   readonly loadEarlier: (members: ReadonlyArray<GroupChatMember>) => Promise<boolean>;

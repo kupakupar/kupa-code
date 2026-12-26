@@ -5,6 +5,7 @@ import {
   CircleAlertIcon,
   CircleCheckIcon,
   InboxIcon,
+  ListChecksIcon,
   type LucideIcon,
   MessageCircleQuestionIcon,
   ShieldQuestionIcon,
@@ -60,6 +61,7 @@ function useChatName() {
 const TASK_ICON: Record<ChatTask["kind"], LucideIcon> = {
   approval: ShieldQuestionIcon,
   question: MessageCircleQuestionIcon,
+  plan: ListChecksIcon,
   failed: CircleAlertIcon,
 };
 
@@ -131,10 +133,16 @@ function TaskRow({ task }: { task: ChatTask }) {
       ? gt`Needs your approval`
       : kind === "question"
         ? gt`Has a question for you`
-        : failure(
-            failureKind(runtime?.lastError ?? "", runtime?.lastErrorClass, runtime?.lastErrorCode),
-            nameOf(task),
-          ).title;
+        : kind === "plan"
+          ? gt`Has a plan for you to approve`
+          : failure(
+              failureKind(
+                runtime?.lastError ?? "",
+                runtime?.lastErrorClass,
+                runtime?.lastErrorCode,
+              ),
+              nameOf(task),
+            ).title;
   return (
     <ChatRow
       entry={task}

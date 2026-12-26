@@ -20,7 +20,9 @@ import { useEnvironmentScope } from "~/state/session";
 import { buildThreadRouteParams } from "~/threadRoutes";
 import { formatContextWindowCompactionMessage } from "~/components/chat/compaction.logic";
 import { ThreadDetailsContext } from "~/components/chat/ThreadDetailsUsage";
+import { hasPlanMode } from "~/components/chat/planMode";
 import { Button } from "~/components/ui/button";
+import { Switch } from "~/components/ui/switch";
 import { isMemberRunning } from "~/kupa/model/rooms";
 import type { GroupChatController, GroupChatMember } from "~/kupa/model/types";
 import { CommitInput, GroupMemberFields, MemberField } from "~/kupa/chat/GroupMemberFields";
@@ -99,6 +101,7 @@ export function GroupMemberSettings({
   const disabled = !canOperate || status === "offline";
   const started = threadHasStarted(thread);
   const running = isMemberRunning(member);
+  const planning = thread.interactionMode === "plan";
   return (
     <div className="flex flex-col">
       <div className="flex flex-col gap-5 p-4">
@@ -164,6 +167,26 @@ export function GroupMemberSettings({
             void controller.updateMember(member, { runtimeMode })
           }
         />
+        {hasPlanMode(provider?.snapshot) || planning ? (
+          <label className="flex cursor-pointer items-start justify-between gap-3">
+            <span className="min-w-0">
+              <span className="block text-sm">
+                <T>Plan mode</T>
+              </span>
+              <span className="block text-xs text-muted-foreground">
+                <T>Changes files only after you approve its plan.</T>
+              </span>
+            </span>
+            <Switch
+              size="sm"
+              checked={planning}
+              disabled={disabled}
+              onCheckedChange={(on) =>
+                void controller.updateMember(member, { interactionMode: on ? "plan" : "default" })
+              }
+            />
+          </label>
+        ) : null}
         {started ? (
           <p className="text-xs text-muted-foreground">
             <T>To move this session to another provider, switch it in its original thread.</T>

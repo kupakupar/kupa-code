@@ -43,6 +43,7 @@ import {
   type ExpandedImagePreview,
 } from "~/components/chat/ExpandedImagePreview";
 import { HtmlRenderFrame } from "~/components/chat/HtmlRenderFrame";
+import { PlanAnswer } from "~/components/chat/planMode";
 import { workEntryDisplayLabel } from "~/components/chat/MessagesTimeline.logic";
 import { markdownPlainText } from "~/components/chat/timelineMinimapItems";
 import { TimelineRowActivityCtx, TimelineRowCtx } from "~/components/chat/timelineRowContext";
@@ -90,7 +91,7 @@ import { plainNotes, splitNotes } from "../model/notes";
 import { splitPeerReviewDisplay } from "../model/peerReview";
 import { type Quote, splitQuote } from "../model/quote";
 import type { Requirement } from "../model/requirements";
-import { isMessageLike } from "../model/rooms";
+import { isMemberRunning, isMessageLike } from "../model/rooms";
 import type {
   GroupChat,
   GroupChatController,
@@ -144,6 +145,9 @@ interface TimelineCommands {
   readonly expandImages: (preview: ExpandedImagePreview) => void;
   readonly retry: (messageId: string) => void;
   readonly continueRun: GroupChatController["continueRun"];
+  /** The members this connection may direct. */
+  readonly operable: ReadonlyArray<GroupChatMember>;
+  readonly carryOutPlan: GroupChatController["carryOutPlan"];
   readonly reedit: (item: ItemOf<"recalled">) => void;
   readonly rewrite: (item: ItemOf<"message">) => void;
   /** Why a quoted message must not show its words any more. */
@@ -491,7 +495,12 @@ function Plan({
   member: GroupChatMember;
   newest: boolean;
 }) {
-  const { unfolded } = useCommands();
+  const { unfolded, operable, carryOutPlan } = useCommands();
+  const answerable =
+    operable.includes(member) &&
+    item.unanswered &&
+    member.thread.interactionMode === "plan" &&
+    !isMemberRunning(member);
   return (
     <MemberRow member={member}>
       <ChatBubble>
@@ -505,10 +514,10 @@ function Plan({
         >
           <MemberMarkdown member={member} text={item.markdown} />
         </Foldable>
+        {answerable ? (
+          <PlanAnswer onCarryOut={() => void carryOutPlan(member, item.planId)} />
+        ) : null}
       </ChatBubble>
-      <OpenThread member={member}>
-        <T>Answer the plan in this member's chat</T>
-      </OpenThread>
     </MemberRow>
   );
 }
@@ -1132,6 +1141,8 @@ export function GroupTimeline({
   onOpenAttachment,
   onRetry,
   onContinueRun,
+  operable,
+  onCarryOutPlan,
   onReedit,
   requirements,
   onOpenRequirements,
@@ -1145,6 +1156,8 @@ export function GroupTimeline({
   onOpenAttachment: (member: GroupChatMember, attachment: ChatAttachment) => void;
   onRetry: (messageId: string) => void;
   onContinueRun: GroupChatController["continueRun"];
+  operable: ReadonlyArray<GroupChatMember>;
+  onCarryOutPlan: GroupChatController["carryOutPlan"];
   onReedit: (message: Pick<ItemOf<"recalled">, "text" | "quote" | "notes">) => void;
   requirements: ReadonlyArray<Requirement>;
   onOpenRequirements: () => void;
@@ -1235,6 +1248,8 @@ export function GroupTimeline({
         expandImages: setExpanded,
         retry: onRetry,
         continueRun: onContinueRun,
+        operable,
+        carryOutPlan: onCarryOutPlan,
         reedit: onReedit,
         rewrite: commands.rewrite,
         withdrawn: (itemId) =>

@@ -12,7 +12,7 @@ import type { GroupChat, GroupChatMember } from "./types";
 /** A chat that cannot go on, or did not end well, until the user looks at it. */
 export interface ChatTask {
   readonly key: string;
-  readonly kind: "approval" | "question" | "failed";
+  readonly kind: "approval" | "question" | "plan" | "failed";
   readonly chat: GroupChatMember;
   /** The group it happened in, or null for a chat of its own. */
   readonly group: GroupChat | null;
@@ -31,7 +31,7 @@ export interface AgentTask {
   readonly resetsAt: string | null;
 }
 
-const KIND_ORDER = { approval: 0, question: 1, failed: 2 } as const;
+const KIND_ORDER = { approval: 0, question: 1, plan: 2, failed: 3 } as const;
 /** Below this, the next long task may not finish. */
 const LOW_LIMIT_PERCENT = 10;
 
@@ -47,6 +47,7 @@ export const chatsOf = (conversations: ReadonlyArray<Conversation>): ReadonlyArr
 function chatTaskKind({ status, thread }: GroupChatMember): ChatTask["kind"] | null {
   if (status === "needs-approval") return "approval";
   if (status === "needs-input") return "question";
+  if (status === "plan-ready") return "plan";
   // Opening the chat marks the failure as seen, which is what takes it off the list.
   return status === "failed" && hasUnseenCompletion(thread) ? "failed" : null;
 }

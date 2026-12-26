@@ -34,6 +34,7 @@ const STATUS: Record<GroupMemberStatus, { label: string | Msg; dot: string }> = 
   working: { label: msg({ context: "group member status" })`Working`, dot: "bg-info" },
   "needs-approval": { label: msg("Needs approval"), dot: "bg-warning" },
   "needs-input": { label: msg("Has a question"), dot: "bg-warning" },
+  "plan-ready": { label: msg("Plan ready"), dot: "bg-warning" },
   failed: { label: msg({ context: "group member status" })`Failed`, dot: "bg-destructive" },
   stopped: {
     label: msg({ context: "group member status" })`Stopped`,
