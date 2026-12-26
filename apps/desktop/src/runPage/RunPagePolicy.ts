@@ -57,10 +57,12 @@ const CONTENT_TYPES: Readonly<Record<string, string>> = {
 };
 
 const ENTRY_EXTENSIONS = new Set([".html", ".htm", ".xhtml", ".svg"]);
-const SENSITIVE_NAME = /(?:credential|secret|token|password|service-?account|^auth\b).*\.json$/i;
+/** Data that names itself as secret. Code and styles keep names such as tokens.css. */
+const SENSITIVE_NAME =
+  /(?:credential|secret|token|passw(?:or)?d|passphrase|service[-_. ]?account|(?:private|api|access)[-_. ]?key|^auth\b).*\.(?:json|txt|md|csv|tsv|xml)$/i;
 
 export const isRunnableName = (name: string) =>
-  ENTRY_EXTENSIONS.has(NodePath.extname(name).toLowerCase());
+  !name.startsWith(".") && ENTRY_EXTENSIONS.has(NodePath.extname(name).toLowerCase());
 
 export const contentTypeOf = (name: string) =>
   CONTENT_TYPES[NodePath.extname(name).toLowerCase()] ?? null;
@@ -75,14 +77,29 @@ export const isLocalAbsolutePath = (path: string) =>
   NodePath.isAbsolute(path) && !/^[\\/]{2}/.test(path) && !path.includes("\0");
 
 /**
- * Folders that hold far more than one page's files: a drive, the home folder and its parents, and
- * the places downloads and documents land. Pages there run alone.
+ * Folders that hold far more than one page's files: a drive, the home folder and what is directly
+ * in it, the desktop, documents or downloads wherever the system keeps them (OneDrive moves those
+ * one level deeper), and what apps keep for themselves. Pages there run alone.
  */
-export function isSharedFolder(folder: string, home: string): boolean {
-  if (NodePath.dirname(folder) === folder) return true;
-  if (folder === home || inside(folder, home)) return true;
-  return NodePath.dirname(folder) === home;
+export function isSharedFolder(
+  folder: string,
+  home: string,
+  gathering: readonly string[] = [],
+): boolean {
+  if (NodePath.dirname(folder) === folder || NodePath.basename(folder).startsWith(".")) return true;
+  if ([home, ...gathering].some((path) => folder === path || inside(folder, path))) return true;
+  if (!inside(home, folder)) return false;
+  const [first = "", ...rest] = NodePath.relative(home, folder).split(NodePath.sep);
+  // Worktrees sit deeper in a dot folder than an app's own settings do.
+  if (first.startsWith(".")) return rest.length <= 1;
+  return rest.length === 0 || (/^(?:AppData|Library)$/i.test(first) && rest.length <= 2);
 }
+
+/** A link inside a project can lead to a folder the user never meant to open to the page. */
+export const isSamePlace = (asked: string, real: string) => {
+  const path = NodePath.resolve(asked);
+  return path === real || (NodePath.sep === "\\" && path.toLowerCase() === real.toLowerCase());
+};
 
 export interface RunPageFolder {
   /** Real path, or null when only the page itself may load. */
@@ -169,6 +186,10 @@ export function isPrivateAddress(address: string): boolean {
   return true;
 }
 
+/** A name without any address may still resolve behind a proxy, so it does not count as public. */
+export const isPublicAnswer = (addresses: readonly string[]) =>
+  addresses.length > 0 && !addresses.some(isPrivateAddress);
+
 /** True, false, or the name to resolve before deciding. */
 export function reachesPrivateNetwork(hostname: string): boolean | { readonly resolve: string } {
   const host = hostname.replace(/^\[|\]$/g, "").replace(/\.$/, "");
@@ -180,10 +201,10 @@ export function reachesPrivateNetwork(hostname: string): boolean | { readonly re
 }
 
 export function runPageContentPolicy(network: boolean): string {
-  const remote = network ? " https: http:" : "";
+  const remote = network ? " https:" : "";
   return [
     `default-src 'self' data: blob: 'unsafe-inline' 'unsafe-eval'${remote}`,
-    `connect-src 'self' data: blob:${network ? " https: http: wss: ws:" : ""}`,
+    `connect-src 'self' data: blob:${network ? " https: wss:" : ""}`,
     `frame-src 'self' data: blob:${remote}`,
     "worker-src 'self' blob:",
     "object-src 'none'",

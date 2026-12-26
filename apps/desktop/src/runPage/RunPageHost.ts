@@ -1,4 +1,5 @@
 // oxlint-disable effecttsgo/node-builtin-import -- Files are streamed from Electron's protocol callback, outside any Effect fiber.
+// oxlint-disable effecttsgo/global-timers -- The page is watched for as long as its process lives, not for one IPC request.
 import * as NodeCrypto from "node:crypto";
 import * as NodeFS from "node:fs";
 import * as NodeFSP from "node:fs/promises";
@@ -18,8 +19,9 @@ import {
   contentTypeOf,
   findRunPageFile,
   isLocalAbsolutePath,
-  isPrivateAddress,
+  isPublicAnswer,
   isRunnableName,
+  isSamePlace,
   isSharedFolder,
   reachesPrivateNetwork,
   RUN_PAGE_SCHEME,
@@ -34,6 +36,7 @@ const STORAGE_LIMIT_BYTES = 256 * 1024 * 1024;
 const QUIET_AFTER_MS = 5_000;
 const LOADING_QUIET_AFTER_MS = 15_000;
 const STOP_AFTER_MS = 60_000;
+const WATCH_EVERY_MS = 1_500;
 const REPORT_LIMIT = 50;
 const PING_WORLD = 7_341;
 /** Nothing listens here, so whatever slips past the request filter still has no way out. */
@@ -52,13 +55,21 @@ interface Run {
   contents: Electron.WebContents | null;
   /** When the page was last asked to answer, while it has not. */
   askedAt: number | null;
+  isQuiet: boolean;
   memoryMb: number;
   stopped: StopReason | null;
 }
 
 let current: Run | null = null;
+/** How the last page ended, for a window that asks only after it is gone. */
+let ended: { readonly id: string; readonly status: RunPageStatus } | null = null;
 let queue: Promise<unknown> = Promise.resolve();
 const sessions = new Map<string, Promise<Electron.Session>>();
+
+/** The run a partition belongs to. The other partition may still have callbacks on the way. */
+const runIn = (network: boolean) => (current?.network === network ? current : null);
+
+const isOver = (run: Run) => current !== run || run.stopped !== null;
 
 const ownUrl = (run: Run | null, url: string) =>
   run !== null && url.startsWith(`${RUN_PAGE_SCHEME}://${run.id}/`);
@@ -77,15 +88,16 @@ async function mayReach(session: Electron.Session, url: string): Promise<boolean
   } catch {
     return false;
   }
-  if (!/^(?:https?|wss?):$/.test(parsed.protocol)) return false;
+  // A proxy app may answer every name with a made-up address, so the lookup below proves nothing
+  // there. A device in the local network still cannot show a trusted certificate for the name.
+  if (!/^(?:https|wss):$/.test(parsed.protocol)) return false;
   const verdict = reachesPrivateNetwork(parsed.hostname);
   if (typeof verdict === "boolean") return !verdict;
   try {
     const { endpoints } = await session.resolveHost(verdict.resolve);
-    return !endpoints.some((endpoint) => isPrivateAddress(endpoint.address));
+    return isPublicAnswer(endpoints.map(({ address }) => address));
   } catch {
-    // Behind a proxy the name may only resolve there; without one the request fails by itself.
-    return true;
+    return false;
   }
 }
 
@@ -134,9 +146,9 @@ function byteRange(header: string | null, size: number) {
   return start > end || start >= size ? "unsatisfiable" : { start, end };
 }
 
-async function serve(request: Request): Promise<Response> {
-  const run = current;
-  if (run === null || !ownUrl(run, request.url)) return refused(404);
+async function serve(request: Request, network: boolean): Promise<Response> {
+  const run = runIn(network);
+  if (run === null || run.stopped !== null || !ownUrl(run, request.url)) return refused(404);
   if (request.method !== "GET" && request.method !== "HEAD") return refused(405);
   const { pathname } = new URL(request.url);
   if ("text" in run.page) {
@@ -149,6 +161,7 @@ async function serve(request: Request): Promise<Response> {
     });
   }
   const found = await findRunPageFile(run.page, pathname);
+  if (isOver(run)) return refused(404);
   if (found.status !== "found") {
     // Browsers ask for this on their own.
     if (pathname !== "/favicon.ico")
@@ -191,30 +204,30 @@ async function openSession(network: boolean): Promise<Electron.Session> {
       ? { mode: "system" }
       : { mode: "fixed_servers", proxyRules: DEAD_PROXY, proxyBypassRules: "<-loopback>" },
   );
-  session.protocol.handle(RUN_PAGE_SCHEME, serve);
+  session.protocol.handle(RUN_PAGE_SCHEME, (request) => serve(request, network));
   session.webRequest.onBeforeRequest((details, callback) => {
     const { url } = details;
-    if (ownUrl(current, url) || /^(?:data|blob):/i.test(url)) return callback({});
-    const run = current;
-    if (!network || run?.network !== true) {
+    const run = runIn(network);
+    if (ownUrl(run, url) || /^(?:data|blob):/i.test(url)) return callback({});
+    if (!network || run === null) {
       report(run, "network", url);
       return callback({ cancel: true });
     }
     void mayReach(session, url).then((allowed) => {
       if (!allowed) report(run, "network", url);
-      callback({ cancel: !allowed });
+      callback({ cancel: !allowed || isOver(run) });
     });
   });
   // Fullscreen fills only the preview's own box; see disableHtmlFullscreenWindowResize below.
   session.setPermissionRequestHandler((_contents, permission, callback) => {
-    if (permission !== "fullscreen") report(current, "permission", permission);
+    if (permission !== "fullscreen") report(runIn(network), "permission", permission);
     callback(permission === "fullscreen");
   });
   session.setPermissionCheckHandler((_contents, permission) => permission === "fullscreen");
   session.setDevicePermissionHandler(() => false);
   session.on("will-download", (event, item) => {
     event.preventDefault();
-    report(current, "download", item.getFilename());
+    report(runIn(network), "download", item.getFilename());
   });
   return session;
 }
@@ -243,7 +256,10 @@ function halt(run: Run, reason: StopReason) {
 
 async function dispose(run: Run) {
   halt(run, "closed");
-  if (current === run) current = null;
+  if (current === run) {
+    current = null;
+    ended = { id: run.id, status: statusOf(run) };
+  }
   const session = await sessionFor(run.network);
   await Promise.allSettled([
     session.clearStorageData(),
@@ -258,6 +274,24 @@ function inTurn<T>(work: () => Promise<T>): Promise<T> {
   const next = queue.then(work, work);
   queue = next.catch(() => undefined);
   return next;
+}
+
+const GATHERING = [
+  "desktop",
+  "documents",
+  "downloads",
+  "pictures",
+  "music",
+  "videos",
+  "temp",
+] as const;
+
+/** Where the system keeps unrelated files. A name the system does not know throws. */
+async function gatheringFolders(): Promise<string[]> {
+  const found = await Promise.allSettled(
+    GATHERING.map(async (name) => NodeFSP.realpath(Electron.app.getPath(name))),
+  );
+  return found.flatMap((result) => (result.status === "fulfilled" ? [result.value] : []));
 }
 
 async function locate(
@@ -276,12 +310,14 @@ async function locate(
   } catch {
     return "missing";
   }
-  if (!isLocalAbsolutePath(entry) || !isRunnableName(entry)) return "unsupported";
+  const name = NodePath.basename(entry);
+  if (!isLocalAbsolutePath(entry) || !isRunnableName(name)) return "unsupported";
   const folder = NodePath.dirname(entry);
   const home = await NodeFSP.realpath(NodeOS.homedir()).catch(() => NodeOS.homedir());
-  const name = NodePath.basename(entry);
+  const isAlone =
+    !isSamePlace(source.path, entry) || isSharedFolder(folder, home, await gatheringFolders());
   return {
-    page: { root: isSharedFolder(folder, home) ? null : folder, entry },
+    page: { root: isAlone ? null : folder, entry },
     path: name.toLowerCase() === "index.html" ? "/" : `/${encodeURIComponent(name)}`,
   };
 }
@@ -303,6 +339,7 @@ export const openRunPage = (input: RunPageInput): Promise<RunPageResult> =>
       errors: [],
       contents: null,
       askedAt: null,
+      isQuiet: false,
       memoryMb: 0,
       stopped: null,
     };
@@ -339,9 +376,15 @@ function ask(run: Run, contents: Electron.WebContents) {
 }
 
 function measure(contents: Electron.WebContents) {
-  const processes = new Set(
-    contents.mainFrame.framesInSubtree.map((frame) => frame.osProcessId).filter((pid) => pid > 0),
-  );
+  let processes: Set<number>;
+  try {
+    processes = new Set(
+      contents.mainFrame.framesInSubtree.map((frame) => frame.osProcessId).filter((pid) => pid > 0),
+    );
+  } catch {
+    // The frame goes away a moment before the page counts as gone.
+    return 0;
+  }
   let kilobytes = 0;
   for (const metric of Electron.app.getAppMetrics()) {
     if (processes.has(metric.pid)) kilobytes += metric.memory.workingSetSize;
@@ -349,30 +392,33 @@ function measure(contents: Electron.WebContents) {
   return Math.round(kilobytes / 1_024);
 }
 
-export function readRunPage(id: string): RunPageStatus {
-  const run = current;
-  if (run === null || run.id !== id) {
-    return { state: "stopped", reason: "closed", memoryMb: 0, blocked: [], errors: [] };
-  }
-  const { contents } = run;
-  let quiet = false;
-  if (contents !== null && !contents.isDestroyed() && run.stopped === null) {
+/** Holds the limits here, whether or not the app's own window still asks about the page. */
+function watch(run: Run, contents: Electron.WebContents) {
+  const timer = setInterval(() => {
+    if (isOver(run) || contents.isDestroyed()) return clearInterval(timer);
     run.memoryMb = measure(contents);
-    if (run.memoryMb > MEMORY_LIMIT_MB) halt(run, "memory");
-    else if (run.askedAt === null) ask(run, contents);
-    else {
-      const waited = performance.now() - run.askedAt;
-      quiet = waited > (contents.isLoadingMainFrame() ? LOADING_QUIET_AFTER_MS : QUIET_AFTER_MS);
-      if (waited > STOP_AFTER_MS) halt(run, "stuck");
-    }
-  }
-  return {
-    state: run.stopped !== null ? "stopped" : quiet ? "stuck" : "running",
-    reason: run.stopped,
-    memoryMb: run.memoryMb,
-    blocked: [...run.blocked],
-    errors: [...run.errors],
-  };
+    run.isQuiet = false;
+    if (run.memoryMb > MEMORY_LIMIT_MB) return halt(run, "memory");
+    if (run.askedAt === null) return ask(run, contents);
+    const waited = performance.now() - run.askedAt;
+    run.isQuiet =
+      waited > (contents.isLoadingMainFrame() ? LOADING_QUIET_AFTER_MS : QUIET_AFTER_MS);
+    if (waited > STOP_AFTER_MS) halt(run, "stuck");
+  }, WATCH_EVERY_MS);
+}
+
+const statusOf = (run: Run): RunPageStatus => ({
+  state: run.stopped !== null ? "stopped" : run.isQuiet ? "stuck" : "running",
+  reason: run.stopped,
+  memoryMb: run.memoryMb,
+  blocked: [...run.blocked],
+  errors: [...run.errors],
+});
+
+export function readRunPage(id: string): RunPageStatus {
+  if (current?.id === id) return statusOf(current);
+  if (ended?.id === id) return ended.status;
+  return { state: "stopped", reason: "closed", memoryMb: 0, blocked: [], errors: [] };
 }
 
 export const isRunPagePartition = (partition: string | undefined) =>
@@ -432,6 +478,7 @@ export function adoptRunPage(contents: Electron.WebContents): boolean {
     return true;
   }
   run.contents = contents;
+  watch(run, contents);
   contents.setWebRTCIPHandlingPolicy("disable_non_proxied_udp");
   contents.setWindowOpenHandler(({ url }) => {
     report(run, "popup", url);

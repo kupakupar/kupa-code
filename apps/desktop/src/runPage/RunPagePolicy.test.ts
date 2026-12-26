@@ -9,6 +9,9 @@ import {
   findRunPageFile,
   isLocalAbsolutePath,
   isPrivateAddress,
+  isPublicAnswer,
+  isRunnableName,
+  isSamePlace,
   isSharedFolder,
   reachesPrivateNetwork,
   runPageContentPolicy,
@@ -33,6 +36,11 @@ beforeAll(() => {
     "site/.git/config.txt",
     "site/server.pem",
     "site/credentials.json",
+    "site/passwords.txt",
+    "site/tokens.csv",
+    "site/tokens.css",
+    "site/secret.xml",
+    "site/service_account.json",
     "outside/out.json",
   ]) {
     NodeFS.writeFileSync(NodePath.join(base, file), "x");
@@ -49,6 +57,7 @@ describe("findRunPageFile", () => {
     expect(await status(`/${encodeURIComponent("页面.html")}`)).toBe("found");
     expect(await status("/sub/")).toBe("found");
     expect(await status("/data.json")).toBe("found");
+    expect(await status("/tokens.css")).toBe("found");
     expect(await status("/none.css")).toBe("missing");
   });
 
@@ -57,6 +66,10 @@ describe("findRunPageFile", () => {
     "/.git/config.txt",
     "/server.pem",
     "/credentials.json",
+    "/passwords.txt",
+    "/tokens.csv",
+    "/secret.xml",
+    "/service_account.json",
     "/link/out.json",
     "/..%2foutside%2fout.json",
     "/..%5coutside%5cout.json",
@@ -81,6 +94,23 @@ it("runs pages alone where unrelated files gather", () => {
   expect(isSharedFolder(home, home)).toBe(true);
   expect(isSharedFolder(NodePath.join(home, "Downloads"), home)).toBe(true);
   expect(isSharedFolder(NodePath.join(home, "code", "site"), home)).toBe(false);
+  const desktop = NodePath.join(home, "OneDrive", "Desktop");
+  expect(isSharedFolder(desktop, home, [desktop])).toBe(true);
+  expect(isSharedFolder(NodePath.join(desktop, "site"), home, [desktop])).toBe(false);
+  const at = (...path: string[]) => isSharedFolder(NodePath.join(home, ...path), home);
+  expect(at(".app")).toBe(true);
+  expect(at(".app", "userdata")).toBe(true);
+  expect(at(".app", "worktrees", "project", "branch")).toBe(false);
+  expect(at("AppData", "Roaming", "App")).toBe(true);
+  expect(at("code", "site", ".cache")).toBe(true);
+});
+
+it("notices a page reached through a link, and refuses a hidden one", () => {
+  const real = NodeFS.realpathSync(NodePath.join(root, "link"));
+  expect(isSamePlace(NodePath.join(root, "link"), real)).toBe(false);
+  expect(isSamePlace(NodePath.join(root, "sub", "..", "页面.html"), entry)).toBe(true);
+  expect(isRunnableName("页面.html")).toBe(true);
+  expect(isRunnableName(".hidden.html")).toBe(false);
 });
 
 it("never opens a network path", () => {
@@ -116,10 +146,14 @@ describe("an online page", () => {
     expect(reachesPrivateNetwork("example.com")).toEqual({ resolve: "example.com" });
     expect(reachesPrivateNetwork("93.184.215.14")).toBe(false);
     expect(isPrivateAddress("::ffff:192.168.0.1")).toBe(true);
+    expect(isPublicAnswer(["93.184.215.14"])).toBe(true);
+    expect(isPublicAnswer(["93.184.215.14", "10.0.0.2"])).toBe(false);
+    expect(isPublicAnswer([])).toBe(false);
     expect(isPrivateAddress("2606:2800:21f:cb07:6820:80da:af6b:8b2c")).toBe(false);
   });
 });
 
 it("names no outside source in the offline policy", () => {
   expect(runPageContentPolicy(false)).not.toMatch(/https?:|wss?:/);
+  expect(runPageContentPolicy(true)).not.toMatch(/http:|ws:/);
 });

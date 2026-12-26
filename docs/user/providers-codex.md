@@ -35,6 +35,19 @@ CODEX_HOME=~/.codex_personal codex login
 
 To switch accounts mid-thread, pick another compatible Codex instance sharing the same **CODEX_HOME path** from the model picker.
 
+## Keep new threads out of the Codex app
+
+Codex lists every session in its home folder as recent, so threads you start here also show up in the Codex app. A separate Codex keeps its sessions, search index, and settings in its own folder.
+
+1. In **Settings → Providers → Codex**, choose **Set up** next to **Separate sessions**.
+2. Sign in on the page that opens. This sign-in is separate from the one of the Codex app, and both stay signed in.
+3. Turn on **Use for new threads** so new threads start with it.
+
+- Threads you already have stay with the Codex they started with and still work. Nothing is moved or deleted.
+- To go back, pick the original Codex for new threads. Keep both instances, so threads from each one can continue.
+- Your personal Codex settings, such as MCP servers, skills, and `AGENTS.md`, are not copied. Set them up again for the separate Codex. Project rules still apply.
+- Both use the same account limits if you sign in with the same account.
+
 ## Connect a ChatGPT account
 
 T3 Code can also run its own Codex runtime on a ChatGPT account connection. Open **Settings → Providers → Add provider → Codex** and choose **Connect a ChatGPT account instead**. Connections you made earlier keep working as before.
