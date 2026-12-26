@@ -10489,6 +10489,9 @@
     " ein."
   ],
   "fc3b6bf340ccc47b": "Arbeitsbereichspfad",
+  "605409d4dcb43a38": "Unterhaltung zusammenfassen und Kontext sparen",
+  "82e35ad2abc8a902": "Ein Ziel setzen, an dem Codex arbeitet, bis es erreicht ist",
+  "f8831c31e4eb5ed8": "Diesen Thread und die Codex-Protokolle an OpenAI senden",
   "acd51e3666266cfb": "Modell wählen",
   "0be86227fb4a7c00": [["model"], " (nicht verfügbar)"],
   "d6a4c0d3faa2a88f": "Modelle wählen",
@@ -23643,6 +23646,7 @@
   "8cf4c8e8e2f1df6a": "Alle schlagen eine Lösung im gleichen Format vor, und du wählst aus. Keine Dateien werden geändert.",
   "dc332984fb38a4de": "Zurück zur Stelle der Anmerkung",
   "371a14acd78a83ee": "Alle",
+  "0ca9307e5fd12bbe": ["Nur ", ["names"]],
   "beb4fcdf4d7de581": "Einige Dateien wurden nicht hinzugefügt",
   "6d65eefa56b5df44": "Eine Datei darf bis zu 50 MB groß sein, eine Nachricht fasst bis zu 100 Dateien, und leere Dateien können nicht gesendet werden.",
   "8ec23cdf8d638c31": "Die Aufgabe ist zu lang oder die Mitglieder sind nicht bereit",
@@ -23654,10 +23658,17 @@
   "2c7bb3b81c6bb189": [["name"], " konnte nicht hochgeladen werden"],
   "1ffb0ef8a1467f90": "Prüfe die Verbindung zu diesem Server oder entferne die Datei und füge sie erneut hinzu.",
   "6a0771be9b45784c": "Nachricht an die Gruppe",
-  "0c8dce42564fa175": "Nachricht an die Gruppe. Tippe @, um Empfänger zu wählen.",
+  "16c73112e0f97cfb": "Nachricht an die Gruppe. @ wählt die Empfänger, / führt einen Befehl aus, $ nutzt einen Skill.",
   "7f990f6c53bee8df": "Du kannst diese Gruppe lesen, aber nichts an sie senden.",
   "9b8e7be6b1310cb8": "Dafür sind mindestens zwei untätige Mitglieder im selben Projekt nötig, alle online.",
   "8346c412d72aa95a": "Dafür sind mindestens zwei Mitglieder nötig, alle online.",
+  "471c145bfa08aad5": ["/", ["name"], " funktioniert nur im eigenen Chat eines Mitglieds."],
+  "95173d9106edf1fb": [
+    "Kennt den Befehl /",
+    ["name"],
+    " nicht und liest ihn als normalen Text: ",
+    ["names"]
+  ],
   "fca44135672c41c7": ["Offline, erhält diese Nachricht nicht: ", ["names"]],
   "c5e6030f40b9e30a": [
     "In den Einstellungen deaktiviert, erhält diese Nachricht nicht: ",

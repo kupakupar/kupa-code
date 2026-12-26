@@ -344,27 +344,37 @@ export const EVERYONE_MENTION = "all";
 const MENTION_WORD = /[A-Za-z0-9_-]/;
 const BEFORE_EMAIL_AT = /[A-Za-z0-9._%+-]/;
 
-/**
- * Who a message goes to: the members it @mentions, or everyone when it mentions nobody. The
- * longest name wins, so "@Claude 2" never also reaches "Claude".
- */
+interface MentionTarget {
+  readonly name: string;
+  /** Null for everyone. */
+  readonly key: GroupMemberKey | null;
+}
+
+/** The longest name comes first, so "@Claude 2" never also reaches "Claude". */
+const mentionTargets = (members: ReadonlyArray<GroupChatMember>): ReadonlyArray<MentionTarget> =>
+  [
+    ...members.map((member) => ({ name: member.name.toLowerCase(), key: member.key })),
+    { name: EVERYONE_MENTION, key: null },
+  ].toSorted((a, b) => b.name.length - a.name.length);
+
+const mentionAt = (lower: string, at: number, targets: ReadonlyArray<MentionTarget>) =>
+  targets.find(({ name }) => {
+    if (name === "" || !lower.startsWith(name, at + 1)) return false;
+    const next = lower[at + 1 + name.length];
+    return next === undefined || !MENTION_WORD.test(next);
+  });
+
+/** Who a message goes to: the members it @mentions, or everyone when it mentions nobody. */
 export function resolveRecipients(
   text: string,
   members: ReadonlyArray<GroupChatMember>,
 ): { readonly everyone: boolean; readonly members: ReadonlyArray<GroupChatMember> } {
-  const targets = [
-    ...members.map((member) => ({ name: member.name.toLowerCase(), key: member.key })),
-    { name: EVERYONE_MENTION, key: null },
-  ].toSorted((a, b) => b.name.length - a.name.length);
+  const targets = mentionTargets(members);
   const lower = text.toLowerCase();
   const mentioned = new Set<GroupMemberKey>();
   for (let at = lower.indexOf("@"); at >= 0; at = lower.indexOf("@", at + 1)) {
     if (at > 0 && BEFORE_EMAIL_AT.test(lower[at - 1]!)) continue;
-    const target = targets.find(({ name }) => {
-      if (name === "" || !lower.startsWith(name, at + 1)) return false;
-      const next = lower[at + 1 + name.length];
-      return next === undefined || !MENTION_WORD.test(next);
-    });
+    const target = mentionAt(lower, at, targets);
     if (target === undefined) continue;
     if (target.key === null) return { everyone: true, members };
     mentioned.add(target.key);
@@ -372,6 +382,19 @@ export function resolveRecipients(
   return mentioned.size === 0
     ? { everyone: true, members }
     : { everyone: false, members: members.filter((member) => mentioned.has(member.key)) };
+}
+
+/** Where the message itself starts, after the mentions in front that only say who gets it. */
+export function afterMentions(text: string, members: ReadonlyArray<GroupChatMember>): number {
+  const targets = mentionTargets(members);
+  const lower = text.toLowerCase();
+  let at = 0;
+  for (;;) {
+    while (at < text.length && /\s/.test(text[at]!)) at += 1;
+    const target = lower[at] === "@" ? mentionAt(lower, at, targets) : undefined;
+    if (target === undefined) return at;
+    at += 1 + target.name.length;
+  }
 }
 
 export interface MentionQuery {

@@ -1,14 +1,10 @@
-import { useAtomValue } from "@effect/atom-react";
-import type { EnvironmentId } from "@t3tools/contracts";
-import { Atom } from "effect/reactivity";
-
 import { useNowMinute } from "~/hooks/useNowMinute";
 import { useDelegatedUnderParent, useQuietThreadShells } from "~/state/entities";
 import { useConnectedEnvironmentIds } from "~/state/environments";
-import { providersIgnoringCheckedAtAtom } from "~/state/server";
 import { deriveAgentTasks, deriveAwayDigest, deriveChatTasks } from "../model/inbox";
 import { deriveConversations } from "../model/rooms";
 import { useAway } from "./awayStore";
+import { useAgents } from "./useAgents";
 import { hasUnseenCompletion } from "./upstream";
 import { useGroupChats } from "./useRooms";
 import { useIsTurnedOff } from "./useTurnedOff";
@@ -33,21 +29,11 @@ export function useConversations() {
   };
 }
 
-// Hooks cannot run once per environment, so one atom reads every environment's agents.
-const agentsAtom = Atom.family((keys: string) =>
-  Atom.make((get) =>
-    (JSON.parse(keys) as EnvironmentId[]).map((environmentId) => ({
-      environmentId,
-      providers: get(providersIgnoringCheckedAtAtom(environmentId)),
-    })),
-  ).pipe(Atom.setIdleTTL(0), Atom.withLabel("web-inbox-agents")),
-);
-
 /** What waits on the user, and what happened while they were gone. */
 export function useInbox() {
   const { conversations } = useConversations();
   const now = Date.parse(`${useNowMinute()}Z`);
-  const agents = useAtomValue(agentsAtom(JSON.stringify(useConnectedEnvironmentIds())));
+  const agents = useAgents(useConnectedEnvironmentIds());
   const away = useAway();
   const digest = away === null ? null : deriveAwayDigest(conversations, away);
   return {

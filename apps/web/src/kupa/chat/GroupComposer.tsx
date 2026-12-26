@@ -22,6 +22,7 @@ import {
   type ClipboardEvent,
   type KeyboardEvent,
   type Ref,
+  useId,
   useImperativeHandle,
   useRef,
   useState,
@@ -54,7 +55,9 @@ import {
   stageFiles,
 } from "../gateway/stageFiles";
 import { type MemberNotes, noteLabel, noteLink, noteScreenshots } from "../gateway/useMemberNotes";
+import { useMemberCommands } from "../gateway/useMemberCommands";
 import { useSendPreferences } from "../gateway/useSendPreferences";
+import { activeCommandQuery, addressTo, isOwnChatCommand, writtenCommand } from "../model/commands";
 import { type MessageNote, withNotes } from "../model/notes";
 import { withQuote } from "../model/quote";
 import {
@@ -72,6 +75,8 @@ import {
 } from "../model/teamwork";
 import type { GroupChatMember, GroupMessageDraft, WhileWorking } from "../model/types";
 import { useNameList } from "../gateway/useNameList";
+import { commandSuggestions, FreshCommands } from "./commandSuggestions";
+import { ComposerSuggestions, type Suggestion, suggestionRowId } from "./ComposerSuggestions";
 
 export interface ComposerHandle {
   readonly focus: () => void;
@@ -186,7 +191,8 @@ export function GroupComposer({
   const fileInputRef = useRef<HTMLInputElement>(null);
   const [caret, setCaret] = useState(0);
   const [picked, setPicked] = useState(0);
-  // The "@" whose suggestions Escape closed, until another mention starts.
+  const listId = useId();
+  // The "@", "/" or "$" whose suggestions Escape closed, until another one starts.
   const [dismissedAt, setDismissedAt] = useState<number | null>(null);
   const [dropping, setDropping] = useState(false);
   /** Set for the next message only, against the choice in Settings. */
@@ -222,6 +228,18 @@ export function GroupComposer({
   const working = operable.filter(isMemberRunning);
   const reachesWorking = reachable.some((member) => working.includes(member));
   const tooLong = withQuote(quote, text).length > PROVIDER_SEND_TURN_MAX_INPUT_CHARS;
+
+  // A quote and the teamwork instructions go in front, and a command only runs as the first word.
+  const command = quote === null && teamwork === undefined ? writtenCommand(text, members) : null;
+  const typed = activeCommandQuery(text, caret, members);
+  const commandQuery =
+    typed?.kind === "command" && (quote !== null || teamwork !== undefined) ? null : typed;
+  const memberCommands = useMemberCommands(
+    command === null && commandQuery === null ? [] : reachable,
+  );
+  const ownChatOnly = command !== null && isOwnChatCommand(command.name);
+  const without = command === null ? [] : memberCommands.filter(({ runs }) => !runs(command.name));
+  const runsAsCommand = without.length < memberCommands.length;
   const canSend =
     canOperate &&
     reachable.length > 0 &&
@@ -229,30 +247,13 @@ export function GroupComposer({
     files.every(({ state }) => state === "ready") &&
     incomplete.length === 0 &&
     !tooLong &&
+    !ownChatOnly &&
     teamworkReady &&
     (teamwork === undefined || text.trim() !== "");
 
   const mention = activeMentionQuery(text, caret);
   const everyoneLabel = gt`Everyone`;
-  const suggestions =
-    mention === null || mention.start === dismissedAt
-      ? []
-      : [
-          { key: EVERYONE_MENTION, name: EVERYONE_MENTION, label: everyoneLabel, member: null },
-          ...members.map((member) => ({
-            key: member.key,
-            name: member.name,
-            label: member.name,
-            member,
-          })),
-        ].filter(({ name, label }) => {
-          const query = mention.query.toLowerCase();
-          return name.toLowerCase().includes(query) || label.toLowerCase().includes(query);
-        });
-  const active = Math.min(picked, suggestions.length - 1);
-
-  const placeMention = (name: string, start: number, end: number) => {
-    const next = insertMention(text, start, end, name);
+  const placeText = (next: { readonly text: string; readonly caret: number }) => {
     onDraftChange((current) => ({ ...current, text: next.text }));
     setCaret(next.caret);
     setPicked(0);
@@ -262,6 +263,62 @@ export function GroupComposer({
       textareaRef.current?.setSelectionRange(next.caret, next.caret);
     });
   };
+  const placeMention = (name: string, start: number, end: number) =>
+    placeText(insertMention(text, start, end, name));
+
+  const mentionRows = (query: string, start: number): ReadonlyArray<Suggestion> =>
+    [
+      {
+        name: EVERYONE_MENTION,
+        label: everyoneLabel,
+        key: EVERYONE_MENTION,
+        icon: <AtSignIcon aria-hidden className="size-4.5 shrink-0 text-muted-foreground" />,
+      },
+      ...members.map((member) => ({
+        name: member.name,
+        label: member.name,
+        key: member.key,
+        icon: <GroupMemberAvatar member={member} size="sm" />,
+      })),
+    ]
+      .filter(({ name, label }) =>
+        [name, label].some((candidate) => candidate.toLowerCase().includes(query.toLowerCase())),
+      )
+      .map(({ name, ...row }) => ({ ...row, pick: () => placeMention(name, start, caret) }));
+
+  const commandRows = (query: NonNullable<typeof commandQuery>): ReadonlyArray<Suggestion> =>
+    commandSuggestions(query, memberCommands).map(({ item, members: able }) => {
+      const some = able.length < memberCommands.length;
+      return {
+        key: item.id,
+        label: item.label,
+        description: item.description,
+        note: some ? gt`Only ${{ names: nameList(able.map(({ name }) => name)) }}` : undefined,
+        pick: () => {
+          // Sent to everyone, a command only one member has would reach the others as plain text.
+          const before =
+            some && item.type === "provider-slash-command" && recipients.everyone
+              ? addressTo(able, members, "")
+              : text.slice(0, query.start);
+          const start = `${before}${item.label} `;
+          placeText({
+            text: start + text.slice(caret).replace(/^ /, ""),
+            caret: start.length,
+          });
+        },
+      };
+    });
+
+  const typedAt = mention?.start ?? commandQuery?.start;
+  const suggestions =
+    typedAt === undefined || typedAt === dismissedAt
+      ? []
+      : mention !== null
+        ? mentionRows(mention.query, mention.start)
+        : commandQuery !== null
+          ? commandRows(commandQuery)
+          : [];
+  const active = Math.min(picked, suggestions.length - 1);
 
   const addImages = async (sources: ReadonlyArray<File>) => {
     const read = await Promise.allSettled(
@@ -334,7 +391,10 @@ export function GroupComposer({
     if (!canSend) return;
     const said = withQuote(
       quote,
-      withNotes(text.trim(), [...carried, ...notes.map(({ record }) => record)].map(noteLink)),
+      withNotes(
+        command !== null && runsAsCommand ? command.text : text.trim(),
+        [...carried, ...notes.map(({ record }) => record)].map(noteLink),
+      ),
     );
     const outgoing =
       teamwork === undefined ? said : buildTeamworkPrompt(teamwork, said, reachable, randomUUID());
@@ -365,7 +425,7 @@ export function GroupComposer({
   const onKeyDown = (event: KeyboardEvent<HTMLTextAreaElement>) => {
     // Enter that confirms an input method's candidate must not send.
     if (event.nativeEvent.isComposing || event.keyCode === 229) return;
-    if (mention !== null && suggestions.length > 0) {
+    if (typedAt !== undefined && suggestions.length > 0) {
       if (event.key === "ArrowDown" || event.key === "ArrowUp") {
         event.preventDefault();
         const step = event.key === "ArrowDown" ? 1 : -1;
@@ -375,12 +435,12 @@ export function GroupComposer({
       const suggestion = suggestions[active];
       if ((event.key === "Enter" || event.key === "Tab") && suggestion !== undefined) {
         event.preventDefault();
-        placeMention(suggestion.name, mention.start, caret);
+        suggestion.pick();
         return;
       }
       if (event.key === "Escape") {
         event.preventDefault();
-        setDismissedAt(mention.start);
+        setDismissedAt(typedAt);
         return;
       }
     }
@@ -421,36 +481,23 @@ export function GroupComposer({
         dropping && "border-primary bg-accent",
       )}
     >
+      {commandQuery === null
+        ? null
+        : reachable.map((member) => <FreshCommands key={member.key} member={member} />)}
       {suggestions.length > 0 ? (
-        <ul
-          role="listbox"
-          aria-label={gt`Mention a member`}
-          className="absolute bottom-full left-0 z-10 mb-1 max-h-64 w-64 overflow-y-auto rounded-lg border bg-popover p-1 shadow-lg"
-        >
-          {suggestions.map((suggestion, index) => (
-            <li
-              key={suggestion.key}
-              role="option"
-              aria-selected={index === active}
-              // Keeps the caret in the text while the mention is picked.
-              onMouseDown={(event) => event.preventDefault()}
-              onClick={() => {
-                if (mention !== null) placeMention(suggestion.name, mention.start, caret);
-              }}
-              className={cn(
-                "flex cursor-pointer items-center gap-2 rounded-md px-2 py-1.5 text-sm hover:bg-accent",
-                index === active && "bg-accent",
-              )}
-            >
-              {suggestion.member === null ? (
-                <AtSignIcon aria-hidden className="size-4.5 shrink-0 text-muted-foreground" />
-              ) : (
-                <GroupMemberAvatar member={suggestion.member} size="sm" />
-              )}
-              <span className="min-w-0 truncate">{suggestion.label}</span>
-            </li>
-          ))}
-        </ul>
+        <ComposerSuggestions
+          listId={listId}
+          label={
+            mention !== null
+              ? gt`Mention a member`
+              : commandQuery?.kind === "skill"
+                ? gt`Skills`
+                : gt`Commands`
+          }
+          rows={suggestions}
+          active={active}
+          described={mention === null}
+        />
       ) : null}
       {quote === null ? null : (
         <div className="kupa-label mx-3 mt-3 flex items-start gap-2 rounded-md bg-secondary px-2.5 py-1.5 text-muted-foreground">
@@ -592,19 +639,25 @@ export function GroupComposer({
           aria-label={gt`Message the group`}
           placeholder={
             canOperate
-              ? gt`Message the group. Type @ to pick who gets it.`
+              ? gt`Message the group. @ picks who gets it, / runs a command, $ uses a skill.`
               : gt`You can read this group but not send to it.`
           }
           value={text}
           disabled={!canOperate}
+          aria-autocomplete="list"
+          aria-controls={suggestions.length > 0 ? listId : undefined}
+          aria-activedescendant={
+            suggestions.length > 0 ? suggestionRowId(listId, active) : undefined
+          }
           onChange={(event) => {
             const { value, selectionStart } = event.target;
             onDraftChange((current) => ({ ...current, text: value }));
             setCaret(selectionStart);
             setPicked(0);
-            if (activeMentionQuery(value, selectionStart)?.start !== dismissedAt) {
-              setDismissedAt(null);
-            }
+            const started =
+              activeMentionQuery(value, selectionStart) ??
+              activeCommandQuery(value, selectionStart, members);
+            if (started?.start !== dismissedAt) setDismissedAt(null);
           }}
           onSelect={(event) => setCaret(event.currentTarget.selectionStart)}
           onKeyDown={onKeyDown}
@@ -625,6 +678,17 @@ export function GroupComposer({
               : gt`This needs at least two members, all online.`}
         </p>
       )}
+      {command !== null && ownChatOnly ? (
+        <p role="alert" className="kupa-label px-3 pt-1 text-warning-foreground">
+          {gt`/${{ name: command.name }} only works in a member's own chat.`}
+        </p>
+      ) : command !== null && runsAsCommand && without.length > 0 ? (
+        <p className="kupa-label px-3 pt-1 text-warning-foreground">
+          {gt`Has no command /${{ name: command.name }} and reads it as plain text: ${{
+            names: nameList(without.map(({ member }) => member.name)),
+          }}`}
+        </p>
+      ) : null}
       {offline.length > 0 ? (
         <p className="kupa-label px-3 pt-1 text-warning-foreground">
           {gt`Offline, will not get this message: ${{

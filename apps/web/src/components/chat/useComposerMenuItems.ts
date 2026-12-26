@@ -53,6 +53,7 @@ import {
 import type { ComposerCommandItem } from "./ComposerCommandMenu";
 import { matchComposerModelItems } from "./composerModelMentions";
 import type { ModelEsque } from "./providerIconUtils";
+import { providerCommandDescription } from "./providerCommandDescription";
 import type { ProviderInstanceEntry } from "../../providerInstances";
 import {
   searchSlashCommandItems,
@@ -343,7 +344,7 @@ export function useComposerMenuItems({
         provider: selectedProvider,
         command,
         label: `/${command.name}`,
-        description: command.description ?? command.input?.hint ?? gt`Run provider command`,
+        description: providerCommandDescription(command, messages),
       }));
       const query = composerTrigger.query.trim().toLowerCase();
       const skillItems = slashMenuSkills.map((skill) => ({

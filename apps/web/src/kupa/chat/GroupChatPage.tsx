@@ -55,11 +55,18 @@ import {
   useOperableMembers,
 } from "../gateway/useRoomAccess";
 import { useGroupChatController, useGroupTimeline, useReadGroup } from "../gateway/useRooms";
+import { addressTo, writtenCommand } from "../model/commands";
 import { withoutNotes } from "../model/notes";
 import { splitPeerReviewDisplay } from "../model/peerReview";
 import { splitQuote } from "../model/quote";
-import { canCheckQuote, isSentToGroup, type RecalledMessage } from "../model/rooms";
-import type { GroupChat, GroupChatController, GroupChatMember, StagedFile } from "../model/types";
+import { afterMentions, canCheckQuote, isSentToGroup, type RecalledMessage } from "../model/rooms";
+import type {
+  GroupChat,
+  GroupChatController,
+  GroupChatMember,
+  GroupMemberKey,
+  StagedFile,
+} from "../model/types";
 import { ConversationPanel } from "../shell/ConversationPanel";
 import { setCreatingGroup } from "../shell/workbenchStore";
 import { type ComposerHandle, GroupComposer } from "./GroupComposer";
@@ -259,9 +266,24 @@ function PageHeader({
 }
 
 /** What the user typed, without the quote and the review instructions sent along with it. */
-function writtenText(sent: string): Pick<RecalledMessage, "text" | "quote"> {
+function writtenText(
+  sent: string,
+  sentTo: ReadonlyArray<GroupMemberKey>,
+  members: ReadonlyArray<GroupChatMember>,
+): Pick<RecalledMessage, "text" | "quote"> {
   const { quote, text } = splitQuote(sent);
-  return { quote, text: withoutNotes(splitPeerReviewDisplay(text)?.task ?? text) };
+  const written = withoutNotes(splitPeerReviewDisplay(text)?.task ?? text);
+  // A command went out without its mentions, and sent again as it is it would reach everyone.
+  return writtenCommand(written, members) === null
+    ? { quote, text: written }
+    : {
+        quote,
+        text: addressTo(
+          members.filter(({ key }) => sentTo.includes(key)),
+          members,
+          written.slice(afterMentions(written, members)),
+        ),
+      };
 }
 
 /** Keyed by group, so an open search and the invite never carry over to another one. */
@@ -359,7 +381,11 @@ function GroupConversation({
         noteRecalled(group.id, {
           id: item.id,
           createdAt: item.createdAt,
-          ...writtenText(item.text),
+          ...writtenText(
+            item.text,
+            item.deliveries.map(({ memberKey }) => memberKey),
+            group.members,
+          ),
           notes: item.notes,
           from: [...new Set([...item.recalledFrom, ...recalled.map(({ key }) => key)])],
         });
@@ -387,7 +413,14 @@ function GroupConversation({
     retry: (id) => controller.retry(group, id),
     rewrite: (item) => {
       reedit(
-        { ...writtenText(item.text), notes: item.notes },
+        {
+          ...writtenText(
+            item.text,
+            item.outgoing.map(({ memberKey }) => memberKey),
+            group.members,
+          ),
+          notes: item.notes,
+        },
         {
           images: item.localImages,
           files: readOutgoing(item.id)?.files,
