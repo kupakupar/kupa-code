@@ -27,6 +27,12 @@ describe("commandSummary", () => {
     ],
     ['cmd /c "cd web && node_modules\\.bin\\tsc.cmd -b"', "Check the code"],
     ["curl -s https://api.github.com/repos/x/y | jq .tag_name", "Request api.github.com"],
+    ["git ls-files -o | xargs -0 rm -f", "Delete files, List files"],
+    ["find . -name '*.tmp' -delete", "Delete files"],
+    ["Get-ChildItem dist | ForEach-Object { Remove-Item $_ }", "Delete files, List files"],
+    ["for i in 1 2 3; do timeout 25 git push -q origin main && break; done", "Push commits"],
+    ["cmd /c rmdir build", "Delete files"],
+    ["git reset --hard HEAD~1", "Switch or restore the Git working tree"],
     [
       "git add -A; git commit -m x; git push; rm -rf dist; npm test",
       "Delete files, Push commits and 2 more",

@@ -211,6 +211,8 @@ const GIT: Readonly<Record<string, Kind>> = {
   restore: "worktree",
   reset: "worktree",
   clean: "delete",
+  rm: "delete",
+  mv: "write",
   clone: "fetch",
   fetch: "fetch",
   pull: "fetch",
@@ -303,7 +305,6 @@ const PROGRAMS: Readonly<Record<string, Kind>> = {
   pkill: "stop",
   taskkill: "stop",
   sleep: "wait",
-  timeout: "wait",
   curl: "request",
   wget: "request",
   ssh: "remote",
@@ -324,6 +325,8 @@ const PROGRAMS: Readonly<Record<string, Kind>> = {
   "remove-item": "delete",
   ri: "delete",
   del: "delete",
+  erase: "delete",
+  rd: "delete",
   "copy-item": "write",
   "move-item": "write",
   "new-item": "write",
@@ -354,7 +357,7 @@ const READERS = new Set(["cat", "head", "tail", "less", "more", "type", "bat", "
 const SEARCHERS = new Set(["rg", "grep", "egrep", "ag", "ack", "findstr", "select-string", "sls"]);
 /** They prepare the shell or print what the script already holds. */
 const QUIET = new Set(
-  `cd set-location push-location pop-location echo printf write-output write-host write-error export set unset local declare source . exit throw break continue return true false : test [ [[ fi done esac else catch end param function foreach for foreach-object where-object select-object sort-object measure-object format-table format-list format-hex group-object out-null out-string convertto-json convertfrom-json join-path split-path resolve-path get-date get-location pwd date sort uniq cut tr awk xargs paste column iconv cygpath basename dirname new-object add-type import-module set-strictmode get-command where which chcp clear tput stty wait trap shift read in`.split(
+  `cd set-location push-location pop-location echo printf write-output write-host write-error export set unset local declare source . exit throw break continue return true false : test [ [[ fi done esac else catch end param function foreach for foreach-object where-object select-object sort-object measure-object format-table format-list format-hex group-object out-null out-string convertto-json convertfrom-json join-path split-path resolve-path get-date get-location pwd date sort uniq cut tr awk paste column iconv cygpath basename dirname new-object add-type import-module set-strictmode get-command where which chcp clear tput stty wait trap shift read in`.split(
     " ",
   ),
 );
@@ -416,6 +419,30 @@ function programAction(
   piped: boolean,
 ): Action | null {
   if (program === "git") return gitAction(args);
+  if (program === "timeout") {
+    const at = args.findIndex((arg) => /^[\d.]+[smhd]?$/u.test(arg)) + 1;
+    const next = at > 0 ? args[at] : undefined;
+    return next === undefined
+      ? { kind: "wait" }
+      : (programAction(baseName(next), args.slice(at + 1), false) ?? {
+          kind: "run",
+          target: shortTarget(baseName(next)),
+        });
+  }
+  if (program === "cmd") {
+    const at = args.findIndex((arg) => /^\/c$/iu.test(arg)) + 1;
+    const next = at > 0 ? args[at] : undefined;
+    const action = next && programAction(baseName(next).toLowerCase(), args.slice(at + 1), false);
+    if (action) return action;
+  }
+  // They hand what they found to another program, which is what the command is for.
+  if (program === "xargs" || (program === "find" && args.includes("-exec"))) {
+    const rest = program === "find" ? args.slice(args.indexOf("-exec") + 1) : args;
+    const at = rest.findIndex((arg) => /^[a-z][\w./-]*$/iu.test(arg));
+    const next = rest[at];
+    return next === undefined ? null : programAction(baseName(next), rest.slice(at + 1), false);
+  }
+  if (program === "find" && args.includes("-delete")) return { kind: "delete" };
   if (PACKAGE_MANAGERS.has(program)) {
     const [first, ...rest] = values(args);
     const task =
@@ -491,7 +518,10 @@ function statementAction(
   variables: Map<string, string>,
 ): Action | null {
   const rest = withoutLeading(statement, variables);
-  const direct = /\[(?:System\.)?IO\.File\]::(Read|Write|Append|Delete|Copy|Move)/iu.exec(rest);
+  const direct =
+    /\[(?:System\.)?IO\.(?:File|Directory)\]::(Read|Write|Append|Create|Delete|Copy|Move)/iu.exec(
+      rest,
+    );
   if (direct !== null) {
     const path = /'([^']+)'|"([^"]+)"/u.exec(rest.slice(direct.index));
     const verb = direct[1]!.toLowerCase();
@@ -575,7 +605,7 @@ function actionLabel({ kind, target }: Action, resolve: M): string {
     case "merge":
       return resolve(msg("Merge changes"));
     case "worktree":
-      return resolve(msg("Switch the Git working tree"));
+      return resolve(msg("Switch or restore the Git working tree"));
     case "install":
       return resolve(msg("Install packages"));
     case "stop":
