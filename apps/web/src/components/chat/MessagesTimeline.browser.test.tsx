@@ -2627,9 +2627,8 @@ it("keeps concurrent approvals actionable outside collapsed work and restores se
     .not.toBeInTheDocument();
   await vi.waitFor(() => expect(screen.text()).not.toContain("Waiting for approval"));
   await screen.getByRole("button", { expanded: false }).click();
-  await expect
-    .element(screen.getByRole("button", { name: approvals[0]!.detail!, exact: true }))
-    .toBeVisible();
+  await screen.getByRole("button", { name: "Approval · Run scripts", exact: true }).click();
+  await expect.element(screen.getByText(approvals[0]!.detail!).first()).toBeVisible();
   await expect.element(screen.getByText("Open the current tab", { exact: true })).toBeVisible();
 });
 
@@ -2782,7 +2781,7 @@ it("renders lone in-progress tools on settled failed turns in WorkGroupSection",
   await vi.waitFor(() => {
     const row = screen.container.querySelector('[data-work-entry-id="cmd-trailing-running"]');
     expect(row).not.toBeNull();
-    expect(row?.textContent).toContain("git status");
+    expect(row?.textContent).toContain("Running · Check Git status");
   });
 });
 
