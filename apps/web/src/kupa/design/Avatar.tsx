@@ -44,6 +44,15 @@ const STATUS: Record<GroupMemberStatus, { label: string | Msg; dot: string }> = 
     label: msg({ context: "group member status, its agent is switched off" })`Turned off`,
     dot: "bg-muted-foreground/40",
   },
+  "not-installed": {
+    label: msg({ context: "group member status, its agent is missing" })`Not installed`,
+    dot: "bg-destructive",
+  },
+  "signed-out": { label: msg("Not signed in"), dot: "bg-destructive" },
+  unavailable: {
+    label: msg({ context: "group member status, its agent failed to start" })`Cannot start`,
+    dot: "bg-destructive",
+  },
   offline: {
     label: msg({ context: "group member status" })`Offline`,
     dot: "bg-muted-foreground/40",

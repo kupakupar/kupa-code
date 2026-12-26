@@ -27,6 +27,15 @@ export type GroupChatId = ThreadGroup["id"];
 /** `threadKey(ref)` of the member's native thread, so two sessions of one provider stay distinct. */
 export type GroupMemberKey = string;
 
+/** What keeps a member's agent from taking on work. */
+export type AgentTrouble =
+  /** Switched off in Settings, for the project or everywhere. */
+  | "turned-off"
+  | "not-installed"
+  | "signed-out"
+  /** Installed and signed in as far as its server knows, but it failed its startup check. */
+  | "unavailable";
+
 export type GroupMemberStatus =
   | "idle"
   | "queued"
@@ -37,8 +46,7 @@ export type GroupMemberStatus =
   | "plan-ready"
   | "failed"
   | "stopped"
-  /** Its agent is switched off in Settings, for the project or everywhere. */
-  | "turned-off"
+  | AgentTrouble
   | "offline";
 
 export interface GroupChatMember {

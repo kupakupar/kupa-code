@@ -5,7 +5,7 @@ import {
 } from "@t3tools/client-runtime/state/context-window";
 import { AuthOrchestrationOperateScope, type ScopedThreadRef } from "@t3tools/contracts";
 import { Link } from "@tanstack/react-router";
-import { T, useGT, useMessages } from "gt-react";
+import { msg, T, useGT, useMessages } from "gt-react";
 import { MessageSquareIcon, PlayIcon, SettingsIcon, SquareIcon, UserMinusIcon } from "lucide-react";
 import { useState } from "react";
 
@@ -23,8 +23,9 @@ import { ThreadDetailsContext } from "~/components/chat/ThreadDetailsUsage";
 import { hasPlanMode } from "~/components/chat/planMode";
 import { Button } from "~/components/ui/button";
 import { Switch } from "~/components/ui/switch";
+import { isAgentTrouble } from "~/kupa/model/agentTrouble";
 import { isMemberRunning } from "~/kupa/model/rooms";
-import type { GroupChatController, GroupChatMember } from "~/kupa/model/types";
+import type { AgentTrouble, GroupChatController, GroupChatMember } from "~/kupa/model/types";
 import { CommitInput, GroupMemberFields, MemberField } from "~/kupa/chat/GroupMemberFields";
 import { ContinueRun } from "~/kupa/chat/ContinueRun";
 import { MemberProgress } from "~/kupa/chat/MemberProgress";
@@ -36,6 +37,33 @@ import {
 } from "~/kupa/design/Avatar";
 import { ThreadRules } from "~/kupa/workbench/ThreadRules";
 import { ThreadTools } from "~/kupa/workbench/ThreadTools";
+
+const TROUBLE_NOTE = {
+  "turned-off": msg("Its agent is turned off in Settings, so messages do not reach it."),
+  "not-installed": msg("Its agent is not installed on this computer, so it cannot answer."),
+  "signed-out": msg("Its agent is not signed in, so it cannot answer."),
+  unavailable: msg("Its agent failed its startup check, so it may not answer."),
+} satisfies Record<AgentTrouble, string>;
+
+/** Why the member's agent cannot work, and the settings page where that can be fixed. */
+function AgentTroubleNote({ member, trouble }: { member: GroupChatMember; trouble: AgentTrouble }) {
+  const m = useMessages();
+  return (
+    <p className="text-xs text-warning-foreground">
+      {m(TROUBLE_NOTE[trouble])}{" "}
+      <Link
+        to="/settings/providers"
+        search={{
+          environmentId: member.threadRef.environmentId,
+          instanceId: member.thread.modelSelection.instanceId,
+        }}
+        className="whitespace-nowrap underline underline-offset-2"
+      >
+        <T>Open its settings</T>
+      </Link>
+    </p>
+  );
+}
 
 function MemberContext({ threadRef }: { threadRef: ScopedThreadRef }) {
   const m = useMessages();
@@ -137,11 +165,7 @@ export function GroupMemberSettings({
             <T>You can view this member but not change it.</T>
           </p>
         )}
-        {status !== "turned-off" ? null : (
-          <p className="text-xs text-warning-foreground">
-            <T>Its agent is turned off in Settings, so messages do not reach it.</T>
-          </p>
-        )}
+        {isAgentTrouble(status) ? <AgentTroubleNote member={member} trouble={status} /> : null}
         <MemberProgress member={member} />
         <MemberField label={<T context="what a group member is called">Name</T>}>
           <CommitInput

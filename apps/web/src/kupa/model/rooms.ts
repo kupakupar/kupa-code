@@ -22,6 +22,7 @@ import { type MessageNote, plainNotes } from "./notes";
 import { isUndelivered, outgoingFiles, type OutgoingMessage } from "./outbox";
 import type { Quote } from "./quote";
 import type {
+  AgentTrouble,
   GroupChat,
   GroupChatMember,
   GroupMemberKey,
@@ -78,7 +79,7 @@ function groupMemberStatus(
     | "hasActionableProposedPlan"
   >,
   connected: boolean,
-  turnedOff: boolean,
+  trouble: AgentTrouble | null,
 ): GroupMemberStatus {
   if (!connected) return "offline";
   if (thread.hasPendingApprovals || thread.pendingSubagentRequest === "approval") {
@@ -96,7 +97,7 @@ function groupMemberStatus(
     case "waiting":
       return "working";
   }
-  if (turnedOff) return "turned-off";
+  if (trouble !== null) return trouble;
   switch (thread.latestRun?.status) {
     case "failed":
       return "failed";
@@ -138,17 +139,17 @@ function toneHash(key: string): number {
   return hash % GROUP_MEMBER_TONE_COUNT;
 }
 
-/** Whether the thread's agent is switched off, which its server only says once a message is sent. */
-export type IsTurnedOff = (
+/** Why the thread's agent cannot work, which its server only says once a message is sent. */
+export type ReadAgentTrouble = (
   thread: Pick<EnvironmentThreadShell, "environmentId" | "projectId" | "modelSelection">,
-) => boolean;
+) => AgentTrouble | null;
 
-const neverTurnedOff: IsTurnedOff = () => false;
+const noTrouble: ReadAgentTrouble = () => null;
 
 function groupMembers(
   threads: ReadonlyArray<EnvironmentThreadShell>,
   connectedEnvironmentIds: ReadonlyArray<EnvironmentId>,
-  isTurnedOff: IsTurnedOff,
+  readTrouble: ReadAgentTrouble,
 ): GroupChatMember[] {
   const usedNames = new Set<string>();
   const usedTones = new Set<number>();
@@ -167,7 +168,7 @@ function groupMembers(
       }
       usedTones.add(tone);
       const connected = connectedEnvironmentIds.includes(thread.environmentId);
-      const status = groupMemberStatus(thread, connected, isTurnedOff(thread));
+      const status = groupMemberStatus(thread, connected, readTrouble(thread));
       return { key, threadRef, name, tone, status, thread };
     });
 }
@@ -182,12 +183,12 @@ function lastActivityAt(thread: EnvironmentThreadShell): string {
 export function deriveGroupChats(
   threads: ReadonlyArray<EnvironmentThreadShell>,
   connectedEnvironmentIds: ReadonlyArray<EnvironmentId>,
-  isTurnedOff: IsTurnedOff = neverTurnedOff,
+  readTrouble: ReadAgentTrouble = noTrouble,
 ): GroupChat[] {
   const listed = threads.filter((thread) => thread.archivedAt === null);
   return [...threadGroups(listed)]
     .map(([id, grouped]) => {
-      const members = groupMembers(grouped, connectedEnvironmentIds, isTurnedOff);
+      const members = groupMembers(grouped, connectedEnvironmentIds, readTrouble);
       const group = (grouped.find((thread) => thread.group?.icon) ?? grouped[0]!).group!;
       return {
         id,
@@ -212,7 +213,7 @@ export const isUntitled = (title: string) => title.trim() === "New thread";
 export function directChat(
   thread: EnvironmentThreadShell,
   connectedEnvironmentIds: ReadonlyArray<EnvironmentId>,
-  isTurnedOff: IsTurnedOff = neverTurnedOff,
+  readTrouble: ReadAgentTrouble = noTrouble,
 ): GroupChatMember {
   const threadRef = { environmentId: thread.environmentId, threadId: thread.id };
   const key = threadKey(threadRef);
@@ -224,7 +225,7 @@ export function directChat(
     status: groupMemberStatus(
       thread,
       connectedEnvironmentIds.includes(thread.environmentId),
-      isTurnedOff(thread),
+      readTrouble(thread),
     ),
     thread,
   };
@@ -258,7 +259,7 @@ export function deriveConversations(
     readonly connectedEnvironmentIds: ReadonlyArray<EnvironmentId>;
     readonly delegatedUnderParent: ReadonlySet<string>;
     readonly now: string;
-    readonly isTurnedOff?: IsTurnedOff;
+    readonly readTrouble?: ReadAgentTrouble;
   },
 ): Conversation[] {
   const direct = threads
@@ -273,7 +274,7 @@ export function deriveConversations(
         !effectiveSnoozed(thread, { now: options.now }),
     )
     .map((thread): Conversation => {
-      const chat = directChat(thread, options.connectedEnvironmentIds, options.isTurnedOff);
+      const chat = directChat(thread, options.connectedEnvironmentIds, options.readTrouble);
       return {
         kind: "direct",
         key: chat.key,

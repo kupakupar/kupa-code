@@ -6,6 +6,7 @@ import {
   providersWithLimits,
   remainingPercent,
 } from "../gateway/upstream";
+import { isAgentTrouble } from "./agentTrouble";
 import type { Conversation } from "./rooms";
 import type { GroupChat, GroupChatMember } from "./types";
 
@@ -49,7 +50,9 @@ function chatTaskKind({ status, thread }: GroupChatMember): ChatTask["kind"] | n
   if (status === "needs-input") return "question";
   if (status === "plan-ready") return "plan";
   // Opening the chat marks the failure as seen, which is what takes it off the list.
-  return status === "failed" && hasUnseenCompletion(thread) ? "failed" : null;
+  const failed =
+    status === "failed" || (isAgentTrouble(status) && thread.latestRun?.status === "failed");
+  return failed && hasUnseenCompletion(thread) ? "failed" : null;
 }
 
 /** Everything that waits on the user, most urgent first and then newest first. */

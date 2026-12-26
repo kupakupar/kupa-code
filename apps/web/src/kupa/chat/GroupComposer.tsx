@@ -57,6 +57,7 @@ import {
 import { type MemberNotes, noteLabel, noteLink, noteScreenshots } from "../gateway/useMemberNotes";
 import { useMemberCommands } from "../gateway/useMemberCommands";
 import { useSendPreferences } from "../gateway/useSendPreferences";
+import { isAgentTrouble } from "../model/agentTrouble";
 import { activeCommandQuery, addressTo, isOwnChatCommand, writtenCommand } from "../model/commands";
 import { type MessageNote, withNotes } from "../model/notes";
 import { withQuote } from "../model/quote";
@@ -209,6 +210,10 @@ export function GroupComposer({
   const recipients = resolveRecipients(text, members);
   const offline = recipients.members.filter((member) => member.status === "offline");
   const turnedOff = recipients.members.filter((member) => member.status === "turned-off");
+  // Its server checks again when a message arrives, so what was last reported must not stop one.
+  const inTrouble = recipients.members.filter(
+    (member) => isAgentTrouble(member.status) && !turnedOff.includes(member),
+  );
   const viewOnly = recipients.members.filter(
     (member) => member.status !== "offline" && !operable.includes(member),
   );
@@ -715,6 +720,13 @@ export function GroupComposer({
         <p className="kupa-label px-3 pt-1 text-warning-foreground">
           {gt`Turned off in Settings, will not get this message: ${{
             names: nameList(turnedOff.map((member) => member.name)),
+          }}`}
+        </p>
+      ) : null}
+      {inTrouble.length > 0 && text.trim() !== "" ? (
+        <p className="kupa-label px-3 pt-1 text-warning-foreground">
+          {gt`Not installed, not signed in or not working, so may not answer: ${{
+            names: nameList(inTrouble.map((member) => member.name)),
           }}`}
         </p>
       ) : null}

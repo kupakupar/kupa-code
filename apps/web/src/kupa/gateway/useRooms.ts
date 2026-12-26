@@ -82,7 +82,7 @@ import {
 } from "./upstream";
 import { type CommandFailure, useFailureToast } from "./useFailureToast";
 import { useNameList } from "./useNameList";
-import { useIsTurnedOff } from "./useTurnedOff";
+import { useAgentTrouble } from "./useAgentTrouble";
 
 const isDispatchRefusal = Schema.is(OrchestrationV2DispatchCommandError);
 /** Long enough for the server's copy of a sent message to reach the timeline. */
@@ -97,9 +97,9 @@ export function useGroupChats(): Pick<
   const threads = useQuietThreadShells();
   const connectedIds = useConnectedEnvironmentIds();
   const configs = useServerConfigs();
-  const isTurnedOff = useIsTurnedOff();
+  const readTrouble = useAgentTrouble();
   return {
-    groups: deriveGroupChats(threads, connectedIds, isTurnedOff),
+    groups: deriveGroupChats(threads, connectedIds, readTrouble),
     groupEnvironmentIds: connectedIds.filter(
       (environmentId) => configs.get(environmentId)?.settings.threadGroupsEnabled === true,
     ),

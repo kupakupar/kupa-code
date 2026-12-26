@@ -1,4 +1,12 @@
-import { EnvironmentId, MessageId, RunId, ThreadId } from "@t3tools/contracts";
+import {
+  EnvironmentId,
+  MessageId,
+  ProviderDriverKind,
+  ProviderInstanceId,
+  RunId,
+  type ServerProvider,
+  ThreadId,
+} from "@t3tools/contracts";
 import { describe, expect, it } from "vite-plus/test";
 
 import { deriveTimelineEntriesFromVisibleTurnItems, type TimelineEntry } from "~/session-logic";
@@ -9,6 +17,7 @@ import {
   canPeerReview,
   splitPeerReviewDisplay,
 } from "~/kupa/model/peerReview";
+import { agentTrouble } from "./agentTrouble";
 import { deriveAwayDigest } from "./inbox";
 import { outgoingFiles, outgoingMessage, settleDelivery } from "./outbox";
 import { buildTeamworkPrompt, TEAMWORK_MODES } from "./teamwork";
@@ -25,6 +34,7 @@ import {
   mergeGroupTimeline,
   resolveRecipients,
 } from "~/kupa/model/rooms";
+import type { AgentTrouble } from "./types";
 
 const environmentId = EnvironmentId.make("local");
 
@@ -86,17 +96,45 @@ describe("deriveGroupChats", () => {
   });
 });
 
-describe("a member whose agent is turned off", () => {
-  it("says so unless it still works or waits for an answer", () => {
+describe("a member whose agent cannot work", () => {
+  it("says why unless it still works or waits for an answer", () => {
     const thread = {
       ...makeThreadFixture({ environmentId, id: ThreadId.make("off") }),
       group: { id: "group-1", name: "Launch" },
     };
-    const status = (more: Partial<typeof thread>, off = true) =>
-      deriveGroupChats([{ ...thread, ...more }], [environmentId], () => off)[0]!.members[0]!.status;
+    const status = (more: Partial<typeof thread>, trouble: AgentTrouble | null = "turned-off") =>
+      deriveGroupChats([{ ...thread, ...more }], [environmentId], () => trouble)[0]!.members[0]!
+        .status;
     expect(status({})).toBe("turned-off");
-    expect(status({}, false)).toBe("idle");
+    expect(status({}, "not-installed")).toBe("not-installed");
+    expect(status({}, null)).toBe("idle");
     expect(status({ hasPendingApprovals: true })).toBe("needs-approval");
+  });
+
+  it("goes by what its server found, and not by a check that is still open", () => {
+    const provider = {
+      instanceId: ProviderInstanceId.make("antigravity"),
+      driver: ProviderDriverKind.make("antigravity"),
+      enabled: true,
+      installed: true,
+      version: null,
+      status: "ready",
+      auth: { status: "unknown" },
+      checkedAt: "2026-01-01T00:00:00.000Z",
+      models: [],
+      slashCommands: [],
+      skills: [],
+    } satisfies ServerProvider;
+    expect(agentTrouble(provider)).toBeNull();
+    expect(agentTrouble({ ...provider, installed: false, status: "error" })).toBe("not-installed");
+    expect(
+      agentTrouble({ ...provider, status: "error", auth: { status: "unauthenticated" } }),
+    ).toBe("signed-out");
+    expect(agentTrouble({ ...provider, status: "error" })).toBe("unavailable");
+    // Not reported yet, still being checked, and a sign-in nobody could verify.
+    expect(agentTrouble(undefined)).toBeNull();
+    expect(agentTrouble({ ...provider, installed: false, status: "warning" })).toBeNull();
+    expect(agentTrouble({ ...provider, status: "warning" })).toBeNull();
   });
 });
 
