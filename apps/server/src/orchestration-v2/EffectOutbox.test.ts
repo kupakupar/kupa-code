@@ -70,7 +70,7 @@ function makeWorkerLayer(
   );
 }
 
-it.effect("holds admission at a desktop checkpoint and resumes exactly once after removal", () =>
+it.effect("only a valid desktop update checkpoint holds new agent turns", () =>
   Effect.scoped(
     Effect.gen(function* () {
       const fs = yield* FileSystem.FileSystem;
@@ -94,8 +94,10 @@ it.effect("holds admission at a desktop checkpoint and resumes exactly once afte
         const enqueue = sql.withTransaction(outbox.enqueue([item]));
         assert.equal((yield* enqueue.pipe(Effect.flip))._tag, "EffectOutboxError");
         assert.isEmpty(yield* outbox.listByCommandId(item.commandId));
-        yield* fs.remove(marker);
+        yield* fs.writeFileString(marker, "{");
         yield* enqueue;
+        assert.lengthOf(yield* outbox.listByCommandId(item.commandId), 1);
+        yield* fs.remove(marker);
         yield* enqueue;
         assert.lengthOf(yield* outbox.listByCommandId(item.commandId), 1);
       }).pipe(

@@ -9,9 +9,14 @@ import * as TestClock from "effect/testing/TestClock";
 import * as Path from "effect/Path";
 import * as HostProcess from "@t3tools/shared/HostProcess";
 import { autoUpdater } from "electron-updater";
+import { DownloadedUpdateHelper } from "electron-updater/out/DownloadedUpdateHelper.js";
+import * as NodeCrypto from "node:crypto";
+import * as NodeFSP from "node:fs/promises";
+import * as NodeOS from "node:os";
+import * as NodePath from "node:path";
 import type * as NodeChildProcess from "node:child_process";
 import * as NodeModule from "node:module";
-import { vi } from "vite-plus/test";
+import { expect, vi } from "vite-plus/test";
 
 // electron-updater requires Electron natively, outside vi.mock's reach, and builds its
 // autoUpdater singleton as soon as it is imported.
@@ -48,6 +53,34 @@ const childProcess = NodeModule.createRequire(import.meta.url)("node:child_proce
     options: NodeChildProcess.SpawnOptions,
   ) => NodeChildProcess.ChildProcess;
 };
+
+it("invalidates a rejected NSIS cache entry so a same-process retry fetches a fresh installer", async () => {
+  await using tmp = await NodeFSP.mkdtempDisposable(NodePath.join(NodeOS.tmpdir(), "kupa-nsis-"));
+  const cache = new DownloadedUpdateHelper(tmp.path);
+  const name = "Kupa-Code-0.1.19-x64.exe";
+  const path = NodePath.join(cache.cacheDirForPendingUpdate, name);
+  const previous = NodePath.join(tmp.path, "previous-installer.exe");
+  const sha512 = NodeCrypto.createHash("sha512").update("fixture").digest("base64");
+  const info = { url: name, size: 7, sha512 };
+  const file = { url: new URL("http://127.0.0.1:3000/" + name), info };
+  const data = { version: "0.1.19", files: [info], path: name, sha512, releaseDate: "" };
+  const log = { info: vi.fn(), warn: vi.fn(), error: vi.fn() };
+  await NodeFSP.mkdir(cache.cacheDirForPendingUpdate);
+  await NodeFSP.writeFile(previous, "rollback");
+  const stage = async () => {
+    await NodeFSP.writeFile(path, "fixture");
+    await cache.setDownloadedFile(path, null, data, file, name, true);
+    assert.equal(await ElectronUpdater.verifyWindowsDownload(cache, info), path);
+  };
+  await stage();
+  await NodeFSP.writeFile(path, "changed");
+  await expect(ElectronUpdater.verifyWindowsDownload(cache, info)).rejects.toThrow(/SHA-512/);
+  assert.equal(await cache.validateDownloadedPath(path, data, file, log), null);
+  await stage();
+  await cache.setDownloadedFile(previous, null, data, file, name, true);
+  await expect(ElectronUpdater.verifyWindowsDownload(cache, info)).rejects.toThrow(/path/);
+  assert.equal(await NodeFSP.readFile(previous, "utf8"), "rollback");
+});
 
 describe.skipIf(HostProcess.Platform.defaultValue() !== "darwin")(
   "ElectronUpdater macOS install",

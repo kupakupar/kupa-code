@@ -13,6 +13,7 @@ import {
   readWindowsRelease,
 } from "./kupaRelease.ts";
 import {
+  beginUpdateCheckpoint,
   checkTasks,
   hasUpdateSpace,
   readInstallFailure,
@@ -106,6 +107,38 @@ describe("Kupa Windows release boundary", () => {
       expect(result.asset).toBeUndefined();
     }
   });
+  it("checks both assets in a merged Windows feed and returns only the requested architecture", async () => {
+    const arm = {
+      url: name.replace("x64", "arm64"),
+      size: 3,
+      sha512: NodeCrypto.createHash("sha512").update("arm").digest("base64"),
+    };
+    const data = { ...release, assets: [...release.assets, { ...asset(arm.url), size: arm.size }] };
+    const merged = { version: next, files: [file, arm] };
+    for (const [platform, selected] of [
+      ["x64", file],
+      ["arm64", arm],
+    ] as const) {
+      const result = await readWindowsRelease({
+        currentVersion,
+        arch: platform,
+        request: async (url) => JSON.stringify(url.pathname.endsWith("/latest") ? data : merged),
+      });
+      expect(result.asset?.href).toBe(base + selected.url);
+      expect(result.info.files).toEqual([selected]);
+      expect(result.info.sha512).toBe(selected.sha512);
+    }
+    await expect(simulate(release, merged)).rejects.toThrow();
+    for (const broken of [
+      { ...merged, path: name, sha512 },
+      { ...merged, files: [arm] },
+      { ...merged, files: [file, file] },
+      { ...merged, files: [file, arm, arm] },
+      { ...merged, files: [file, { ...arm, url: "../" + arm.url }] },
+      { ...merged, files: [file, { ...arm, sha512: "bad" }] },
+    ])
+      await expect(simulate(data, broken)).rejects.toThrow();
+  });
   it("keeps a rate-limited check on the same repository", async () => {
     const result = await readWindowsRelease({
       currentVersion,
@@ -155,6 +188,20 @@ describe("Kupa Windows release boundary", () => {
     expect(hasUpdateSpace(gb, 2 * gb, gb, false)).toBe(false);
     expect(hasUpdateSpace(3 * gb, gb, gb, false)).toBe(false);
   });
+  it("drains an existing writer and reads its committed status before closing admission", async () => {
+    await using tmp = await NodeFSP.mkdtempDisposable(NodePath.join(NodeOS.tmpdir(), "kupa-lock-"));
+    const file = NodePath.join(tmp.path, "checkpoint.sqlite");
+    using writer = new NodeSqlite.DatabaseSync(file);
+    using reader = new NodeSqlite.DatabaseSync(file);
+    writer.exec(
+      "PRAGMA journal_mode=WAL; CREATE TABLE tasks(status TEXT); BEGIN IMMEDIATE; INSERT INTO tasks VALUES ('running')",
+    );
+    const checkpoint = beginUpdateCheckpoint(reader);
+    writer.exec("COMMIT");
+    await checkpoint;
+    expect(reader.prepare("SELECT status FROM tasks").get()?.status).toBe("running");
+    reader.exec("ROLLBACK");
+  });
   it("refuses altered downloads and preserves WAL-backed tasks through a verified snapshot", async () => {
     await using tmp = await NodeFSP.mkdtempDisposable(
       NodePath.join(NodeOS.tmpdir(), "kupa-upgrade-"),
@@ -179,6 +226,11 @@ describe("Kupa Windows release boundary", () => {
     ]) {
       db.exec("CREATE TABLE orchestration_v2_" + table + "(status TEXT, payload_json TEXT)");
     }
+    db.exec(
+      "CREATE TABLE workflow_runs(status TEXT); INSERT INTO workflow_runs VALUES ('waiting')",
+    );
+    expect(await checkTasks(dir, true)).toEqual({ reason: "active-work" });
+    db.exec("UPDATE workflow_runs SET status='completed'");
     const runs = "orchestration_v2_projection_runs";
     db.exec("INSERT INTO " + runs + "(status) VALUES ('running')");
     expect(await checkTasks(dir, false)).toEqual({ reason: "active-work" });

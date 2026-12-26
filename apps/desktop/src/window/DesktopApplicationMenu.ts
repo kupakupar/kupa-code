@@ -89,6 +89,26 @@ const checkForUpdatesFromMenu = Effect.gen(function* () {
   let updateState = (yield* updates.check("menu")).state;
   while (updateState.status === "downloaded") {
     const version = updateState.downloadedVersion ?? updateState.availableVersion;
+    if ((yield* DesktopEnvironment.DesktopEnvironment).platform === "win32") {
+      if (version === null) return;
+      // Windows confirms the verified version and signature after checking for active work.
+      const result = yield* updates.installPrepared(version);
+      const hold = result.state.installHold;
+      if (hold || result.failed) {
+        const { response } = yield* electronDialog.showMessageBox({
+          type: "warning",
+          title: m(msg("Updates unavailable")),
+          message: hold?.taskCount
+            ? m(msg`Tasks still running: ${{ count: String(hold.taskCount) }}`)
+            : (result.state.message ?? m(msg("Automatic updates are not available right now."))),
+          buttons: [m(msg("Settings...")), m(msg("Later"))],
+          defaultId: 1,
+          cancelId: 1,
+        });
+        if (response === 0) yield* dispatchMenuAction("open-settings");
+      }
+      return;
+    }
     const { response } = yield* electronDialog.showMessageBox({
       type: "info",
       title: m(msg("Update ready")),

@@ -66,6 +66,7 @@ const layerElectronApp = Layer.succeed(ElectronApp.ElectronApp, {
 
 interface MenuServices {
   readonly checkResult?: DesktopUpdateCheckResult;
+  readonly installPrepared?: DesktopUpdates.DesktopUpdates["Service"]["installPrepared"];
   readonly shownMessageBox?: Deferred.Deferred<Electron.MessageBoxOptions>;
 }
 
@@ -81,7 +82,7 @@ const layerElectronDialog = ({ shownMessageBox }: MenuServices) =>
     showErrorBox: () => Effect.void,
   } satisfies ElectronDialog.ElectronDialog["Service"]);
 
-const layerDesktopUpdates = ({ checkResult }: MenuServices) =>
+const layerDesktopUpdates = ({ checkResult, installPrepared }: MenuServices) =>
   Layer.succeed(DesktopUpdates.DesktopUpdates, {
     getState: Effect.die("unexpected getState"),
     isActionActive: Effect.succeed(false),
@@ -95,7 +96,7 @@ const layerDesktopUpdates = ({ checkResult }: MenuServices) =>
     download: Effect.die("unexpected download"),
     install: Effect.die("unexpected install"),
     cancelPendingInstall: Effect.die("unexpected cancel"),
-    installPrepared: () => Effect.die("unexpected installPrepared"),
+    installPrepared: installPrepared ?? (() => Effect.die("unexpected installPrepared")),
   } satisfies DesktopUpdates.DesktopUpdates["Service"]);
 
 const layerDesktopWindow = (selectedAction: Deferred.Deferred<string>) =>
@@ -182,7 +183,10 @@ const configureMenu = (
     ),
   );
 
-const checkForUpdatesFromMacMenu = (state: Partial<DesktopUpdateState>) =>
+const checkFromMenu = (
+  state: Partial<DesktopUpdateState>,
+  platform: "darwin" | "win32" = "darwin",
+) =>
   Effect.gen(function* () {
     const applicationMenuTemplate =
       yield* Deferred.make<readonly Electron.MenuItemConstructorOptions[]>();
@@ -190,8 +194,26 @@ const checkForUpdatesFromMacMenu = (state: Partial<DesktopUpdateState>) =>
     yield* configureMenu(
       yield* Deferred.make<string>(),
       applicationMenuTemplate,
-      { platform: "darwin" },
+      { platform },
       {
+        installPrepared: (version) =>
+          Effect.sync(() => {
+            assert.equal(version, state.downloadedVersion);
+            return {
+              accepted: false,
+              completed: false,
+              failed: false,
+              state: {
+                ...createInitialDesktopUpdateState(
+                  "0.1.5",
+                  { hostArch: "x64", appArch: "x64", runningUnderArm64Translation: false },
+                  "latest",
+                ),
+                ...state,
+                installHold: { reason: "active-work" as const, taskCount: 2 },
+              },
+            };
+          }),
         checkResult: {
           checked: true,
           state: {
@@ -208,9 +230,11 @@ const checkForUpdatesFromMacMenu = (state: Partial<DesktopUpdateState>) =>
       },
     );
 
-    const appMenu = (yield* Deferred.await(applicationMenuTemplate))[0];
+    const template = yield* Deferred.await(applicationMenuTemplate);
+    const appMenu =
+      platform === "darwin" ? template[0] : template.find((item) => item.role === "help");
     if (!Array.isArray(appMenu?.submenu)) {
-      throw new Error("Expected the macOS app menu submenu to be an array.");
+      throw new Error("Expected the update menu to have a submenu.");
     }
     const checkForUpdates = appMenu.submenu.find((item) => item.label === "Check for Updates...");
     if (typeof checkForUpdates?.click !== "function") {
@@ -425,9 +449,20 @@ describe("DesktopApplicationMenu", () => {
     }),
   );
 
+  it.effect("reports a Windows install hold without prompting to interrupt tasks", () =>
+    Effect.gen(function* () {
+      const dialog = yield* checkFromMenu(
+        { status: "downloaded", downloadedVersion: "0.1.6" },
+        "win32",
+      );
+      assert.equal(dialog.message, "Tasks still running: 2");
+      assert.deepEqual(dialog.buttons, ["Settings...", "Later"]);
+    }),
+  );
+
   it.effect("tells the user which update the menu check found", () =>
     Effect.gen(function* () {
-      const dialog = yield* checkForUpdatesFromMacMenu({
+      const dialog = yield* checkFromMenu({
         status: "available",
         availableVersion: "0.1.7",
       });
