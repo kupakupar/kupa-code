@@ -99,6 +99,34 @@ describe("mergeRequirements", () => {
     ]);
     expect(merged[0]?.parts).toEqual([]);
   });
+
+  it("marks requirements incomplete when an expected cross-environment scope is missing or outdated", () => {
+    const scopeA = { environmentId: EnvironmentId.make("env-a"), projectId: ProjectId.make("p1") };
+    const scopeB = { environmentId: EnvironmentId.make("env-b"), projectId: ProjectId.make("p2") };
+    const merged = mergeRequirements(
+      group,
+      [{ scope: scopeA, requirements: [requirement("open", ["completed"])] }],
+      [scopeA, scopeB],
+    );
+    expect(merged[0]).toMatchObject({
+      stage: "unknown",
+      complete: false,
+    });
+
+    const acceptedMissingScope = mergeRequirements(
+      group,
+      [{ scope: scopeA, requirements: [requirement("accepted", ["completed"])] }],
+      [scopeA, scopeB],
+    );
+    expect(acceptedMissingScope[0]).toMatchObject({
+      stage: "unknown",
+      complete: false,
+    });
+  });
+
+  it("never marks an empty scope list as complete", () => {
+    expect(mergeRequirements(group, [])).toEqual([]);
+  });
 });
 
 it("keeps a title the server accepts from any message", () => {
