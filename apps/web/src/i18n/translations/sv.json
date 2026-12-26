@@ -19069,6 +19069,16 @@
   "d5541eff1fe4c787": "Stoppad: sidan svarade inte på en minut.",
   "a19c57b6e530f3fd": "Stoppad: sidan kraschade.",
   "b11219164d60a732": "Stoppad: en annan sida startades.",
+  "42f5e42f2256d4b8": "Kan läsa: bara den här sidan",
+  "9427417ab443662d": [
+    "Kan läsa: ",
+    {
+      "i": 1,
+      "v": "v"
+    }
+  ],
+  "55db52de818cded0": "Vad sidan kan läsa",
+  "f5185dd24668781c": "Webbfiler i den här mappen och dess undermappar, till exempel stilar, bilder och data. Dolda filer, filer med namn som lösenord eller nycklar och andra filtyper förblir stängda.",
   "349ddc5c7a750b3a": [
     "Fel: ",
     {

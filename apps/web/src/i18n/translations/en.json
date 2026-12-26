@@ -24009,6 +24009,16 @@
   "d5541eff1fe4c787": "Stopped: the page did not respond for a minute.",
   "a19c57b6e530f3fd": "Stopped: the page crashed.",
   "b11219164d60a732": "Stopped: another page was started.",
+  "42f5e42f2256d4b8": "Can read: this page only",
+  "9427417ab443662d": [
+    "Can read: ",
+    {
+      "i": 1,
+      "v": "v"
+    }
+  ],
+  "55db52de818cded0": "What the page can read",
+  "f5185dd24668781c": "Web files here and in the folders inside, such as styles, images and data. Hidden files, files named like passwords or keys, and other kinds of files stay closed.",
   "349ddc5c7a750b3a": [
     "Errors: ",
     {

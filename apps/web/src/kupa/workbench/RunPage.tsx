@@ -1,7 +1,9 @@
 import type { RunPageBlocked, RunPageStatus } from "@t3tools/contracts";
+import { fileBasename } from "@t3tools/shared/path";
 import { T, useGT, Var } from "gt-react";
 import {
   CircleAlertIcon,
+  FolderOpenIcon,
   GlobeIcon,
   PlayIcon,
   RotateCwIcon,
@@ -99,6 +101,7 @@ function Running({
         </span>
         {report === null ? null : (
           <>
+            <Readable folder={folder} />
             <Errors errors={report.errors} />
             <Blocked blocked={report.blocked} isAlone={folder === null} />
           </>
@@ -222,6 +225,55 @@ function StopReason({ reason }: { reason: RunPageStatus["reason"] }) {
   }
 }
 
+/** Says up front what the scripts can see, not only when the page asks for the internet. */
+function Readable({ folder }: { folder: string | null }) {
+  return (
+    <Popover>
+      <PopoverTrigger render={<Button size="xs" variant="ghost-muted" />}>
+        <FolderOpenIcon />
+        {folder === null ? (
+          <T>Can read: this page only</T>
+        ) : (
+          <span className="max-w-48 truncate">
+            <T>
+              Can read: <Var>{fileBasename(folder)}</Var>
+            </T>
+          </span>
+        )}
+      </PopoverTrigger>
+      <PopoverPopup width="lg" align="end">
+        <PopoverTitle>
+          <T>What the page can read</T>
+        </PopoverTitle>
+        {folder === null ? (
+          <p className="mt-2 text-xs text-muted-foreground">
+            <LoadsAlone />
+          </p>
+        ) : (
+          <>
+            <code className="mt-2 block text-xs break-all">{folder}</code>
+            <p className="mt-2 text-xs text-muted-foreground">
+              <T>
+                Web files here and in the folders inside, such as styles, images and data. Hidden
+                files, files named like passwords or keys, and other kinds of files stay closed.
+              </T>
+            </p>
+          </>
+        )}
+      </PopoverPopup>
+    </Popover>
+  );
+}
+
+function LoadsAlone() {
+  return (
+    <T>
+      Only the page itself may load from where it is stored. To load the files beside it, run it
+      from a project folder.
+    </T>
+  );
+}
+
 function Errors({ errors }: { errors: RunPageStatus["errors"] }) {
   if (errors.length === 0) return null;
   return (
@@ -300,10 +352,7 @@ function Blocked({
         </PopoverTitle>
         {isAlone && blocked.some(({ kind }) => kind === "file") ? (
           <p className="mt-2 text-xs text-muted-foreground">
-            <T>
-              Only the page itself may load from where it is stored. To load the files beside it,
-              run it from a project folder.
-            </T>
+            <LoadsAlone />
           </p>
         ) : null}
         <ul className="mt-2 max-h-64 space-y-2 overflow-y-auto text-xs">

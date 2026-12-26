@@ -19234,6 +19234,16 @@
   "d5541eff1fe4c787": "Beendet: Die Seite hat eine Minute lang nicht reagiert.",
   "a19c57b6e530f3fd": "Beendet: Die Seite ist abgestürzt.",
   "b11219164d60a732": "Beendet: Eine andere Seite wurde gestartet.",
+  "42f5e42f2256d4b8": "Lesbar: nur diese Seite",
+  "9427417ab443662d": [
+    "Lesbar: ",
+    {
+      "i": 1,
+      "v": "v"
+    }
+  ],
+  "55db52de818cded0": "Was die Seite lesen kann",
+  "f5185dd24668781c": "Webdateien in diesem Ordner und seinen Unterordnern, etwa Stile, Bilder und Daten. Versteckte Dateien, Dateien mit Namen wie Passwörter oder Schlüssel und andere Dateitypen bleiben gesperrt.",
   "349ddc5c7a750b3a": [
     "Fehler: ",
     {

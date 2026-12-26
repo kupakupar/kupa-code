@@ -20658,6 +20658,16 @@
   "d5541eff1fe4c787": "Zatrzymano: strona nie odpowiadała przez minutę.",
   "a19c57b6e530f3fd": "Zatrzymano: strona uległa awarii.",
   "b11219164d60a732": "Zatrzymano: uruchomiono inną stronę.",
+  "42f5e42f2256d4b8": "Może czytać: tylko tę stronę",
+  "9427417ab443662d": [
+    "Może czytać: ",
+    {
+      "i": 1,
+      "v": "v"
+    }
+  ],
+  "55db52de818cded0": "Co strona może czytać",
+  "f5185dd24668781c": "Pliki internetowe z tego folderu i jego podfolderów, na przykład style, obrazy i dane. Pliki ukryte, pliki o nazwach wskazujących na hasła lub klucze oraz inne rodzaje plików pozostają zamknięte.",
   "349ddc5c7a750b3a": [
     "Błędy: ",
     {

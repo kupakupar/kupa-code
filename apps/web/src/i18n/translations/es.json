@@ -19183,6 +19183,16 @@
   "d5541eff1fe4c787": "Detenida: la página no respondió durante un minuto.",
   "a19c57b6e530f3fd": "Detenida: la página falló.",
   "b11219164d60a732": "Detenida: se inició otra página.",
+  "42f5e42f2256d4b8": "Puede leer: solo esta página",
+  "9427417ab443662d": [
+    "Puede leer: ",
+    {
+      "i": 1,
+      "v": "v"
+    }
+  ],
+  "55db52de818cded0": "Qué puede leer la página",
+  "f5185dd24668781c": "Los archivos web de esta carpeta y sus subcarpetas, como estilos, imágenes y datos. Los archivos ocultos, los que tienen nombres de contraseñas o claves y otros tipos de archivo siguen cerrados.",
   "349ddc5c7a750b3a": [
     "Errores: ",
     {

@@ -19273,6 +19273,16 @@
   "d5541eff1fe4c787": "Arrêtée : la page n’a pas répondu pendant une minute.",
   "a19c57b6e530f3fd": "Arrêtée : la page a planté.",
   "b11219164d60a732": "Arrêtée : une autre page a été lancée.",
+  "42f5e42f2256d4b8": "Peut lire : cette page seulement",
+  "9427417ab443662d": [
+    "Peut lire : ",
+    {
+      "i": 1,
+      "v": "v"
+    }
+  ],
+  "55db52de818cded0": "Ce que la page peut lire",
+  "f5185dd24668781c": "Les fichiers web de ce dossier et de ses sous-dossiers, comme les styles, les images et les données. Les fichiers cachés, ceux dont le nom évoque un mot de passe ou une clé et les autres types de fichiers restent fermés.",
   "349ddc5c7a750b3a": [
     "Erreurs : ",
     {

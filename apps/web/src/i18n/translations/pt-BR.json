@@ -19206,6 +19206,16 @@
   "d5541eff1fe4c787": "Interrompida: a página não respondeu por um minuto.",
   "a19c57b6e530f3fd": "Interrompida: a página travou.",
   "b11219164d60a732": "Interrompida: outra página foi iniciada.",
+  "42f5e42f2256d4b8": "Pode ler: só esta página",
+  "9427417ab443662d": [
+    "Pode ler: ",
+    {
+      "i": 1,
+      "v": "v"
+    }
+  ],
+  "55db52de818cded0": "O que a página pode ler",
+  "f5185dd24668781c": "Os arquivos web desta pasta e das subpastas, como estilos, imagens e dados. Arquivos ocultos, com nomes de senhas ou chaves e de outros tipos continuam fechados.",
   "349ddc5c7a750b3a": [
     "Erros: ",
     {
