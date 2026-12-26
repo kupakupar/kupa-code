@@ -13,6 +13,7 @@ import type {
 import { AuthAccessTokenResult, AuthSessionState } from "./auth.ts";
 import { AdvertisedEndpoint } from "./remoteAccess.ts";
 import { ExecutionEnvironmentDescriptor } from "./environment.ts";
+import type { DesktopAgentJobs } from "./resourceTelemetry.ts";
 import { type ClientSettings, type QuitConfirmationMode, SnapShotShortcut } from "./settings.ts";
 import type { EditorId } from "./editor.ts";
 import { KeybindingShortcut, type PreviewForwardedShortcut } from "./keybindings.ts";
@@ -1292,6 +1293,13 @@ export type RunPageStatus = typeof RunPageStatus.Type;
 export interface DesktopBridge {
   /** Tells the app which tasks a quit would interrupt, so it can ask first. */
   setRunningTasks?: (names: ReadonlyArray<string>) => Promise<void>;
+  /** The agent programs this app started on this computer. Null when they could not be checked. */
+  inspectAgentJobs?: () => Promise<DesktopAgentJobs | null>;
+  /**
+   * Call only after the user confirmed it. True means the app took the request, not that anything
+   * has stopped: it saves, stops the agents, quits, and then reports what it could verify.
+   */
+  pauseAndQuit?: () => Promise<boolean>;
   /** Runs one page at a time; opening another ends the last. */
   openRunPage?: (input: RunPageInput) => Promise<RunPageResult>;
   /** False with a proxy or VPN on, and when none can be ruled out. */

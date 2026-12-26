@@ -287,6 +287,8 @@ contextBridge.exposeInMainWorld("desktopBridge", {
     ipcRenderer.invoke(IpcChannels.CANCEL_PROVIDER_AUTH_CALLBACK_CHANNEL, url),
   startFileDrag: (input) => ipcRenderer.invoke(IpcChannels.START_FILE_DRAG_CHANNEL, input),
   setRunningTasks: (names) => ipcRenderer.invoke(IpcChannels.SET_RUNNING_TASKS_CHANNEL, names),
+  inspectAgentJobs: () => ipcRenderer.invoke(IpcChannels.INSPECT_AGENT_JOBS_CHANNEL),
+  pauseAndQuit: () => ipcRenderer.invoke(IpcChannels.PAUSE_AND_QUIT_CHANNEL),
   openRunPage: (input) => ipcRenderer.invoke(IpcChannels.OPEN_RUN_PAGE_CHANNEL, input),
   canRunPageOnline: () => ipcRenderer.invoke(IpcChannels.CAN_RUN_PAGE_ONLINE_CHANNEL),
   readRunPage: (id) => ipcRenderer.invoke(IpcChannels.READ_RUN_PAGE_CHANNEL, id),

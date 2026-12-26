@@ -14,9 +14,11 @@ import {
 import { buildThreadRouteParams } from "~/threadRoutes";
 import { useElapsed, workStartedAt } from "../chat/MemberWork";
 import { GroupMemberAvatar, MEMBER_STATUS } from "../design/Avatar";
+import { canCheckAgentPrograms, canPauseAndQuit } from "../gateway/agentPrograms";
 import { useNameList } from "../gateway/useNameList";
 import { useRunStatus } from "../gateway/useRunStatus";
 import type { RunRow } from "../model/runStatus";
+import { AgentPrograms, PauseAndQuit } from "./AgentPrograms";
 import { usePlaceName } from "./useChatName";
 import { setShowingRunStatus, useWorkbenchStore } from "./workbenchStore";
 
@@ -103,6 +105,10 @@ function RunStatusDialog() {
   const { running, waiting, unfinished, subtasks, unknownEnvironmentIds } = status;
   const rows = [...running, ...waiting, ...unfinished];
   const onlyHere = rows.every(({ chat }) => status.isLocal(chat.threadRef.environmentId));
+  const workKey = JSON.stringify([
+    ...running.map(({ chat, phase }) => [chat.key, phase]),
+    ...subtasks.map(({ id }) => id),
+  ]);
   const list = (part: ReadonlyArray<RunRow>) =>
     part.map((row) => <Row key={row.chat.key} row={row} status={status} showPlace={!onlyHere} />);
   return (
@@ -147,7 +153,9 @@ function RunStatusDialog() {
           {unfinished.length === 0 ? null : (
             <Section title={gt`Not finished`}>{list(unfinished)}</Section>
           )}
+          {canCheckAgentPrograms() ? <AgentPrograms workKey={workKey} /> : null}
         </DialogPanel>
+        {canPauseAndQuit() ? <PauseAndQuit /> : null}
       </DialogPopup>
     </Dialog>
   );
