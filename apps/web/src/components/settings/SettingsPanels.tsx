@@ -89,7 +89,7 @@ import {
   resolveThreadDetailsVisibility,
   RESET_THREAD_DETAILS_ITEMS,
 } from "../chat/threadDetailsItems";
-import { isMacPlatform } from "../../lib/utils";
+import { isMacPlatform, isWindowsPlatform } from "../../lib/utils";
 import {
   useEnvironmentProvidersIgnoringCheckedAt,
   useEnvironments,
@@ -248,7 +248,13 @@ function AboutVersionSection() {
       await downloadLocalUpdate(bridge, { notifyDownloaded: false, showsState: true });
     } else if (action === "install" && updateState.installWhenIdle) {
       await bridge.cancelPendingInstall?.();
-    } else if (action === "install" && waitsForTasks && version) {
+    } else if (
+      action === "install" &&
+      waitsForTasks &&
+      version &&
+      // Only the Windows app asks again when the tasks finish.
+      isWindowsPlatform(navigator.platform)
+    ) {
       await bridge.installUpdate(version, { whenIdle: true });
     } else if (action === "install") {
       await confirmAndInstallLocalUpdate(bridge, updateState, { showsState: true });

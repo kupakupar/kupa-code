@@ -274,7 +274,7 @@ export async function confirmAndInstallLocalUpdate(
     );
     return;
   }
-  await installLocalUpdate(bridge, version);
+  await installLocalUpdate(bridge, version, options);
 }
 
 function ManualUpdateNotice({

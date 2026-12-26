@@ -12,9 +12,24 @@
   !macroend
 !else
   !searchreplace KUPA_CACHE_DIR "${APP_INSTALLER_STORE_FILE}" "\installer.exe" ""
-  # Siblings of the install folder: on its volume, so replacing the app only renames.
-  !define KUPA_NEW_DIR "$INSTDIR-kupa-update-new"
-  !define KUPA_OLD_DIR "$INSTDIR-kupa-update-old"
+  # A folder this installer created beside the app: on its volume, so replacing the app only
+  # renames. "new" and "old" hold the two versions. Empty files record how far the swap got:
+  # they survive a power loss in the order they were made, which the content of a file does not.
+  Var kupaWork
+  Var kupaKept
+  !define KUPA_OWNER "${APP_ID}.update"
+  !define KUPA_TAKEN "old-is-complete"
+  !define KUPA_DISCARD "old-is-replaced"
+
+  !macro kupaForEachWork CALLBACK
+    ${For} $R6 1 9
+      StrCpy $kupaWork "$INSTDIR-kupa-update-$R6"
+      ${If} ${FileExists} "$kupaWork\${KUPA_OWNER}"
+        Call ${CALLBACK}
+      ${EndIf}
+    ${Next}
+    StrCpy $kupaWork ""
+  !macroend
 
   !macro customHeader
     # Moves each entry of $0 into $1 and leaves the one that would not move in $5. The folder itself
@@ -35,6 +50,7 @@
         IfErrors 0 nextEntry
         # A virus scan or a server that is still closing lets go within seconds.
         ${If} $4 < 40
+        ${AndIfNot} ${FileExists} "$1\$3"
           IntOp $4 $4 + 1
           Sleep 250
           Goto nextEntry
@@ -49,20 +65,97 @@
         ClearErrors
     FunctionEnd
 
-    Function kupaRestoreOld
-      StrCpy $0 "${KUPA_OLD_DIR}"
+    Function kupaMark
+      Pop $0
+      FileOpen $0 "$kupaWork\$0" w
+      FileClose $0
+    FunctionEnd
+
+    Function kupaRemoveWork
+      RMDir /r "$kupaWork\new"
+      RMDir /r "$kupaWork\old"
+      # Something in it is still open. Its marks stay, so the next update can finish.
+      ${If} ${FileExists} "$kupaWork\new\*.*"
+      ${OrIf} ${FileExists} "$kupaWork\old\*.*"
+        Return
+      ${EndIf}
+      Delete "$kupaWork\${KUPA_TAKEN}"
+      Delete "$kupaWork\${KUPA_DISCARD}"
+      Delete "$kupaWork\${KUPA_OWNER}"
+      RMDir "$kupaWork"
+    FunctionEnd
+
+    # Puts the old version back after a failure, or after a power loss in an earlier swap. Whatever
+    # cannot go back stays in "old", named by $kupaKept: only a completed install discards it.
+    Function kupaRestoreWork
+      ${If} ${FileExists} "$kupaWork\${KUPA_DISCARD}"
+        Call kupaRemoveWork
+        Return
+      ${EndIf}
+      ${If} ${FileExists} "$kupaWork\${KUPA_TAKEN}"
+        # The package has no uninstaller. With one there, another install finished since.
+        ${If} ${FileExists} "$INSTDIR\${UNINSTALL_FILENAME}"
+          Return
+        ${EndIf}
+        StrCpy $0 "$INSTDIR"
+        StrCpy $1 "$kupaWork\new"
+        Call kupaMoveEntries
+        StrCmp $5 "" 0 kept
+        Delete "$kupaWork\${KUPA_TAKEN}"
+      ${EndIf}
+      StrCpy $0 "$kupaWork\old"
       StrCpy $1 "$INSTDIR"
       Call kupaMoveEntries
-      RMDir "${KUPA_OLD_DIR}"
+      StrCmp $5 "" 0 kept
+      Call kupaRemoveWork
+      Return
+      kept:
+        # Another install put its own file there, so nothing is missing.
+        ${IfNot} ${FileExists} "$1\$5"
+          StrCpy $kupaKept "$kupaWork\old"
+        ${EndIf}
+    FunctionEnd
+
+    Function kupaDiscardWork
+      ${If} ${FileExists} "$kupaWork\old\${APP_EXECUTABLE_FILENAME}"
+      ${OrIf} ${FileExists} "$kupaWork\old\${UNINSTALL_FILENAME}"
+        Push "${KUPA_DISCARD}"
+        Call kupaMark
+      ${ElseIfNot} ${FileExists} "$kupaWork\${KUPA_DISCARD}"
+        # The folder held something else before the app was installed into it.
+        StrCpy $0 "$kupaWork\old"
+        StrCpy $1 "$INSTDIR"
+        Call kupaMoveEntries
+        StrCmp $5 "" 0 kept
+      ${EndIf}
+      Call kupaRemoveWork
+      kept:
     FunctionEnd
 
     # $R8 is the text to show, $R9 the reason the app reads on its next start.
     Function kupaInstallFailed
       SetOutPath $PLUGINSDIR
-      RMDir /r "${KUPA_NEW_DIR}"
+      StrCpy $kupaKept ""
+      ${If} $kupaWork != ""
+        Call kupaRestoreWork
+      ${EndIf}
+      !insertmacro kupaForEachWork kupaRestoreWork
+      ${If} $kupaKept != ""
+        StrCpy $R8 "Not every file of the installed version could be put back. They are kept in $kupaKept. Close the programs that use $INSTDIR, then run this installer again."
+        ${If} $LANGUAGE == 2052
+          StrCpy $R8 "原来的版本没能全部放回，文件都还在 $kupaKept。请关闭正在使用 $INSTDIR 的程序，再运行一次这个安装程序。"
+        ${EndIf}
+      ${EndIf}
       CreateDirectory "$LOCALAPPDATA\${KUPA_CACHE_DIR}"
       WriteINIStr "$LOCALAPPDATA\${KUPA_CACHE_DIR}\install-error.ini" "install" "version" "${VERSION}"
       WriteINIStr "$LOCALAPPDATA\${KUPA_CACHE_DIR}\install-error.ini" "install" "reason" "$R9"
+      ${If} ${isForceRun}
+      ${AndIf} $kupaKept != ""
+        # A silent update has nobody else to say this: the app cannot open to show it.
+        MessageBox MB_OK|MB_ICONSTOP|MB_SETFOREGROUND "$R8"
+        SetErrorLevel 2
+        Quit
+      ${EndIf}
       MessageBox MB_OK|MB_ICONSTOP "$R8" /SD IDOK
       # The app closed itself for this update. Bring back the version that is still installed.
       ${If} ${isForceRun}
@@ -174,16 +267,27 @@
   Push $3
   Push $4
   Push $5
+  Push $R6
   Push $R7
   SetOutPath $PLUGINSDIR
 
-  # Power loss in the middle of an earlier swap.
-  ${IfNot} ${FileExists} "$INSTDIR\${APP_EXECUTABLE_FILENAME}"
-  ${AndIf} ${FileExists} "${KUPA_OLD_DIR}\${APP_EXECUTABLE_FILENAME}"
-    Call kupaRestoreOld
+  !insertmacro kupaForEachWork kupaRestoreWork
+  # Only a folder that did not exist until now is ours to fill and remove.
+  ${For} $R6 1 9
+    StrCpy $1 "$INSTDIR-kupa-update-$R6"
+    System::Call 'kernel32::CreateDirectoryW(w r1, p 0) i.r0'
+    ${If} $0 <> 0
+      StrCpy $kupaWork $1
+      Push "${KUPA_OWNER}"
+      Call kupaMark
+      ${ExitFor}
+    ${EndIf}
+  ${Next}
+  ${If} $kupaWork == ""
+    !insertmacro kupaFail "replace" \
+      "无法在 $INSTDIR 旁边新建文件夹。请检查文件权限后重试。原来的版本没有改动。" \
+      "Could not create a folder beside $INSTDIR. Check its permissions and retry. The installed version was not changed."
   ${EndIf}
-  RMDir /r "${KUPA_OLD_DIR}"
-  RMDir /r "${KUPA_NEW_DIR}"
 
   !ifdef COMPRESS
     SetCompress off
@@ -195,7 +299,7 @@
     SetCompress "${COMPRESS}"
   !endif
 
-  SetOutPath "${KUPA_NEW_DIR}"
+  SetOutPath "$kupaWork\new"
   Nsis7z::Extract "$PLUGINSDIR\app-$packageArch.7z"
   SetOutPath $PLUGINSDIR
   # The plugin reports neither a full disk nor an entry it cannot decode.
@@ -203,7 +307,7 @@
   !insertmacro kupaExpectedContent 32
   !insertmacro kupaExpectedContent 64
   !insertmacro kupaExpectedContent ARM64
-  ${GetSize} "${KUPA_NEW_DIR}" "/S=0B" $0 $1 $2
+  ${GetSize} "$kupaWork\new" "/S=0B" $0 $1 $2
   ${If} "$0/$1" != $R7
     !insertmacro kupaFail "unpack" \
       "新版本没有完整解压（$0/$1，应为 $R7）。请检查磁盘空间后重试。原来的版本没有改动。" \
@@ -212,29 +316,25 @@
   Delete "$PLUGINSDIR\app-$packageArch.7z"
 
   StrCpy $0 "$INSTDIR"
-  StrCpy $1 "${KUPA_OLD_DIR}"
+  StrCpy $1 "$kupaWork\old"
   Call kupaMoveEntries
   ${If} $5 != ""
     StrCpy $R7 $5
-    Call kupaRestoreOld
     !insertmacro kupaFail "in-use" \
       "$INSTDIR\$R7 正被占用，无法更新。请关闭正在使用它的程序后重试。原来的版本没有改动。" \
       "$INSTDIR\$R7 is in use. Close the program that uses it and retry. The installed version was not changed."
   ${EndIf}
-  StrCpy $0 "${KUPA_NEW_DIR}"
+  Push "${KUPA_TAKEN}"
+  Call kupaMark
+  StrCpy $0 "$kupaWork\new"
   StrCpy $1 "$INSTDIR"
   Call kupaMoveEntries
   ${If} $5 != ""
     StrCpy $R7 $5
-    StrCpy $0 "$INSTDIR"
-    StrCpy $1 "${KUPA_NEW_DIR}"
-    Call kupaMoveEntries
-    Call kupaRestoreOld
     !insertmacro kupaFail "replace" \
       "无法把 $R7 放进 $INSTDIR。已恢复原来的版本，请重试。" \
       "Could not put $R7 into $INSTDIR. The previous version was restored. Please retry."
   ${EndIf}
-  RMDir "${KUPA_NEW_DIR}"
 
   # The updater overwrites installer.exe with this package. Keep the replaced version's installer:
   # it is the way back when the new version does not start.
@@ -252,6 +352,7 @@
   Delete "$LOCALAPPDATA\${KUPA_CACHE_DIR}\install-error.ini"
 
   Pop $R7
+  Pop $R6
   Pop $5
   Pop $4
   Pop $3
@@ -262,7 +363,21 @@
 !macroend
 
 !macro customInstall
-  RMDir /r "${KUPA_OLD_DIR}"
+  Push $0
+  Push $1
+  Push $2
+  Push $3
+  Push $4
+  Push $5
+  Push $R6
+  !insertmacro kupaForEachWork kupaDiscardWork
+  Pop $R6
+  Pop $5
+  Pop $4
+  Pop $3
+  Pop $2
+  Pop $1
+  Pop $0
   ClearErrors
   !ifndef DO_NOT_CREATE_START_MENU_SHORTCUT
     ${IfNot} ${FileExists} "$newStartMenuLink"
