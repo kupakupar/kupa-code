@@ -24,7 +24,8 @@
   !macro kupaForEachWork CALLBACK
     ${For} $R6 1 9
       StrCpy $kupaWork "$INSTDIR-kupa-update-$R6"
-      ${If} ${FileExists} "$kupaWork\${KUPA_OWNER}"
+      Call kupaIsOurs
+      ${If} $0 = 1
         Call ${CALLBACK}
       ${EndIf}
     ${Next}
@@ -111,6 +112,34 @@
       Pop $3
       Pop $2
       Pop $1
+    FunctionEnd
+
+    # $0 is 1 for a folder an earlier run made. This installer never makes a folder link, so
+    # nothing is moved or removed through one.
+    Function kupaIsOurs
+      StrCpy $0 0
+      ${IfNot} ${FileExists} "$kupaWork\${KUPA_OWNER}"
+        Return
+      ${EndIf}
+      StrCpy $1 "$kupaWork"
+      StrCpy $2 "$kupaWork\new"
+      StrCpy $3 "$kupaWork\old"
+      System::Call 'kernel32::GetFileAttributesW(w r1) i.r1'
+      System::Call 'kernel32::GetFileAttributesW(w r2) i.r2'
+      System::Call 'kernel32::GetFileAttributesW(w r3) i.r3'
+      # -1 is a folder that is not there.
+      ${If} $2 = -1
+        StrCpy $2 0
+      ${EndIf}
+      ${If} $3 = -1
+        StrCpy $3 0
+      ${EndIf}
+      IntOp $1 $1 | $2
+      IntOp $1 $1 | $3
+      IntOp $1 $1 & 0x400
+      ${If} $1 = 0
+        StrCpy $0 1
+      ${EndIf}
     FunctionEnd
 
     Function kupaRemoveWork
