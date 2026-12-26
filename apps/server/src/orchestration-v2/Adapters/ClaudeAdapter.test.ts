@@ -983,6 +983,11 @@ describe("ClaudeAdapter query policy, launch args, MCP config & redaction", () =
         ),
       );
     };
+    assert.include(
+      T3_CODE_DEVICE_TOOL_INSTRUCTIONS_WITH_TOOL_SEARCH,
+      "mcp__kupa-code__device_open",
+    );
+    assert.notInclude(T3_CODE_DEVICE_TOOL_INSTRUCTIONS_WITH_TOOL_SEARCH, "mcp__t3-code__");
     assert.deepEqual(await subagentContext({ mcp: true, deviceToolsAvailable: true }), [
       {
         hookSpecificOutput: {
@@ -2381,6 +2386,52 @@ describe("ClaudeAdapter approvals, permissions, settings restrictions & plan mod
         reported === "auto" ? [] : [ClaudeAdapter.claudeAutoModeUnavailableNotice(undefined)],
       );
     }).pipe(Effect.provide(layerAdapterTest)),
+  );
+
+  it.effect(
+    "requires every Claude answer and rejects a duplicate cancellation without allowing empty input",
+    () =>
+      Effect.gen(function* () {
+        const h = yield* makeClaudeHarness({ runtimePolicy: { runtimeMode: "approval-required" } });
+        yield* h.startTurn("Choose targets.");
+        const permission = yield* h.claude
+          .requestToolPermission({
+            toolName: "AskUserQuestion",
+            toolInput: {
+              questions: ["Target?", "Stage?"].map((question) => ({
+                header: "Options",
+                question,
+                options: [{ label: "A" }, { label: "B" }],
+                multiSelect: false,
+              })),
+            },
+          })
+          .pipe(Effect.forkScoped);
+        const request = yield* h.harness.awaitRequest((r) => r.kind === "user_input");
+        const { turnItem: item } = yield* h.harness.awaitEventOf(
+          "turn_item.updated",
+          (event) => event.turnItem.type === "user_input_request",
+        );
+        assert.deepEqual(
+          item?.type === "user_input_request" ? item.questions.map((q) => q.required) : [],
+          [true, true],
+        );
+        const respond = (answers?: Record<string, string>) =>
+          h.runtime
+            .respondToRuntimeRequest({
+              requestId: request.id,
+              ...(answers === undefined ? { decision: "cancel" as const } : { answers }),
+            })
+            .pipe(Effect.result);
+        assert.equal((yield* respond({ "Target?": "A" }))._tag, "Failure");
+        assert.equal((yield* respond({ "Target?": "A", "Stage?": " " }))._tag, "Failure");
+        const results = yield* Effect.all([respond(), respond()], { concurrency: 2 });
+        assert.sameMembers(
+          results.map((result) => result._tag),
+          ["Success", "Failure"],
+        );
+        assert.equal((yield* Fiber.join(permission))?.behavior, "deny");
+      }).pipe(Effect.provide(layerAdapterTest)),
   );
 
   it.effect("answers an approval a held wake turn raises without waiting for the prompt echo", () =>
