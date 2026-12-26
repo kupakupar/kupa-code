@@ -28,11 +28,16 @@ import { Spinner } from "~/components/ui/spinner";
 import { writeTextToClipboard } from "~/hooks/useCopyToClipboard";
 import { readLocalApi } from "~/localApi";
 
-import { rememberRunning, type RunnablePage, useRunningPage } from "../gateway/runPage";
+import {
+  canRunPageOnline,
+  rememberRunning,
+  type RunnablePage,
+  useRunningPage,
+} from "../gateway/runPage";
 
 /**
  * A page with its scripts on, in a process of its own: no app, no accounts, no other files, and no
- * internet until the user allows it for this run.
+ * internet until the user allows it for this run, which takes a network without a proxy or VPN.
  */
 export function RunPage({
   page,
@@ -73,9 +78,13 @@ function Running({
   onRestart: (network: boolean) => void;
   onStop: () => void;
 }) {
-  const gt = useGT();
   const running = useRunningPage(page, network);
-  const [isAsking, setAsking] = useState(false);
+  const [internet, setInternet] = useState({ isAsking: false, isChecking: false, isOpen: false });
+  const askForInternet = async () => {
+    setInternet((state) => ({ ...state, isChecking: true }));
+    const isOpen = await canRunPageOnline();
+    setInternet({ isAsking: true, isChecking: false, isOpen });
+  };
   const report = running.status === "open" ? running.report : null;
   const isStopped = report?.state === "stopped";
   const folder = running.status === "open" ? running.opened.folder : null;
@@ -99,9 +108,9 @@ function Running({
             <T>Running on its own, offline</T>
           )}
         </span>
+        {running.status === "open" && !isStopped ? <Readable folder={folder} /> : null}
         {report === null ? null : (
           <>
-            <Readable folder={folder} />
             <Errors errors={report.errors} />
             <Blocked blocked={report.blocked} isAlone={folder === null} />
           </>
@@ -109,7 +118,8 @@ function Running({
         <Button
           size="xs"
           variant="ghost-muted"
-          onClick={() => (network ? onRestart(false) : setAsking(true))}
+          disabled={internet.isChecking}
+          onClick={() => (network ? onRestart(false) : void askForInternet())}
         >
           {network ? <WifiOffIcon /> : <GlobeIcon />}
           {network ? <T>Go offline</T> : <T>Allow internet</T>}
@@ -135,6 +145,11 @@ function Running({
         <Notice>
           {running.reason === "missing" ? (
             <T>The file is no longer there.</T>
+          ) : running.reason === "proxied" ? (
+            <T>
+              Pages may not use the internet while a proxy or VPN is on, or when Kupa Code cannot
+              rule one out. Go offline to run this page.
+            </T>
           ) : running.reason === "unreadable" ? (
             <T>The file could not be read. Restart to try again.</T>
           ) : (
@@ -159,47 +174,96 @@ function Running({
           />
         </div>
       )}
-      <AlertDialog open={isAsking} onOpenChange={setAsking}>
+      <AlertDialog
+        open={internet.isAsking}
+        onOpenChange={(isAsking) => setInternet((state) => ({ ...state, isAsking }))}
+      >
         <AlertDialogPopup>
-          <AlertDialogHeader>
-            <AlertDialogTitle>
-              <T>Let this page use the internet?</T>
-            </AlertDialogTitle>
-            <AlertDialogDescription>
-              {folder === null ? (
-                <T>
-                  Its scripts could send out anything on the page. The page restarts, and the
-                  permission ends with this run.
-                </T>
-              ) : (
-                <T>
-                  Its scripts could send out anything they can read, which includes the web files in{" "}
-                  <Var>
-                    <code className="font-medium break-all">{folder}</code>
-                  </Var>
-                  . The page restarts, and the permission ends with this run.
-                </T>
-              )}{" "}
-              <T>
-                Addresses that belong to this computer or its local network are blocked. With a
-                proxy or VPN on, Kupa Code cannot see where a site finally leads.
-              </T>
-            </AlertDialogDescription>
-          </AlertDialogHeader>
-          <AlertDialogFooter>
-            <AlertDialogClose render={<Button variant="outline" />}>
-              <T>Cancel</T>
-            </AlertDialogClose>
-            <Button
-              aria-label={gt`Allow internet access for this run`}
-              onClick={() => onRestart(true)}
-            >
-              <T>Allow for this run</T>
-            </Button>
-          </AlertDialogFooter>
+          {internet.isOpen ? (
+            <InternetConsent folder={folder} onAllow={() => onRestart(true)} />
+          ) : (
+            <InternetRefusal
+              isChecking={internet.isChecking}
+              onCheckAgain={() => void askForInternet()}
+            />
+          )}
         </AlertDialogPopup>
       </AlertDialog>
     </div>
+  );
+}
+
+function InternetConsent({ folder, onAllow }: { folder: string | null; onAllow: () => void }) {
+  const gt = useGT();
+  return (
+    <>
+      <AlertDialogHeader>
+        <AlertDialogTitle>
+          <T>Let this page use the internet?</T>
+        </AlertDialogTitle>
+        <AlertDialogDescription>
+          {folder === null ? (
+            <T>
+              Its scripts could send out anything on the page. The page restarts, and the permission
+              ends with this run.
+            </T>
+          ) : (
+            <T>
+              Its scripts could send out anything they can read, which includes the web files in{" "}
+              <Var>
+                <code className="font-medium break-all">{folder}</code>
+              </Var>
+              . The page restarts, and the permission ends with this run.
+            </T>
+          )}{" "}
+          <T>
+            Addresses that belong to this computer or its local network are blocked. The page is
+            stopped if a proxy or VPN is turned on.
+          </T>
+        </AlertDialogDescription>
+      </AlertDialogHeader>
+      <AlertDialogFooter>
+        <AlertDialogClose render={<Button variant="outline" />}>
+          <T>Cancel</T>
+        </AlertDialogClose>
+        <Button aria-label={gt`Allow internet access for this run`} onClick={onAllow}>
+          <T>Allow for this run</T>
+        </Button>
+      </AlertDialogFooter>
+    </>
+  );
+}
+
+function InternetRefusal({
+  isChecking,
+  onCheckAgain,
+}: {
+  isChecking: boolean;
+  onCheckAgain: () => void;
+}) {
+  return (
+    <>
+      <AlertDialogHeader>
+        <AlertDialogTitle>
+          <T>This page has to stay offline</T>
+        </AlertDialogTitle>
+        <AlertDialogDescription>
+          <T>
+            Kupa Code found a proxy or VPN, or could not rule one out. It cannot see where a site
+            finally leads then, so no page may use the internet. Turn the proxy or VPN off and check
+            again. Everything on the page that works offline keeps working.
+          </T>
+        </AlertDialogDescription>
+      </AlertDialogHeader>
+      <AlertDialogFooter>
+        <Button variant="outline" disabled={isChecking} onClick={onCheckAgain}>
+          <T>Check again</T>
+        </Button>
+        <AlertDialogClose render={<Button />}>
+          <T>Stay offline</T>
+        </AlertDialogClose>
+      </AlertDialogFooter>
+    </>
   );
 }
 
@@ -219,6 +283,8 @@ function StopReason({ reason }: { reason: RunPageStatus["reason"] }) {
       return <T>Stopped: the page did not respond for a minute.</T>;
     case "crashed":
       return <T>Stopped: the page crashed.</T>;
+    case "proxied":
+      return <T>Stopped: a proxy or VPN was turned on. Go offline to keep using the page.</T>;
     case "closed":
     case null:
       return <T>Stopped: another page was started.</T>;

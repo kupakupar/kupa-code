@@ -7,6 +7,7 @@ export const SET_THEME_CHANNEL = "desktop:set-theme";
 export const CONTEXT_MENU_CHANNEL = "desktop:context-menu";
 export const SET_RUNNING_TASKS_CHANNEL = "desktop:set-running-tasks";
 export const OPEN_RUN_PAGE_CHANNEL = "desktop:open-run-page";
+export const CAN_RUN_PAGE_ONLINE_CHANNEL = "desktop:can-run-page-online";
 export const READ_RUN_PAGE_CHANNEL = "desktop:read-run-page";
 export const CLOSE_RUN_PAGE_CHANNEL = "desktop:close-run-page";
 export const TRANSLATE_PROCESS_CHANNEL = "desktop:translate-process";

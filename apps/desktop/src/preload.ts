@@ -288,6 +288,7 @@ contextBridge.exposeInMainWorld("desktopBridge", {
   startFileDrag: (input) => ipcRenderer.invoke(IpcChannels.START_FILE_DRAG_CHANNEL, input),
   setRunningTasks: (names) => ipcRenderer.invoke(IpcChannels.SET_RUNNING_TASKS_CHANNEL, names),
   openRunPage: (input) => ipcRenderer.invoke(IpcChannels.OPEN_RUN_PAGE_CHANNEL, input),
+  canRunPageOnline: () => ipcRenderer.invoke(IpcChannels.CAN_RUN_PAGE_ONLINE_CHANNEL),
   readRunPage: (id) => ipcRenderer.invoke(IpcChannels.READ_RUN_PAGE_CHANNEL, id),
   closeRunPage: (id) => ipcRenderer.invoke(IpcChannels.CLOSE_RUN_PAGE_CHANNEL, id),
   translateProcess: (input) => ipcRenderer.invoke(IpcChannels.TRANSLATE_PROCESS_CHANNEL, input),

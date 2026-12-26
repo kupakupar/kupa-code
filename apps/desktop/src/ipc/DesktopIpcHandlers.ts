@@ -1,5 +1,5 @@
 import { startFileDrag } from "./methods/fileDrag.ts";
-import { closeRunPage, openRunPage, readRunPage } from "./methods/runPage.ts";
+import { canRunPageOnline, closeRunPage, openRunPage, readRunPage } from "./methods/runPage.ts";
 import { setRunningTasks } from "./methods/runningTasks.ts";
 import {
   ProcessTranslationRequest,
@@ -244,6 +244,7 @@ export const installDesktopIpcHandlers = Effect.fn("desktop.ipc.installHandlers"
   );
   yield* ipc.handle(setRunningTasks);
   yield* ipc.handle(openRunPage);
+  yield* ipc.handle(canRunPageOnline);
   yield* ipc.handle(readRunPage);
   yield* ipc.handle(closeRunPage);
   yield* ipc.handle(readMedia);

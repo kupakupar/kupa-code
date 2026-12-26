@@ -13,6 +13,13 @@ export const openRunPage = makeIpcMethod({
   handler: (input) => Effect.promise(() => RunPageHost.openRunPage(input)),
 });
 
+export const canRunPageOnline = makeIpcMethod({
+  channel: IpcChannels.CAN_RUN_PAGE_ONLINE_CHANNEL,
+  payload: Schema.Void,
+  result: Schema.Boolean,
+  handler: () => Effect.promise(() => RunPageHost.canRunPageOnline()),
+});
+
 export const readRunPage = makeIpcMethod({
   channel: IpcChannels.READ_RUN_PAGE_CHANNEL,
   payload: Schema.String,

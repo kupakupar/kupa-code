@@ -12,13 +12,19 @@ type OpenedPage = Extract<RunPageResult, { readonly status: "ready" }>;
 
 export type RunningPage =
   | { readonly status: "opening" }
-  | { readonly status: "failed"; readonly reason: "missing" | "unsupported" | "unreadable" }
+  | {
+      readonly status: "failed";
+      readonly reason: "missing" | "unsupported" | "proxied" | "unreadable";
+    }
   | { readonly status: "open"; readonly opened: OpenedPage; readonly report: RunPageStatus | null };
 
 const READ_EVERY_MS = 1_500;
 
 /** Running a page apart from the app needs the desktop app; a browser tab has no way to do it. */
 export const canRunPages = () => window.desktopBridge?.openRunPage !== undefined;
+
+export const canRunPageOnline = async () =>
+  (await window.desktopBridge?.canRunPageOnline?.().catch(() => false)) ?? false;
 
 const leftRunning = new Set<string>();
 

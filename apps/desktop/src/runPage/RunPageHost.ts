@@ -15,6 +15,8 @@ import type {
 } from "@t3tools/contracts";
 import * as Electron from "electron";
 
+import { openRunPageGate, type RunPageGate } from "./RunPageGate.ts";
+import { findPageRoute, routeTo, usesProxy } from "./RunPageNetwork.ts";
 import {
   contentTypeOf,
   findRunPageFile,
@@ -38,6 +40,7 @@ const QUIET_AFTER_MS = 5_000;
 const LOADING_QUIET_AFTER_MS = 15_000;
 const STOP_AFTER_MS = 60_000;
 const WATCH_EVERY_MS = 1_500;
+const ROUTE_EVERY_MS = 4_000;
 const REPORT_LIMIT = 50;
 const PING_WORLD = 7_341;
 /** Nothing listens here, so whatever slips past the request filter still has no way out. */
@@ -65,6 +68,7 @@ let current: Run | null = null;
 /** How the last page ended, for a window that asks only after it is gone. */
 let ended: { readonly id: string; readonly status: RunPageStatus } | null = null;
 let queue: Promise<unknown> = Promise.resolve();
+let gate: Promise<RunPageGate> | null = null;
 const sessions = new Map<string, Promise<Electron.Session>>();
 
 /** The run a partition belongs to. The other partition may still have callbacks on the way. */
@@ -82,6 +86,9 @@ function report(run: Run | null, kind: RunPageBlocked["kind"], target: string) {
   run.blocked.push({ kind, target: short });
 }
 
+const isDirect = async (addresses: readonly string[]) => (await routeTo(addresses)) === "direct";
+
+/** Lets the page connect to a site only at the addresses found public here. */
 async function mayReach(session: Electron.Session, url: string): Promise<boolean> {
   let parsed: URL;
   try {
@@ -89,14 +96,21 @@ async function mayReach(session: Electron.Session, url: string): Promise<boolean
   } catch {
     return false;
   }
-  // A proxy app may answer every name with a made-up address, so the lookup below proves nothing
-  // there. A trusted certificate then rules out most local devices, though not all of them.
+  // A trusted certificate rules out most local devices, should a name lead to one after all.
   if (!/^(?:https|wss):$/.test(parsed.protocol)) return false;
   const verdict = reachesPrivateNetwork(parsed.hostname);
-  if (typeof verdict === "boolean") return !verdict;
+  if (verdict === true) return false;
   try {
-    const { endpoints } = await session.resolveHost(verdict.resolve);
-    return isPublicAnswer(endpoints.map(({ address }) => address));
+    const addresses =
+      verdict === false
+        ? [parsed.hostname.replace(/^\[|\]$/g, "")]
+        : (await session.resolveHost(verdict.resolve)).endpoints.map(({ address }) => address);
+    // A VPN or proxy script may take over this address alone.
+    if (!isPublicAnswer(addresses) || !(await isDirect(addresses)) || (await usesProxy([url]))) {
+      return false;
+    }
+    (await gate)?.admit(`${parsed.hostname}:${parsed.port || "443"}`, addresses);
+    return true;
   } catch {
     return false;
   }
@@ -200,11 +214,14 @@ async function openSession(network: boolean): Promise<Electron.Session> {
   });
   session.setSpellCheckerEnabled(false);
   session.setUserAgent(session.getUserAgent().replace(/ (?:Electron|kupa[^/ ]*)\/\S+/gi, ""));
-  await session.setProxy(
-    network
-      ? { mode: "system" }
-      : { mode: "fixed_servers", proxyRules: DEAD_PROXY, proxyBypassRules: "<-loopback>" },
-  );
+  const { proxyRules } = network
+    ? await (gate ??= openRunPageGate(isDirect))
+    : { proxyRules: DEAD_PROXY };
+  await session.setProxy({
+    mode: "fixed_servers",
+    proxyRules,
+    proxyBypassRules: "<-loopback>",
+  });
   session.protocol.handle(RUN_PAGE_SCHEME, (request) => serve(request, network));
   session.webRequest.onBeforeRequest((details, callback) => {
     const { url } = details;
@@ -240,7 +257,10 @@ function sessionFor(network: boolean) {
     session = openSession(network);
     sessions.set(partition, session);
     // A half-configured session must not be reused.
-    session.catch(() => sessions.delete(partition));
+    session.catch(() => {
+      sessions.delete(partition);
+      if (network) gate = null;
+    });
   }
   return session;
 }
@@ -248,6 +268,7 @@ function sessionFor(network: boolean) {
 function halt(run: Run, reason: StopReason) {
   if (run.stopped !== null) return;
   run.stopped = reason;
+  if (run.network) void gate?.then(({ shut }) => shut());
   const contents = run.contents;
   if (contents === null || contents.isDestroyed()) return;
   // A busy page ignores a polite close, so end its process first.
@@ -355,12 +376,17 @@ async function locate(
   };
 }
 
+/** A proxy or VPN decides where a site leads, and may lead to this computer or its network. */
+export const canRunPageOnline = async (): Promise<boolean> =>
+  (await findPageRoute(await sessionFor(true))) === "direct";
+
 export const openRunPage = (input: RunPageInput): Promise<RunPageResult> =>
   inTurn(async () => {
     const located = await locate(input.source);
     if (typeof located === "string") return { status: located };
     if (current !== null) await dispose(current);
     await sessionFor(input.network);
+    if (input.network && !(await canRunPageOnline())) return { status: "proxied" };
     const id = NodeCrypto.randomUUID();
     const run: Run = {
       id,
@@ -427,8 +453,16 @@ function measure(contents: Electron.WebContents) {
 
 /** Holds the limits here, whether or not the app's own window still asks about the page. */
 function watch(run: Run, contents: Electron.WebContents) {
+  let routeAskedAt = 0;
   const timer = setInterval(() => {
     if (isOver(run) || contents.isDestroyed()) return clearInterval(timer);
+    if (run.network && performance.now() - routeAskedAt > ROUTE_EVERY_MS) {
+      routeAskedAt = performance.now();
+      // A moment without any network says nothing about a proxy, so the page may stay.
+      void findPageRoute(contents.session).then((route) => {
+        if (route === "proxied") halt(run, "proxied");
+      });
+    }
     run.memoryMb = measure(contents);
     run.isQuiet = false;
     if (run.memoryMb > MEMORY_LIMIT_MB) return halt(run, "memory");

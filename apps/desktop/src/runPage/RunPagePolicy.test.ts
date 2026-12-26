@@ -1,10 +1,12 @@
 // oxlint-disable effecttsgo/node-builtin-import -- Containment is about real links and real paths, so the test builds them on disk.
 import * as NodeFS from "node:fs";
+import * as NodeNet from "node:net";
 import * as NodeOS from "node:os";
 import * as NodePath from "node:path";
 
 import { afterAll, beforeAll, describe, expect, it } from "vite-plus/test";
 
+import { openRunPageGate } from "./RunPageGate.ts";
 import {
   findRunPageFile,
   isLocalAbsolutePath,
@@ -13,6 +15,7 @@ import {
   isRunnableName,
   isSamePlace,
   isSharedFolder,
+  isTunnel,
   reachesPrivateNetwork,
   runPageContentPolicy,
 } from "./RunPagePolicy.ts";
@@ -140,6 +143,58 @@ it("never opens a network path", () => {
   expect(isLocalAbsolutePath("\\\\server\\share\\page.html")).toBe(false);
   expect(isLocalAbsolutePath("//server/share/page.html")).toBe(false);
   expect(isLocalAbsolutePath("site/page.html")).toBe(false);
+});
+
+it("tells a proxy's or VPN's network card from a real one", () => {
+  const card = (name: string, mac: string, internal = false) =>
+    isTunnel({ name, mac, internal, address: "192.0.2.1" });
+  expect(card("Some App Network Adapter", "00:00:00:00:00:00")).toBe(true);
+  expect(card("Ethernet 3", "00:ff:12:34:56:78")).toBe(true);
+  expect(card("Ethernet 4", "00:05:9a:3c:7a:00")).toBe(true);
+  expect(card("Company VPN", "3c:52:82:11:22:33")).toBe(true);
+  expect(card("utun4", "3c:52:82:11:22:33")).toBe(true);
+  expect(card("lo", "00:00:00:00:00:00", true)).toBe(true);
+  for (const name of ["以太网 2", "Wi-Fi", "WLAN", "en0", "eth0", "wlp3s0"]) {
+    expect([name, card(name, "3c:52:82:11:22:33")]).toEqual([name, false]);
+  }
+});
+
+it("lets an online page out only to the address that was checked, until it ends", async () => {
+  const site = NodeNet.createServer((socket) => socket.pipe(socket));
+  await new Promise<void>((resolve) => site.listen(0, "127.0.0.1", resolve));
+  const { port } = site.address() as NodeNet.AddressInfo;
+  let isDirect = true;
+  const gate = await openRunPageGate(async () => isDirect);
+  const dial = (target: string) =>
+    new Promise<{ readonly status: string; readonly socket: NodeNet.Socket }>((resolve) => {
+      const socket = NodeNet.connect(Number(new URL(gate.proxyRules).port), "127.0.0.1", () =>
+        socket.write(`CONNECT ${target} HTTP/1.1\r\nHost: ${target}\r\n\r\n`),
+      );
+      socket.on("error", () => socket.destroy());
+      socket.once("data", (data) => resolve({ status: data.toString().slice(9, 12), socket }));
+    });
+  const target = `site.invalid:${port}`;
+  try {
+    expect((await dial(target)).status).toBe("403");
+    gate.admit(target, ["127.0.0.1"]);
+    expect((await dial(`127.0.0.1:${port}`)).status).toBe("403");
+    const { status, socket } = await dial(target);
+    expect(status).toBe("200");
+    const echoed = new Promise((resolve) => socket.once("data", (data) => resolve(`${data}`)));
+    socket.write("hello");
+    expect(await echoed).toBe("hello");
+
+    isDirect = false;
+    expect((await dial(target)).status).toBe("403");
+    isDirect = true;
+    const closed = new Promise((resolve) => socket.once("close", resolve));
+    gate.shut();
+    await closed;
+    expect((await dial(target)).status).toBe("403");
+  } finally {
+    gate.shut();
+    site.close();
+  }
 });
 
 describe("an online page", () => {

@@ -1220,7 +1220,7 @@ export const RunPageInput = Schema.Struct({
       text: Schema.String.check(Schema.isMaxLength(8 * 1024 * 1024)),
     }),
   ]),
-  /** Refuses every address known to be this computer's or its local network's, on or off. */
+  /** Public addresses only, and only while no proxy or VPN decides where they lead. */
   network: Schema.Boolean,
 });
 export type RunPageInput = typeof RunPageInput.Type;
@@ -1234,7 +1234,8 @@ export const RunPageResult = Schema.Union([
     /** The folder whose web files the page can read; null when it runs alone. */
     folder: Schema.NullOr(Schema.String),
   }),
-  Schema.Struct({ status: Schema.Literals(["missing", "unsupported"]) }),
+  /** "proxied": it asked for the internet with a proxy or VPN on, or none could be ruled out. */
+  Schema.Struct({ status: Schema.Literals(["missing", "unsupported", "proxied"]) }),
 ]);
 export type RunPageResult = typeof RunPageResult.Type;
 
@@ -1254,7 +1255,7 @@ export type RunPageBlocked = typeof RunPageBlocked.Type;
 
 export const RunPageStatus = Schema.Struct({
   state: Schema.Literals(["running", "stuck", "stopped"]),
-  reason: Schema.NullOr(Schema.Literals(["closed", "crashed", "memory", "stuck"])),
+  reason: Schema.NullOr(Schema.Literals(["closed", "crashed", "memory", "stuck", "proxied"])),
   memoryMb: Schema.Number,
   blocked: Schema.Array(RunPageBlocked),
   errors: Schema.Array(Schema.String),
@@ -1266,6 +1267,8 @@ export interface DesktopBridge {
   setRunningTasks?: (names: ReadonlyArray<string>) => Promise<void>;
   /** Runs one page at a time; opening another ends the last. */
   openRunPage?: (input: RunPageInput) => Promise<RunPageResult>;
+  /** False with a proxy or VPN on, and when none can be ruled out. */
+  canRunPageOnline?: () => Promise<boolean>;
   readRunPage?: (id: string) => Promise<RunPageStatus>;
   closeRunPage?: (id: string) => Promise<void>;
   getProcessTranslationStatus?: () => Promise<ProcessTranslationStatus>;
