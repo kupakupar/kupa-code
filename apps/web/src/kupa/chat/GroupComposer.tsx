@@ -651,7 +651,7 @@ export function GroupComposer({
           <T>This message is too long to send.</T>
         </p>
       ) : null}
-      <div className="@container flex items-center gap-1 p-2">
+      <div className="@container flex flex-wrap items-center gap-1 p-2">
         <Menu>
           <SharedTooltipTrigger
             render={
@@ -812,7 +812,13 @@ export function GroupComposer({
             )}
           </SharedTooltipTrigger>
         ) : null}
-        <p className="kupa-label min-w-0 flex-1 truncate px-1 text-end text-muted-foreground">
+        {/* Beside an open panel the buttons for members at work leave no room for it in their row. */}
+        <p
+          className={cn(
+            "kupa-label min-w-0 flex-1 truncate px-1 text-end text-muted-foreground",
+            working.length > 0 && "@max-md:order-first @max-md:basis-full @max-md:text-start",
+          )}
+        >
           {recipients.everyone
             ? gt`To everyone`
             : gt`To ${{ names: nameList(recipients.members.map((member) => member.name)) }}`}
@@ -821,11 +827,11 @@ export function GroupComposer({
           <Button
             size="sm"
             variant="outline"
+            className="@max-md:ms-auto"
             aria-label={gt({ context: "stops every group member's current run" })`Stop all`}
             onClick={() => onStop(working)}
           >
             <SquareIcon className="fill-current" />
-            {/* Beside an open preview the row is narrow, and who gets the message matters more. */}
             <span className="hidden @lg:inline">
               <T context="stops every group member's current run">Stop all</T>
             </span>

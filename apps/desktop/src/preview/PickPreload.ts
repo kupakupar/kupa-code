@@ -18,6 +18,7 @@ import type {
 } from "@t3tools/contracts";
 
 import { createAnnotationIdSource } from "./AnnotationIds.ts";
+import type { AnnotationLabels } from "./AnnotationLabels.ts";
 import { resolveAnnotationSubmission } from "./AnnotationKeyboard.ts";
 import {
   addStrokePoint,
@@ -534,8 +535,8 @@ function createButton(label: string, title: string): HTMLButtonElement {
   return button;
 }
 
-function styleControl(input: HTMLInputElement | HTMLSelectElement): void {
-  input.setAttribute("aria-label", input.getAttribute("aria-label") ?? "Style value");
+function styleControl(input: HTMLInputElement | HTMLSelectElement, label: string): void {
+  input.setAttribute("aria-label", label);
   input.className =
     "h-7 min-w-0 w-full appearance-none rounded-md border border-input bg-background px-2 font-mono text-xs text-foreground shadow-xs outline-none";
 }
@@ -560,7 +561,7 @@ function createField(
     "grid min-h-7 grid-cols-[82px_minmax(0,1fr)] items-center gap-2 font-sans text-xs font-medium text-muted-foreground";
   const text = document.createElement("span");
   text.textContent = labelText;
-  styleControl(input);
+  styleControl(input, labelText);
   label.append(
     text,
     input instanceof HTMLInputElement && input.dataset.unit ? createUnitControl(input) : input,
@@ -584,6 +585,7 @@ function createUnitInput(unit: string, placeholder = "0"): HTMLInputElement {
 }
 
 function startAnnotation(
+  labels: AnnotationLabels,
   sendEnabled: boolean,
   voice: DesktopPreviewAnnotationVoiceConfig | undefined,
 ): void {
@@ -648,8 +650,8 @@ function startAnnotation(
   const composerRow = document.createElement("div");
   composerRow.className = "flex items-start gap-2 p-2";
 
-  const adjust = createButton("", "Expand annotation editor");
-  adjust.setAttribute("aria-label", "Expand annotation editor");
+  const adjust = createButton("", labels.expand);
+  adjust.setAttribute("aria-label", labels.expand);
   adjust.setAttribute("aria-expanded", "false");
   adjust.className +=
     " h-8 w-8 shrink-0 bg-muted p-0 text-muted-foreground hover:bg-accent hover:text-accent-foreground";
@@ -674,7 +676,7 @@ function startAnnotation(
   composerRow.appendChild(adjust);
 
   const comment = document.createElement("textarea");
-  comment.placeholder = "Describe the change…";
+  comment.placeholder = labels.comment;
   comment.setAttribute("dir", "auto");
   comment.rows = 1;
   comment.className =
@@ -722,13 +724,13 @@ function startAnnotation(
       ["rect", { x: "9", y: "2", width: "6", height: "13", rx: "3" }],
     ],
   ];
-  const voiceButton = createButton("", "Start voice input");
+  const voiceButton = createButton("", labels.voiceStart);
   voiceButton.replaceChildren(createSvg(document, micIcon));
   voiceButton.className += " h-8 w-8 shrink-0 p-0 text-muted-foreground";
   voiceButton.hidden = true;
-  voiceButton.setAttribute("aria-label", "Start voice input");
+  voiceButton.setAttribute("aria-label", labels.voiceStart);
   composerRow.appendChild(voiceButton);
-  const voiceSkip = createButton("Skip", "Skip transcript cleanup");
+  const voiceSkip = createButton(labels.voiceSkip, labels.voiceSkipHint);
   voiceSkip.className += " h-8 shrink-0 px-2.5";
   voiceSkip.hidden = true;
   composerRow.insertBefore(voiceSkip, voiceButton);
@@ -740,8 +742,8 @@ function startAnnotation(
   voiceStatusText.className = "min-w-0 flex-1 truncate text-right text-sm";
   voiceStatusText.style.color = "var(--t3-destructive)";
   voiceStatusText.setAttribute("role", "status");
-  const voiceCancel = createButton("", "Dismiss voice input error");
-  voiceCancel.setAttribute("aria-label", "Dismiss voice input error");
+  const voiceCancel = createButton("", labels.voiceDismiss);
+  voiceCancel.setAttribute("aria-label", labels.voiceDismiss);
   voiceCancel.replaceChildren(
     createSvg(document, [
       "svg",
@@ -889,12 +891,12 @@ function startAnnotation(
     voiceButton.disabled = active && !recording;
     voiceButton.setAttribute("aria-busy", String(active && !recording));
     const label = voiceSettings
-      ? "Open voice settings"
+      ? labels.voiceSettings
       : recording
-        ? "Stop voice input"
+        ? labels.voiceStop
         : active
-          ? (state.status ?? "Voice input is busy")
-          : "Start voice input";
+          ? (state.status ?? labels.voiceBusy)
+          : labels.voiceStart;
     voiceButton.title =
       (!active || recording) && !voiceSettings && state.shortcutLabel
         ? `${label} (${state.shortcutLabel})`
@@ -950,7 +952,7 @@ function startAnnotation(
     levelCanvas.hidden = !covers;
     comment.style.color = covers ? "transparent" : "";
     comment.style.caretColor = covers ? "transparent" : "";
-    comment.placeholder = covers ? "" : "Describe the change…";
+    comment.placeholder = covers ? "" : labels.comment;
     if (covers && !wasCovered) levelHistory.fill(0);
     // After Stop the bars hold their last shape, dimmed, until the transcript takes their place.
     levelCanvas.style.opacity = recording ? "1" : "0.5";
@@ -972,16 +974,14 @@ function startAnnotation(
   const dragHandle = document.createElement("button");
   dragHandle.type = "button";
   dragHandle.textContent = "⠿";
-  dragHandle.title = "Drag annotation editor";
+  dragHandle.title = labels.drag;
   dragHandle.className =
     "hidden h-8 w-6 shrink-0 cursor-grab select-none border-0 bg-transparent p-0 font-sans text-lg font-bold leading-5 text-muted-foreground";
   composerRow.appendChild(dragHandle);
 
-  const submit = createButton("Attach", "Attach annotation and screenshot (Enter)");
+  const submit = createButton(labels.attach, labels.attachHint);
   const updateSendHint = () => {
-    submit.title = sendEnabled
-      ? "Attach annotation and screenshot (Enter). Send with Cmd/Ctrl+Enter."
-      : "Attach annotation and screenshot (Enter)";
+    submit.title = sendEnabled ? labels.attachOrSendHint : labels.attachHint;
   };
   updateSendHint();
   submit.className +=
@@ -1059,6 +1059,7 @@ function startAnnotation(
   const refreshToolButtons = (): void => {
     for (const [candidate, button] of toolButtons) {
       const active = candidate === tool;
+      button.setAttribute("aria-pressed", String(active));
       button.classList.toggle("bg-primary/10", active);
       button.classList.toggle("text-primary", active);
       button.classList.toggle("text-foreground", !active);
@@ -1171,7 +1172,7 @@ function startAnnotation(
     fontFamily.appendChild(option);
   }
   fontFamily.addEventListener("change", () => setStyleForSelected("font-family", fontFamily.value));
-  textSection.appendChild(createField("Font", fontFamily));
+  textSection.appendChild(createField(labels.font, fontFamily));
 
   const fontSize = createUnitInput("px", "16");
   fontSize.min = "1";
@@ -1179,7 +1180,7 @@ function startAnnotation(
   fontSize.addEventListener("input", () => {
     if (fontSize.value) setStyleForSelected("font-size", `${fontSize.value}px`);
   });
-  textSection.appendChild(createField("Font size", fontSize));
+  textSection.appendChild(createField(labels.fontSize, fontSize));
 
   const fontWeight = document.createElement("select");
   for (const value of ["300", "400", "500", "600", "700", "800", "900"]) {
@@ -1189,7 +1190,7 @@ function startAnnotation(
     fontWeight.appendChild(option);
   }
   fontWeight.addEventListener("change", () => setStyleForSelected("font-weight", fontWeight.value));
-  textSection.appendChild(createField("Font weight", fontWeight));
+  textSection.appendChild(createField(labels.fontWeight, fontWeight));
 
   const lineHeight = document.createElement("input");
   lineHeight.type = "text";
@@ -1197,7 +1198,7 @@ function startAnnotation(
   lineHeight.addEventListener("change", () => {
     if (lineHeight.value.trim()) setStyleForSelected("line-height", lineHeight.value.trim());
   });
-  textSection.appendChild(createField("Line height", lineHeight));
+  textSection.appendChild(createField(labels.lineHeight, lineHeight));
 
   const createColorRow = (
     labelText: string,
@@ -1219,7 +1220,7 @@ function startAnnotation(
       "width:20px;height:20px;padding:0;border:0;border-radius:5px;overflow:hidden;background:transparent;cursor:pointer";
     const text = document.createElement("input");
     text.type = "text";
-    text.setAttribute("aria-label", `${labelText} value`);
+    text.setAttribute("aria-label", labelText);
     text.className =
       "min-w-0 w-full border-0 bg-transparent font-mono text-xs text-foreground outline-none";
     color.addEventListener("input", () => {
@@ -1238,8 +1239,8 @@ function startAnnotation(
     return { row, color, text };
   };
 
-  const textColor = createColorRow("Text color", "color", colorsSection);
-  const backgroundColor = createColorRow("Background", "background-color", colorsSection);
+  const textColor = createColorRow(labels.textColor, "color", colorsSection);
+  const backgroundColor = createColorRow(labels.background, "background-color", colorsSection);
 
   const opacity = document.createElement("input");
   opacity.type = "range";
@@ -1249,7 +1250,7 @@ function startAnnotation(
   opacity.value = "1";
   opacity.style.accentColor = PRIMARY;
   opacity.addEventListener("input", () => setStyleForSelected("opacity", opacity.value));
-  colorsSection.appendChild(createField("Opacity", opacity));
+  colorsSection.appendChild(createField(labels.opacity, opacity));
 
   const radius = createUnitInput("px", "0");
   radius.min = "0";
@@ -1257,9 +1258,9 @@ function startAnnotation(
   radius.addEventListener("input", () => {
     if (radius.value) setStyleForSelected("border-radius", `${radius.value}px`);
   });
-  bordersSection.appendChild(createField("Radius", radius));
+  bordersSection.appendChild(createField(labels.radius, radius));
 
-  const borderColor = createColorRow("Border color", "border-color", bordersSection);
+  const borderColor = createColorRow(labels.borderColor, "border-color", bordersSection);
 
   const borderWidth = createUnitInput("px", "0");
   borderWidth.min = "0";
@@ -1270,14 +1271,14 @@ function startAnnotation(
       setStyleForSelected("border-width", `${borderWidth.value}px`);
     }
   });
-  bordersSection.appendChild(createField("Border width", borderWidth));
+  bordersSection.appendChild(createField(labels.borderWidth, borderWidth));
 
   const dimensions = document.createElement("div");
   dimensions.style.cssText =
     "display:grid;grid-template-columns:82px minmax(0,1fr);gap:8px;align-items:center";
   const dimensionLabel = document.createElement("div");
   dimensionLabel.className = "grid gap-2 font-sans text-xs font-medium text-muted-foreground";
-  for (const text of ["Width", "Height"]) {
+  for (const text of [labels.width, labels.height]) {
     const span = document.createElement("span");
     span.textContent = text;
     dimensionLabel.appendChild(span);
@@ -1286,9 +1287,9 @@ function startAnnotation(
   dimensionControls.style.cssText = "position:relative;display:grid;gap:3px;padding-left:22px";
   const widthInput = createUnitInput("px", "auto");
   const heightInput = createUnitInput("px", "auto");
-  styleControl(widthInput);
-  styleControl(heightInput);
-  const aspectLock = createButton("", "Lock aspect ratio");
+  styleControl(widthInput, labels.width);
+  styleControl(heightInput, labels.height);
+  const aspectLock = createButton("", labels.aspectLock);
   aspectLock.setAttribute("aria-pressed", "true");
   aspectLock.style.cssText +=
     ";position:absolute;left:0;top:50%;transform:translateY(-50%);width:18px;height:38px;padding:0";
@@ -1370,9 +1371,9 @@ function startAnnotation(
     sizingSection.appendChild(createField(label, input));
     return input;
   };
-  const padding = addSpacingField("Padding", "padding", "0 0 0 0");
-  const margin = addSpacingField("Margin", "margin", "0 0 0 0");
-  const gap = addSpacingField("Gap", "gap", "0px");
+  const padding = addSpacingField(labels.padding, "padding", "0 0 0 0");
+  const margin = addSpacingField(labels.margin, "margin", "0 0 0 0");
+  const gap = addSpacingField(labels.gap, "gap", "0px");
 
   const syncStyleControls = (): void => {
     const first = selected.values().next().value as SelectedElement | undefined;
@@ -1402,10 +1403,10 @@ function startAnnotation(
   };
 
   const tools: ReadonlyArray<[AnnotationTool, string, string]> = [
-    ["select", "Select", "Select elements (V)"],
-    ["marquee", "Region", "Draw a region or marquee-select elements (R)"],
-    ["draw", "Draw", "Draw freehand (D)"],
-    ["erase", "Erase", "Remove an annotation target (E)"],
+    ["select", labels.select, labels.selectHint],
+    ["marquee", labels.region, labels.regionHint],
+    ["draw", labels.draw, labels.drawHint],
+    ["erase", labels.erase, labels.eraseHint],
   ];
   for (const [candidate, label, title] of tools) {
     const button = createButton(label, title);
@@ -1501,8 +1502,8 @@ function startAnnotation(
       stylePanel.style.display = selected.size > 0 ? "grid" : "none";
       dragHandle.style.display = "block";
       adjust.setAttribute("aria-expanded", "true");
-      adjust.title = "Collapse annotation editor";
-      adjust.setAttribute("aria-label", "Collapse annotation editor");
+      adjust.title = labels.collapse;
+      adjust.setAttribute("aria-label", labels.collapse);
       if (selected.size > 0) syncStyleControls();
     } else {
       editorExpanded = false;
@@ -1510,8 +1511,8 @@ function startAnnotation(
       stylePanel.style.display = "none";
       dragHandle.style.display = "none";
       adjust.setAttribute("aria-expanded", "false");
-      adjust.title = "Expand annotation editor";
-      adjust.setAttribute("aria-label", "Expand annotation editor");
+      adjust.title = labels.expand;
+      adjust.setAttribute("aria-label", labels.expand);
     }
     queueEditorLayout();
   });
@@ -1914,7 +1915,7 @@ function startAnnotation(
       return;
     pendingCapture = true;
     submit.disabled = true;
-    submit.textContent = "Capturing…";
+    submit.textContent = labels.capturing;
     // Snapshot the submitted comment before context lookup lets the user edit it.
     const submittedComment = comment.value.trim();
     const submittedRegions = [...regions];
@@ -2032,12 +2033,13 @@ ipcRenderer.on(
   START_PICK_CHANNEL,
   (
     _event,
+    labels: AnnotationLabels,
     theme: DesktopPreviewAnnotationTheme | undefined,
     sendEnabled?: boolean,
     voice?: DesktopPreviewAnnotationVoiceConfig,
   ) => {
     if (theme) annotationTheme = theme;
-    startAnnotation(sendEnabled === true, voice);
+    startAnnotation(labels, sendEnabled === true, voice);
   },
 );
 ipcRenderer.on(ANNOTATION_SEND_ENABLED_CHANNEL, (_event, enabled: boolean) => {

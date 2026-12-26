@@ -14,6 +14,7 @@ import {
   MenuSeparator,
   MenuTrigger,
 } from "~/components/ui/menu";
+import { SharedTooltipTrigger } from "~/components/ui/shared-tooltip";
 import { buildThreadRouteParams } from "~/threadRoutes";
 import { GroupMemberAvatar, GroupMemberStatusLabel } from "../design/Avatar";
 import type { GroupChatMember, GroupMemberKey } from "../model/types";
@@ -31,19 +32,26 @@ export function MemberSwitcher({
   const gt = useGT();
   return (
     <Menu>
-      <MenuTrigger
+      <SharedTooltipTrigger
         render={
-          <Button
-            size="sm"
-            variant="ghost"
-            aria-label={gt`Workbench of ${{ name: member.name }}. Change member`}
+          <MenuTrigger
+            render={
+              <Button
+                size="sm"
+                variant="ghost"
+                aria-label={gt`Workbench of ${{ name: member.name }}. Change member`}
+              />
+            }
           />
         }
+        label={member.name}
+        side="bottom"
       >
         <GroupMemberAvatar member={member} size="sm" />
-        <span className="max-w-24 truncate">{member.name}</span>
+        {/* In a narrow panel the tabs need the room more; the tooltip still names the member. */}
+        <span className="max-w-24 truncate @max-lg/panel-tabs:hidden">{member.name}</span>
         <ChevronDownIcon />
-      </MenuTrigger>
+      </SharedTooltipTrigger>
       <MenuPopup align="end">
         <MenuGroup>
           <MenuGroupLabel>
