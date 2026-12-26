@@ -323,7 +323,7 @@ export function InboxPanel() {
   const ready = useReadyRequirements(useGroupChats().groups);
   const quiet = chatTasks.length + agentTasks.length + ready.length === 0 && digest === null;
   return (
-    <div className="kupa-slide-in flex min-h-0 flex-1 flex-col">
+    <div className="kupa-slide-in flex min-h-0 flex-1 flex-col overflow-x-clip">
       <div
         className={cn(
           "flex h-(--workspace-topbar-height) shrink-0 items-center px-3 max-md:pl-(--workspace-titlebar-content-left)",

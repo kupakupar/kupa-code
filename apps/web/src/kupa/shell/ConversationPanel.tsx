@@ -434,7 +434,7 @@ export function ConversationPanel() {
   };
 
   return (
-    <div className="kupa-slide-in flex min-h-0 flex-1 flex-col">
+    <div className="kupa-slide-in flex min-h-0 flex-1 flex-col overflow-x-clip">
       {/* On macOS the window buttons and the sidebar toggle reach over this column. */}
       {isElectron && isMacPlatform(navigator.platform) ? (
         <div className="drag-region h-(--workspace-topbar-height) shrink-0" />
@@ -487,7 +487,10 @@ export function ConversationPanel() {
         </Menu>
       </div>
       <div className="shrink-0 px-3 pb-2">
+        {/* The column can be dragged narrower than these labels are in some languages. */}
         <ToggleGroup
+          size="compact"
+          className="w-full flex-wrap"
           aria-label={gt`Show conversations`}
           value={[filter]}
           onValueChange={(next) => {
@@ -496,7 +499,7 @@ export function ConversationPanel() {
           }}
         >
           {filters.map(({ value, label }) => (
-            <Toggle key={value} value={value}>
+            <Toggle key={value} value={value} className="grow">
               {label}
             </Toggle>
           ))}
