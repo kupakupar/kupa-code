@@ -315,7 +315,7 @@ it.layer(NodeServices.layer)("build-desktop-artifact", (it) => {
       }),
   );
 
-  it.effect("omits update feeds for pull request preview builds", () =>
+  it.effect("bakes only the Kupa release feed into builds, and none into previews", () =>
     Effect.gen(function* () {
       const preview = yield* createBuildConfig(
         "mac",
@@ -346,20 +346,28 @@ it.layer(NodeServices.layer)("build-desktop-artifact", (it) => {
         undefined,
       );
 
+      const mock = yield* createBuildConfig("win", "nsis", "0.0.33", false, true, 4100, undefined);
+
       assert.isNull(preview.publish);
       assert.isNull(previewChannel.publish);
       assert.deepStrictEqual(release.publish, [
         {
           provider: "github",
-          owner: "pingdotgg",
-          repo: "t3code",
+          owner: "kupakupar",
+          repo: "kupa-code",
           releaseType: "release",
         },
       ]);
+      assert.deepStrictEqual(mock.publish, [{ provider: "generic", url: "http://localhost:4100" }]);
     }).pipe(
       Effect.provide(
         ConfigProvider.layer(
-          ConfigProvider.fromEnv({ env: { GITHUB_REPOSITORY: "pingdotgg/t3code" } }),
+          ConfigProvider.fromEnv({
+            env: {
+              GITHUB_REPOSITORY: "pingdotgg/t3code",
+              T3CODE_DESKTOP_UPDATE_REPOSITORY: "pingdotgg/t3code",
+            },
+          }),
         ),
       ),
     ),
@@ -406,13 +414,7 @@ it.layer(NodeServices.layer)("build-desktop-artifact", (it) => {
       assert.notInclude(stable, "${version}");
       assert.notInclude(nightly, "${version}");
       assert.notEqual(stable, nightly);
-    }).pipe(
-      Effect.provide(
-        ConfigProvider.layer(
-          ConfigProvider.fromEnv({ env: { GITHUB_REPOSITORY: "pingdotgg/t3code" } }),
-        ),
-      ),
-    ),
+    }),
   );
 
   // pnpm writes "set this to true or false" placeholders into allowBuilds when a
@@ -1025,33 +1027,39 @@ it.layer(NodeServices.layer)("build-desktop-artifact", (it) => {
     );
   });
 
-  it.effect("uses the path lock and bundled uninstaller for Windows upgrades", () =>
-    Effect.gen(function* () {
-      const config = yield* createBuildConfig(
-        "win",
-        "nsis",
-        "1.2.3",
-        false,
-        false,
-        undefined,
-        undefined,
-      );
-      const include = "apps/desktop/resources/installer.nsh";
-      assert.nestedPropertyVal(config, "nsis.include", include);
-      assert.nestedPropertyVal(config, "nsis.installerHeaderIcon", "icon.ico");
-      const fs = yield* FileSystem.FileSystem;
-      const path = yield* Path.Path;
-      const script = yield* fs.readFileString(path.join(import.meta.dirname, "..", include));
-      assert.match(script, /^!macro customCheckAppRunning$/m);
-      assert.include(script, "$INSTDIR\\${APP_EXECUTABLE_FILENAME}");
-      assert.notMatch(
-        script,
-        /taskkill|Stop-Process|KillProcess|TerminateProcess|_CHECK_APP_RUNNING/i,
-      );
-      assert.match(script, /^!macro customStageUpgradeUninstaller$/m);
-      assert.include(script, '"${UNINSTALLER_OUT_FILE}"');
-      assert.include(script, "!ifndef KUPA_SAFE_UPGRADE");
-    }),
+  it.effect(
+    "checks the path lock and the unpacked app before a Windows upgrade replaces anything",
+    () =>
+      Effect.gen(function* () {
+        const config = yield* createBuildConfig(
+          "win",
+          "nsis",
+          "1.2.3",
+          false,
+          false,
+          undefined,
+          undefined,
+        );
+        const include = "apps/desktop/resources/installer.nsh";
+        assert.nestedPropertyVal(config, "nsis.include", include);
+        assert.nestedPropertyVal(config, "nsis.installerHeaderIcon", "icon.ico");
+        const fs = yield* FileSystem.FileSystem;
+        const path = yield* Path.Path;
+        const script = yield* fs.readFileString(path.join(import.meta.dirname, "..", include));
+        assert.match(script, /^!macro customCheckAppRunning$/m);
+        assert.include(script, "$INSTDIR\\${APP_EXECUTABLE_FILENAME}");
+        assert.notMatch(
+          script,
+          /taskkill|Stop-Process|KillProcess|TerminateProcess|_CHECK_APP_RUNNING/i,
+        );
+        assert.include(script, "!ifndef KUPA_SAFE_UPGRADE");
+        // The new app is unpacked and counted before anything of the installed one moves.
+        const replace = script.slice(script.indexOf("!macro customReplaceApplication"));
+        const unpacked = replace.indexOf('Nsis7z::Extract "$PLUGINSDIR');
+        const checked = replace.indexOf('"$0/$1" != $R7');
+        const moved = replace.indexOf('StrCpy $0 "$INSTDIR"\n');
+        assert.isTrue(0 < unpacked && unpacked < checked && checked < moved);
+      }),
   );
 
   it.effect("signs Windows builds with signtool on Windows and the jsign hook elsewhere", () =>

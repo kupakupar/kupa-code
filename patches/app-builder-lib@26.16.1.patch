@@ -1,8 +1,25 @@
 diff --git a/out/targets/nsis/NsisTarget.js b/out/targets/nsis/NsisTarget.js
-index 8a3462b185b078a260483635e6d774e2ece6e269..105778c145ab63a26444179215c643a7f22148a0 100644
+index 8a3462b..267fdec 100644
 --- a/out/targets/nsis/NsisTarget.js
 +++ b/out/targets/nsis/NsisTarget.js
-@@ -366,7 +366,9 @@ class NsisTarget extends core_1.Target {
+@@ -224,7 +224,7 @@ class NsisTarget extends core_1.Target {
+         }
+         else {
+             await Promise.all(Array.from(archs.keys()).map(async (arch) => {
+-                const { fileInfo, unpackedSize } = await this.packageHelper.packArch(arch, this);
++                const { fileInfo, unpackedSize, content } = await this.packageHelper.packArch(arch, this);
+                 const file = fileInfo.path;
+                 const defineKey = arch === builder_util_1.Arch.x64 ? "APP_64" : arch === builder_util_1.Arch.arm64 ? "APP_ARM64" : "APP_32";
+                 defines[defineKey] = file;
+@@ -239,6 +239,7 @@ class NsisTarget extends core_1.Target {
+                 // eslint-disable-next-line @typescript-eslint/no-unnecessary-type-assertion
+                 const defineUnpackedSizeKey = `${defineKey}_UNPACKED_SIZE`;
+                 defines[defineUnpackedSizeKey] = Math.ceil(unpackedSize / 1024).toString();
++                defines[`${defineKey}_CONTENT`] = content;
+                 if (this.isWebInstaller) {
+                     await packager.info.emitArtifactBuildCompleted({
+                         file,
+@@ -366,7 +367,9 @@ class NsisTarget extends core_1.Target {
          await this.executeMakensis(defines, commands, sharedHeader + (await this.computeFinalScript(script, false, archs)));
          // http://forums.winamp.com/showthread.php?p=3078545
          // TODO: remove workaround when wine is fully upgraded to 11
@@ -13,31 +30,106 @@ index 8a3462b185b078a260483635e6d774e2ece6e269..105778c145ab63a26444179215c643a7
              try {
                  await nsisUtil_1.UninstallerReader.exec(installerPath, uninstallerPath);
              }
+diff --git a/out/targets/nsis/nsisUtil.js b/out/targets/nsis/nsisUtil.js
+index 50a3674..37ee6df 100644
+--- a/out/targets/nsis/nsisUtil.js
++++ b/out/targets/nsis/nsisUtil.js
+@@ -10,6 +10,16 @@ const _7zip_1 = require("../../toolsets/7zip");
+ const pathManager_1 = require("../../util/pathManager");
+ const archive_1 = require("../archive");
+ exports.nsisTemplatesDir = (0, pathManager_1.getTemplatePath)("nsis");
++// "bytes/files" as 7-Zip counts them. The installer compares what it unpacked with this, because
++// its own extractor skips an entry it cannot write or decode without an error.
++async function readArchiveContent(file) {
++    const listing = await (0, builder_util_1.exec)(await (0, _7zip_1.getPath7za)(), ["l", file]);
++    const total = /(\d+)\s+\d+\s+(\d+) files/.exec(listing.trimEnd().split("\n").at(-1));
++    if (total == null) {
++        throw new Error(`Cannot read the content of ${file}`);
++    }
++    return `${total[1]}/${total[2]}`;
++}
+ class AppPackageHelper {
+     constructor(elevateHelper) {
+         this.elevateHelper = elevateHelper;
+@@ -25,6 +35,7 @@ class AppPackageHelper {
+             resultPromise = target.buildAppPackage(appOutDir, arch, this.elevateHelper).then(async (fileInfo) => ({
+                 fileInfo,
+                 unpackedSize: await (0, builder_util_1.dirSize)(appOutDir),
++                content: await readArchiveContent(fileInfo.path),
+             }));
+             this.archToResult.set(arch, resultPromise);
+         }
 diff --git a/templates/nsis/include/installUtil.nsh b/templates/nsis/include/installUtil.nsh
+index 4736774..9e2605e 100644
 --- a/templates/nsis/include/installUtil.nsh
 +++ b/templates/nsis/include/installUtil.nsh
-@@ -209,2 +209,6 @@ Function uninstallOldVersion
-   StrCpy $uninstallerFileNameTemp "$PLUGINSDIR\old-uninstaller.exe"
--  !insertmacro copyFile "$uninstallerFileName" "$uninstallerFileNameTemp"
-+  !ifmacrodef customStageUpgradeUninstaller
-+    !insertmacro customStageUpgradeUninstaller
-+  !else
-+    !insertmacro copyFile "$uninstallerFileName" "$uninstallerFileNameTemp"
-+  !endif
-@@ -224,2 +228,7 @@ Function uninstallOldVersion
-     ExecWait '"$uninstallerFileNameTemp" /S /KEEP_APP_DATA $0 _?=$installationDir' $R0
-+    !ifmacrodef customStageUpgradeUninstaller
-+      IfErrors 0 CheckResult
-+      SetErrorLevel 2
-+      Quit
-+    !else
-     ifErrors TryInPlace CheckResult
-@@ -231,1 +240,2 @@ Function uninstallOldVersion
-       ifErrors DoesNotExist
-+    !endif
-@@ -241,3 +251,5 @@ Function uninstallOldVersion
-+  !ifmacrondef customStageUpgradeUninstaller
-   DoesNotExist:
-     SetErrors
-+  !endif
+@@ -16,6 +16,10 @@
+   CopyFiles /SILENT `${FROM}` `${TO}`
+ !macroend
+ 
++# customReplaceApplication swaps the app folder itself and never runs the old uninstaller.
++!ifmacrodef customReplaceApplication
++  !define KUPA_SAFE_UPGRADE
++!else
+ Function GetInQuotes
+   Exch $R0
+   Push $R1
+@@ -81,6 +85,8 @@ Function GetFileParent
+     Exch $R0
  FunctionEnd
+ 
++!endif
++
+ Var /GLOBAL isTryToKeepShortcuts
+ 
+ !macro setIsTryToKeepShortcuts
+@@ -105,6 +111,7 @@ Var /GLOBAL isTryToKeepShortcuts
+   ${endif}
+ !macroend
+ 
++!ifmacrondef customReplaceApplication
+ Function handleUninstallResult
+   Var /GLOBAL rootKey_uninstallResult
+   Exch $rootKey_uninstallResult
+@@ -246,3 +253,4 @@ FunctionEnd
+   Push "${ROOT_KEY}"
+   Call uninstallOldVersion
+ !macroend
++!endif
+diff --git a/templates/nsis/include/installer.nsh b/templates/nsis/include/installer.nsh
+index 300ef3d..82b0882 100644
+--- a/templates/nsis/include/installer.nsh
++++ b/templates/nsis/include/installer.nsh
+@@ -85,7 +85,9 @@
+           SetShellVarContext all
+         ${endif}
+     !else
+-      !insertmacro extractEmbeddedAppPackage
++      !ifmacrondef customReplaceApplication
++        !insertmacro extractEmbeddedAppPackage
++      !endif
+       # electron always uses per user app data
+       ${if} $installMode == "all"
+         SetShellVarContext current
+diff --git a/templates/nsis/installSection.nsh b/templates/nsis/installSection.nsh
+index 053772f..5630be3 100644
+--- a/templates/nsis/installSection.nsh
++++ b/templates/nsis/installSection.nsh
+@@ -49,6 +49,9 @@ ${if} $isTryToKeepShortcuts == "true"
+   ${endIf}
+ ${endif}
+ 
++!ifmacrodef customReplaceApplication
++  !insertmacro customReplaceApplication
++!else
+ !insertmacro uninstallOldVersion SHELL_CONTEXT
+ !insertmacro handleUninstallResult SHELL_CONTEXT
+ 
+@@ -56,6 +59,7 @@ ${if} $installMode == "all"
+   !insertmacro uninstallOldVersion HKEY_CURRENT_USER
+   !insertmacro handleUninstallResult HKEY_CURRENT_USER
+ ${endIf}
++!endif
+ 
+ SetOutPath $INSTDIR
+ 
