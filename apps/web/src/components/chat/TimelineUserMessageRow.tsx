@@ -105,6 +105,7 @@ import {
   TimelineRowTimestamp,
 } from "./TimelineRowParts";
 import { pastedSecretReferenceFiles } from "@t3tools/client-runtime/secret-request";
+import { splitQuote } from "@t3tools/shared/groupQuote";
 import { SavedSecretChip } from "./SavedSecretChip";
 import { UserMessageContextReferenceChip } from "./UserMessageContextChips";
 import {
@@ -115,7 +116,7 @@ import {
 } from "./TimelineUserMessageRow.logic";
 import { SharedTooltipTrigger } from "../ui/shared-tooltip";
 import { OwnAvatar } from "~/kupa/design/Avatar";
-import { splitQuote, withoutQuoteId } from "~/kupa/model/quote";
+import { withoutQuoteId } from "~/kupa/model/quote";
 
 // Drawn inside the media so dark screenshots keep an edge on the dark background.
 const MEDIA_EDGE_CLASS_NAME =

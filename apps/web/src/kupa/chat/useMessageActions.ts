@@ -1,3 +1,4 @@
+import { type Quote, quoteExcerpt } from "@t3tools/shared/groupQuote";
 import { useGT } from "gt-react";
 import {
   AtSignIcon,
@@ -22,7 +23,7 @@ import {
 } from "../gateway/processTranslation";
 import { plainNotes } from "../model/notes";
 import { splitPeerReviewDisplay } from "../model/peerReview";
-import { type Quote, quotedSource, quoteExcerpt } from "../model/quote";
+import { quotedSource } from "../model/quote";
 import { requirementTitle } from "../model/requirements";
 import { hasUndelivered, quoteOf } from "../model/rooms";
 import { needsTranslation } from "../model/translation";

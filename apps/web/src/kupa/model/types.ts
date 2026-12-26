@@ -13,6 +13,7 @@ import type {
 } from "@t3tools/contracts";
 
 import type { HtmlRenderReference } from "@t3tools/shared/htmlRender";
+import type { Quote } from "@t3tools/shared/groupQuote";
 
 import type { ChatAttachment } from "~/types";
 import type {
@@ -23,7 +24,6 @@ import type {
 import type { FailureKind } from "./failures";
 import type { MessageNote } from "./notes";
 import type { OutgoingDelivery } from "./outbox";
-import type { Quote } from "./quote";
 
 /** Server-persisted id of a thread group. */
 export type GroupChatId = ThreadGroup["id"];
@@ -122,6 +122,8 @@ export type GroupTimelineItem =
       readonly imagesLost: boolean;
       /** Members it was taken back from while others had already read it. */
       readonly recalledFrom: ReadonlyArray<GroupMemberKey>;
+      /** Someone else may have a copy in history that is not loaded. */
+      readonly moreCopies?: boolean;
     }
   | {
       readonly kind: "reply";

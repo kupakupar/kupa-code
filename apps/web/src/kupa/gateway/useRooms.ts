@@ -667,6 +667,7 @@ export function useGroupTimeline(group: GroupChat) {
           context: queued.message?.context,
           sender: queued.message ?? {},
         })),
+        partial: feed === undefined || !feed.loaded || feed.hasEarlier,
       };
     }),
     { outgoing: outgoing.filter(({ groupId }) => groupId === group.id), recalled },

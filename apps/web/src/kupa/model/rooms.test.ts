@@ -299,6 +299,20 @@ describe("mergeGroupTimeline", () => {
     });
   });
 
+  it("leaves open who else got a message while a member's older history is not loaded", () => {
+    const [first, second] = groupOf("Claude", "Codex").members;
+    const older = message(groupMessageId(shared, 0), 1);
+    const own = message("own-chat", 2);
+    const newer = message(groupMessageId("0b7c1c9e-1111-4222-8333-444455557777", 0), 4);
+    const merged = (partial: boolean) =>
+      mergeGroupTimeline([
+        { member: first!, entries: [older, own, newer], queued: [] },
+        { member: second!, entries: [message("later", 3)], queued: [], partial },
+      ]).map((item) => item.kind === "message" && item.moreCopies === true);
+    expect(merged(true)).toEqual([true, false, false, false]);
+    expect(merged(false)).toEqual([false, false, false, false]);
+  });
+
   it("orders members by time and never credits you with an agent's message", () => {
     const [first, second] = groupOf("Claude", "Codex").members;
     const items = mergeGroupTimeline([

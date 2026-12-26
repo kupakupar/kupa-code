@@ -1,10 +1,10 @@
 import type { UploadChatImageAttachment } from "@t3tools/contracts";
+import type { Quote } from "@t3tools/shared/groupQuote";
 import { create } from "zustand";
 import { createJSONStorage, persist, type StateStorage } from "zustand/middleware";
 
 import { type OutgoingMessage, restoreOutgoing, storableOutgoing } from "../model/outbox";
 import type { MessageNote } from "../model/notes";
-import type { Quote } from "../model/quote";
 import type { RecalledMessage } from "../model/rooms";
 import type { TeamworkMode } from "../model/teamwork";
 import type { GroupMemberKey, StagedFile } from "../model/types";

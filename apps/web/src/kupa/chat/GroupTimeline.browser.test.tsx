@@ -1,4 +1,5 @@
 import { EnvironmentId, MessageId, ThreadId } from "@t3tools/contracts";
+import { withQuote } from "@t3tools/shared/groupQuote";
 import { expect, it, vi } from "vite-plus/test";
 import { page, userEvent } from "vite-plus/test/browser";
 
@@ -6,7 +7,6 @@ import "~/index.css";
 import { ToastProvider } from "~/components/ui/toast";
 import { makeThreadFixture } from "~/test-fixtures";
 import { render } from "../../../test/render";
-import { withQuote } from "../model/quote";
 import { deriveGroupChats } from "../model/rooms";
 import type { GroupChat, GroupTimelineItem, LoadBackResult } from "../model/types";
 import { GroupTimeline } from "./GroupTimeline";

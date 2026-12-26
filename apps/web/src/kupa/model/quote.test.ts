@@ -1,6 +1,7 @@
+import { splitQuote, withQuote } from "@t3tools/shared/groupQuote";
 import { describe, expect, it } from "vite-plus/test";
 
-import { quotedSource, splitQuote, withoutQuoteId, withQuote, withUncheckedQuote } from "./quote";
+import { quotedSource, withoutQuoteId, withUncheckedQuote } from "./quote";
 
 describe("quotes", () => {
   it("come back out of the stored message with the text that answers them", () => {

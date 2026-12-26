@@ -34,6 +34,7 @@ import {
 
 import { filePreviewKind } from "@t3tools/shared/filePreview";
 import { voiceMessageDuration } from "@t3tools/shared/speech";
+import type { Quote } from "@t3tools/shared/groupQuote";
 import { useAssetUrlRefresh, useAssetUrls, useAssetUrlState } from "~/assets/assetUrls";
 import ChatMarkdown from "~/components/ChatMarkdown";
 import { ExpandedImageDialog } from "~/components/chat/ExpandedImageDialog";
@@ -90,7 +91,7 @@ import type { HandoffStage } from "../model/handoff";
 import { isUndelivered } from "../model/outbox";
 import { plainNotes, splitNotes } from "../model/notes";
 import { splitPeerReviewDisplay } from "../model/peerReview";
-import { type Quote, quotesUser } from "../model/quote";
+import { quotesUser } from "../model/quote";
 import type { Requirement } from "../model/requirements";
 import { holdersOf, isMemberRunning, isMessageLike, quoteOf } from "../model/rooms";
 import type {
@@ -711,7 +712,7 @@ function DeliveryStatus({ item, members }: { item: ItemOf<"message">; members: M
   const reached = [...item.deliveries, ...item.outgoing].map(({ memberKey }) => memberKey);
   return (
     <>
-      {reached.length > 0 && reached.length < members.size ? (
+      {item.moreCopies !== true && reached.length > 0 && reached.length < members.size ? (
         <span className="kupa-meta text-muted-foreground">{gt`To ${{ names: names(reached) }}`}</span>
       ) : null}
       {queued.length > 0 ? (

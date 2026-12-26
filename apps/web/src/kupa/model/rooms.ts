@@ -6,6 +6,7 @@ import {
   type OrchestrationV2TurnItem,
   type RunId,
 } from "@t3tools/contracts";
+import { type Quote, splitQuote } from "@t3tools/shared/groupQuote";
 
 import type { ChatAttachment, ChatMessage } from "~/types";
 import {
@@ -22,7 +23,6 @@ import {
 import { failureKind } from "./failures";
 import { type MessageNote, plainNotes } from "./notes";
 import { isUndelivered, outgoingFiles, type OutgoingMessage } from "./outbox";
-import { type Quote, splitQuote } from "./quote";
 import type {
   AgentTrouble,
   GroupChat,
@@ -490,6 +490,8 @@ export interface GroupMemberTimeline {
   readonly entries: ReadonlyArray<TimelineEntry>;
   /** Messages the member has not started on; its own timeline leaves them out. */
   readonly queued: ReadonlyArray<GroupQueuedMessage>;
+  /** Older entries exist that `entries` does not hold. */
+  readonly partial?: boolean;
 }
 
 interface PlacedItem {
@@ -565,10 +567,6 @@ function nativeKind(
   }
 }
 
-/**
- * The members' own timelines as one, in time order. Copies of one group message become a single
- * bubble, and a member's consecutive tool calls a single row.
- */
 /** The replies a member went on working after, so they are not its answer. */
 function progressReplies(entries: ReadonlyArray<TimelineEntry>): ReadonlySet<string> {
   const progress = new Set<string>();
@@ -587,6 +585,10 @@ function progressReplies(entries: ReadonlyArray<TimelineEntry>): ReadonlySet<str
   return progress;
 }
 
+/**
+ * The members' own timelines as one, in time order. Copies of one group message become a single
+ * bubble, and a member's consecutive tool calls a single row.
+ */
 export function mergeGroupTimeline(
   timelines: ReadonlyArray<GroupMemberTimeline>,
   local: {
@@ -840,9 +842,22 @@ export function mergeGroupTimeline(
         ? recalled
         : { ...kept, item: { ...kept.item, deliveries, recalledFrom: [...takenBack] } };
   }
+  const unloaded = timelines.flatMap(({ member, entries, partial }) =>
+    partial === true ? [{ memberKey: member.key, until: entries[0]?.createdAt }] : [],
+  );
   return placed
     .toSorted((a, b) => (a.sortAt < b.sortAt ? -1 : a.sortAt > b.sortAt ? 1 : 0))
-    .map(({ item }) => item);
+    .map(({ sortAt, item }) =>
+      item.kind === "message" &&
+      isSentToGroup(item) &&
+      unloaded.some(
+        ({ memberKey, until }) =>
+          (until === undefined || sortAt < until) &&
+          !item.deliveries.some((delivery) => delivery.memberKey === memberKey),
+      )
+        ? { ...item, moreCopies: true }
+        : item,
+    );
 }
 
 /** The newest message, reply or plan with something to show, as the group list previews it. */
@@ -912,7 +927,7 @@ export function quoteOf(item: GroupTimelineItem): ReturnType<typeof splitQuote> 
 }
 
 /** What an item says, for copying and quoting; null when it is not a message. */
-export function itemText(item: GroupTimelineItem): string | null {
+function itemText(item: GroupTimelineItem): string | null {
   switch (item.kind) {
     case "message":
     case "reply":

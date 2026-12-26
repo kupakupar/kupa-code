@@ -3,6 +3,7 @@ import { projectKey, threadKey } from "@t3tools/client-runtime/state/entities";
 import type { EnvironmentProject } from "@t3tools/client-runtime/state/shell";
 import { resolveListedAncestorThreadRef } from "@t3tools/client-runtime/state/threads";
 import type { ContextMenuSource } from "@t3tools/contracts";
+import { splitQuote } from "@t3tools/shared/groupQuote";
 import { useLocation, useNavigate } from "@tanstack/react-router";
 import { part, plural, useGT, useMessages } from "gt-react";
 import {
@@ -35,7 +36,6 @@ import { formatRelativeTimeLabel } from "~/timestampFormat";
 import { markdownPlainText } from "~/components/chat/timelineMinimapItems";
 import { ConversationSearch, FileSearch } from "./ConversationSearch";
 import { hasUnseenCompletion } from "~/kupa/gateway/upstream";
-import { splitQuote } from "~/kupa/model/quote";
 import {
   type ConversationFilter,
   filterConversations,

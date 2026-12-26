@@ -1,4 +1,5 @@
 import type { ScopedThreadRef, UploadChatImageAttachment } from "@t3tools/contracts";
+import { splitQuote } from "@t3tools/shared/groupQuote";
 import { Link, useNavigate, useSearch } from "@tanstack/react-router";
 import { T, useGT } from "gt-react";
 import {
@@ -59,7 +60,6 @@ import { useGroupChatController, useGroupTimeline, useReadGroup } from "../gatew
 import { addressTo, writtenCommand } from "../model/commands";
 import { withoutNotes } from "../model/notes";
 import { splitPeerReviewDisplay } from "../model/peerReview";
-import { splitQuote } from "../model/quote";
 import { afterMentions, canCheckQuote, isSentToGroup, type RecalledMessage } from "../model/rooms";
 import type {
   GroupChat,

@@ -4,6 +4,7 @@ import {
   PROVIDER_SEND_TURN_MAX_IMAGE_BYTES,
   PROVIDER_SEND_TURN_MAX_INPUT_CHARS,
 } from "@t3tools/contracts";
+import { withQuote } from "@t3tools/shared/groupQuote";
 import { T, useGT, useMessages } from "gt-react";
 import {
   AtSignIcon,
@@ -59,7 +60,6 @@ import { useSendPreferences } from "../gateway/useSendPreferences";
 import { isAgentTrouble } from "../model/agentTrouble";
 import { activeCommandQuery, addressTo, isOwnChatCommand, writtenCommand } from "../model/commands";
 import { type MessageNote, withNotes } from "../model/notes";
-import { withQuote } from "../model/quote";
 import {
   activeMentionQuery,
   EVERYONE_MENTION,
