@@ -18,12 +18,15 @@ export const request = Effect.fn("DesktopPause.request")(
     const file = yield* fs.open(tmp, { flag: "w", mode: 0o600 });
     yield* file.writeAll(new TextEncoder().encode(id));
     yield* file.sync;
-    // Publish only a complete, synced request, without replacing an existing pause. One left by a
-    // quit that something else took over already asks for the same thing.
-    yield* fs.link(tmp, path.join(stateDir, marker)).pipe(
+    // A previous quit may have left a request. Only reuse one that startup can read.
+    const destination = path.join(stateDir, marker);
+    yield* fs.link(tmp, destination).pipe(
       Effect.catchIf(
         (error) => error.reason._tag === "AlreadyExists",
-        () => Effect.void,
+        () =>
+          Effect.gen(function* () {
+            if ((yield* read(destination)) === undefined) return yield* new InvalidPauseMarker();
+          }),
       ),
     );
   },
