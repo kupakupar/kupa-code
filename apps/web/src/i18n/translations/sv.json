@@ -24666,5 +24666,6 @@
   "483769a246c04b9c": "Agentinloggning krävs",
   "b9327bf64b826b53": "Agenten kunde inte starta",
   "8f3c9e88c9d88f5a": "Användningsgräns nästan nådd",
-  "1c698dce97f012db": [["name"], " · ", ["remaining"], " % kvar"]
+  "1c698dce97f012db": [["name"], " · ", ["remaining"], " % kvar"],
+  "943dfddf5cff5db7": "Det gick inte att verifiera versionen som ska ångras. Listan har uppdaterats; öppna den igen under Resultat vid behov."
 }

@@ -24908,5 +24908,6 @@
   "483769a246c04b9c": "Agent-Anmeldung erforderlich",
   "b9327bf64b826b53": "Agent konnte nicht starten",
   "8f3c9e88c9d88f5a": "Nutzungslimit fast erreicht",
-  "1c698dce97f012db": [["name"], " · ", ["remaining"], " % übrig"]
+  "1c698dce97f012db": [["name"], " · ", ["remaining"], " % übrig"],
+  "943dfddf5cff5db7": "Die Version zum Rückgängigmachen konnte nicht bestätigt werden. Die Liste wurde aktualisiert; öffne sie bei Bedarf unter Ergebnisse erneut."
 }

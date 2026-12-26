@@ -454,7 +454,11 @@ function GroupConversation({
         return {
           tracked: true,
           toggle: () => void tracking.change(tracked, "removed"),
-          unavailable: tracked.complete ? undefined : unreachable,
+          unavailable: !tracked.complete
+            ? unreachable
+            : !tracking.canOperateRequirement(tracked)
+              ? gt`You can only view some of the members this went to.`
+              : undefined,
         };
       }
       const recipients = group.members.filter(({ key }) =>

@@ -24952,5 +24952,6 @@
   "483769a246c04b9c": "Connexion de l'agent requise",
   "b9327bf64b826b53": "Impossible de démarrer l'agent",
   "8f3c9e88c9d88f5a": "Limite d'utilisation presque atteinte",
-  "1c698dce97f012db": [["name"], " · ", ["remaining"], " % restant"]
+  "1c698dce97f012db": [["name"], " · ", ["remaining"], " % restant"],
+  "943dfddf5cff5db7": "Impossible de vérifier la version à annuler. La liste a été actualisée ; rouvrez-la depuis Résultats si nécessaire."
 }

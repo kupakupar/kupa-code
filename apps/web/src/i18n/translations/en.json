@@ -24519,5 +24519,6 @@
   "483769a246c04b9c": "Agent sign-in needed",
   "b9327bf64b826b53": "Agent could not start",
   "8f3c9e88c9d88f5a": "Usage limit nearly reached",
-  "1c698dce97f012db": [["name"], " · ", ["remaining"], "% left"]
+  "1c698dce97f012db": [["name"], " · ", ["remaining"], "% left"],
+  "943dfddf5cff5db7": "Could not verify the version to undo. The list has been refreshed; reopen it from Results if needed."
 }

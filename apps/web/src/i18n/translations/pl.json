@@ -26553,5 +26553,6 @@
   "483769a246c04b9c": "Wymagane logowanie agenta",
   "b9327bf64b826b53": "Nie udało się uruchomić agenta",
   "8f3c9e88c9d88f5a": "Limit użycia prawie wyczerpany",
-  "1c698dce97f012db": [["name"], " · pozostało ", ["remaining"], "%"]
+  "1c698dce97f012db": [["name"], " · pozostało ", ["remaining"], "%"],
+  "943dfddf5cff5db7": "Nie udało się zweryfikować wersji do cofnięcia. Lista została odświeżona; w razie potrzeby otwórz ją ponownie w Wynikach."
 }

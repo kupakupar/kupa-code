@@ -105,7 +105,7 @@ export function useActionableInbox() {
 }
 
 /** What waits on the user, what happened while they were gone, and the actions that resolve them. */
-export function useInbox() {
+export function useInbox(options?: { readonly onOpenResults?: (groupId: string) => void }) {
   const gt = useGT();
   const report = useFailureToast();
   const markVisited = useMarkThreadVisited();
@@ -206,9 +206,30 @@ export function useInbox() {
     acceptRequirement: async (task: RequirementTask): Promise<boolean> => {
       const ok = await requirements.accept(task);
       if (ok) {
-        showUndoToast(gt`Accepted "${{ title: task.requirement.title }}"`, async () => {
-          await requirements.reopenAccepted(task);
-        });
+        // The update RPC returns void without the new server revision, so we open Results
+        // where the user can inspect the current revision and explicitly reopen if needed.
+        const onOpenResults = options?.onOpenResults;
+        if (onOpenResults !== undefined) {
+          const toastId = toastManager.add(
+            stackedThreadToast({
+              type: "info",
+              title: gt`Accepted "${{ title: task.requirement.title }}"`,
+              actionProps: {
+                children: gt`Open results`,
+                onClick: () => {
+                  toastManager.close(toastId);
+                  onOpenResults(task.group.id);
+                },
+              },
+              actionVariant: "outline",
+            }),
+          );
+        } else {
+          toastManager.add({
+            type: "info",
+            title: gt`Accepted "${{ title: task.requirement.title }}"`,
+          });
+        }
       }
       return ok;
     },

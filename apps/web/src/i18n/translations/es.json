@@ -24844,5 +24844,6 @@
   "483769a246c04b9c": "Inicio de sesión requerido",
   "b9327bf64b826b53": "El agente no pudo iniciarse",
   "8f3c9e88c9d88f5a": "Límite de uso casi alcanzado",
-  "1c698dce97f012db": [["name"], " · ", ["remaining"], "% restante"]
+  "1c698dce97f012db": [["name"], " · ", ["remaining"], "% restante"],
+  "943dfddf5cff5db7": "No se pudo verificar la versión a deshacer. Se actualizó la lista; vuelve a abrirla desde Resultados si es necesario."
 }

@@ -276,7 +276,6 @@ export interface InboxPanelData {
 export function InboxPanel() {
   const navigate = useNavigate();
   const { isMobile, setOpenMobile } = useSidebarMobile();
-  const inbox = useInbox();
 
   const openChatThread = (chat: ChatPlace["chat"]) => {
     if (isMobile) setOpenMobile(false);
@@ -291,6 +290,10 @@ export function InboxPanel() {
     if (panel === "results") showGroupPanel(groupId, "results");
     void navigate({ to: "/groups", search: { group: groupId } });
   };
+
+  const inbox = useInbox({
+    onOpenResults: (groupId) => openGroup(groupId, "results"),
+  });
 
   const openAgentTask = (task: AgentTask) => {
     if (isMobile) setOpenMobile(false);

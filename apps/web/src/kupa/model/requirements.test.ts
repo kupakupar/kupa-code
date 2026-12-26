@@ -124,6 +124,25 @@ describe("mergeRequirements", () => {
     });
   });
 
+  it("keeps cached stale scopes visible read-only while marking complete false and stage unknown", () => {
+    const scopeA = { environmentId: EnvironmentId.make("env-a"), projectId: ProjectId.make("p1") };
+    const scopeB = { environmentId: EnvironmentId.make("env-b"), projectId: ProjectId.make("p2") };
+    const merged = mergeRequirements(
+      group,
+      [
+        { scope: scopeA, requirements: [requirement("open", ["completed"])], fresh: true },
+        { scope: scopeB, requirements: [requirement("open", ["completed"], 1)], fresh: false },
+      ],
+      [scopeA, scopeB],
+    );
+    expect(merged).toHaveLength(1);
+    expect(merged[0]).toMatchObject({
+      stage: "unknown",
+      complete: false,
+      copies: [{}, {}],
+    });
+  });
+
   it("never marks an empty scope list as complete", () => {
     expect(mergeRequirements(group, [])).toEqual([]);
   });

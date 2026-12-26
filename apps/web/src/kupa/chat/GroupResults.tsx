@@ -241,7 +241,7 @@ export function GroupResultsPanel({
                   key={requirement.id}
                   group={group}
                   requirement={requirement}
-                  canOperate={canOperate}
+                  canOperate={canOperate && tracking.canOperateRequirement(requirement)}
                   onChange={tracking.change}
                   onReveal={() => onReveal(requirement.id)}
                 />
