@@ -490,7 +490,7 @@ export function useThreadActions() {
       currentRouteThreadRef?.threadId === threadRef.threadId &&
       currentRouteThreadRef.environmentId === threadRef.environmentId;
     let navigatedDuringArchive = false;
-    // The missing-thread redirect can replace this entry before the reply arrives; any other
+    // A redirect of the app's own can replace this entry before the reply arrives; any other
     // history action while the archive is pending is the user's own choice, which must win.
     const stopWatchingHistory = router.history.subscribe(({ action }) => {
       if (action.type !== "REPLACE") navigatedDuringArchive = true;
@@ -765,7 +765,7 @@ export function useThreadActions() {
       delegatedUnderParent: readDelegatedUnderParent(),
     });
     let navigatedDuringDelete = false;
-    // The missing-thread redirect and the index draft replace this entry; any other history
+    // A redirect of the app's own and the index draft replace this entry; any other history
     // action while the delete is pending is the user's own choice, which must win.
     const stopWatchingHistory = router.history.subscribe(({ action }) => {
       if (action.type !== "REPLACE") navigatedDuringDelete = true;

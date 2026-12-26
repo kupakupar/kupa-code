@@ -240,7 +240,7 @@ describe("archive navigation", () => {
 });
 
 describe("delete navigation", () => {
-  it.each([{ type: "REPLACE", by: "the app's missing-thread redirect", fallsBack: true }])(
+  it.each([{ type: "REPLACE", by: "a redirect of the app's own", fallsBack: true }])(
     "falls back: $fallsBack after $by while deleting",
     async ({ type, fallsBack }) => {
       router.state.matches[0]!.params = {
