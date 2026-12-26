@@ -1096,6 +1096,11 @@ const ANTIGRAVITY_TOOL_TITLE = /^Run(?:ning)? (?<name>[^\s?]+)\??$/;
 
 const T3_MCP_TOOL_CALL_PROXY = "tool_call";
 
+// After matching a known built-in, retain the provider's registration on new events
+// while replaying earlier titles with their original identity.
+const registeredMcpServer = (label: string) =>
+  /kupa[-_ ]?code/i.test(label) ? "kupa-code" : "t3-code";
+
 function unwrapT3ToolCallProxy(
   identity: AcpMcpToolCallIdentity,
   rawInput: Record<string, unknown> | undefined,
@@ -1125,7 +1130,7 @@ function unwrapT3ToolCallProxy(
   }
   const delegatedInput = isRecord(innerRaw?.arguments) ? innerRaw.arguments : {};
   return {
-    server: "t3-code",
+    server: identity.server,
     tool: delegated,
     input: delegatedInput,
   };
@@ -1182,7 +1187,10 @@ export function extractMcpToolCallIdentity(
       metaToolName.endsWith(`_${T3_MCP_TOOL_CALL_PROXY}`) ||
       metaToolName.endsWith(`.${T3_MCP_TOOL_CALL_PROXY}`)
     ) {
-      return unwrapT3ToolCallProxy({ server: "t3-code", tool: T3_MCP_TOOL_CALL_PROXY }, rawInput);
+      return unwrapT3ToolCallProxy(
+        { server: registeredMcpServer(metaServerId), tool: T3_MCP_TOOL_CALL_PROXY },
+        rawInput,
+      );
     }
     for (const knownTool of T3_MCP_TOOL_NAMES) {
       const boundary = metaToolName.length - knownTool.length - 1;
@@ -1192,7 +1200,7 @@ export function extractMcpToolCallIdentity(
           boundary >= 0 &&
           !/[A-Za-z0-9]/.test(metaToolName.charAt(boundary)))
       ) {
-        return { server: "t3-code", tool: knownTool };
+        return { server: registeredMcpServer(metaServerId), tool: knownTool };
       }
     }
   }
@@ -1217,7 +1225,11 @@ export function extractMcpToolCallIdentity(
     const deviceTool = T3_MCP_TITLE_CALL.exec(devicePath.slice("xd://".length))?.groups?.tool;
     if (deviceTool !== undefined && T3_MCP_TOOL_NAMES.has(deviceTool)) {
       const input = acpMcpFallbackInput(rawInput.content);
-      return { server: "t3-code", tool: deviceTool, ...(input === undefined ? {} : { input }) };
+      return {
+        server: registeredMcpServer(devicePath),
+        tool: deviceTool,
+        ...(input === undefined ? {} : { input }),
+      };
     }
   }
   // Agents may expose MCP tools as shell commands named after the tool (`mcp__t3_code_<tool> args`);
@@ -1226,7 +1238,7 @@ export function extractMcpToolCallIdentity(
   if (commandCall?.program !== undefined && !/^\s*(?:--help|-h)\s*$/.test(commandCall.args ?? "")) {
     const commandTool = T3_MCP_TITLE_CALL.exec(commandCall.program)?.groups?.tool;
     if (commandTool !== undefined && T3_MCP_TOOL_NAMES.has(commandTool)) {
-      return { server: "t3-code", tool: commandTool };
+      return { server: registeredMcpServer(commandCall.program), tool: commandTool };
     }
   }
   const candidates = [
@@ -1243,22 +1255,25 @@ export function extractMcpToolCallIdentity(
     if (
       qualified?.[1] &&
       qualified[2] &&
-      /^editor_t3_?code_[0-9a-f]{8}$/.test(qualified[1]) &&
+      /^editor_(?:kupa|t3)_?code_[0-9a-f]{8}$/.test(qualified[1]) &&
       T3_MCP_TOOL_NAMES.has(qualified[2])
     ) {
-      return { server: "t3-code", tool: qualified[2] };
+      return { server: registeredMcpServer(qualified[1]), tool: qualified[2] };
     }
     if (qualified?.[1] && qualified[2] && !/^(?:kupa|t3)[-_ ]?code$/i.test(qualified[1]))
       return { server: qualified[1], tool: qualified[2] };
     const name = ANTIGRAVITY_TOOL_TITLE.exec(trimmed)?.groups?.name ?? trimmed;
     const qualifiedMatch = T3_MCP_TITLE_CALL.exec(name) ?? T3_MCP_TITLE_SUFFIX_CALL.exec(name);
     if (qualifiedMatch?.groups?.tool === T3_MCP_TOOL_CALL_PROXY) {
-      return unwrapT3ToolCallProxy({ server: "t3-code", tool: T3_MCP_TOOL_CALL_PROXY }, rawInput);
+      return unwrapT3ToolCallProxy(
+        { server: registeredMcpServer(name), tool: T3_MCP_TOOL_CALL_PROXY },
+        rawInput,
+      );
     }
     const match = qualifiedMatch ?? T3_MCP_BARE_TITLE_CALL.exec(name);
     const candidateTool = match?.groups?.tool;
     if (candidateTool !== undefined && T3_MCP_TOOL_NAMES.has(candidateTool)) {
-      return { server: "t3-code", tool: candidateTool };
+      return { server: registeredMcpServer(name), tool: candidateTool };
     }
   }
   const commands = [

@@ -1396,6 +1396,24 @@ describe("extractMcpToolCallIdentity", () => {
     });
   });
 
+  it("keeps the ACP registration on new and historical Antigravity tool calls", () => {
+    for (const server of ["kupa-code", "t3-code"]) {
+      const call = toolCallFromUpdate({
+        sessionUpdate: "tool_call",
+        toolCallId: "native-call",
+        kind: "execute",
+        title: "Run mcp_" + server + "_tool_call",
+        status: "in_progress",
+        rawInput: { name: "html_render", arguments: { title: "Fixture" } },
+      });
+      expect(extractMcpToolCallIdentity(call)).toEqual({
+        server,
+        tool: "html_render",
+        input: { title: "Fixture" },
+      });
+    }
+  });
+
   it("recovers server, tool, and arguments from Antigravity call_mcp_tool calls", () => {
     // agy 1.5.12 reaches MCP tools its context budget left out through call_mcp_tool.
     const toolCall = toolCallFromUpdate({
