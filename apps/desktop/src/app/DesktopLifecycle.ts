@@ -18,6 +18,7 @@ import * as HostProcess from "@t3tools/shared/HostProcess";
 import * as DesktopEnvironment from "./DesktopEnvironment.ts";
 import { stopChildProcessesBeforeExit, stopZygotesBeforeExit } from "./DesktopExitChildren.ts";
 import { makeComponentLogger } from "./DesktopObservability.ts";
+import * as DesktopQuitDialog from "./DesktopQuitDialog.ts";
 import { confirmQuit, pausePrimary, savePause, showPauseResult } from "./DesktopQuitPrompt.ts";
 import * as DesktopShutdown from "./DesktopShutdown.ts";
 import * as ElectronApp from "../electron/ElectronApp.ts";
@@ -119,7 +120,7 @@ const requestDesktopShutdownAndWait = Effect.fn("desktop.lifecycle.requestShutdo
 );
 
 interface QuitState {
-  phase: "running" | "asking" | "waiting" | "allowed";
+  phase: "running" | "asking" | "waiting" | "reporting" | "allowed";
   waitingSinceNanos: bigint;
 }
 
@@ -154,6 +155,10 @@ const exitIfShutdownStalled = Effect.fn("desktop.lifecycle.exitIfShutdownStalled
   yield* electronApp.exit(0);
 });
 
+const closeReport = Effect.gen(function* () {
+  (yield* Ref.get((yield* DesktopState.DesktopState).quitDialog))?.close();
+});
+
 /** Only a trusted main window may request this after the user explicitly confirms. */
 export const pauseAndQuit = Effect.gen(function* () {
   const state = yield* DesktopState.DesktopState;
@@ -184,6 +189,10 @@ function handleBeforeQuit(
     void runEffect(exitIfShutdownStalled(quit, "before-quit"));
     return;
   }
+  if (quit.phase === "reporting") {
+    void runEffect(closeReport);
+    return;
+  }
   void runEffect(
     Effect.gen(function* () {
       const state = yield* DesktopState.DesktopState;
@@ -191,7 +200,9 @@ function handleBeforeQuit(
       let pause = false;
       if (!(yield* Ref.get(state.quitting))) {
         quit.phase = "asking";
-        const confirmed = yield* event === "confirmed-pause" ? savePause : confirmQuit;
+        const confirmed = yield* event === "confirmed-pause"
+          ? savePause
+          : confirmQuit(() => quit.phase === "asking");
         pause = confirmed === "pause";
         // A signal or an update can take over the exit while the question is open.
         if (quit.phase !== "asking") return false;
@@ -202,9 +213,19 @@ function handleBeforeQuit(
       }
       yield* startWaitingForShutdown(quit);
       const wasQuitting = yield* Ref.getAndSet(state.quitting, true);
-      if (!wasQuitting) yield* Ref.set(state.quitClosedWindows, true);
       yield* logLifecycleInfo("before-quit received");
       const receipt = pause ? yield* pausePrimary : undefined;
+      let reported = false;
+      if (receipt !== undefined) {
+        quit.phase = "reporting";
+        const shown = yield* DesktopQuitDialog.show({
+          stage: "result",
+          jobs: Option.getOrNull(receipt),
+        });
+        reported = Option.isSome(shown);
+        yield* startWaitingForShutdown(quit);
+      }
+      if (!wasQuitting) yield* Ref.set(state.quitClosedWindows, true);
       yield* requestDesktopShutdownAndWait(
         electronWindow.destroyAll.pipe(
           Effect.catchCause((cause) =>
@@ -212,7 +233,7 @@ function handleBeforeQuit(
           ),
         ),
       );
-      if (receipt !== undefined) yield* showPauseResult(receipt);
+      if (receipt !== undefined && !reported) yield* showPauseResult(receipt);
       return true;
     }).pipe(Effect.withSpan("desktop.lifecycle.beforeQuit")),
   )
@@ -241,6 +262,10 @@ function quitFromSignal(
 ): void {
   if (quit.phase === "waiting") {
     void runEffect(exitIfShutdownStalled(quit, signal));
+    return;
+  }
+  if (quit.phase === "reporting") {
+    void runEffect(closeReport);
     return;
   }
   void runEffect(

@@ -20768,6 +20768,28 @@
   "ed5756b7754ce66c": "Dodaj folder, nad którym pracujesz, a jego czaty i zadania zbiorą się tutaj.",
   "ff348e934b30783e": "Żaden projekt nie ma takiej nazwy ani folderu.",
   "1d0e611677cc337c": "Wszystkie wątki",
+  "3406b5f2edd4e74b": "Potwierdzono zatrzymanie",
+  "0631b41824f6342b": "Nie potwierdzono zatrzymania wszystkiego",
+  "39b79c84f768fa5c": "Wszystkie programy uruchomione przez Kupa Code na tym komputerze zakończyły działanie.",
+  "56cde01026b04ac6": "Coś może jeszcze działać. Sprawdź to przed zmianą sieci.",
+  "c84891a1485742af": ["Zatrzymano w trakcie: ", ["names"]],
+  "3bac6f30f8537c49": [
+    [
+      "count",
+      "plural",
+      {
+        "one": ["Po wznowieniu ruszy dalej ", ["count"], " zadanie."],
+        "few": ["Po wznowieniu ruszą dalej ", ["count"], " zadania."],
+        "many": ["Po wznowieniu ruszy dalej ", ["count"], " zadań."],
+        "other": ["Po wznowieniu ruszy dalej ", ["count"], " zadania."]
+      }
+    ]
+  ],
+  "5b84a0a4653decc5": "Zamknij",
+  "ae4790484fb7939d": "Kupa Code nie otrzymał odpowiedzi, co zostało zatrzymane.",
+  "7fcb29c1d0c27de0": "Następnym razem żadne zadanie nie ruszy samo.",
+  "3474a31601d05dca": "Nie potwierdzono zapisania niedokończonych zadań. Następnym razem sprawdź „Do zrobienia”.",
+  "d6730ddf09cf6b95": "Przerwane polecenie mogło wykonać się tylko częściowo, więc sprawdź je przed ponownym uruchomieniem. Zadania na innych komputerach nie zostają zatrzymane.",
   "9eaa2e0f79d7d599": "Nazwa wątku",
   "84b33d1d1a1abbc1": "Zmień nazwę wątku",
   "8df3adb9d37ce999": "Właśnie rozpoczęto",
@@ -20787,10 +20809,26 @@
   "f2da12f00f43f60a": ["W kolejce: ", ["count"], ", wstrzymano"],
   "7f1a32526af42e19": ["W kolejce: ", ["count"]],
   "b33170f529f000d0": "Ten komputer",
+  "5d4fef98456ad969": [
+    [
+      "count",
+      "plural",
+      {
+        "one": ["Na tym komputerze jest ", ["count"], " nieukończone zadanie."],
+        "few": ["Na tym komputerze są ", ["count"], " nieukończone zadania."],
+        "many": ["Na tym komputerze jest ", ["count"], " nieukończonych zadań."],
+        "other": ["Na tym komputerze jest ", ["count"], " nieukończonego zadania."]
+      }
+    ]
+  ],
+  "087b3649145c6af7": "Sprawdzanie, co jeszcze działa na tym komputerze…",
+  "7df9d388a026cafb": "Nie udało się potwierdzić, że na tym komputerze nic nie działa.",
   "7a1a7760968eb2e0": "Teraz nie działa żadne zadanie.",
   "ab321c79121e4682": "Na połączonych komputerach nie działa żadne zadanie.",
+  "fd9e446ebcbcfe3d": "Zamknąć Kupa Code?",
   "51be85593dc53b2b": "Wszystko to działa na tym komputerze.",
   "fead9c0c3b059c9d": "Zadania na innych komputerach działają dalej, gdy zamkniesz aplikację tutaj.",
+  "a7f3374be5fcb23b": "Nic nie działa, a niektóre zadania czekają na Ciebie.",
   "7a6cc5e86c36ca75": ["Brak połączenia z: ", ["names"], ", więc nie wiadomo, co tam działa."],
   "c0aa24fa19f22f50": [
     [
@@ -20805,7 +20843,6 @@
     ]
   ],
   "76f8d13d24b45532": "Niedokończone",
-  "0d0646c367ed2a83": "Co teraz działa",
   "15a26434f5e76347": ["Warsztat: ", ["name"], ". Zmień członka"],
   "cd029c2eb61a27fe": "Czyj warsztat",
   "2262f3d12fdc495a": "Wróć do czatu grupy",
@@ -23115,9 +23152,13 @@
   "f182a29d89c53c55": "Niektórych programów nie udało się sprawdzić, więc mogą nadal działać.",
   "d1f530f97689eba1": "Liczone są tylko programy uruchomione przez Kupa Code. Codex lub Claude Code otwarty samodzielnie nie jest tu widoczny i nigdy nie zostanie zatrzymany.",
   "39d10729de5f3ad9": "Kupa Code jest zajęty i nie rozpoczął zatrzymywania. Spróbuj ponownie.",
-  "4b79b2c15da201b5": "Zapisywanie i zatrzymywanie. Wynik pojawi się po zamknięciu okna.",
-  "b13a8fa9ecf65eb6": "Praca na tym komputerze zostanie przerwana w bieżącym miejscu. Kupa Code zapisze to, co może wznowić, zatrzyma uruchomione przez siebie programy i zamknie się. Następnym razem zapyta przed kontynuacją.",
+  "fbece140f2ca098f": "Zapisywanie i zatrzymywanie. To potrwa kilka sekund.",
+  "083a1d0a579642bc": "Wstrzymanie przerywa pracę na tym komputerze w bieżącym miejscu. Kupa Code zapisze to, co może wznowić, zatrzyma uruchomione przez siebie programy i zamknie się. Następnym razem zapyta przed kontynuacją.",
+  "c201e25cc7b2b970": "Zminimalizuj i pracuj dalej",
   "ea8e0cf7c2f2e258": "Wstrzymaj i zamknij",
+  "37176a7164029014": "Kupa Code nie został zamknięty",
+  "dd9b34e322a6a42f": "Nie udało się zapisać wstrzymania, więc niczego nie zatrzymano. Sprawdź wolne miejsce na dysku i możliwość zapisu w folderze danych, a potem spróbuj ponownie.",
+  "a28dff6e4d10f8e1": "Rozumiem",
   "a9daccdab2322f7c": "Przeciągnij, aby ustawić obraz",
   "26c2b3f1a0eb84d8": "Powiększenie",
   "fcce7697b2ac7dc4": "Tego pliku nie można użyć jako obrazu",

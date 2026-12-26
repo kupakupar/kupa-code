@@ -19314,6 +19314,27 @@
   "ed5756b7754ce66c": "Adicione uma pasta de trabalho, e os chats e tarefas dela ficam reunidos aqui.",
   "ff348e934b30783e": "Nenhum projeto tem esse nome ou pasta.",
   "1d0e611677cc337c": "Todas as conversas",
+  "3406b5f2edd4e74b": "Parada confirmada",
+  "0631b41824f6342b": "Nem tudo foi confirmado como parado",
+  "39b79c84f768fa5c": "Todos os programas que o Kupa Code iniciou neste computador foram encerrados.",
+  "56cde01026b04ac6": "Algo ainda pode estar em execução. Verifique antes de trocar de rede.",
+  "c84891a1485742af": ["Parado no meio: ", ["names"]],
+  "3bac6f30f8537c49": [
+    [
+      "count",
+      "plural",
+      {
+        "one": [["count"], " tarefa continua quando você retomar na próxima vez."],
+        "many": [["count"], " tarefas continuam quando você retomar na próxima vez."],
+        "other": [["count"], " tarefas continuam quando você retomar na próxima vez."]
+      }
+    ]
+  ],
+  "5b84a0a4653decc5": "Sair",
+  "ae4790484fb7939d": "O Kupa Code não recebeu resposta sobre o que parou.",
+  "7fcb29c1d0c27de0": "Nenhuma tarefa continuará sozinha na próxima vez.",
+  "3474a31601d05dca": "Não foi confirmado que as tarefas inacabadas foram salvas. Confira Pendências na próxima vez.",
+  "d6730ddf09cf6b95": "Um comando interrompido pode ter ficado pela metade, então confira antes de executá-lo de novo. As tarefas em outros computadores não são paradas por isso.",
   "9eaa2e0f79d7d599": "Nome da thread",
   "84b33d1d1a1abbc1": "Renomear thread",
   "8df3adb9d37ce999": "Acabou de começar",
@@ -19332,10 +19353,25 @@
   "f2da12f00f43f60a": ["Na fila: ", ["count"], ", em pausa"],
   "7f1a32526af42e19": ["Na fila: ", ["count"]],
   "b33170f529f000d0": "Este computador",
+  "5d4fef98456ad969": [
+    [
+      "count",
+      "plural",
+      {
+        "one": [["count"], " tarefa neste computador não terminou."],
+        "many": [["count"], " tarefas neste computador não terminaram."],
+        "other": [["count"], " tarefas neste computador não terminaram."]
+      }
+    ]
+  ],
+  "087b3649145c6af7": "Verificando o que ainda está em execução neste computador…",
+  "7df9d388a026cafb": "Não foi possível confirmar que nada está em execução neste computador.",
   "7a1a7760968eb2e0": "Nenhuma tarefa está em execução agora.",
   "ab321c79121e4682": "Nenhuma tarefa está em execução nos computadores conectados.",
+  "fd9e446ebcbcfe3d": "Sair do Kupa Code?",
   "51be85593dc53b2b": "Tudo isto é executado neste computador.",
   "fead9c0c3b059c9d": "As tarefas em outros computadores continuam quando você sai aqui.",
+  "a7f3374be5fcb23b": "Nada está em execução, e algumas tarefas esperam por você.",
   "7a6cc5e86c36ca75": [
     "Não foi possível conectar a ",
     ["names"],
@@ -19353,7 +19389,6 @@
     ]
   ],
   "76f8d13d24b45532": "Não concluído",
-  "0d0646c367ed2a83": "O que está em execução",
   "15a26434f5e76347": ["Bancada de ", ["name"], ". Trocar de membro"],
   "cd029c2eb61a27fe": "De quem é a bancada",
   "2262f3d12fdc495a": "Voltar ao chat do grupo",
@@ -21589,9 +21624,13 @@
   "f182a29d89c53c55": "Não foi possível verificar alguns programas, então eles ainda podem estar em execução.",
   "d1f530f97689eba1": "Só contam os programas iniciados pelo Kupa Code. Um Codex ou Claude Code que você abriu não aparece aqui e nunca é interrompido.",
   "39d10729de5f3ad9": "O Kupa Code está ocupado e não começou a parar. Tente novamente.",
-  "4b79b2c15da201b5": "Salvando e parando. O resultado aparece quando a janela fechar.",
-  "b13a8fa9ecf65eb6": "O trabalho neste computador é interrompido onde está. O Kupa Code salva o que consegue continuar, para os programas que iniciou e fecha. Na próxima vez, ele pergunta antes de continuar.",
+  "fbece140f2ca098f": "Salvando e parando. Isso leva alguns segundos.",
+  "083a1d0a579642bc": "Pausar interrompe o trabalho neste computador onde ele está. O Kupa Code salva o que consegue continuar, para os programas que iniciou e fecha. Na próxima vez, ele pergunta antes de continuar.",
+  "c201e25cc7b2b970": "Minimizar e continuar",
   "ea8e0cf7c2f2e258": "Pausar e sair",
+  "37176a7164029014": "O Kupa Code não foi fechado",
+  "dd9b34e322a6a42f": "Não foi possível salvar a pausa, então nada foi parado. Verifique o espaço em disco e se a pasta de dados permite gravação e tente novamente.",
+  "a28dff6e4d10f8e1": "Entendi",
   "a9daccdab2322f7c": "Arraste para posicionar a imagem",
   "26c2b3f1a0eb84d8": "Zoom",
   "fcce7697b2ac7dc4": "Este arquivo não pode ser usado como imagem",

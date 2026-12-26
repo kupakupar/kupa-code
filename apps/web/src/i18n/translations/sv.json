@@ -19169,6 +19169,26 @@
   "ed5756b7754ce66c": "Lägg till en mapp att arbeta med, så samlas dess chattar och uppgifter här.",
   "ff348e934b30783e": "Inget projekt har det namnet eller den mappen.",
   "1d0e611677cc337c": "Alla trådar",
+  "3406b5f2edd4e74b": "Bekräftat stoppat",
+  "0631b41824f6342b": "Allt är inte bekräftat stoppat",
+  "39b79c84f768fa5c": "Alla program som Kupa Code startat på den här datorn har avslutats.",
+  "56cde01026b04ac6": "Något kan fortfarande köras. Kontrollera innan du byter nätverk.",
+  "c84891a1485742af": ["Stoppat mitt i: ", ["names"]],
+  "3bac6f30f8537c49": [
+    [
+      "count",
+      "plural",
+      {
+        "one": [["count"], " uppgift fortsätter när du återupptar nästa gång."],
+        "other": [["count"], " uppgifter fortsätter när du återupptar nästa gång."]
+      }
+    ]
+  ],
+  "5b84a0a4653decc5": "Avsluta",
+  "ae4790484fb7939d": "Kupa Code fick inget svar om vad som har stoppats.",
+  "7fcb29c1d0c27de0": "Ingen uppgift fortsätter av sig själv nästa gång.",
+  "3474a31601d05dca": "Det är inte bekräftat att oavslutade uppgifter sparades. Kontrollera Att göra nästa gång.",
+  "d6730ddf09cf6b95": "Ett avbrutet kommando kan vara halvklart, så kontrollera innan du kör det igen. Uppgifter på andra datorer stoppas inte av detta.",
   "9eaa2e0f79d7d599": "Trådens namn",
   "84b33d1d1a1abbc1": "Byt namn på tråd",
   "8df3adb9d37ce999": "Har precis startat",
@@ -19186,10 +19206,24 @@
   "f2da12f00f43f60a": ["I kö: ", ["count"], ", pausad"],
   "7f1a32526af42e19": ["I kö: ", ["count"]],
   "b33170f529f000d0": "Den här datorn",
+  "5d4fef98456ad969": [
+    [
+      "count",
+      "plural",
+      {
+        "one": [["count"], " uppgift på den här datorn är inte klar."],
+        "other": [["count"], " uppgifter på den här datorn är inte klara."]
+      }
+    ]
+  ],
+  "087b3649145c6af7": "Kontrollerar vad som fortfarande körs på den här datorn…",
+  "7df9d388a026cafb": "Det gick inte att bekräfta att inget körs på den här datorn.",
   "7a1a7760968eb2e0": "Ingen uppgift körs just nu.",
   "ab321c79121e4682": "Ingen uppgift körs på de anslutna datorerna.",
+  "fd9e446ebcbcfe3d": "Avsluta Kupa Code?",
   "51be85593dc53b2b": "Allt det här körs på den här datorn.",
   "fead9c0c3b059c9d": "Uppgifter på andra datorer fortsätter när du avslutar här.",
+  "a7f3374be5fcb23b": "Inget körs, och några uppgifter väntar på dig.",
   "7a6cc5e86c36ca75": ["Det går inte att nå ", ["names"], ", så det är okänt vad som körs där."],
   "c0aa24fa19f22f50": [
     [
@@ -19202,7 +19236,6 @@
     ]
   ],
   "76f8d13d24b45532": "Inte klart",
-  "0d0646c367ed2a83": "Vad som körs",
   "15a26434f5e76347": ["Arbetsbänk för ", ["name"], ". Byt medlem"],
   "cd029c2eb61a27fe": "Vems arbetsbänk",
   "2262f3d12fdc495a": "Tillbaka till gruppchatten",
@@ -21450,9 +21483,13 @@
   "f182a29d89c53c55": "Vissa program kunde inte kontrolleras, så de kan fortfarande köras.",
   "d1f530f97689eba1": "Bara program som Kupa Code startat räknas. En Codex eller Claude Code som du öppnat själv visas inte här och stoppas aldrig.",
   "39d10729de5f3ad9": "Kupa Code är upptaget och har inte börjat stoppa. Försök igen.",
-  "4b79b2c15da201b5": "Sparar och stoppar. Resultatet visas när fönstret har stängts.",
-  "b13a8fa9ecf65eb6": "Arbetet på den här datorn avbryts där det är. Kupa Code sparar det som kan återupptas, stoppar programmen det startat och avslutas. Nästa gång frågar det innan det fortsätter.",
+  "fbece140f2ca098f": "Sparar och stoppar. Det tar några sekunder.",
+  "083a1d0a579642bc": "Pausen avbryter arbetet på den här datorn där det är. Kupa Code sparar det som kan återupptas, stoppar programmen det startat och avslutas. Nästa gång frågar det innan det fortsätter.",
+  "c201e25cc7b2b970": "Minimera och fortsätt köra",
   "ea8e0cf7c2f2e258": "Pausa och avsluta",
+  "37176a7164029014": "Kupa Code avslutades inte",
+  "dd9b34e322a6a42f": "Pausen kunde inte sparas, så inget stoppades. Kontrollera att det finns diskutrymme och att datamappen går att skriva till, och försök igen.",
+  "a28dff6e4d10f8e1": "Jag förstår",
   "a9daccdab2322f7c": "Dra för att placera bilden",
   "26c2b3f1a0eb84d8": "Zooma",
   "fcce7697b2ac7dc4": "Den här filen kan inte användas som bild",

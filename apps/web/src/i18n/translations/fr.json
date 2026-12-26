@@ -19385,6 +19385,27 @@
   "ed5756b7754ce66c": "Ajoutez un dossier de travail : ses discussions et tâches seront réunies ici.",
   "ff348e934b30783e": "Aucun projet n’a ce nom ou ce dossier.",
   "1d0e611677cc337c": "Tous les fils",
+  "3406b5f2edd4e74b": "Arrêt confirmé",
+  "0631b41824f6342b": "Tout n’est pas confirmé comme arrêté",
+  "39b79c84f768fa5c": "Tous les programmes lancés par Kupa Code sur cet ordinateur sont terminés.",
+  "56cde01026b04ac6": "Quelque chose est peut-être encore en cours. Vérifiez avant de changer de réseau.",
+  "c84891a1485742af": ["Arrêté en cours de route : ", ["names"]],
+  "3bac6f30f8537c49": [
+    [
+      "count",
+      "plural",
+      {
+        "one": [["count"], " tâche reprendra à la prochaine reprise."],
+        "many": [["count"], " tâches reprendront à la prochaine reprise."],
+        "other": [["count"], " tâches reprendront à la prochaine reprise."]
+      }
+    ]
+  ],
+  "5b84a0a4653decc5": "Quitter",
+  "ae4790484fb7939d": "Kupa Code n’a reçu aucune réponse sur ce qui s’est arrêté.",
+  "7fcb29c1d0c27de0": "Aucune tâche ne reprendra d’elle-même la prochaine fois.",
+  "3474a31601d05dca": "L’enregistrement des tâches inachevées n’est pas confirmé. Consultez À faire la prochaine fois.",
+  "d6730ddf09cf6b95": "Une commande interrompue est peut-être à moitié faite : vérifiez avant de la relancer. Les tâches sur d’autres ordinateurs ne sont pas arrêtées.",
   "9eaa2e0f79d7d599": "Nom du fil",
   "84b33d1d1a1abbc1": "Renommer le fil",
   "8df3adb9d37ce999": "Vient de commencer",
@@ -19403,10 +19424,25 @@
   "f2da12f00f43f60a": ["En file d’attente : ", ["count"], ", en pause"],
   "7f1a32526af42e19": ["En file d’attente : ", ["count"]],
   "b33170f529f000d0": "Cet ordinateur",
+  "5d4fef98456ad969": [
+    [
+      "count",
+      "plural",
+      {
+        "one": [["count"], " tâche sur cet ordinateur n’est pas terminée."],
+        "many": [["count"], " tâches sur cet ordinateur ne sont pas terminées."],
+        "other": [["count"], " tâches sur cet ordinateur ne sont pas terminées."]
+      }
+    ]
+  ],
+  "087b3649145c6af7": "Vérification de ce qui s’exécute encore sur cet ordinateur…",
+  "7df9d388a026cafb": "Impossible de confirmer que rien ne s’exécute sur cet ordinateur.",
   "7a1a7760968eb2e0": "Aucune tâche n’est en cours.",
   "ab321c79121e4682": "Aucune tâche n’est en cours sur les ordinateurs connectés.",
+  "fd9e446ebcbcfe3d": "Quitter Kupa Code ?",
   "51be85593dc53b2b": "Tout ceci s’exécute sur cet ordinateur.",
   "fead9c0c3b059c9d": "Les tâches sur d’autres ordinateurs continuent si vous quittez ici.",
+  "a7f3374be5fcb23b": "Rien n’est en cours, et certaines tâches vous attendent.",
   "7a6cc5e86c36ca75": ["Impossible de joindre ", ["names"], ", donc on ignore ce qui s’y exécute."],
   "c0aa24fa19f22f50": [
     [
@@ -19420,7 +19456,6 @@
     ]
   ],
   "76f8d13d24b45532": "Inachevé",
-  "0d0646c367ed2a83": "Ce qui est en cours",
   "15a26434f5e76347": ["Atelier de ", ["name"], ". Changer de membre"],
   "cd029c2eb61a27fe": "Atelier de quel membre",
   "2262f3d12fdc495a": "Revenir à la discussion de groupe",
@@ -21679,9 +21714,13 @@
   "f182a29d89c53c55": "Certains programmes n’ont pas pu être vérifiés et sont peut-être encore en cours.",
   "d1f530f97689eba1": "Seuls les programmes lancés par Kupa Code sont comptés. Un Codex ou Claude Code que vous avez ouvert vous-même n’apparaît pas ici et n’est jamais arrêté.",
   "39d10729de5f3ad9": "Kupa Code est occupé et n’a pas commencé l’arrêt. Réessayez.",
-  "4b79b2c15da201b5": "Enregistrement et arrêt en cours. Le résultat s’affichera une fois la fenêtre fermée.",
-  "b13a8fa9ecf65eb6": "Le travail sur cet ordinateur est interrompu là où il en est. Kupa Code enregistre ce qu’il peut reprendre, arrête les programmes qu’il a lancés et se ferme. La prochaine fois, il demande avant de continuer.",
+  "fbece140f2ca098f": "Enregistrement et arrêt en cours. Cela prend quelques secondes.",
+  "083a1d0a579642bc": "La pause interrompt le travail sur cet ordinateur là où il en est. Kupa Code enregistre ce qu’il peut reprendre, arrête les programmes qu’il a lancés et se ferme. La prochaine fois, il demande avant de continuer.",
+  "c201e25cc7b2b970": "Réduire et continuer",
   "ea8e0cf7c2f2e258": "Mettre en pause et quitter",
+  "37176a7164029014": "Kupa Code ne s’est pas fermé",
+  "dd9b34e322a6a42f": "La pause n’a pas pu être enregistrée, donc rien n’a été arrêté. Vérifiez l’espace disque et que le dossier de données est accessible en écriture, puis réessayez.",
+  "a28dff6e4d10f8e1": "Compris",
   "a9daccdab2322f7c": "Faites glisser pour positionner l’image",
   "26c2b3f1a0eb84d8": "Zoom",
   "fcce7697b2ac7dc4": "Ce fichier ne peut pas être utilisé comme image",

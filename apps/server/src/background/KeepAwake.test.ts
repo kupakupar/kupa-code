@@ -220,6 +220,11 @@ it.effect("only preparing, starting, and running runs keep the machine awake", (
 
     const openWork = yield* KeepAwake.desktopOpenWorkQuery;
     yield* insertRun("run-completed", 1, "completed");
+    // A question left unanswered after its run ended survives a restart, so it must not
+    // make every quit ask.
+    yield* sql`INSERT INTO orchestration_v2_projection_runtime_requests (
+      runtime_request_id, thread_id, node_id, kind, status, created_at, payload_json
+    ) VALUES ('request-1', 'thread-1', 'node-1', 'user_input', 'pending', ${at}, '{}')`;
     expect(yield* openWork).toBe(0);
     yield* insertRun("run-queued", 2, "queued");
     expect(yield* openWork).toBe(1);

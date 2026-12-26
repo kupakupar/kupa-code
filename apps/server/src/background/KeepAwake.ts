@@ -182,8 +182,9 @@ const pendingBackgroundWork = (sql: SqlClient.SqlClient) => sql`
       )
 `;
 
-// Closing the app can interrupt unattended commands and pending questions, even when
-// neither would keep the computer awake. Only scan the live partial indexes on demand.
+// Closing the app interrupts unattended commands even when none would keep the computer awake.
+// A pending question is not counted by itself: it outlives its run and a restart, so counting it
+// would ask on every quit until someone answers. Only scan the live partial indexes on demand.
 export const desktopOpenWorkQuery = Effect.gen(function* () {
   const sql = yield* SqlClient.SqlClient;
   return sql<{ readonly total: number }>`
@@ -191,10 +192,6 @@ export const desktopOpenWorkQuery = Effect.gen(function* () {
       SELECT thread_id FROM orchestration_v2_projection_runs
         INDEXED BY orchestration_v2_projection_runs_recovery_idx
         WHERE status IN ('queued', 'preparing', 'starting', 'running', 'waiting')
-      UNION
-      SELECT thread_id FROM orchestration_v2_projection_runtime_requests
-        INDEXED BY orchestration_v2_projection_requests_recovery_idx
-        WHERE status = 'pending'
       UNION
       SELECT thread_id FROM orchestration_v2_projection_turn_items
         INDEXED BY orchestration_v2_projection_turn_items_recovery_idx

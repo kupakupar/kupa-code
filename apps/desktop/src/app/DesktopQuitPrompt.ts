@@ -10,6 +10,7 @@ import { DesktopTelemetryPublisher } from "../telemetry/DesktopTelemetryPublishe
 import { m } from "../i18n/messages.ts";
 import * as DesktopEnvironment from "./DesktopEnvironment.ts";
 import * as DesktopPause from "./DesktopPause.ts";
+import * as DesktopQuitDialog from "./DesktopQuitDialog.ts";
 import * as DesktopState from "./DesktopState.ts";
 
 const NAMED_TASKS = 6;
@@ -90,46 +91,40 @@ export const savePause = Effect.gen(function* () {
   return yield* DesktopPause.request(environment.stateDir).pipe(
     Effect.as(environment.platform === "win32" ? ("pause" as const) : true),
     Effect.catch(() =>
-      electronDialog
-        .showErrorBox(
-          m(msg("Could not save the pause request")),
-          m(msg("Kupa Code will stay open. Check the data directory and try again.")),
-        )
-        .pipe(Effect.as(false)),
+      DesktopQuitDialog.show({ stage: "not-saved" }).pipe(
+        Effect.flatMap((shown) =>
+          Option.isSome(shown)
+            ? Effect.void
+            : electronDialog.showErrorBox(
+                m(msg("Could not save the pause request")),
+                m(msg("Kupa Code will stay open. Check the data directory and try again.")),
+              ),
+        ),
+        Effect.as(false),
+      ),
     ),
   );
 });
 
-export const confirmQuit = Effect.gen(function* () {
-  const state = yield* DesktopState.DesktopState;
+/** The system's prompt, for when the page is gone, hung or not up yet. */
+const askNatively = Effect.fn("DesktopQuitPrompt.askNatively")(function* (
+  names: ReadonlyArray<string>,
+  report: Option.Option<DesktopAgentJobs>,
+) {
   const environment = yield* DesktopEnvironment.DesktopEnvironment;
-  if (!DesktopState.needsQuitConfirmation(state, environment.platform)) return true;
   const electronDialog = yield* ElectronDialog.ElectronDialog;
-  const publisher = yield* Effect.serviceOption(DesktopTelemetryPublisher);
-  const report =
-    environment.platform === "win32" && Option.isSome(publisher)
-      ? yield* publisher.value.inspectAgentJobs
-      : Option.none<DesktopAgentJobs>();
-  const names = yield* Ref.get(state.runningTasks);
-  const current = Option.getOrUndefined(report);
-  if (
-    names.length === 0 &&
-    current?.openWork === 0 &&
-    !current.incomplete &&
-    current.groups.every(({ phase }) => phase === "running" || phase === "stopped")
-  )
-    return true;
-  const snapshot = environment.platform === "win32" ? jobStatus(report) : "";
   const electronWindow = yield* ElectronWindow.ElectronWindow;
+  const openWork = Option.getOrUndefined(report)?.openWork;
+  const snapshot = environment.platform === "win32" ? jobStatus(report) : "";
   const window = Option.getOrUndefined(yield* electronWindow.currentMainOrFirst);
   const { response } = yield* electronDialog.showMessageBox(
     {
       type: "warning",
       message:
-        !names.length && !current?.openWork
+        !names.length && !openWork
           ? m(msg("Pause Kupa Code before quitting?"))
           : m(
-              msg`Tasks still running: ${{ count: String(Math.max(names.length, current?.openWork ?? 0)) }}`,
+              msg`Tasks still running: ${{ count: String(Math.max(names.length, openWork ?? 0)) }}`,
             ),
       detail: `${[taskList(names), snapshot].filter(Boolean).join("\n\n")}\n\n${m(
         msg(
@@ -143,13 +138,41 @@ export const confirmQuit = Effect.gen(function* () {
     },
     window,
   );
-  if (response === 0) window?.minimize();
-  if (response !== 1) return false;
-  return yield* savePause;
-}).pipe(
+  return (["minimize", "pause", "cancel"] as const)[response] ?? "cancel";
+});
+
+/** `isAsking` turns false when a signal or an update takes over the exit while the question is open. */
+export const confirmQuit = Effect.fn("desktop.quitPrompt.confirm")(
+  function* (isAsking: () => boolean) {
+    const state = yield* DesktopState.DesktopState;
+    const environment = yield* DesktopEnvironment.DesktopEnvironment;
+    if (!DesktopState.needsQuitConfirmation(state, environment.platform)) return true;
+    const publisher = yield* Effect.serviceOption(DesktopTelemetryPublisher);
+    const report =
+      environment.platform === "win32" && Option.isSome(publisher)
+        ? yield* publisher.value.inspectAgentJobs
+        : Option.none<DesktopAgentJobs>();
+    const names = yield* Ref.get(state.runningTasks);
+    const current = Option.getOrUndefined(report);
+    if (
+      names.length === 0 &&
+      current?.openWork === 0 &&
+      !current.incomplete &&
+      current.groups.every(({ phase }) => phase === "running" || phase === "stopped")
+    )
+      return true;
+    const shown = yield* DesktopQuitDialog.show({ stage: "ask" });
+    if (!isAsking()) return false;
+    const choice = Option.isSome(shown) ? shown.value : yield* askNatively(names, report);
+    if (choice === "minimize") {
+      const window = yield* (yield* ElectronWindow.ElectronWindow).currentMainOrFirst;
+      if (Option.isSome(window)) window.value.minimize();
+    }
+    if (choice !== "pause") return false;
+    return yield* savePause;
+  },
   Effect.tapError((error) =>
     Effect.logError("Desktop quit confirmation failed", { error: error._tag }),
   ),
   Effect.orElseSucceed(() => false),
-  Effect.withSpan("desktop.quitPrompt.confirm"),
 );

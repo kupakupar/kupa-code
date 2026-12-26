@@ -3,7 +3,7 @@ import * as Effect from "effect/Effect";
 import * as Layer from "effect/Layer";
 import * as Ref from "effect/Ref";
 import * as SubscriptionRef from "effect/SubscriptionRef";
-import type { DatabaseMigrationProgress } from "@t3tools/contracts";
+import type { DatabaseMigrationProgress, DesktopQuitAnswer } from "@t3tools/contracts";
 
 import type { BackendStartupFailure } from "../backend/DesktopBackendManager.ts";
 
@@ -13,12 +13,19 @@ export type PrimaryBackendStartup =
   | { readonly _tag: "Ready" }
   | ({ readonly _tag: "Failing" } & BackendStartupFailure);
 
+interface OpenQuitDialog {
+  readonly answer: (input: DesktopQuitAnswer) => boolean;
+  readonly close: () => void;
+}
+
 export class DesktopState extends Context.Service<
   DesktopState,
   {
     readonly backendReady: Ref.Ref<boolean>;
     readonly quitting: Ref.Ref<boolean>;
     readonly confirmedPause: Ref.Ref<(() => boolean) | undefined>;
+    /** Set while the main window shows a stage of a quit. An answer to any other stage is refused. */
+    readonly quitDialog: Ref.Ref<OpenQuitDialog | undefined>;
     // A plain quit destroyed every window and waits on shutdown; no restart or install owns the exit.
     readonly quitClosedWindows: Ref.Ref<boolean>;
     /** Names of the tasks this machine is running, as the page last reported them. */
@@ -34,6 +41,7 @@ const make = Effect.all({
   backendReady: Ref.make(false),
   quitting: Ref.make(false),
   confirmedPause: Ref.make<(() => boolean) | undefined>(undefined),
+  quitDialog: Ref.make<OpenQuitDialog | undefined>(undefined),
   quitClosedWindows: Ref.make(false),
   runningTasks: Ref.make<ReadonlyArray<string>>([]),
   canInstallUpdates: Ref.make(false),

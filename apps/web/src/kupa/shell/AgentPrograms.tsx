@@ -1,31 +1,54 @@
 import { T, useGT } from "gt-react";
 import { TriangleAlertIcon } from "lucide-react";
-import { useState } from "react";
+import type { ReactNode } from "react";
 
 import { Button } from "~/components/ui/button";
-import { DialogFooter } from "~/components/ui/dialog";
 import { RefreshIcon } from "~/components/ui/refresh-icon";
 import { SharedTooltipTrigger } from "~/components/ui/shared-tooltip";
-import { Spinner } from "~/components/ui/spinner";
-import { pauseAndQuit, useAgentPrograms } from "../gateway/agentPrograms";
+import type { AgentProgramCheck } from "../gateway/agentPrograms";
 import { type AgentProgram, liveAgentPrograms } from "../model/agentPrograms";
 
-/** The agent programs this app started here. It never claims to know about any other program. */
-export function AgentPrograms({ workKey }: { workKey: string }) {
+export function Warning({ children }: { children: ReactNode }) {
+  return (
+    <p className="kupa-label flex gap-2 text-warning-foreground">
+      <TriangleAlertIcon aria-hidden className="mt-0.5 size-3.5 shrink-0" />
+      <span className="min-w-0 wrap-anywhere">{children}</span>
+    </p>
+  );
+}
+
+export function ProgramList({ programs }: { programs: ReadonlyArray<AgentProgram> }) {
   const gt = useGT();
-  const { programs, checking, refresh } = useAgentPrograms(workKey);
-  const live = programs ? liveAgentPrograms(programs) : [];
-  const unknown = programs === null || programs?.incomplete === true;
   const nameOf = ({ agent }: AgentProgram) =>
     agent === "codex" ? "Codex" : agent === "claude" ? "Claude Code" : gt`Other agents`;
-  const stateOf = ({ running, stopping, unverified }: AgentProgram) =>
+  const stateOf = ({ running, stopping, stopped, unverified }: AgentProgram) =>
     [
       running === 0 ? null : gt`${{ count: running }} running`,
       stopping === 0 ? null : gt`${{ count: stopping }} stopping`,
+      stopped === 0 ? null : gt`${{ count: stopped }} stopped`,
       unverified === 0 ? null : gt`${{ count: unverified }} could not be checked`,
     ]
       .filter(Boolean)
       .join(" · ");
+  if (programs.length === 0) return null;
+  return (
+    <ul>
+      {programs.map((program) => (
+        <li key={program.agent} className="flex justify-between gap-3 py-0.5 text-sm">
+          <span className="min-w-0 truncate">{nameOf(program)}</span>
+          <span className="kupa-label shrink-0 text-muted-foreground tabular-nums">
+            {stateOf(program)}
+          </span>
+        </li>
+      ))}
+    </ul>
+  );
+}
+
+/** The agent programs this app started here. It never claims to know about any other program. */
+export function AgentPrograms({ jobs, checking, refresh }: AgentProgramCheck) {
+  const gt = useGT();
+  const live = jobs ? liveAgentPrograms(jobs) : [];
   const label = gt`Check again`;
   return (
     <section>
@@ -48,79 +71,30 @@ export function AgentPrograms({ workKey }: { workKey: string }) {
           <RefreshIcon refreshing={checking} />
         </SharedTooltipTrigger>
       </div>
-      {live.length === 0 ? null : (
-        <ul className="pt-1">
-          {live.map((program) => (
-            <li key={program.agent} className="flex justify-between gap-3 py-0.5 text-sm">
-              <span className="min-w-0 truncate">{nameOf(program)}</span>
-              <span className="kupa-label shrink-0 text-muted-foreground tabular-nums">
-                {stateOf(program)}
-              </span>
-            </li>
-          ))}
-        </ul>
-      )}
-      {programs && live.length === 0 && !unknown ? (
-        <p className="pt-1 text-sm">
-          <T>None of the programs Kupa Code started is running.</T>
+      <div className="space-y-1 pt-1">
+        <ProgramList programs={live} />
+        {checking ? (
+          live.length === 0 ? (
+            <p className="text-sm">
+              <T>Checking…</T>
+            </p>
+          ) : null
+        ) : jobs === null || jobs?.incomplete === true ? (
+          <Warning>
+            <T>Some programs could not be checked, so they may still be running.</T>
+          </Warning>
+        ) : live.length === 0 ? (
+          <p className="text-sm">
+            <T>None of the programs Kupa Code started is running.</T>
+          </p>
+        ) : null}
+        <p className="kupa-label text-muted-foreground">
+          <T>
+            Only programs Kupa Code started are counted. A Codex or Claude Code you opened yourself
+            is not listed here and is never stopped.
+          </T>
         </p>
-      ) : null}
-      {unknown ? (
-        <p className="kupa-label flex gap-2 pt-1 text-warning-foreground">
-          <TriangleAlertIcon aria-hidden className="mt-0.5 size-3.5 shrink-0" />
-          <T>Some programs could not be checked, so they may still be running.</T>
-        </p>
-      ) : null}
-      <p className="kupa-label pt-1 text-muted-foreground">
-        <T>
-          Only programs Kupa Code started are counted. A Codex or Claude Code you opened yourself is
-          not listed here and is never stopped.
-        </T>
-      </p>
+      </div>
     </section>
-  );
-}
-
-/** Asks in place before it stops anything. What really stopped is reported after the app has quit. */
-export function PauseAndQuit() {
-  const [step, setStep] = useState<"idle" | "asking" | "stopping" | "refused">("idle");
-  const asking = step === "asking" || step === "stopping";
-  return (
-    <DialogFooter>
-      {step === "idle" ? null : (
-        <p role="status" className="kupa-label w-full text-muted-foreground">
-          {step === "refused" ? (
-            <T>Kupa Code is busy and did not start stopping. Try again.</T>
-          ) : step === "stopping" ? (
-            <T>Saving and stopping. The result shows once the window has closed.</T>
-          ) : (
-            <T>
-              Work on this computer is cut off where it is. Kupa Code saves what it can continue,
-              stops the programs it started and quits. Next time it asks before going on.
-            </T>
-          )}
-        </p>
-      )}
-      {asking ? (
-        <Button variant="ghost" disabled={step === "stopping"} onClick={() => setStep("idle")}>
-          <T>Cancel</T>
-        </Button>
-      ) : null}
-      <Button
-        variant={asking ? "destructive" : "outline"}
-        disabled={step === "stopping"}
-        onClick={async () => {
-          if (!asking) {
-            setStep("asking");
-            return;
-          }
-          setStep("stopping");
-          if (!(await pauseAndQuit())) setStep("refused");
-        }}
-      >
-        {step === "stopping" ? <Spinner /> : null}
-        <T>Pause and quit</T>
-      </Button>
-    </DialogFooter>
   );
 }

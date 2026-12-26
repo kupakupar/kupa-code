@@ -289,6 +289,17 @@ contextBridge.exposeInMainWorld("desktopBridge", {
   setRunningTasks: (names) => ipcRenderer.invoke(IpcChannels.SET_RUNNING_TASKS_CHANNEL, names),
   inspectAgentJobs: () => ipcRenderer.invoke(IpcChannels.INSPECT_AGENT_JOBS_CHANNEL),
   pauseAndQuit: () => ipcRenderer.invoke(IpcChannels.PAUSE_AND_QUIT_CHANNEL),
+  onQuitStage: (listener) => {
+    const wrappedListener = (
+      _event: Electron.IpcRendererEvent,
+      stage: Parameters<typeof listener>[0],
+    ) => listener(stage);
+    ipcRenderer.on(IpcChannels.QUIT_STAGE_CHANNEL, wrappedListener);
+    return () => {
+      ipcRenderer.removeListener(IpcChannels.QUIT_STAGE_CHANNEL, wrappedListener);
+    };
+  },
+  answerQuitStage: (answer) => ipcRenderer.invoke(IpcChannels.ANSWER_QUIT_STAGE_CHANNEL, answer),
   openRunPage: (input) => ipcRenderer.invoke(IpcChannels.OPEN_RUN_PAGE_CHANNEL, input),
   canRunPageOnline: () => ipcRenderer.invoke(IpcChannels.CAN_RUN_PAGE_ONLINE_CHANNEL),
   readRunPage: (id) => ipcRenderer.invoke(IpcChannels.READ_RUN_PAGE_CHANNEL, id),

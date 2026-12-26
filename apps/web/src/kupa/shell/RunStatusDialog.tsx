@@ -1,26 +1,44 @@
+import type { DesktopQuitStage } from "@t3tools/contracts";
 import { useNavigate } from "@tanstack/react-router";
 import { part, plural, T, useGT, useMessages } from "gt-react";
-import { TriangleAlertIcon } from "lucide-react";
-import type { ReactNode } from "react";
+import { type ReactNode, useEffect, useState } from "react";
 
+import { Button } from "~/components/ui/button";
 import {
   Dialog,
+  DialogAction,
   DialogDescription,
+  DialogFooter,
   DialogHeader,
   DialogPanel,
   DialogPopup,
   DialogTitle,
 } from "~/components/ui/dialog";
+import { Spinner } from "~/components/ui/spinner";
 import { buildThreadRouteParams } from "~/threadRoutes";
 import { useElapsed, workStartedAt } from "../chat/MemberWork";
 import { GroupMemberAvatar, MEMBER_STATUS } from "../design/Avatar";
-import { canCheckAgentPrograms, canPauseAndQuit } from "../gateway/agentPrograms";
+import {
+  answerQuitStage,
+  canCheckAgentPrograms,
+  canPauseAndQuit,
+  pauseAndQuit,
+  useAgentPrograms,
+  useQuitStage,
+} from "../gateway/agentPrograms";
 import { useNameList } from "../gateway/useNameList";
 import { useRunStatus } from "../gateway/useRunStatus";
+import { isMemberRunning } from "../model/rooms";
 import type { RunRow } from "../model/runStatus";
-import { AgentPrograms, PauseAndQuit } from "./AgentPrograms";
+import { AgentPrograms, Warning } from "./AgentPrograms";
+import { QuitResult } from "./QuitResult";
 import { usePlaceName } from "./useChatName";
-import { setShowingRunStatus, useWorkbenchStore } from "./workbenchStore";
+import {
+  endQuitStage,
+  setShowingRunStatus,
+  showQuitStage,
+  useWorkbenchStore,
+} from "./workbenchStore";
 
 type RunStatus = ReturnType<typeof useRunStatus>;
 
@@ -33,7 +51,17 @@ function Section({ title, children }: { title: string; children: ReactNode }) {
   );
 }
 
-function Row({ row, status, showPlace }: { row: RunRow; status: RunStatus; showPlace: boolean }) {
+function Row({
+  row,
+  status,
+  showPlace,
+  onOpen,
+}: {
+  row: RunRow;
+  status: RunStatus;
+  showPlace: boolean;
+  onOpen: () => void;
+}) {
   const gt = useGT();
   const m = useMessages();
   const navigate = useNavigate();
@@ -71,7 +99,7 @@ function Row({ row, status, showPlace }: { row: RunRow; status: RunStatus; showP
         type="button"
         className="flex w-full min-w-0 cursor-pointer items-center gap-3 rounded-md px-2 py-1.5 text-start outline-none hover:bg-accent focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-inset"
         onClick={() => {
-          setShowingRunStatus(false);
+          onOpen();
           if (group !== null) void navigate({ to: "/groups", search: { group: group.id } });
           else {
             void navigate({
@@ -98,64 +126,240 @@ function Row({ row, status, showPlace }: { row: RunRow; status: RunStatus; showP
   );
 }
 
-function RunStatusDialog() {
+/** What stops, and the ways out. "Keep running" is offered only when the app was asked to quit. */
+function PauseFooter({
+  step,
+  onStep,
+  onPause,
+  onCancel,
+  onMinimize,
+}: {
+  step: "idle" | "asking" | "stopping" | "refused";
+  onStep: (step: "idle" | "asking") => void;
+  onPause: () => void;
+  onCancel: () => void;
+  onMinimize?: (() => void) | undefined;
+}) {
+  const asking = step === "asking" || step === "stopping";
+  const stopping = step === "stopping";
+  return (
+    <DialogFooter>
+      {step === "idle" ? null : (
+        <p role="status" className="kupa-label w-full text-muted-foreground">
+          {step === "refused" ? (
+            <T>Kupa Code is busy and did not start stopping. Try again.</T>
+          ) : stopping ? (
+            <T>Saving and stopping. This takes a few seconds.</T>
+          ) : (
+            <T>
+              Pausing cuts off the work on this computer where it is. Kupa Code saves what it can
+              continue, stops the programs it started and quits. Next time it asks before going on.
+            </T>
+          )}
+        </p>
+      )}
+      {asking ? (
+        <DialogAction autoFocus variant="ghost" disabled={stopping} onClick={onCancel}>
+          <T>Cancel</T>
+        </DialogAction>
+      ) : null}
+      {onMinimize === undefined ? null : (
+        <Button variant="outline" disabled={stopping} onClick={onMinimize}>
+          <T>Minimize and keep running</T>
+        </Button>
+      )}
+      <Button
+        variant={asking ? "destructive" : "outline"}
+        disabled={stopping}
+        onClick={(event) => {
+          // The same spot asks first and stops next, so a double click would skip the question.
+          if (event.detail > 1) return;
+          if (asking) onPause();
+          else onStep("asking");
+        }}
+      >
+        {stopping ? <Spinner /> : null}
+        <T>Pause and quit</T>
+      </Button>
+    </DialogFooter>
+  );
+}
+
+function RunStatusDialog({ stage }: { stage: DesktopQuitStage | null }) {
   const gt = useGT();
   const nameList = useNameList();
+  const placeName = usePlaceName();
   const status = useRunStatus();
   const { running, waiting, unfinished, subtasks, unknownEnvironmentIds } = status;
-  const rows = [...running, ...waiting, ...unfinished];
-  const onlyHere = rows.every(({ chat }) => status.isLocal(chat.threadRef.environmentId));
-  const workKey = JSON.stringify([
-    ...running.map(({ chat, phase }) => [chat.key, phase]),
-    ...subtasks.map(({ id }) => id),
-  ]);
+  const [step, setStep] = useState<"idle" | "asking" | "stopping" | "refused">("idle");
+  const [cutOff, setCutOff] = useState<ReadonlyArray<string>>([]);
+  const [leaving, setLeaving] = useState(false);
+  const quitting = stage?.stage === "ask";
+  const stopping = step === "stopping" && (stage === null || quitting);
+  const stageId = stage?.id;
+  // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- tells the desktop app this stage is on screen, or it falls back to a system prompt
+  useEffect(() => {
+    if (stageId === undefined) return;
+    void answerQuitStage({ id: stageId, answer: "seen" }).then((isAwaited) => {
+      if (!isAwaited) endQuitStage(stageId);
+    });
+  }, [stageId]);
+
+  const isHere = ({ chat }: RunRow) => status.isLocal(chat.threadRef.environmentId);
+  // A question whose turn is over survives a quit, so only work with a live turn is at stake.
+  const atStake = [...running, ...waiting.filter(({ chat }) => isMemberRunning(chat))].filter(
+    isHere,
+  );
+  const subtasksHere = subtasks.filter(({ environmentId }) => status.isLocal(environmentId));
+  const programs = useAgentPrograms(
+    JSON.stringify([
+      ...running.map(({ chat, phase }) => [chat.key, phase]),
+      ...subtasks.map(({ id }) => id),
+    ]),
+  );
+  const unfinishedHere = Math.max(
+    atStake.length + subtasksHere.length,
+    programs.jobs?.openWork ?? 0,
+  );
+
+  const close = () => {
+    if (stopping || leaving) return;
+    if (stage?.stage === "result") {
+      setLeaving(true);
+      void answerQuitStage({ id: stage.id, answer: "close" });
+      return;
+    }
+    setShowingRunStatus(false);
+    if (stage === null) return;
+    void answerQuitStage({ id: stage.id, answer: quitting ? "cancel" : "close" });
+    endQuitStage(stage.id);
+  };
+  const pause = async () => {
+    setCutOff(atStake.map(placeName));
+    setStep("stopping");
+    if (stage === null) {
+      if (!(await pauseAndQuit())) setStep("refused");
+    } else if (!(await answerQuitStage({ id: stage.id, answer: "pause" }))) {
+      endQuitStage(stage.id);
+    }
+  };
+
+  const shown = [...running, ...waiting, ...(quitting ? [] : unfinished)];
+  const onlyHere = shown.every(isHere);
   const list = (part: ReadonlyArray<RunRow>) =>
-    part.map((row) => <Row key={row.chat.key} row={row} status={status} showPlace={!onlyHere} />);
+    part.map((row) => (
+      <Row key={row.chat.key} row={row} status={status} showPlace={!onlyHere} onOpen={close} />
+    ));
+  const summary = () => {
+    if (quitting) {
+      if (unfinishedHere > 0) {
+        return gt`${plural(
+          { count: unfinishedHere },
+          {
+            one: part`${{ count: unfinishedHere }} task on this computer is not done.`,
+            other: part`${{ count: unfinishedHere }} tasks on this computer are not done.`,
+          },
+        )}`;
+      }
+      return programs.checking
+        ? gt`Checking what still runs on this computer…`
+        : gt`It could not be confirmed that nothing runs on this computer.`;
+    }
+    if (running.length + subtasks.length > 0) {
+      return onlyHere && subtasksHere.length === subtasks.length
+        ? gt`Everything here runs on this computer.`
+        : gt`Tasks on other computers go on when you quit here.`;
+    }
+    if (waiting.length > 0) return gt`Nothing is running, and some tasks wait for you.`;
+    return unknownEnvironmentIds.length === 0
+      ? gt`No task is running right now.`
+      : gt`No task is running on the connected computers.`;
+  };
+
   return (
-    <Dialog open onOpenChange={(open) => !open && setShowingRunStatus(false)}>
-      <DialogPopup className="sm:max-w-md">
-        <DialogHeader>
-          <DialogTitle>
-            <T>What is running</T>
-          </DialogTitle>
-          <DialogDescription>
-            {running.length + subtasks.length === 0
-              ? unknownEnvironmentIds.length === 0
-                ? gt`No task is running right now.`
-                : gt`No task is running on the connected computers.`
-              : onlyHere && subtasks.every(({ environmentId }) => status.isLocal(environmentId))
-                ? gt`Everything here runs on this computer.`
-                : gt`Tasks on other computers go on when you quit here.`}
-          </DialogDescription>
-        </DialogHeader>
-        <DialogPanel>
-          {unknownEnvironmentIds.length === 0 ? null : (
-            <p className="kupa-label flex gap-2 text-warning-foreground">
-              <TriangleAlertIcon aria-hidden className="mt-0.5 size-3.5 shrink-0" />
-              <span className="min-w-0 wrap-anywhere">
-                {gt`Cannot reach ${{ names: nameList(unknownEnvironmentIds.map(status.placeName)) }}, so it is unknown what runs there.`}
-              </span>
-            </p>
-          )}
-          {running.length === 0 ? null : <Section title={gt`Running`}>{list(running)}</Section>}
-          {subtasks.length === 0 ? null : (
-            <p className="kupa-label text-muted-foreground">
-              {gt`${plural(
-                { count: subtasks.length },
-                {
-                  one: part`${{ count: subtasks.length }} task handed to a subagent is running too.`,
-                  other: part`${{ count: subtasks.length }} tasks handed to subagents are running too.`,
-                },
-              )}`}
-            </p>
-          )}
-          {waiting.length === 0 ? null : <Section title={gt`Needs you`}>{list(waiting)}</Section>}
-          {unfinished.length === 0 ? null : (
-            <Section title={gt`Not finished`}>{list(unfinished)}</Section>
-          )}
-          {canCheckAgentPrograms() ? <AgentPrograms workKey={workKey} /> : null}
-        </DialogPanel>
-        {canPauseAndQuit() ? <PauseAndQuit /> : null}
+    <Dialog
+      open
+      onOpenChange={(open, { reason }) => {
+        // Closing the outcome quits, which a stray click beside it must not do.
+        if (!open && !(stage?.stage === "result" && reason === "outside-press")) close();
+      }}
+    >
+      <DialogPopup className="sm:max-w-md" showCloseButton={!stopping && !leaving}>
+        {stage?.stage === "result" ? (
+          <QuitResult jobs={stage.jobs} cutOff={cutOff} leaving={leaving} onQuit={close} />
+        ) : stage?.stage === "not-saved" ? (
+          <>
+            <DialogHeader>
+              <DialogTitle>
+                <T>Kupa Code did not quit</T>
+              </DialogTitle>
+              <DialogDescription>
+                <T>
+                  The pause could not be saved, so nothing was stopped. Check that the disk has room
+                  and the data folder can be written to, then try again.
+                </T>
+              </DialogDescription>
+            </DialogHeader>
+            <DialogFooter>
+              <DialogAction autoFocus onClick={close}>
+                <T>Got it</T>
+              </DialogAction>
+            </DialogFooter>
+          </>
+        ) : (
+          <>
+            <DialogHeader>
+              <DialogTitle>{quitting ? gt`Quit Kupa Code?` : gt`What is running`}</DialogTitle>
+              <DialogDescription>{summary()}</DialogDescription>
+            </DialogHeader>
+            <DialogPanel inert={stopping}>
+              {unknownEnvironmentIds.length === 0 ? null : (
+                <Warning>
+                  {gt`Cannot reach ${{ names: nameList(unknownEnvironmentIds.map(status.placeName)) }}, so it is unknown what runs there.`}
+                </Warning>
+              )}
+              {running.length === 0 ? null : <Section title={gt`Running`}>{list(running)}</Section>}
+              {subtasks.length === 0 ? null : (
+                <p className="kupa-label text-muted-foreground">
+                  {gt`${plural(
+                    { count: subtasks.length },
+                    {
+                      one: part`${{ count: subtasks.length }} task handed to a subagent is running too.`,
+                      other: part`${{ count: subtasks.length }} tasks handed to subagents are running too.`,
+                    },
+                  )}`}
+                </p>
+              )}
+              {waiting.length === 0 ? null : (
+                <Section title={gt`Needs you`}>{list(waiting)}</Section>
+              )}
+              {quitting || unfinished.length === 0 ? null : (
+                <Section title={gt`Not finished`}>{list(unfinished)}</Section>
+              )}
+              {canCheckAgentPrograms() ? <AgentPrograms {...programs} /> : null}
+            </DialogPanel>
+            {quitting ? (
+              <PauseFooter
+                step={stopping ? "stopping" : "asking"}
+                onStep={setStep}
+                onPause={() => void pause()}
+                onCancel={close}
+                onMinimize={() => {
+                  void answerQuitStage({ id: stage.id, answer: "minimize" });
+                  setShowingRunStatus(false);
+                  endQuitStage(stage.id);
+                }}
+              />
+            ) : canPauseAndQuit() ? (
+              <PauseFooter
+                step={step}
+                onStep={setStep}
+                onPause={() => void pause()}
+                onCancel={() => setStep("idle")}
+              />
+            ) : null}
+          </>
+        )}
       </DialogPopup>
     </Dialog>
   );
@@ -164,5 +368,7 @@ function RunStatusDialog() {
 /** Mounted once at the root, so it stays while the list it was opened from closes. */
 export function RunStatusDialogHost() {
   const showing = useWorkbenchStore((state) => state.showingRunStatus);
-  return showing ? <RunStatusDialog /> : null;
+  const stage = useWorkbenchStore((state) => state.quitStage);
+  useQuitStage(showQuitStage);
+  return showing || stage !== null ? <RunStatusDialog stage={stage} /> : null;
 }

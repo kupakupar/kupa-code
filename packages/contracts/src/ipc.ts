@@ -1290,6 +1290,20 @@ export const RunPageStatus = Schema.Struct({
 });
 export type RunPageStatus = typeof RunPageStatus.Type;
 
+export type DesktopQuitStage =
+  | { readonly id: string; readonly stage: "ask" }
+  /** The pause could not be written down, so nothing was stopped and the app stays open. */
+  | { readonly id: string; readonly stage: "not-saved" }
+  /** Null when the backend never reported back. */
+  | { readonly id: string; readonly stage: "result"; readonly jobs: DesktopAgentJobs | null };
+
+export const DesktopQuitAnswer = Schema.Struct({
+  id: Schema.String,
+  /** The page sends "seen" once the stage is on screen. Without it the app asks another way. */
+  answer: Schema.Literals(["seen", "cancel", "minimize", "pause", "close"]),
+});
+export type DesktopQuitAnswer = typeof DesktopQuitAnswer.Type;
+
 export interface DesktopBridge {
   /** Tells the app which tasks a quit would interrupt, so it can ask first. */
   setRunningTasks?: (names: ReadonlyArray<string>) => Promise<void>;
@@ -1300,6 +1314,10 @@ export interface DesktopBridge {
    * has stopped: it saves, stops the agents, quits, and then reports what it could verify.
    */
   pauseAndQuit?: () => Promise<boolean>;
+  /** A quit the page is asked to show: the question first, then how it went. */
+  onQuitStage?: (listener: (stage: DesktopQuitStage) => void) => () => void;
+  /** False when the app no longer waits for this stage, so the page must take it down. */
+  answerQuitStage?: (answer: DesktopQuitAnswer) => Promise<boolean>;
   /** Runs one page at a time; opening another ends the last. */
   openRunPage?: (input: RunPageInput) => Promise<RunPageResult>;
   /** False with a proxy or VPN on, and when none can be ruled out. */
