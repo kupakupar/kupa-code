@@ -107,6 +107,38 @@ describe("Kupa Windows release boundary", () => {
       expect(result.asset).toBeUndefined();
     }
   });
+  it("checks both assets in a merged Windows feed and returns only the requested architecture", async () => {
+    const arm = {
+      url: name.replace("x64", "arm64"),
+      size: 3,
+      sha512: NodeCrypto.createHash("sha512").update("arm").digest("base64"),
+    };
+    const data = { ...release, assets: [...release.assets, { ...asset(arm.url), size: arm.size }] };
+    const merged = { version: next, files: [file, arm] };
+    for (const [platform, selected] of [
+      ["x64", file],
+      ["arm64", arm],
+    ] as const) {
+      const result = await readWindowsRelease({
+        currentVersion,
+        arch: platform,
+        request: async (url) => JSON.stringify(url.pathname.endsWith("/latest") ? data : merged),
+      });
+      expect(result.asset?.href).toBe(base + selected.url);
+      expect(result.info.files).toEqual([selected]);
+      expect(result.info.sha512).toBe(selected.sha512);
+    }
+    await expect(simulate(release, merged)).rejects.toThrow();
+    for (const broken of [
+      { ...merged, path: name, sha512 },
+      { ...merged, files: [arm] },
+      { ...merged, files: [file, file] },
+      { ...merged, files: [file, arm, arm] },
+      { ...merged, files: [file, { ...arm, url: "../" + arm.url }] },
+      { ...merged, files: [file, { ...arm, sha512: "bad" }] },
+    ])
+      await expect(simulate(data, broken)).rejects.toThrow();
+  });
   it("keeps a rate-limited check on the same repository", async () => {
     const result = await readWindowsRelease({
       currentVersion,

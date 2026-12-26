@@ -58,6 +58,19 @@ export function permitsUpdateRequest(raw: string, local?: string): boolean {
   }
 }
 
+function validInstaller(file: UpdateInfo["files"][number], version: string) {
+  return (
+    (file?.url === "Kupa-Code-" + version + "-x64.exe" ||
+      file?.url === "Kupa-Code-" + version + "-arm64.exe") &&
+    typeof file.size === "number" &&
+    Number.isSafeInteger(file.size) &&
+    file.size > 0 &&
+    typeof file.sha512 === "string" &&
+    /^[A-Za-z0-9+/]{86}==$/.test(file.sha512) &&
+    Buffer.from(file.sha512, "base64").toString("base64") === file.sha512
+  );
+}
+
 export interface KupaRelease {
   info: UpdateInfo;
   asset?: URL;
@@ -138,25 +151,24 @@ export async function readWindowsRelease(input: {
   )
     throw new Error("Invalid Kupa release version");
   const filename = "Kupa-Code-" + version + "-" + input.arch + ".exe";
-  const found = files.filter((f) => f?.url === filename);
-  const file = found[0];
+  const file = files.find((entry) => entry?.url === filename);
+  // The release workflow merges x64 and arm64, removing the single-architecture path and digest.
   if (
-    files.length !== 1 ||
-    found.length !== 1 ||
     !file ||
     typeof file.size !== "number" ||
-    !Number.isSafeInteger(file.size) ||
-    file.size <= 0 ||
-    typeof file.sha512 !== "string" ||
-    !/^[A-Za-z0-9+/]{86}==$/.test(file.sha512) ||
-    Buffer.from(file.sha512, "base64").toString("base64") !== file.sha512 ||
+    files.length > 2 ||
+    !files.every((entry) => validInstaller(entry, version)) ||
+    (files.length === 2 &&
+      (files[0]?.url === files[1]?.url ||
+        manifest.path !== undefined ||
+        manifest.sha512 !== undefined)) ||
     (manifest.path !== undefined && manifest.path !== filename) ||
     (manifest.sha512 !== undefined && manifest.sha512 !== file.sha512) ||
     "packages" in manifest
   ) {
     throw new Error("Invalid Kupa installer name, size or SHA-512");
   }
-  requireAsset(filename, file.size);
+  for (const entry of files) requireAsset(entry.url, entry.size);
   // Never forward arbitrary package URLs, installer flags or fallback checksums from YAML.
   const info: UpdateInfo = {
     version,
