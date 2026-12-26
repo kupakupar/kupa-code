@@ -3,14 +3,22 @@ import { EnvironmentId } from "@t3tools/contracts";
 import * as DateTime from "effect/DateTime";
 import * as Option from "effect/Option";
 import { Atom, AtomRegistry } from "effect/reactivity";
+import { setLocale } from "gt-react";
 import { expect, it, vi } from "vite-plus/test";
 
+import { DEFAULT_LOCALE } from "../i18n/locales";
 import { fakeTimers, stubGlobal } from "../../test/render";
 import { RELEASED_COMPLETION_GRACE_MS } from "./ThreadNotificationCoordinator.logic";
+
+await setLocale(DEFAULT_LOCALE);
 
 const state = vi.hoisted(() => ({
   mode: "notifications",
   inApp: false,
+  mutedProjects: [] as string[],
+  categories: undefined as
+    | { needsAction: boolean; blockers: boolean; deliverables: boolean; completions: boolean }
+    | undefined,
   toast: vi.fn(),
   closeToast: vi.fn(),
   shells: null as unknown as { set: (id: string, value: unknown) => void },
@@ -88,6 +96,8 @@ vi.mock(import("../hooks/useSettings"), async (original) => ({
   getClientSettings: (() => ({
     notificationMode: state.mode,
     inAppNotificationsEnabled: state.inApp,
+    ...(state.categories === undefined ? {} : { notificationCategories: state.categories }),
+    mutedNotificationProjectKeys: state.mutedProjects,
     sidebarProjectGroupingMode: "repository",
     sidebarProjectGroupingOverrides: {},
   })) as never,
@@ -99,6 +109,7 @@ vi.mock(import("../threadNotifications"), async (original) => ({
   setNotificationBadge: state.badge,
 }));
 
+import { setActionableDesktopNotificationsOwned } from "../threadNotifications";
 import { useUiStateStore } from "../uiStateStore";
 import { startThreadNotifications } from "./ThreadNotificationCoordinator";
 
@@ -227,6 +238,8 @@ function setup() {
   stack.defer(() => testRegistry.dispose());
   state.mode = "notifications";
   state.inApp = false;
+  state.mutedProjects = [];
+  state.categories = undefined;
   state.settingsListeners.clear();
   useUiStateStore.setState({ sidebarProjectScopeKeys: [] });
   stack.defer(() => useUiStateStore.setState({ sidebarProjectScopeKeys: [] }));
@@ -531,4 +544,107 @@ it("notifies like the sidebar when the filtered project has not loaded", async (
   );
   await vi.waitFor(() => expect(TestNotification.sent).toHaveLength(1));
   expect(TestNotification.sent.map(({ title }) => title)).toEqual(["Thread completed"]);
+});
+
+it("never alerts on grouped member completions, respects muted projects, and defers owned actionable alerts", async () => {
+  await using app = setup();
+  app.start();
+
+  // Ordinary completion of a grouped member thread never notifies; a direct completion on "two"
+  // serves as the deterministic sentinel proving async message loading finished.
+  state.shells.set("one", {
+    status: "live",
+    snapshot: Option.some({
+      threads: [
+        {
+          ...toV2ThreadShell({
+            ...thread,
+            title: "Grouped member",
+            latestTurn: {
+              turnId: "group-turn",
+              state: "completed",
+              completedAt: "2026-09-13T07:01:00.000Z",
+            },
+          }),
+          group: { id: "group-1", name: "Kupa Trio" },
+        },
+      ],
+    }),
+  });
+  state.shells.set(
+    "two",
+    shell({
+      title: "Sentinel 1",
+      latestTurn: {
+        turnId: "sentinel-1",
+        state: "completed",
+        completedAt: "2026-09-13T07:01:05.000Z",
+      },
+    }),
+  );
+  await vi.waitFor(() => expect(TestNotification.sent).toHaveLength(1));
+  expect(TestNotification.sent[0]!.options.body).toBe("Sentinel 1");
+
+  // Muted project suppresses direct-chat completions too.
+  TestNotification.sent = [];
+  state.mutedProjects = ["one:project"];
+  state.shells.set(
+    "one",
+    shell({
+      title: "Muted thread",
+      latestTurn: {
+        turnId: "muted-turn",
+        state: "completed",
+        completedAt: "2026-09-13T07:02:00.000Z",
+      },
+    }),
+  );
+  state.shells.set(
+    "two",
+    shell({
+      title: "Sentinel 2",
+      latestTurn: {
+        turnId: "sentinel-2",
+        state: "completed",
+        completedAt: "2026-09-13T07:02:05.000Z",
+      },
+    }),
+  );
+  await vi.waitFor(() => expect(TestNotification.sent).toHaveLength(1));
+  expect(TestNotification.sent[0]!.options.body).toBe("Sentinel 2");
+
+  // When the unified To do bridge owns actionable notifications, approval does not double-fire here,
+  // while opt-in direct-chat completions still deliver cleanly.
+  TestNotification.sent = [];
+  state.mutedProjects = [];
+  state.categories = {
+    needsAction: true,
+    blockers: true,
+    deliverables: true,
+    completions: true,
+  };
+  setActionableDesktopNotificationsOwned(true);
+  state.badge.mockClear();
+  try {
+    state.shells.set(
+      "one",
+      shell({ title: "Owned approval", hasPendingApprovals: true, pendingRequestId: "owned-req" }),
+    );
+    state.shells.set(
+      "two",
+      shell({
+        title: "Sentinel 3",
+        latestTurn: {
+          turnId: "sentinel-3",
+          state: "completed",
+          completedAt: "2026-09-13T07:03:05.000Z",
+        },
+      }),
+    );
+    await vi.waitFor(() => expect(TestNotification.sent).toHaveLength(1));
+    expect(TestNotification.sent[0]!.options.body).toBe("Sentinel 3");
+    expect(state.badge).not.toHaveBeenCalled();
+  } finally {
+    setActionableDesktopNotificationsOwned(false);
+  }
 });

@@ -21,13 +21,23 @@ export function hasDesktopNotifications(mode: NotificationMode) {
   return mode === "notifications" || mode === "notifications-and-sound";
 }
 
+let actionableDesktopNotificationsOwned = false;
+
+/** Marks that the unified To do notification bridge owns OS actionable alerts and the taskbar badge. */
+export function setActionableDesktopNotificationsOwned(owned: boolean) {
+  actionableDesktopNotificationsOwned = owned;
+}
+
+export function isActionableDesktopNotificationsOwned(): boolean {
+  return actionableDesktopNotificationsOwned;
+}
+
 const TAG_HASH_OFFSET_BASIS = 0xcbf29ce484222325n;
 const TAG_HASH_PRIME = 0x100000001b3n;
 const TAG_HASH_MASK = 0xffffffffffffffffn;
 
-/** Windows drops toast notifications with the 73-character environment/thread tag. */
-export function threadNotificationTag(environmentId: EnvironmentId, threadId: ThreadId): string {
-  const key = `${environmentId}:${threadId}`;
+/** Windows drops browser toast notifications with long tags; hashes any tag to 16 hex chars. */
+export function hashNotificationTag(key: string): string {
   let hash = TAG_HASH_OFFSET_BASIS;
   for (let index = 0; index < key.length; index += 1) {
     hash ^= BigInt(key.charCodeAt(index));
@@ -36,10 +46,18 @@ export function threadNotificationTag(environmentId: EnvironmentId, threadId: Th
   return hash.toString(16).padStart(16, "0");
 }
 
+/** Windows drops toast notifications with the 73-character environment/thread tag. */
+export function threadNotificationTag(environmentId: EnvironmentId, threadId: ThreadId): string {
+  return hashNotificationTag(`${environmentId}:${threadId}`);
+}
+
 let originalFavicon: HTMLLinkElement | undefined;
 let badgeFavicon: HTMLLinkElement | undefined;
 
-export function setNotificationBadge(count: number) {
+export function setNotificationBadge(
+  count: number,
+  options?: { readonly flash?: boolean; readonly persistentCount?: boolean },
+) {
   const bridge = window.desktopBridge;
   let image: string | null = null;
   if (count > 0 && (!bridge || bridge.getClientPlatform() === "win32")) {
@@ -78,7 +96,16 @@ export function setNotificationBadge(count: number) {
       originalFavicon = undefined;
     }
   }
-  void bridge?.setNotificationBadge({ count, image }).catch(() => undefined);
+  void bridge
+    ?.setNotificationBadge({
+      count,
+      image,
+      ...(options?.flash === undefined ? {} : { flash: options.flash }),
+      ...(options?.persistentCount === undefined
+        ? {}
+        : { persistentCount: options.persistentCount }),
+    })
+    .catch(() => undefined);
 }
 
 let audioContext: AudioContext | undefined;

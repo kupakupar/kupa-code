@@ -74,8 +74,8 @@ export function useConversations() {
   };
 }
 
-/** Shared actionable To do source so the rail badge and the panel always agree. */
-function useActionableInbox() {
+/** Shared actionable To do source so the rail badge, panel, and OS notifications always agree. */
+export function useActionableInbox() {
   const { groups, conversations } = useConversations();
   const now = Date.parse(`${useNowMinute()}Z`);
   const connectedIds = useConnectedEnvironmentIds();

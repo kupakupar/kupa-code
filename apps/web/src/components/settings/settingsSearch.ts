@@ -884,7 +884,49 @@ const SETTINGS_SEARCH_ITEMS = [
     id: "thread-notifications",
     title: msg("Thread notifications"),
     to: "/settings/general",
-    searchTerms: [msg("notification sound alert completion input approval desktop")],
+    searchTerms: [
+      msg(
+        "notification sound alert completion input approval desktop windows toast focus assist dnd",
+      ),
+    ],
+  },
+  {
+    id: "notification-category-needs-action",
+    title: msg("Approvals, questions, and plans"),
+    to: "/settings/general",
+    searchTerms: [msg("notification category approval question input plan alert")],
+  },
+  {
+    id: "notification-category-blockers",
+    title: msg("Blockers and limits"),
+    to: "/settings/general",
+    searchTerms: [msg("notification category failure paused queue sign in usage limit blocker")],
+  },
+  {
+    id: "notification-category-deliverables",
+    title: msg("Tracked results ready to accept"),
+    to: "/settings/general",
+    searchTerms: [msg("notification category deliverable tracked result group ready accept")],
+  },
+  {
+    id: "notification-category-completions",
+    title: msg("Direct chat replies"),
+    to: "/settings/general",
+    searchTerms: [msg("notification category completion direct chat reply quiet group")],
+  },
+  {
+    id: "notification-taskbar-flash",
+    title: msg("Taskbar highlight"),
+    to: "/settings/general",
+    desktopOnly: true,
+    windowsOnly: true,
+    searchTerms: [msg("notification windows taskbar flash highlight badge background")],
+  },
+  {
+    id: "muted-notification-projects",
+    title: msg("Muted projects"),
+    to: "/settings/general",
+    searchTerms: [msg("notification mute project quiet gaming unmute")],
   },
   {
     id: "in-app-notifications",

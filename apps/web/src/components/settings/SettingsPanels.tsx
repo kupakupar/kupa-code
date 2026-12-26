@@ -506,6 +506,14 @@ export function useSettingsRestore(onRestored?: () => void) {
     ...(settings.notificationMode !== DEFAULT_UNIFIED_SETTINGS.notificationMode
       ? [gt`Thread notifications`]
       : []),
+    ...(JSON.stringify(settings.notificationCategories) !==
+    JSON.stringify(DEFAULT_UNIFIED_SETTINGS.notificationCategories)
+      ? [gt`Notification categories`]
+      : []),
+    ...(settings.notificationTaskbarFlash !== DEFAULT_UNIFIED_SETTINGS.notificationTaskbarFlash
+      ? [gt`Taskbar highlight`]
+      : []),
+    ...(settings.mutedNotificationProjectKeys.length > 0 ? [gt`Muted projects`] : []),
     ...(settings.inAppNotificationsEnabled !== DEFAULT_UNIFIED_SETTINGS.inAppNotificationsEnabled
       ? [gt`In-app notifications`]
       : []),
@@ -705,6 +713,9 @@ export function useSettingsRestore(onRestored?: () => void) {
       usageLimitsShowUsed: DEFAULT_UNIFIED_SETTINGS.usageLimitsShowUsed,
       timestampFormat: DEFAULT_UNIFIED_SETTINGS.timestampFormat,
       notificationMode: DEFAULT_UNIFIED_SETTINGS.notificationMode,
+      notificationCategories: DEFAULT_UNIFIED_SETTINGS.notificationCategories,
+      notificationTaskbarFlash: DEFAULT_UNIFIED_SETTINGS.notificationTaskbarFlash,
+      mutedNotificationProjectKeys: DEFAULT_UNIFIED_SETTINGS.mutedNotificationProjectKeys,
       inAppNotificationsEnabled: DEFAULT_UNIFIED_SETTINGS.inAppNotificationsEnabled,
       wordWrap: DEFAULT_UNIFIED_SETTINGS.wordWrap,
       persistComposerContextStrip: DEFAULT_UNIFIED_SETTINGS.persistComposerContextStrip,

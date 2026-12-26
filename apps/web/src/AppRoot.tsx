@@ -17,8 +17,14 @@ import { appAtomRegistry } from "./rpc/atomRegistry";
 import { ElectronBrowserHost } from "./browser/ElectronBrowserHost";
 import { QuitHoldOverlay } from "./components/QuitHoldOverlay";
 import { I18nProvider } from "./i18n/I18nProvider";
+import { useTodoNotifications } from "./kupa/gateway/useTodoNotifications";
 import { AppAtomRegistryProvider } from "./rpc/atomRegistry";
 import type { AppRouter } from "./router";
+
+function TodoNotificationBridge({ router }: { readonly router: AppRouter }) {
+  useTodoNotifications(router);
+  return null;
+}
 
 function AppNotifications({ router }: { readonly router: AppRouter }) {
   const m = useStableCallback(useMessages());
@@ -47,6 +53,7 @@ export function AppRoot({ router }: { readonly router: AppRouter }) {
     <I18nProvider>
       <AppAtomRegistryProvider>
         <AppNotifications router={router} />
+        <TodoNotificationBridge router={router} />
         <RouterProvider router={router} />
         <ElectronBrowserHost />
         <QuitHoldOverlay />

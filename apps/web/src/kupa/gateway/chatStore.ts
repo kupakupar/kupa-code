@@ -45,8 +45,14 @@ interface ChatState {
   readonly outgoing: ReadonlyArray<OutgoingMessage>;
   readonly recalled: ByGroup<ReadonlyArray<RecalledMessage>>;
   readonly hidden: ByGroup<ReadonlyArray<string>>;
-  /** Kept here so that a to-do outside the group can open it. */
+  /** Kept here so that a to-do or notification outside the group can open it. */
   readonly panel: { readonly groupId: string; readonly show: GroupPanel } | null;
+  /** One-shot focus hint so clicking a question notification unfolds that member's card. */
+  readonly focusedQuestion: {
+    readonly groupId: string;
+    readonly memberKey: GroupMemberKey;
+    readonly nonce: number;
+  } | null;
   /** Ids of the notes in members' drafts that were made here, for this group's next message. */
   readonly notes: ByGroup<ReadonlyArray<string>>;
   /** Whose workbench each group showed last, so opening it again returns there. */
@@ -79,6 +85,7 @@ export const useChatStore = create<ChatState>()(
       hidden: {},
       notes: {},
       panel: null,
+      focusedQuestion: null,
       lastWorkbench: {},
     }),
     {
@@ -147,6 +154,13 @@ export const showGroupPanel = (groupId: string, show: GroupPanel) =>
         ? { ...lastWorkbench, [groupId]: show.workbench }
         : lastWorkbench,
   }));
+
+let focusQuestionNonce = 0;
+
+export const focusGroupQuestion = (groupId: string, memberKey: GroupMemberKey) =>
+  useChatStore.setState({
+    focusedQuestion: { groupId, memberKey, nonce: (focusQuestionNonce += 1) },
+  });
 
 export function putOutgoing(message: OutgoingMessage) {
   useChatStore.setState(({ outgoing }) => ({

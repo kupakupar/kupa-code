@@ -40,6 +40,7 @@ const listAtom = ({ environmentId, projectId }: RequirementScope, groupId: strin
 interface ScopedRequirementEntry extends RequirementList {
   readonly failed: boolean;
   readonly outdated: boolean;
+  readonly initial: boolean;
 }
 
 // Hooks cannot run once per project, so one atom reads every project the group works in.
@@ -58,6 +59,7 @@ const listsAtom = Atom.family((key: string) => {
           requirements,
           failed: requirements === null && !AsyncResult.isInitial(result),
           outdated: false,
+          initial: requirements === null && AsyncResult.isInitial(result),
         };
       }),
     ),
@@ -107,6 +109,7 @@ function useRequirementLists(groups: ReadonlyArray<GroupChat>) {
             requirements: null,
             failed: true,
             outdated: outdated(scope),
+            initial: false,
           },
       );
     },
@@ -211,6 +214,8 @@ export interface ActionableRequirements {
   readonly items: ReadonlyArray<RequirementTask>;
   /** Number of groups where an offline or outdated server prevents reading all requirements. */
   readonly incompleteGroups: number;
+  /** Group ids whose requirement queries have finished their initial read. */
+  readonly settledGroupIds: ReadonlySet<string>;
   readonly accept: (task: RequirementTask) => Promise<boolean>;
   readonly reopenAccepted: (task: RequirementTask) => Promise<boolean>;
   readonly remove: (task: RequirementTask) => Promise<boolean>;
@@ -251,6 +256,11 @@ export function useActionableRequirements(
       groupLists.some(({ failed, outdated }) => failed && !outdated) ||
       (groupLists.some(({ outdated }) => outdated) && groupLists.some(({ outdated }) => !outdated)),
   ).length;
+  const settledGroupIds = new Set(
+    steady
+      .filter((_, index) => (lists[index] ?? []).every(({ initial }) => !initial))
+      .map((group) => group.id),
+  );
 
   const refreshCopies = (groupId: string, copies: Requirement["copies"]) => {
     refresh(groupId);
@@ -262,6 +272,7 @@ export function useActionableRequirements(
   return {
     items,
     incompleteGroups,
+    settledGroupIds,
     accept: async (task) => {
       if (!task.canOperate || !task.requirement.complete) return false;
       const { group, requirement } = task;

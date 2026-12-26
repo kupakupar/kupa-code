@@ -28,6 +28,7 @@ import { environmentThreadShells } from "../state/threads";
 import {
   hasDesktopNotifications,
   hasNotificationSound,
+  isActionableDesktopNotificationsOwned,
   playNotificationSound,
   setNotificationBadge,
   threadNotificationTag,
@@ -94,6 +95,9 @@ export function startThreadNotifications(
   const inProjectScope = (environmentId: EnvironmentId, thread: EnvironmentThreadShell) =>
     scopedProjectKeys === null || scopedProjectKeys.has(`${environmentId}:${thread.projectId}`);
 
+  const syncLegacyBadge = (count: number) => {
+    if (!isActionableDesktopNotificationsOwned()) setNotificationBadge(count);
+  };
   const visitedAtMs = (thread: EnvironmentThreadShell) =>
     thread.lastVisitedAt ? Date.parse(thread.lastVisitedAt) : Number.NEGATIVE_INFINITY;
   const trackNotification = (
@@ -109,7 +113,7 @@ export function startThreadNotifications(
       notification,
       visitedAtMs: visitedAtMs(thread),
     });
-    setNotificationBadge(pending.size);
+    syncLegacyBadge(pending.size);
   };
   // Visits are only recorded while a window is focused, so a later visit means another client read it.
   const closeVisitedPending = (environmentId: EnvironmentId, thread: EnvironmentThreadShell) => {
@@ -118,7 +122,7 @@ export function startThreadNotifications(
     if (entry === undefined || !(visitedAtMs(thread) > entry.visitedAtMs)) return;
     entry.notification.close();
     pending.delete(tag);
-    setNotificationBadge(pending.size);
+    syncLegacyBadge(pending.size);
   };
   // Toast ids by thread key, so hiding or opening a thread, or removing its environment, closes them.
   const openToasts = new Map<string, Array<ToastId>>();
@@ -168,12 +172,12 @@ export function startThreadNotifications(
       entry.notification.close();
       pending.delete(tag);
     }
-    if (count !== pending.size) setNotificationBadge(pending.size);
+    if (count !== pending.size) syncLegacyBadge(pending.size);
   };
   const clearPending = () => {
     for (const { notification } of pending.values()) notification.close();
     pending.clear();
-    setNotificationBadge(0);
+    syncLegacyBadge(0);
   };
 
   const present = (
@@ -190,7 +194,26 @@ export function startThreadNotifications(
         .has(threadKey({ environmentId, threadId: thread.id }))
     )
       return;
-    const { notificationMode: mode, inAppNotificationsEnabled } = getClientSettings();
+    const settings = getClientSettings();
+    const mutedProjects = settings.mutedNotificationProjectKeys;
+    if (
+      Array.isArray(mutedProjects) &&
+      mutedProjects.includes(`${environmentId}:${thread.projectId}`)
+    ) {
+      return;
+    }
+    // Never treat a single group member finishing an ordinary reply as a project delivery.
+    if (kind === "completion" && state.raw.group != null) return;
+    const owned = isActionableDesktopNotificationsOwned();
+    const categories = settings.notificationCategories;
+    if (kind === "completion") {
+      const completionsEnabled = categories !== undefined ? categories.completions : !owned;
+      if (!completionsEnabled) return;
+    } else if (categories !== undefined) {
+      const category = status === "failed" || status === "limited" ? "blockers" : "needsAction";
+      if (!categories[category]) return;
+    }
+    const { notificationMode: mode, inAppNotificationsEnabled } = settings;
     const active = activeThread();
     const title =
       kind === "completion"
@@ -204,7 +227,14 @@ export function startThreadNotifications(
               : status === "request"
                 ? m(msg("Guest request"))
                 : m(msg("Input needed"));
-    if (hasNotificationSound(mode)) {
+    const desktopNative = window.desktopBridge?.showSystemNotification !== undefined;
+    // When desktop native notifications handle the alert, OS settings and Windows Focus Assist
+    // govern sound directly instead of playing renderer WebAudio over DND.
+    if (
+      hasNotificationSound(mode) &&
+      !(owned && kind === "input") &&
+      !(desktopNative && hasDesktopNotifications(mode))
+    ) {
       void playNotificationSound(kind, () =>
         hasNotificationSound(getClientSettings().notificationMode),
       );
@@ -257,13 +287,27 @@ export function startThreadNotifications(
       openToasts.set(toastKey, [...(openToasts.get(toastKey) ?? []), toastId]);
       return;
     }
+    // Actionable OS notifications belong to the unified To do bridge when mounted.
+    if (owned && kind === "input") return;
     if (
       !hasDesktopNotifications(mode) ||
-      (document.visibilityState === "visible" && document.hasFocus()) ||
-      typeof Notification === "undefined" ||
-      Notification.permission !== "granted"
+      (document.visibilityState === "visible" && document.hasFocus())
     )
       return;
+    if (desktopNative && window.desktopBridge?.showSystemNotification) {
+      void window.desktopBridge
+        .showSystemNotification({
+          tag: `thread:${environmentId}:${thread.id}`,
+          title,
+          body: thread.title,
+          silent: !hasNotificationSound(mode),
+          urgency: kind === "completion" ? "low" : "normal",
+          target: { kind: "thread", environmentId, threadId: thread.id },
+        })
+        .catch(() => undefined);
+      return;
+    }
+    if (typeof Notification === "undefined" || Notification.permission !== "granted") return;
     const windows = isWindowsPlatform(navigator.platform);
     const tag = threadNotificationTag(environmentId, thread.id);
     try {
@@ -463,7 +507,7 @@ export function startThreadNotifications(
       entry.notification.close();
       pending.delete(tag);
     }
-    if (count !== pending.size) setNotificationBadge(pending.size);
+    if (count !== pending.size) syncLegacyBadge(pending.size);
   };
 
   // Listeners that only exist for some notification modes, rebuilt when the mode changes.
