@@ -1,8 +1,45 @@
+// oxlint-disable effecttsgo/node-builtin-import -- Probe the native runtime against a disposable empty profile.
+import * as NodeFSP from "node:fs/promises";
+import * as NodeOS from "node:os";
+import * as NodePath from "node:path";
 import { expect, it, vi } from "vite-plus/test";
-import { makeProcessTranslator, translatedText } from "./ProcessTranslator.ts";
+import {
+  inspectLocalEngine,
+  makeProcessTranslator,
+  startLocalEngine,
+  translatedText,
+} from "./ProcessTranslator.ts";
 import { makeTranslationService } from "./TranslationService.ts";
 import { ProcessTranslationBatch, ProcessTranslationBatchResult } from "@t3tools/contracts";
 import * as Schema from "effect/Schema";
+
+it("reports missing tooling on a clean profile even under memory pressure and returns no replacements", async () => {
+  await using profile = await NodeFSP.mkdtempDisposable(
+    NodePath.join(NodeOS.tmpdir(), "translation-"),
+  );
+  const host = {
+    platform: "win32",
+    arch: "x64",
+    home: profile.path,
+    systemRoot: profile.path,
+    freeMemoryBytes: () => 1024 ** 3,
+  } as const;
+  const service = makeTranslationService({
+    inspect: (signal) => inspectLocalEngine(signal, host),
+    start: (signal, threads) => startLocalEngine(signal, host, threads),
+  });
+  try {
+    const input = { id: "clean", segments: ["Reviewing changes.", "Error: missing file"] };
+    expect(await service.batch(input)).toEqual([
+      { status: "unavailable", spans: [] },
+      { status: "unchanged", spans: [] },
+    ]);
+    expect((await service.status()).state).toBe("missing");
+    expect(await NodeFSP.readdir(profile.path)).toEqual([]);
+  } finally {
+    service.dispose();
+  }
+});
 
 it("never presents a partial response, changed number or markup as a translation", () => {
   const result = (content: string, finish = "stop") =>
