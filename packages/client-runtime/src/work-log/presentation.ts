@@ -37,6 +37,7 @@ import {
   type T3ToolSummaryCall,
 } from "@t3tools/client-runtime/t3ToolSummary";
 import { mSource, msg, plural, part } from "gt-i18n";
+import { commandSummary } from "./commandSummary.ts";
 import { t3ToolSentence } from "./t3ToolSentences.ts";
 import type { M } from "gt-i18n";
 
@@ -272,10 +273,24 @@ export function liveActivityToolStatus(status: string | undefined, presentTense:
   return "completed";
 }
 
+// Rows ask for their title on every update, and a script can be tens of kilobytes.
+const commandTitles = new WeakMap<
+  WorkLogPresentationEntry,
+  { readonly resolve: M; readonly title: string | undefined }
+>();
+
+function commandTitle(entry: WorkLogPresentationEntry, command: string, resolve: M) {
+  const known = commandTitles.get(entry);
+  if (known?.resolve === resolve) return known.title;
+  const title = commandSummary(command, resolve);
+  commandTitles.set(entry, { resolve, title });
+  return title;
+}
+
 export function workEntryCommandDescription(entry: WorkLogPresentationEntry, resolve: M) {
   const item = entry.structuredPayload;
   if (item?.type !== "command_execution") return undefined;
-  const label = item.description?.trim();
+  const label = item.description?.trim() || commandTitle(entry, item.input, resolve);
   if (!label) return undefined;
   const status = entry.toolLifecycleStatus;
   if (status === "declined") return resolve(msg`Declined · ${{ label }}`);

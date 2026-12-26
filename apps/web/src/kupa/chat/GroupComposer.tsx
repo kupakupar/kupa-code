@@ -14,7 +14,6 @@ import {
   RotateCwIcon,
   SendHorizontalIcon,
   SlidersHorizontalIcon,
-  SquareIcon,
   UsersRoundIcon,
   XIcon,
 } from "lucide-react";
@@ -78,6 +77,7 @@ import type { GroupChatMember, GroupMessageDraft, WhileWorking } from "../model/
 import { useNameList } from "../gateway/useNameList";
 import { commandSuggestions, FreshCommands } from "./commandSuggestions";
 import { ComposerSuggestions, type Suggestion, suggestionRowId } from "./ComposerSuggestions";
+import { StopGlyph, StopRuns } from "./StopRuns";
 
 export interface ComposerHandle {
   readonly focus: () => void;
@@ -915,18 +915,19 @@ export function GroupComposer({
             : gt`To ${{ names: nameList(recipients.members.map((member) => member.name)) }}`}
         </p>
         {working.length > 0 ? (
-          <Button
-            size="sm"
-            variant="outline"
-            className="@max-md:ms-auto"
-            aria-label={gt({ context: "stops every group member's current run" })`Stop all`}
-            onClick={() => onStop(working)}
-          >
-            <SquareIcon className="fill-current" />
-            <span className="hidden @lg:inline">
-              <T context="stops every group member's current run">Stop all</T>
-            </span>
-          </Button>
+          <StopRuns
+            members={working}
+            label={gt({ context: "stops every group member's current run" })`Stop all`}
+            button={
+              <Button size="sm" variant="outline" className="@max-md:ms-auto">
+                <StopGlyph />
+                <span className="hidden @lg:inline">
+                  <T context="stops every group member's current run">Stop all</T>
+                </span>
+              </Button>
+            }
+            onStop={onStop}
+          />
         ) : null}
         <Button size="sm" disabled={!canSend} onClick={() => send()}>
           <SendHorizontalIcon />

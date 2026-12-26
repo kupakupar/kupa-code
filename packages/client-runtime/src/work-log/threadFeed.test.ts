@@ -1721,7 +1721,7 @@ describe("buildThreadFeed", () => {
     );
     expect(presented.find((entry) => entry.type === "activity-group")).toMatchObject({
       id: "live-activity-row",
-      activities: [{ live: true, groupStandIn: { label: "Running vp" } }],
+      activities: [{ live: true, groupStandIn: { label: "Running · Check the code" } }],
     });
     expect(presented.some((entry) => entry.type === "thinking")).toBe(false);
   });
@@ -2382,7 +2382,7 @@ it("stops stranded thinking after a steer and follows the next thought or tool",
     expect(live[0]).toMatchObject(
       items.at(-1)!.type === "reasoning"
         ? { summary: "Thinking", thought: "next-thought" }
-        : { summary: "Running vp" },
+        : { summary: "Running · Check the code" },
     );
   }
   expect(first.status).toBe("running");

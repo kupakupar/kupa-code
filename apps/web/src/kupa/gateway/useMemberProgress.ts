@@ -26,6 +26,18 @@ export interface MemberProgress {
   } | null;
 }
 
+/** The task list the agent reported in its current run. A list left from an earlier run is none. */
+export function useRunTaskList({
+  thread,
+  threadRef,
+}: GroupChatMember): ReadonlyArray<OrchestrationV2PlanStep> {
+  const list = findLatestTaskList(useQuietThreadProjection(threadRef)?.projection ?? null);
+  const runId = thread.runtime?.activeRunId ?? null;
+  return list !== null && runId !== null && (list.reportedByRunId ?? list.runId) === runId
+    ? list.steps
+    : [];
+}
+
 /** What a member is in the middle of: its task list, what still runs, and the code it changed. */
 export function useMemberProgress(member: GroupChatMember): MemberProgress {
   const { thread, threadRef } = member;

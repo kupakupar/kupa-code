@@ -660,6 +660,10 @@
       "types": "./src/work-log/commandLabel.ts",
       "default": "./src/work-log/commandLabel.ts"
     },
+    "./work-log/command-summary": {
+      "types": "./src/work-log/commandSummary.ts",
+      "default": "./src/work-log/commandSummary.ts"
+    },
     "./work-log/embedded-scripts": {
       "types": "./src/work-log/embeddedScripts.ts",
       "default": "./src/work-log/embeddedScripts.ts"

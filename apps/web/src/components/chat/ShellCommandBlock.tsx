@@ -11,6 +11,7 @@ import { cn } from "../../lib/utils";
 import { RenderErrorBoundary } from "../RenderErrorBoundary";
 import { InlineButton } from "../ui/button";
 import { HighlightedTokens } from "./HighlightedTokens";
+import { MessageCopyButton } from "./MessageCopyButton";
 
 const WORD_CLASS_NAME = "[overflow-wrap:anywhere]";
 
@@ -116,6 +117,14 @@ export function ShellCommandBlock({
                 $
               </span>
               <CollapsibleCommand code={code} />
+              <span className="self-start">
+                <MessageCopyButton
+                  text={command?.trim() ?? ""}
+                  label={m(msg("Copy command"))}
+                  size="icon-xs"
+                  variant="ghost"
+                />
+              </span>
             </>
           ) : null}
           {status}

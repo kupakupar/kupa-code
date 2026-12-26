@@ -554,10 +554,12 @@ function GroupConversation({
         />
         <WorkingMembers
           members={group.members}
+          items={timeline.items}
           heldMembers={timeline.heldMembers}
           operable={operable}
           onStop={(members) => void controller.stop(members)}
           onResume={(members) => void controller.resumeQueues(members)}
+          onReveal={(id) => timelineRef.current?.reveal(id)}
         />
         <GroupComposer
           ref={composerRef}
