@@ -8727,6 +8727,20 @@
     " foi mantida."
   ],
   "ad460217507bcd86": ["Atualizado de ", ["previous"], " para ", ["current"], "."],
+  "9eeeb94bd10ca05c": [
+    "A versão ",
+    ["next"],
+    " não foi instalada porque outro programa estava usando um arquivo da pasta de instalação. A versão ",
+    ["current"],
+    " foi mantida. Feche esse programa e tente novamente."
+  ],
+  "9d114a3aeb97b7c4": [
+    "A versão ",
+    ["next"],
+    " não foi instalada porque não foi descompactada por completo. A versão ",
+    ["current"],
+    " foi mantida. Verifique o espaço livre em disco e tente novamente."
+  ],
   "f7cee07accc847db": "Todas as versões e mudanças no GitHub",
   "d7171425244c21b4": "O Kupa Code vai perguntar se você quer instalar quando elas terminarem.",
   "55d410de61f1d37f": "A instalação faz backup das suas conversas, fecha o app por cerca de um minuto e o abre de novo. Se falhar, a versão atual é mantida.",
@@ -22512,7 +22526,7 @@
   "bf51e139bf7b5f36": "Não foi possível baixar a atualização",
   "f2b9f0ec0a0cdd88": "Não foi possível iniciar o download da atualização",
   "090e7070ddac5217": "Verificando atualizações…",
-  "4d7577e2abf4f51c": ["O download da versão ", ["version"], " não terminou."],
+  "cf9971ceb08f1950": ["Falha ao baixar a versão ", ["version"], "."],
   "9b6270295aed9be3": ["A versão ", ["version"], " está disponível."],
   "e23c1850acd9c2a7": ["Verificando o instalador da versão ", ["version"], "…"],
   "a501d83f62563b2f": ["Baixando a versão ", ["version"], " (", ["percent"], "%)"],

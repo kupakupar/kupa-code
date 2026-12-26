@@ -64,6 +64,7 @@ export async function authenticode(path: string): Promise<Signature> {
   throw new Error("Untrusted Windows installer signature");
 }
 
+// A question in message mode outlives its agent and waits for a new message, so a restart keeps it.
 function active(db: NodeSqlite.DatabaseSync) {
   return (
     db
@@ -71,7 +72,8 @@ function active(db: NodeSqlite.DatabaseSync) {
     EXISTS(SELECT 1 FROM orchestration_v2_projection_runs WHERE status IN ('queued','preparing','starting','running','waiting')) OR
     EXISTS(SELECT 1 FROM orchestration_v2_projection_provider_turns WHERE status IN ('pending','running')) OR
     EXISTS(SELECT 1 FROM orchestration_v2_projection_subagents WHERE status IN ('pending','running','waiting')) OR
-    EXISTS(SELECT 1 FROM orchestration_v2_projection_runtime_requests WHERE status='pending') OR
+    EXISTS(SELECT 1 FROM orchestration_v2_projection_runtime_requests WHERE status='pending'
+      AND COALESCE(json_extract(payload_json,'$.responseCapability.type'),'live')<>'message') OR
     EXISTS(SELECT 1 FROM orchestration_v2_effect_outbox WHERE status IN ('pending','running'))
     AS busy`)
       .get()?.busy !== 0
@@ -92,23 +94,17 @@ export function hasUpdateSpace(
   return dataFree > snapshotBytes && installFree > stagedBytes + (sameDisk ? snapshotBytes : 0);
 }
 
-export function readInstallFailure(ini: string, version: string) {
+type InstallFailure = NonNullable<NonNullable<DesktopUpdateState["lastInstall"]>["reason"]>;
+
+export function readInstallFailure(ini: string, version: string): InstallFailure | undefined {
   if (!stableVersion(version)) return;
   const section = ini
     .replace(/^\uFEFF/, "")
     .split(/^\[install\]\s*$/im)[1]
     ?.split(/^\[/m)[0];
   if (!section || section.match(/^version=(.*)$/im)?.[1]?.trim() !== version) return;
-  switch (section.match(/^reason=(.*)$/im)?.[1]?.trim()) {
-    case "in-use":
-      return "安装目录中的文件仍在使用，已保留旧版。请关闭占用程序后重试。";
-    case "unpack":
-      return "新版解压或校验失败，已保留旧版。请检查磁盘空间后重试。";
-    case "replace":
-      return "更新替换失败，已恢复旧版。";
-    default:
-      return undefined;
-  }
+  const reason = section.match(/^reason=(.*)$/im)?.[1]?.trim();
+  return reason === "in-use" || reason === "unpack" || reason === "replace" ? reason : undefined;
 }
 
 export async function inspectInstall(cache: string | undefined, version: string, applied: boolean) {
@@ -124,13 +120,13 @@ export async function inspectInstall(cache: string | undefined, version: string,
   const stat = await NodeFSP.lstat(path);
   if (!stat.isFile() || stat.size > 4096) return;
   const raw = await NodeFSP.readFile(path);
-  const message = readInstallFailure(
+  const reason = readInstallFailure(
     raw.toString(raw[0] === 255 && raw[1] === 254 ? "utf16le" : "utf8"),
     version,
   );
-  if (!message) return;
+  if (!reason) return;
   await NodeFSP.unlink(path).catch(() => undefined);
-  return { message };
+  return { reason };
 }
 
 function checkHomeReleased(stateDir: string) {

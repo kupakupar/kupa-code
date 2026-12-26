@@ -245,13 +245,13 @@ function AboutVersionSection() {
     if (!bridge || !updateState) return;
     const version = updateState.downloadedVersion;
     if (action === "download") {
-      await downloadLocalUpdate(bridge, { notifyDownloaded: false });
+      await downloadLocalUpdate(bridge, { notifyDownloaded: false, showsState: true });
     } else if (action === "install" && updateState.installWhenIdle) {
       await bridge.cancelPendingInstall?.();
     } else if (action === "install" && waitsForTasks && version) {
       await bridge.installUpdate(version, { whenIdle: true });
     } else if (action === "install") {
-      await confirmAndInstallLocalUpdate(bridge, updateState);
+      await confirmAndInstallLocalUpdate(bridge, updateState, { showsState: true });
     } else {
       void checkProviderUpdates();
       await checkForLocalUpdate(bridge);

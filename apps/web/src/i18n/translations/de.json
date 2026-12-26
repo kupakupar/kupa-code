@@ -8750,6 +8750,20 @@
     " wurde beibehalten."
   ],
   "ad460217507bcd86": ["Von ", ["previous"], " auf ", ["current"], " aktualisiert."],
+  "9eeeb94bd10ca05c": [
+    "Version ",
+    ["next"],
+    " wurde nicht installiert, weil ein anderes Programm eine Datei im Installationsordner verwendet hat. ",
+    ["current"],
+    " wurde beibehalten. Schließe dieses Programm und versuche es erneut."
+  ],
+  "9d114a3aeb97b7c4": [
+    "Version ",
+    ["next"],
+    " wurde nicht installiert, weil sie nicht vollständig entpackt wurde. ",
+    ["current"],
+    " wurde beibehalten. Prüfe den freien Speicherplatz und versuche es erneut."
+  ],
   "f7cee07accc847db": "Alle Versionen und Änderungen auf GitHub",
   "d7171425244c21b4": "Kupa Code fragt dich nach der Installation, sobald sie fertig sind.",
   "55d410de61f1d37f": "Bei der Installation werden deine Unterhaltungen gesichert, die App wird für etwa eine Minute geschlossen und dann wieder geöffnet. Schlägt sie fehl, bleibt die aktuelle Version erhalten.",
@@ -22572,7 +22586,7 @@
   "bf51e139bf7b5f36": "Update konnte nicht heruntergeladen werden",
   "f2b9f0ec0a0cdd88": "Download des Updates konnte nicht gestartet werden",
   "090e7070ddac5217": "Suche nach Updates…",
-  "4d7577e2abf4f51c": ["Der Download von ", ["version"], " wurde nicht abgeschlossen."],
+  "cf9971ceb08f1950": ["Der Download von ", ["version"], " ist fehlgeschlagen."],
   "9b6270295aed9be3": ["Version ", ["version"], " ist verfügbar."],
   "e23c1850acd9c2a7": ["Installationsprogramm von ", ["version"], " wird geprüft …"],
   "a501d83f62563b2f": [["version"], " wird heruntergeladen (", ["percent"], " %)"],

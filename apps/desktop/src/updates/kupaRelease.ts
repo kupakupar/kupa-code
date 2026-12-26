@@ -1,5 +1,6 @@
 import { KUPA_REPOSITORY, KUPA_REPOSITORY_URL } from "@t3tools/shared/cliRelease";
 import { compareSemverVersions } from "@t3tools/shared/semver";
+import * as Schema from "effect/Schema";
 import type { UpdateInfo } from "electron-updater";
 import { parseUpdateInfo } from "electron-updater/out/providers/Provider.js";
 
@@ -63,6 +64,15 @@ export interface KupaRelease {
   asset?: URL;
 }
 
+/** A release that was read and turned down, as opposed to one that could not be read. */
+export class RefusedRelease extends Schema.TaggedError<RefusedRelease>()("RefusedRelease", {
+  detail: Schema.String,
+}) {
+  override get message(): string {
+    return this.detail;
+  }
+}
+
 export async function readWindowsRelease(input: {
   readonly request: (url: URL) => Promise<string | null>;
   readonly currentVersion: string;
@@ -70,7 +80,8 @@ export async function readWindowsRelease(input: {
   readonly local?: string;
 }): Promise<KupaRelease> {
   const local = loopbackFeed(input.local);
-  if (input.local !== undefined && !local) throw new Error("Invalid simulation origin");
+  if (input.local !== undefined && !local)
+    throw new RefusedRelease({ detail: "Invalid simulation origin" });
   let base = local + "/";
   let tagVersion: string | undefined;
   let body: string | undefined;
@@ -83,7 +94,8 @@ export async function readWindowsRelease(input: {
       fallback = true;
       return input.request(new URL(latestPage));
     });
-    if (!json || json.length > 4_000_000) throw new Error("Invalid Kupa release");
+    if (!json || json.length > 4_000_000)
+      throw new RefusedRelease({ detail: "Invalid Kupa release" });
     const data: unknown = JSON.parse(json);
     if (
       !data ||
@@ -95,9 +107,9 @@ export async function readWindowsRelease(input: {
       ("prerelease" in data && data.prerelease !== false) ||
       ("assets" in data && !Array.isArray(data.assets))
     )
-      throw new Error("Expected a public stable release");
+      throw new RefusedRelease({ detail: "Expected a public stable release" });
     tagVersion = data.tag_name.replace(/^v/, "");
-    if (!stableVersion(tagVersion)) throw new Error("Invalid stable tag");
+    if (!stableVersion(tagVersion)) throw new RefusedRelease({ detail: "Invalid stable tag" });
     // Older releases may predate latest.yml. Never offer a same-version rebuild.
     if (!newerStable(tagVersion, input.currentVersion)) {
       return { info: { version: tagVersion, files: [], path: "", sha512: "", releaseDate: "" } };
@@ -120,13 +132,14 @@ export async function readWindowsRelease(input: {
           (size === undefined || ("size" in a && a.size === size)),
       )
     ) {
-      throw new Error("Missing or inconsistent Kupa release asset");
+      throw new RefusedRelease({ detail: "Missing or inconsistent Kupa release asset" });
     }
   };
   requireAsset("latest.yml");
   const url = new URL("latest.yml", base);
   const raw = await input.request(url);
-  if (!raw || raw.length > 1_000_000) throw new Error("Invalid update manifest");
+  if (!raw || raw.length > 1_000_000)
+    throw new RefusedRelease({ detail: "Invalid update manifest" });
   const manifest = parseUpdateInfo(raw, "latest.yml", url);
   const { version, files } = manifest;
   if (
@@ -136,7 +149,7 @@ export async function readWindowsRelease(input: {
     !Array.isArray(files) ||
     !["x64", "arm64"].includes(input.arch)
   )
-    throw new Error("Invalid Kupa release version");
+    throw new RefusedRelease({ detail: "Invalid Kupa release version" });
   const filename = "Kupa-Code-" + version + "-" + input.arch + ".exe";
   const found = files.filter((f) => f?.url === filename);
   const file = found[0];
@@ -154,7 +167,7 @@ export async function readWindowsRelease(input: {
     (manifest.sha512 !== undefined && manifest.sha512 !== file.sha512) ||
     "packages" in manifest
   ) {
-    throw new Error("Invalid Kupa installer name, size or SHA-512");
+    throw new RefusedRelease({ detail: "Invalid Kupa installer name, size or SHA-512" });
   }
   requireAsset(filename, file.size);
   // Never forward arbitrary package URLs, installer flags or fallback checksums from YAML.

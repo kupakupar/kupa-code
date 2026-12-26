@@ -11,6 +11,7 @@ import * as Schema from "effect/Schema";
 import * as Scope from "effect/Scope";
 
 import * as Electron from "electron";
+import { msg } from "gt-i18n";
 import {
   AppImageUpdater,
   autoUpdater,
@@ -20,6 +21,7 @@ import {
   type UpdateInfo,
 } from "electron-updater";
 import { Provider, type ProviderRuntimeOptions } from "electron-updater/out/providers/Provider.js";
+import { m } from "../i18n/messages.ts";
 import {
   permitsUpdateRequest,
   readWindowsRelease,
@@ -372,14 +374,23 @@ export const make = ElectronUpdater.of({
     confirm: async (version, signature) => {
       const result = await Electron.dialog.showMessageBox({
         type: "warning",
-        title: "Kupa Code 更新",
-        message: "安装 Kupa Code " + version + " 并重启？",
-        detail:
-          (signature === "signed"
-            ? "Windows 签名有效。"
-            : "此安装包未签名，Windows 无法验证发布者。") +
-          "已核对文件大小和 SHA-512。将再次检查运行任务，备份会话数据库并关闭客户端，更新通常需要约一分钟。",
-        buttons: ["取消", "安装并重启"],
+        title: "Kupa Code",
+        message: m(msg`Install Kupa Code ${{ version }} and restart?`),
+        detail: [
+          signature === "signed"
+            ? m(msg("Windows confirmed the publisher's signature."))
+            : m(
+                msg(
+                  "This installer has no code signature, so Windows cannot confirm who published it. Its size and SHA-512 checksum match the release.",
+                ),
+              ),
+          m(
+            msg(
+              "Kupa Code checks for running tasks again, backs up your conversations, closes for about a minute, and opens again.",
+            ),
+          ),
+        ].join("\n\n"),
+        buttons: [m(msg("Cancel")), m(msg("Install and restart"))],
         cancelId: 0,
         defaultId: 0,
         noLink: true,

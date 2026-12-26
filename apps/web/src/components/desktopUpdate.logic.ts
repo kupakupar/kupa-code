@@ -246,6 +246,29 @@ export function getDesktopUpdateHoldText(
   }
 }
 
+/** How the last install ended, which the app only learns when it opens again. */
+export function getLastInstallText(
+  last: NonNullable<DesktopUpdateState["lastInstall"]>,
+  resolve: MessageResolver = mSource,
+): string {
+  const { fromVersion: current, toVersion: next } = last;
+  if (last.outcome === "applied") {
+    return resolve(msg`Updated from ${{ previous: current }} to ${{ current: next }}.`);
+  }
+  switch (last.reason) {
+    case "in-use":
+      return resolve(
+        msg`Version ${{ next }} was not installed because another program was using a file in the install folder. ${{ current }} was kept. Close that program and try again.`,
+      );
+    case "unpack":
+      return resolve(
+        msg`Version ${{ next }} was not installed because it did not unpack completely. ${{ current }} was kept. Check your free disk space and try again.`,
+      );
+    default:
+      return resolve(msg`Version ${{ next }} was not installed. ${{ current }} was kept.`);
+  }
+}
+
 /** One line for where this app's own update stands. Null leaves the default description. */
 export function getDesktopUpdateStatusText(
   state: DesktopUpdateState,
@@ -258,7 +281,7 @@ export function getDesktopUpdateStatusText(
       return resolve(msg("Checking for updates…"));
     case "available":
       return state.errorContext === "download"
-        ? resolve(msg`The download of ${{ version }} did not finish.`)
+        ? resolve(msg`The download of ${{ version }} failed.`)
         : resolve(msg`Version ${{ version }} is available.`);
     case "downloading": {
       const percent = Math.floor(state.downloadPercent ?? 0);
@@ -274,7 +297,7 @@ export function getDesktopUpdateStatusText(
         : resolve(msg`Version ${{ version }} is ready to install.`);
     case "error":
       if (state.errorContext === "download") {
-        return resolve(msg`The download of ${{ version }} did not finish.`);
+        return resolve(msg`The download of ${{ version }} failed.`);
       }
       return state.downloadedVersion
         ? resolve(

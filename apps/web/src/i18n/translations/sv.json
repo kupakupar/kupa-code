@@ -8639,6 +8639,20 @@
   "2e819fb0295e26db": "Nedladdningsförlopp",
   "cf8b95ddd0051d91": ["Version ", ["next"], " installerades inte. ", ["current"], " finns kvar."],
   "ad460217507bcd86": ["Uppdaterad från ", ["previous"], " till ", ["current"], "."],
+  "9eeeb94bd10ca05c": [
+    "Version ",
+    ["next"],
+    " installerades inte eftersom ett annat program använde en fil i installationsmappen. ",
+    ["current"],
+    " har behållits. Stäng programmet och försök igen."
+  ],
+  "9d114a3aeb97b7c4": [
+    "Version ",
+    ["next"],
+    " installerades inte eftersom den inte packades upp helt. ",
+    ["current"],
+    " har behållits. Kontrollera ledigt diskutrymme och försök igen."
+  ],
   "f7cee07accc847db": "Alla versioner och ändringar på GitHub",
   "d7171425244c21b4": "Kupa Code frågar om du vill installera när de är klara.",
   "55d410de61f1d37f": "Installationen säkerhetskopierar dina konversationer, stänger appen i ungefär en minut och öppnar den igen. Om den misslyckas behålls den nuvarande versionen.",
@@ -22372,7 +22386,7 @@
   "bf51e139bf7b5f36": "Kunde inte ladda ned uppdateringen",
   "f2b9f0ec0a0cdd88": "Kunde inte starta nedladdningen av uppdateringen",
   "090e7070ddac5217": "Söker efter uppdateringar…",
-  "4d7577e2abf4f51c": ["Nedladdningen av ", ["version"], " blev inte klar."],
+  "cf9971ceb08f1950": ["Det gick inte att hämta version ", ["version"], "."],
   "9b6270295aed9be3": ["Version ", ["version"], " är tillgänglig."],
   "e23c1850acd9c2a7": ["Kontrollerar installationsprogrammet för ", ["version"], "…"],
   "a501d83f62563b2f": ["Laddar ner ", ["version"], " (", ["percent"], " %)"],

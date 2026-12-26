@@ -471,7 +471,7 @@ describe("DesktopUpdates", () => {
         assert.notInclude(Object.values(loggedAnnotation).map(String).join(" "), "secret");
         assert.equal(
           state.message,
-          "Electron updater failed to check for updates on channel default.",
+          "Could not get release information from GitHub. Check your network or proxy, then try again.",
         );
         assert.notInclude(state.message ?? "", "secret");
       }),

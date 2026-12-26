@@ -8746,6 +8746,20 @@
     " a été conservée."
   ],
   "ad460217507bcd86": ["Mise à jour de ", ["previous"], " vers ", ["current"], " effectuée."],
+  "9eeeb94bd10ca05c": [
+    "La version ",
+    ["next"],
+    " n’a pas été installée, car un autre programme utilisait un fichier du dossier d’installation. La version ",
+    ["current"],
+    " a été conservée. Fermez ce programme, puis réessayez."
+  ],
+  "9d114a3aeb97b7c4": [
+    "La version ",
+    ["next"],
+    " n’a pas été installée, car elle ne s’est pas décompressée entièrement. La version ",
+    ["current"],
+    " a été conservée. Vérifiez l’espace disque disponible, puis réessayez."
+  ],
   "f7cee07accc847db": "Toutes les versions et modifications sur GitHub",
   "d7171425244c21b4": "Kupa Code vous proposera l’installation quand elles seront terminées.",
   "55d410de61f1d37f": "L’installation sauvegarde vos conversations, ferme l’application pendant environ une minute, puis la rouvre. En cas d’échec, la version actuelle est conservée.",
@@ -22612,7 +22626,7 @@
   "bf51e139bf7b5f36": "Impossible de télécharger la mise à jour",
   "f2b9f0ec0a0cdd88": "Impossible de lancer le téléchargement de la mise à jour",
   "090e7070ddac5217": "Recherche de mises à jour…",
-  "4d7577e2abf4f51c": ["Le téléchargement de ", ["version"], " ne s’est pas terminé."],
+  "cf9971ceb08f1950": ["Le téléchargement de ", ["version"], " a échoué."],
   "9b6270295aed9be3": ["La version ", ["version"], " est disponible."],
   "e23c1850acd9c2a7": ["Vérification du programme d’installation de ", ["version"], "…"],
   "a501d83f62563b2f": ["Téléchargement de ", ["version"], " (", ["percent"], " %)"],

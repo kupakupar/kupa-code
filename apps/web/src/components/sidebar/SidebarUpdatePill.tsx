@@ -156,12 +156,19 @@ const toastUpdateError: ReportLocalUpdateError = (title, description) => {
   toastManager.add(stackedThreadToast({ type: "error", title, description }));
 };
 
+interface LocalUpdateOptions {
+  readonly reportError?: ReportLocalUpdateError;
+  /** The caller shows the update state, so a toast would repeat it over the retry button. */
+  readonly showsState?: boolean;
+}
+
 export async function downloadLocalUpdate(
   bridge: DesktopBridge,
   {
     notifyDownloaded,
     reportError = toastUpdateError,
-  }: { readonly notifyDownloaded: boolean; readonly reportError?: ReportLocalUpdateError },
+    showsState = false,
+  }: LocalUpdateOptions & { readonly notifyDownloaded: boolean },
 ): Promise<string | null> {
   try {
     const result = await bridge.downloadUpdate();
@@ -169,7 +176,7 @@ export async function downloadLocalUpdate(
       showDesktopUpdateDownloadedToast(bridge, result.state, await getMessages());
     }
     const actionError = getDesktopUpdateActionError(result);
-    if (actionError)
+    if (actionError && !showsState)
       reportError((await getMessages())(msg("Could not download update")), actionError);
     return result.completed ? getDesktopUpdateDownloadedVersion(result.state) : null;
   } catch (error) {
@@ -206,7 +213,7 @@ export async function checkForLocalUpdate(bridge: DesktopBridge): Promise<void> 
 export async function installLocalUpdate(
   bridge: DesktopBridge,
   expectedVersion: string,
-  reportError: ReportLocalUpdateError = toastUpdateError,
+  { reportError = toastUpdateError, showsState = false }: LocalUpdateOptions = {},
 ): Promise<boolean> {
   try {
     const result = await installDesktopUpdate(bridge, expectedVersion);
@@ -214,6 +221,7 @@ export async function installLocalUpdate(
     const m = await getMessages();
     const actionError = getDesktopUpdateActionError(result, expectedVersion, m);
     if (actionError) {
+      if (showsState) return false;
       if (result.state.installHold?.reason !== "active-work") {
         reportError(m(msg("Could not install update")), actionError);
       } else if (reportError === toastUpdateError) {
@@ -243,12 +251,13 @@ export async function installLocalUpdate(
 export async function confirmAndInstallLocalUpdate(
   bridge: DesktopBridge,
   state: DesktopUpdateState,
+  options?: LocalUpdateOptions,
 ) {
   const version = state.downloadedVersion;
   if (!version) return;
   // The Windows app checks the installer first, then asks in its own window.
   if (isWindowsPlatform(navigator.platform)) {
-    await installLocalUpdate(bridge, version);
+    await installLocalUpdate(bridge, version, options);
     return;
   }
   const m = await getMessages();
@@ -476,7 +485,7 @@ export function SidebarUpdatePill({ appOnRail = false }: { readonly appOnRail?: 
         ...(bridge && action !== "none"
           ? {
               installLocal: (reportError, version) =>
-                installLocalUpdate(bridge, version, reportError),
+                installLocalUpdate(bridge, version, { reportError }),
             }
           : {}),
       }),

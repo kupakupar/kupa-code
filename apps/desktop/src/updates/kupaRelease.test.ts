@@ -144,7 +144,7 @@ describe("Kupa Windows release boundary", () => {
   });
   it("binds a rollback notice to the attempted version", () => {
     const ini = "[install]\r\nversion=0.1.19\r\nreason=replace\r\n";
-    expect(readInstallFailure(ini, next)).toContain("已恢复");
+    expect(readInstallFailure(ini, next)).toBe("replace");
     expect(readInstallFailure(ini, currentVersion)).toBeUndefined();
     expect(readInstallFailure(ini.replace("replace", "other"), next)).toBeUndefined();
   });
@@ -177,16 +177,21 @@ describe("Kupa Windows release boundary", () => {
       "projection_runtime_requests",
       "effect_outbox",
     ]) {
-      db.exec("CREATE TABLE orchestration_v2_" + table + "(status TEXT)");
+      db.exec("CREATE TABLE orchestration_v2_" + table + "(status TEXT, payload_json TEXT)");
     }
     const runs = "orchestration_v2_projection_runs";
-    db.exec("INSERT INTO " + runs + " VALUES ('running')");
+    db.exec("INSERT INTO " + runs + "(status) VALUES ('running')");
     expect(await checkTasks(dir, false)).toEqual({ reason: "active-work" });
     owner.exec("BEGIN EXCLUSIVE");
     await expect(checkTasks(dir, true, true)).rejects.toThrow();
     owner.exec("ROLLBACK");
     await expect(snapshotTasks(dir, currentVersion, next)).rejects.toThrow();
     db.exec("UPDATE " + runs + " SET status='completed'");
+    const question = (type: string) => JSON.stringify({ responseCapability: { type } });
+    const requests = "orchestration_v2_projection_runtime_requests";
+    db.prepare("INSERT INTO " + requests + " VALUES ('pending', ?)").run(question("live"));
+    expect(await checkTasks(dir, false)).toEqual({ reason: "active-work" });
+    db.prepare("UPDATE " + requests + " SET payload_json=?").run(question("message"));
     expect(await checkTasks(dir, true)).toBeUndefined();
     await snapshotTasks(dir, currentVersion, next);
     const home = NodePath.join(dir, "update-backups");

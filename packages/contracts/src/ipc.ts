@@ -288,6 +288,8 @@ const LastInstall = Schema.Struct({
   fromVersion: Schema.String,
   toVersion: Schema.String,
   outcome: Schema.Literals(["applied", "not-applied", "rolled-back"]),
+  /** What the installer reported when it put the old version back. */
+  reason: Schema.optionalKey(Schema.Literals(["in-use", "unpack", "replace"])),
   at: Schema.Number,
 });
 

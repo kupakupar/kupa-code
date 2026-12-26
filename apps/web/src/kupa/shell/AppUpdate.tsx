@@ -9,6 +9,7 @@ import {
   getDesktopUpdateHold,
   getDesktopUpdateHoldText,
   getDesktopUpdateStatusText,
+  getLastInstallText,
   resolveDesktopUpdateButtonAction,
 } from "~/components/desktopUpdate.logic";
 import { checkForLocalUpdate } from "~/components/sidebar/SidebarUpdatePill";
@@ -143,16 +144,11 @@ export function AppUpdateDetails({
           <div className="h-full rounded-full bg-primary" style={{ width: `${percent}%` }} />
         </div>
       ) : null}
-      {state.errorContext !== null && state.message ? (
+      {state.errorContext !== null && state.message && !state.installHold ? (
         <p className="break-words">{state.message}</p>
       ) : null}
-      {last && last.outcome !== "applied" && action === "none" ? (
-        <p>
-          {gt`Version ${{ next: last.toVersion }} was not installed. ${{ current: last.fromVersion }} was kept.`}
-        </p>
-      ) : null}
-      {last?.outcome === "applied" && action === "none" ? (
-        <p>{gt`Updated from ${{ previous: last.fromVersion }} to ${{ current: last.toVersion }}.`}</p>
+      {last && state.errorContext === null && (last.outcome !== "applied" || action === "none") ? (
+        <p>{getLastInstallText(last, m)}</p>
       ) : null}
       {hold ? (
         <div role="status" className="flex gap-2 rounded-lg bg-muted/60 p-3 text-foreground">

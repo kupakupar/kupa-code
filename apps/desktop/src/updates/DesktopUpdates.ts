@@ -49,7 +49,13 @@ import {
   releaseNotesOfOfferedVersion,
 } from "./releaseNotes.ts";
 import { inspectInstall } from "./windowsUpdateSafety.ts";
-import { loopbackFeed, newerStable, officialUpdateFeed, stableVersion } from "./kupaRelease.ts";
+import {
+  loopbackFeed,
+  newerStable,
+  officialUpdateFeed,
+  RefusedRelease,
+  stableVersion,
+} from "./kupaRelease.ts";
 import { desktopUpdateChannelOf } from "@t3tools/shared/cliRelease";
 import { compareSemverVersions } from "@t3tools/shared/semver";
 import {
@@ -318,6 +324,35 @@ export function describeUpdateErrorCause(cause: unknown): string {
   }
 }
 
+const isRefusedRelease = Schema.is(RefusedRelease);
+const REFUSED_INSTALLER = msg(
+  "The installer does not match the published release, so it was discarded. Download it again.",
+);
+
+/** What the user can act on. The log keeps the technical cause. */
+function updateFailureText(during: "check" | "download", cause: unknown): string {
+  if (during === "download") {
+    return /CHECKSUM_MISMATCH/.test(describeUpdateErrorCause(cause))
+      ? m(REFUSED_INSTALLER)
+      : m(
+          msg(
+            "The download stopped before it finished. Check your network or proxy, then try again.",
+          ),
+        );
+  }
+  return isRefusedRelease(cause)
+    ? m(
+        msg(
+          "The published release is incomplete or inconsistent, so it was refused. Your current version is not affected.",
+        ),
+      )
+    : m(
+        msg(
+          "Could not get release information from GitHub. Check your network or proxy, then try again.",
+        ),
+      );
+}
+
 function parseAppUpdateYml(raw: string): Effect.Effect<Option.Option<AppUpdateYmlConfig>> {
   const entries: Record<string, string> = {};
   for (const line of raw.split("\n")) {
@@ -446,7 +481,6 @@ export const make = Effect.gen(function* () {
   let previousInstallTarget: string | undefined;
   let lastInstall: DesktopUpdateState["lastInstall"];
   let previousVersion: string | undefined;
-  let installFailure: string | undefined;
   const safety = electronUpdater.windows;
   type Hold = NonNullable<DesktopUpdateState["installHold"]>;
   type Request = { version: string };
@@ -559,11 +593,15 @@ export const make = Effect.gen(function* () {
     if (policy.mode === "off")
       return Option.some(policy.message ?? "Updates are turned off on this machine.");
     if (policy.feedUrl !== undefined)
-      return Option.some("此版本仅允许 Kupa Code 官方发布源，已停用自定义更新源。");
+      return Option.some(
+        m(msg("Updates are off: this version only accepts official Kupa Code releases.")),
+      );
     if (feed && !officialFeed && !mockUpdates)
-      return Option.some("更新源未通过 Kupa Code 官方发布源校验。");
+      return Option.some(
+        m(msg("Updates are off: this copy does not point at the official Kupa Code releases.")),
+      );
     if (windows && !stableVersion(environment.appVersion))
-      return Option.some("预览版本不接入正式更新通道。");
+      return Option.some(m(msg("Updates are off: this is a preview version.")));
     return Option.fromNullishOr(
       getAutoUpdateDisabledReason({
         policy,
@@ -743,7 +781,11 @@ export const make = Effect.gen(function* () {
               // A failed check does not withdraw the offer an earlier check found.
               current.status === "available" || current.status === "manual"
                 ? { ...current, checkedAt: failedAt }
-                : reduceDesktopUpdateStateOnCheckFailure(current, error.message, failedAt),
+                : reduceDesktopUpdateStateOnCheckFailure(
+                    current,
+                    updateFailureText("check", error.cause),
+                    failedAt,
+                  ),
             );
             yield* logUpdaterError(error.message, {
               errorTag: error._tag,
@@ -764,8 +806,11 @@ export const make = Effect.gen(function* () {
         );
   });
 
-  const failDownload = Effect.fn("desktop.updates.failDownload")(function* (message: string) {
-    yield* updateState((current) => reduceDesktopUpdateStateOnDownloadFailure(current, message));
+  const failDownload = Effect.fn("desktop.updates.failDownload")(function* (
+    message: string,
+    text: string = message,
+  ) {
+    yield* updateState((current) => reduceDesktopUpdateStateOnDownloadFailure(current, text));
     yield* logUpdaterWarning(message);
   });
 
@@ -853,23 +898,24 @@ export const make = Effect.gen(function* () {
       if (source === "explicit") {
         // electron-updater downloads what its last check found, which can be hours old.
         yield* logUpdaterInfo("checking for updates", { reason: "download" });
-        const checked = yield* runUpdaterCheck(
+        const checkFailure = yield* runUpdaterCheck(
           offered.channel !== desktopUpdateChannelOf(environment.appVersion),
         ).pipe(
-          Effect.as(true),
+          Effect.as(null),
           // A failed check keeps electron-updater's earlier result, so the known offer still downloads.
           Effect.catchTags({
             ElectronUpdaterCheckForUpdatesError: (error) =>
               logUpdaterWarning(error.message, {
                 errorTag: error._tag,
                 cause: describeUpdateErrorCause(error.cause),
-              }).pipe(Effect.as(false)),
+              }).pipe(Effect.as(updateFailureText("check", error.cause))),
           }),
         );
         // That earlier result can be older than the version a recovery must restore.
-        if (!checked && (windows || officialFeed || minimumVersion !== undefined)) {
+        if (checkFailure !== null && (windows || officialFeed || minimumVersion !== undefined)) {
           yield* failDownload(
             `Could not check for ${minimumVersion ?? offered.availableVersion} again.`,
+            checkFailure,
           );
           return { accepted: true, completed: false };
         }
@@ -909,7 +955,7 @@ export const make = Effect.gen(function* () {
           yield* updateState((s) =>
             reduceDesktopUpdateStateOnDownloadFailure(
               reduceDesktopUpdateStateOnDownloadLost(s),
-              "更新包校验失败，请重新下载。",
+              m(REFUSED_INSTALLER),
             ),
           );
           return { accepted: true, completed: false };
@@ -927,7 +973,10 @@ export const make = Effect.gen(function* () {
           function* (error) {
             const cause = describeUpdateErrorCause(error.cause);
             yield* updateState((current) =>
-              reduceDesktopUpdateStateOnDownloadFailure(current, `${error.message} ${cause}`),
+              reduceDesktopUpdateStateOnDownloadFailure(
+                current,
+                updateFailureText("download", error.cause),
+              ),
             );
             yield* logUpdaterError(error.message, {
               errorTag: error._tag,
@@ -950,7 +999,10 @@ export const make = Effect.gen(function* () {
         const error = new DesktopUpdateUnexpectedActionError({ action: "download", cause });
         return Effect.gen(function* () {
           yield* updateState((current) =>
-            reduceDesktopUpdateStateOnDownloadFailure(current, error.message),
+            reduceDesktopUpdateStateOnDownloadFailure(
+              current,
+              updateFailureText("download", cause),
+            ),
           );
           yield* logUpdaterError(error.message, {
             errorTag: error._tag,
@@ -1056,13 +1108,13 @@ export const make = Effect.gen(function* () {
           ),
         ).pipe(Effect.orElseSucceed(() => undefined));
         if (result?.previous && stableVersion(fromVersion)) previousVersion = fromVersion;
-        if (result?.message) {
-          installFailure = result.message;
+        if (result?.reason) {
           lastInstall = {
             fromVersion,
             toVersion: targetVersion,
             at: startedAt ?? 0,
             outcome: "rolled-back",
+            reason: result.reason,
           };
           yield* removeInstallRecord;
           return { version: Option.some(targetVersion), pendingMs: 0 };
@@ -1113,7 +1165,6 @@ export const make = Effect.gen(function* () {
         ...createBaseUpdateState(channel, disabledReason, manualInstall, environment),
         ...(lastInstall ? { lastInstall } : {}),
         ...(previousVersion ? { previousVersion } : {}),
-        ...(installFailure && Option.isNone(disabledReason) ? { message: installFailure } : {}),
         // Callers fall back to the channel's reason only when nothing else turns updates off.
         ...(Option.isSome(disabledReason) &&
         disabledReason.value === Option.getOrUndefined(channelBlockedReason(channel))
@@ -1126,9 +1177,7 @@ export const make = Effect.gen(function* () {
       })),
     );
 
-  const recoverFailedInstall = Effect.fn("desktop.updates.recoverFailedInstall")(function* (
-    message: string,
-  ) {
+  const recoverFailedInstall = Effect.gen(function* () {
     const ownsRecovery = yield* Ref.modify(activeUpdateActionRef, (activeAction) =>
       Option.isSome(activeAction) && activeAction.value === "install"
         ? ([true, Option.some<UpdateAction>("install-recovery")] as const)
@@ -1149,7 +1198,12 @@ export const make = Effect.gen(function* () {
         concurrency: "unbounded",
         discard: true,
       }).pipe(Effect.exit);
-      yield* updateState((current) => reduceDesktopUpdateStateOnInstallFailure(current, message));
+      yield* updateState((current) =>
+        reduceDesktopUpdateStateOnInstallFailure(
+          current,
+          m(msg("The installer did not run, so nothing changed. Try again.")),
+        ),
+      );
       if (Exit.isFailure(restartExit)) {
         yield* logUpdaterError("Desktop update install recovery could not restart every backend.");
       }
@@ -1159,7 +1213,7 @@ export const make = Effect.gen(function* () {
       ),
       Effect.ensuring(finishUpdateAction("install-recovery")),
     );
-  });
+  }).pipe(Effect.withSpan("desktop.updates.recoverFailedInstall"));
 
   let preparingInstall: { error: Option.Option<unknown> } | undefined;
   const checkIdle = Effect.fn("desktop.updates.checkIdle")(function* (final: boolean) {
@@ -1261,7 +1315,7 @@ export const make = Effect.gen(function* () {
               yield* updateState((s) =>
                 reduceDesktopUpdateStateOnDownloadFailure(
                   reduceDesktopUpdateStateOnDownloadLost(s),
-                  "安装包已更改或无法验证，请重新下载。",
+                  m(REFUSED_INSTALLER),
                 ),
               );
               yield* finishUpdateAction("install");
@@ -1342,7 +1396,7 @@ export const make = Effect.gen(function* () {
               ),
             ).pipe(Effect.exit);
             if (Exit.isFailure(saved)) {
-              yield* recoverFailedInstall("更新前备份校验失败，已取消安装。");
+              yield* recoverFailedInstall;
               yield* updateState((s) => ({ ...s, installHold: { reason: "backup-failed" } }));
               return { ...refused, failed: true };
             }
@@ -1350,11 +1404,11 @@ export const make = Effect.gen(function* () {
               Effect.option,
             );
             if (Option.isNone(signature) || signature.value !== state.packageSignature) {
-              yield* recoverFailedInstall("安装前校验失败，已取消安装。");
+              yield* recoverFailedInstall;
               yield* updateState((s) =>
                 reduceDesktopUpdateStateOnDownloadFailure(
                   reduceDesktopUpdateStateOnDownloadLost(s),
-                  "安装包无法验证，请重新下载。",
+                  m(REFUSED_INSTALLER),
                 ),
               );
               return { ...refused, failed: true };
@@ -1369,7 +1423,7 @@ export const make = Effect.gen(function* () {
           Effect.catchTags({
             ElectronUpdaterQuitAndInstallError: Effect.fn("desktop.updates.handleInstallFailure")(
               function* (error) {
-                yield* recoverFailedInstall(error.message);
+                yield* recoverFailedInstall;
                 yield* logUpdaterError(error.message, {
                   errorTag: error._tag,
                   cause: describeUpdateErrorCause(error.cause),
@@ -1381,14 +1435,14 @@ export const make = Effect.gen(function* () {
               },
             ),
           }),
-          Effect.onInterrupt(() => recoverFailedInstall("更新已中断。")),
+          Effect.onInterrupt(() => recoverFailedInstall),
           Effect.catchCause((cause) =>
             Effect.gen(function* () {
               if (Cause.hasInterruptsOnly(cause)) {
                 return yield* Effect.failCause(cause);
               }
               const error = new DesktopUpdateUnexpectedActionError({ action: "install", cause });
-              yield* recoverFailedInstall(error.message);
+              yield* recoverFailedInstall;
               yield* logUpdaterError(error.message, {
                 errorTag: error._tag,
                 cause: describeUpdateErrorCause(error.cause),
@@ -1609,7 +1663,7 @@ export const make = Effect.gen(function* () {
       cause,
     });
     if (Option.isSome(activeAction) && activeAction.value === "install") {
-      yield* recoverFailedInstall(error.message);
+      yield* recoverFailedInstall;
       yield* logUpdaterError(error.message, {
         errorTag: error._tag,
         cause: describeUpdateErrorCause(error.cause),
@@ -1623,7 +1677,7 @@ export const make = Effect.gen(function* () {
       yield* updateState(({ trackMismatch: _trackMismatch, ...current }) => ({
         ...current,
         status: "error",
-        message: error.message,
+        message: updateFailureText("check", error.cause),
         checkedAt,
         downloadPercent: null,
         errorContext: current.errorContext,
@@ -1755,7 +1809,6 @@ export const make = Effect.gen(function* () {
                         ...state,
                         notAppliedVersion: version.value,
                         ...(lastInstall ? { lastInstall } : {}),
-                        ...(installFailure ? { message: installFailure } : {}),
                       })),
                     ),
                   ),

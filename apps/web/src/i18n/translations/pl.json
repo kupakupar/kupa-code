@@ -9639,6 +9639,20 @@
     "."
   ],
   "ad460217507bcd86": ["Zaktualizowano z ", ["previous"], " do ", ["current"], "."],
+  "9eeeb94bd10ca05c": [
+    "Wersja ",
+    ["next"],
+    " nie została zainstalowana, ponieważ inny program używał pliku w folderze instalacji. Zachowano wersję ",
+    ["current"],
+    ". Zamknij ten program i spróbuj ponownie."
+  ],
+  "9d114a3aeb97b7c4": [
+    "Wersja ",
+    ["next"],
+    " nie została zainstalowana, ponieważ nie rozpakowała się w całości. Zachowano wersję ",
+    ["current"],
+    ". Sprawdź wolne miejsce na dysku i spróbuj ponownie."
+  ],
   "f7cee07accc847db": "Wszystkie wersje i zmiany na GitHubie",
   "d7171425244c21b4": "Gdy się zakończą, Kupa Code zapyta o instalację.",
   "55d410de61f1d37f": "Instalacja tworzy kopię zapasową rozmów, zamyka aplikację na około minutę i otwiera ją ponownie. Jeśli się nie powiedzie, obecna wersja zostanie zachowana.",
@@ -24135,7 +24149,7 @@
   "bf51e139bf7b5f36": "Nie udało się pobrać aktualizacji",
   "f2b9f0ec0a0cdd88": "Nie udało się rozpocząć pobierania aktualizacji",
   "090e7070ddac5217": "Sprawdzanie aktualizacji…",
-  "4d7577e2abf4f51c": ["Pobieranie wersji ", ["version"], " nie zostało ukończone."],
+  "cf9971ceb08f1950": ["Nie udało się pobrać wersji ", ["version"], "."],
   "9b6270295aed9be3": ["Wersja ", ["version"], " jest dostępna."],
   "e23c1850acd9c2a7": ["Sprawdzanie instalatora wersji ", ["version"], "…"],
   "a501d83f62563b2f": ["Pobieranie wersji ", ["version"], " (", ["percent"], "%)"],

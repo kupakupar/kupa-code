@@ -178,7 +178,7 @@ function SwitchPlan({
                 return downloadedVersion;
               },
               installLocal: (reportError, version) =>
-                installLocalUpdate(bridge, version, reportError),
+                installLocalUpdate(bridge, version, { reportError }),
             },
       ),
     );
