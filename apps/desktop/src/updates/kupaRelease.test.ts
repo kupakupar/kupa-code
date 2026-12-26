@@ -64,6 +64,10 @@ describe("Kupa Windows release boundary", () => {
     ])
       expect(loopbackFeed(bad)).toBeUndefined();
     expect(permitsUpdateRequest(base + name)).toBe(true);
+    const releases = "https://github.com/kupakupar/kupa-code/releases";
+    expect(permitsUpdateRequest(releases + "/latest")).toBe(true);
+    expect(permitsUpdateRequest(releases + "/tag/v1.2.3")).toBe(true);
+    expect(permitsUpdateRequest(releases + "/tag/v1.2.3/../../../../pingdotgg/t3code")).toBe(false);
     for (const bad of [
       base.replace("https", "http"),
       base.replace("kupakupar", "other"),

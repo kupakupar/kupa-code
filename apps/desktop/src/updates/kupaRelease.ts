@@ -5,6 +5,7 @@ import { parseUpdateInfo } from "electron-updater/out/providers/Provider.js";
 
 const releaseApi = "https://api.github.com/repos/" + KUPA_REPOSITORY + "/releases/latest";
 const latestPage = KUPA_REPOSITORY_URL + "/releases/latest";
+const releasePage = KUPA_REPOSITORY_URL + "/releases/tag/v";
 const downloads = KUPA_REPOSITORY_URL + "/releases/download/";
 const stable = /^(?:0|[1-9]\d{0,8})\.(?:0|[1-9]\d{0,8})\.(?:0|[1-9]\d{0,8})$/;
 export const stableVersion = (version: string) => stable.test(version);
@@ -43,6 +44,8 @@ export function permitsUpdateRequest(raw: string, local?: string): boolean {
     return (
       url.href === releaseApi ||
       url.href === latestPage ||
+      // GitHub answers latestPage with a redirect to the release it names.
+      (url.href.startsWith(releasePage) && stable.test(url.href.slice(releasePage.length))) ||
       (url.href.startsWith(downloads) &&
         /^\/[^/]+\/[^/]+\/releases\/download\/v?[\d.]+\/(?:latest\.yml|Kupa-Code-[\d.]+-(?:x64|arm64)\.exe)$/.test(
           url.pathname,
