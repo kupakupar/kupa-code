@@ -24,7 +24,12 @@ function EngineState({ state }: { state: ProcessTranslationStatus["state"] }) {
     case "lowMemory":
       return <T>Waiting: it needs 3 GB of free memory.</T>;
     case "missing":
-      return <T>Not found on this computer. Nothing is downloaded without asking you.</T>;
+      return (
+        <T>
+          Not found on this computer. It comes with Kupa CN Toolkit for Antigravity, so install that
+          first. The originals are shown until then. Kupa Code does not download it.
+        </T>
+      );
     case "unverified":
       return (
         <T>The files on this computer are not the version that was checked, so it stays off.</T>

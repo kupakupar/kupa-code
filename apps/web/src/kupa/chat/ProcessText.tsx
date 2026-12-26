@@ -3,6 +3,7 @@ import { LanguagesIcon } from "lucide-react";
 import { type ReactNode, useRef } from "react";
 
 import {
+  changeTranslationSettings,
   retryTranslation,
   showTranslation,
   type TranslationTrouble,
@@ -17,8 +18,9 @@ function TroubleText({ trouble }: { trouble: TranslationTrouble }) {
     case "lowMemory":
       return <T>Not enough free memory to translate</T>;
     case "missing":
+      return <T>Not translated: the model from Kupa CN Toolkit is not on this computer</T>;
     case "unverified":
-      return <T>The translation model was not found on this computer</T>;
+      return <T>Not translated: the model on this computer is not the version that was checked</T>;
     case "unsupported":
       return <T>This computer cannot run the translation model</T>;
     case "failed":
@@ -62,6 +64,13 @@ export function ProcessText({
               <TroubleText trouble={translation.trouble} />
               <button type="button" className={noteButton} onClick={retryTranslation}>
                 <T>Try again</T>
+              </button>
+              <button
+                type="button"
+                className={noteButton}
+                onClick={() => void changeTranslationSettings({ enabled: false })}
+              >
+                <T>Turn off translation</T>
               </button>
             </>
           ) : translation.shown === "original" ? (
