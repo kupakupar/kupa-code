@@ -1226,6 +1226,7 @@ export function GroupTimeline({
   const [sought, setSought] = useState<string | null>(null);
   const [lookingFor, setLookingFor] = useState<string | null>(null);
   const lookup = useRef<AbortController | null>(null);
+  const furtherToast = useRef<string | null>(null);
   // The last item seen before the user scrolled away from the end; null while they are there.
   const [leftAt, setLeftAt] = useState<string | null>(returnTo?.leftAt ?? null);
   const [expanded, setExpanded] = useState<ExpandedImagePreview | null>(null);
@@ -1247,6 +1248,8 @@ export function GroupTimeline({
 
   const stopLooking = () => {
     lookup.current?.abort();
+    if (furtherToast.current !== null) toastManager.close(furtherToast.current);
+    furtherToast.current = null;
     setLookingFor(null);
     setSought(null);
   };
@@ -1276,7 +1279,7 @@ export function GroupTimeline({
       });
       return;
     }
-    toastManager.add(
+    furtherToast.current = toastManager.add(
       stackedThreadToast({
         type: "info",
         title: gt`The original message is further back`,

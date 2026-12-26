@@ -146,6 +146,12 @@ it("says why the original cannot be shown, and offers to go on when there is mor
     view(group, [answerTo(group, `${group.members[1]!.key}:old`)], onLoadBackTo),
   );
   await userEvent.click(screen.getByRole("button", { name: "Codex: The old plan" }));
-  await userEvent.click(page.getByRole("button", { name: "Keep looking" }));
+  const further = page.getByRole("button", { name: "Keep looking" });
+  await expect.element(further).toBeVisible();
+  onLoadBackTo.mockReturnValue(new Promise(() => {}));
+  await userEvent.click(further);
   expect(onLoadBackTo).toHaveBeenCalledTimes(3);
+  await expect.element(page.getByText("Looking for the original…")).toBeVisible();
+  // The offer covers the top of the chat, which may be where the original turns up.
+  await expect.element(further).not.toBeInTheDocument();
 });
