@@ -24998,5 +24998,13 @@
   "b9327bf64b826b53": "Agent konnte nicht starten",
   "8f3c9e88c9d88f5a": "Nutzungslimit fast erreicht",
   "1c698dce97f012db": [["name"], " · ", ["remaining"], " % übrig"],
-  "943dfddf5cff5db7": "Die Version zum Rückgängigmachen konnte nicht bestätigt werden. Die Liste wurde aktualisiert; öffne sie bei Bedarf unter Ergebnisse erneut."
+  "943dfddf5cff5db7": "Die Version zum Rückgängigmachen konnte nicht bestätigt werden. Die Liste wurde aktualisiert; öffne sie bei Bedarf unter Ergebnisse erneut.",
+  "8a67175adafe4e24": "Umgebung nicht verbunden",
+  "41ca8500cc13a101": "Verbinde diese Umgebung und versuche es erneut. Dieser Thread wird automatisch geöffnet, sobald die Verbindung steht.",
+  "59c1a967296c0087": "Dieser Thread ist archiviert",
+  "50bcd6611d9791af": "Archivierte Threads erscheinen nicht in der aktiven Liste. Öffne „Archivierte Threads“, um ihn wiederherzustellen.",
+  "d921f0dd54834f4b": "Archivierte Threads",
+  "131006b68c8ae626": "Thread nicht gefunden",
+  "8c58d3442cbbffb4": "Diese Umgebung ist verbunden, aber dieser Thread ist hier nicht vorhanden. Möglicherweise wurde er gelöscht oder der Link ist veraltet.",
+  "7562274e4e606641": "Zurück zu den Gruppen"
 }

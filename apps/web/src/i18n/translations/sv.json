@@ -24756,5 +24756,13 @@
   "b9327bf64b826b53": "Agenten kunde inte starta",
   "8f3c9e88c9d88f5a": "Användningsgräns nästan nådd",
   "1c698dce97f012db": [["name"], " · ", ["remaining"], " % kvar"],
-  "943dfddf5cff5db7": "Det gick inte att verifiera versionen som ska ångras. Listan har uppdaterats; öppna den igen under Resultat vid behov."
+  "943dfddf5cff5db7": "Det gick inte att verifiera versionen som ska ångras. Listan har uppdaterats; öppna den igen under Resultat vid behov.",
+  "8a67175adafe4e24": "Miljön är inte ansluten",
+  "41ca8500cc13a101": "Anslut den här miljön och försök igen. Tråden öppnas automatiskt när anslutningen är klar.",
+  "59c1a967296c0087": "Den här tråden är arkiverad",
+  "50bcd6611d9791af": "Arkiverade trådar visas inte i den aktiva listan. Öppna Arkiverade trådar för att återställa den.",
+  "d921f0dd54834f4b": "Arkiverade trådar",
+  "131006b68c8ae626": "Tråden hittades inte",
+  "8c58d3442cbbffb4": "Den här miljön är ansluten, men tråden finns inte här. Den kan ha tagits bort eller så är länken inaktuell.",
+  "7562274e4e606641": "Tillbaka till grupper"
 }

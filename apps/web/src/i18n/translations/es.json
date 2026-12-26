@@ -24942,5 +24942,13 @@
   "b9327bf64b826b53": "El agente no pudo iniciarse",
   "8f3c9e88c9d88f5a": "Límite de uso casi alcanzado",
   "1c698dce97f012db": [["name"], " · ", ["remaining"], "% restante"],
-  "943dfddf5cff5db7": "No se pudo verificar la versión a deshacer. Se actualizó la lista; vuelve a abrirla desde Resultados si es necesario."
+  "943dfddf5cff5db7": "No se pudo verificar la versión a deshacer. Se actualizó la lista; vuelve a abrirla desde Resultados si es necesario.",
+  "8a67175adafe4e24": "Entorno no conectado",
+  "41ca8500cc13a101": "Conecta este entorno y vuelve a intentarlo. Este hilo se abrirá automáticamente en cuanto se conecte.",
+  "59c1a967296c0087": "Este hilo está archivado",
+  "50bcd6611d9791af": "Los hilos archivados no aparecen en la lista activa. Abre Hilos archivados para restaurarlo.",
+  "d921f0dd54834f4b": "Hilos archivados",
+  "131006b68c8ae626": "Hilo no encontrado",
+  "8c58d3442cbbffb4": "Este entorno está conectado, pero este hilo no está aquí. Es posible que se haya eliminado o que el enlace haya caducado.",
+  "7562274e4e606641": "Volver a los grupos"
 }

@@ -25046,5 +25046,13 @@
   "b9327bf64b826b53": "Impossible de démarrer l'agent",
   "8f3c9e88c9d88f5a": "Limite d'utilisation presque atteinte",
   "1c698dce97f012db": [["name"], " · ", ["remaining"], " % restant"],
-  "943dfddf5cff5db7": "Impossible de vérifier la version à annuler. La liste a été actualisée ; rouvrez-la depuis Résultats si nécessaire."
+  "943dfddf5cff5db7": "Impossible de vérifier la version à annuler. La liste a été actualisée ; rouvrez-la depuis Résultats si nécessaire.",
+  "8a67175adafe4e24": "Environnement non connecté",
+  "41ca8500cc13a101": "Connectez cet environnement puis réessayez. Ce fil s’ouvrira automatiquement dès qu’il sera connecté.",
+  "59c1a967296c0087": "Ce fil est archivé",
+  "50bcd6611d9791af": "Les fils archivés ne figurent pas dans la liste active. Ouvrez Fils archivés pour le restaurer.",
+  "d921f0dd54834f4b": "Fils archivés",
+  "131006b68c8ae626": "Fil introuvable",
+  "8c58d3442cbbffb4": "Cet environnement est connecté, mais ce fil n’y figure pas. Il a peut-être été supprimé ou le lien n’est plus valide.",
+  "7562274e4e606641": "Retour aux groupes"
 }

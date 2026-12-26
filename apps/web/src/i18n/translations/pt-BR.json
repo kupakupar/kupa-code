@@ -24941,5 +24941,13 @@
   "b9327bf64b826b53": "Não foi possível iniciar o agente",
   "8f3c9e88c9d88f5a": "Limite de uso quase atingido",
   "1c698dce97f012db": [["name"], " · ", ["remaining"], "% restante"],
-  "943dfddf5cff5db7": "Não foi possível verificar a versão a desfazer. A lista foi atualizada; reabra em Resultados se necessário."
+  "943dfddf5cff5db7": "Não foi possível verificar a versão a desfazer. A lista foi atualizada; reabra em Resultados se necessário.",
+  "8a67175adafe4e24": "Ambiente não conectado",
+  "41ca8500cc13a101": "Conecte este ambiente e tente novamente. Esta thread será aberta automaticamente assim que ele se conectar.",
+  "59c1a967296c0087": "Esta thread está arquivada",
+  "50bcd6611d9791af": "Threads arquivadas não aparecem na lista ativa. Abra Threads arquivadas para restaurá-la.",
+  "d921f0dd54834f4b": "Threads arquivadas",
+  "131006b68c8ae626": "Thread não encontrada",
+  "8c58d3442cbbffb4": "Este ambiente está conectado, mas esta thread não está aqui. Ela pode ter sido excluída ou o link pode estar desatualizado.",
+  "7562274e4e606641": "Voltar aos grupos"
 }

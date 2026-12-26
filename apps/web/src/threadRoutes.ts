@@ -1,3 +1,4 @@
+import type { EnvironmentConnectionPhase } from "@t3tools/client-runtime/connection";
 import { scopeThreadRef } from "@t3tools/client-runtime/environment";
 import type { EnvironmentShellStatus } from "@t3tools/client-runtime/state/shell";
 import type { EnvironmentThreadState } from "@t3tools/client-runtime/state/threads";
@@ -21,7 +22,22 @@ type DraftThreadRouteState = {
   promotedTo?: ScopedThreadRef | null;
 };
 
-export type ThreadRouteRenderState = "loading" | "ready" | "missing" | "unreachable" | "failed";
+export type ThreadRouteRenderState =
+  | "loading"
+  | "ready"
+  | "missing"
+  | "archived"
+  | "disconnected"
+  | "unreachable"
+  | "failed";
+
+const DISCONNECTED_CONNECTION_PHASES = new Set<EnvironmentConnectionPhase>([
+  "available",
+  "offline",
+  "reconnecting",
+  "error",
+  "unsupported",
+]);
 
 export function isThreadRouteSnapshotAuthoritative(
   status: EnvironmentShellStatus | null | undefined,
@@ -37,12 +53,29 @@ export function resolveThreadRouteRenderState(input: {
   draftThreadExists: boolean;
   /** The app has no enabled connection to the thread's environment, so its shell never goes live. */
   environmentUnreachable?: boolean;
+  /** Live connection phase of a saved, enabled environment once the catalog is ready. */
+  environmentConnectionPhase?: EnvironmentConnectionPhase | null | undefined;
 }): ThreadRouteRenderState {
   if (input.draftThreadExists || (input.serverThreadExists && !input.serverThreadDeleted)) {
     return "ready";
   }
   if (input.environmentUnreachable) {
     return "unreachable";
+  }
+  const projection = Option.getOrNull(input.unlistedThreadDetail.data);
+  if (
+    projection !== null &&
+    projection.thread.deletedAt === null &&
+    projection.thread.archivedAt === null
+  ) {
+    return "ready";
+  }
+  if (
+    !input.bootstrapComplete &&
+    input.environmentConnectionPhase != null &&
+    DISCONNECTED_CONNECTION_PHASES.has(input.environmentConnectionPhase)
+  ) {
+    return "disconnected";
   }
   if (!input.bootstrapComplete) {
     return "loading";
@@ -51,13 +84,13 @@ export function resolveThreadRouteRenderState(input: {
     return "missing";
   }
   // Shell membership can lag a new thread; its detail decides.
-  const projection = Option.getOrNull(input.unlistedThreadDetail.data);
   if (projection === null) {
     return Option.isSome(input.unlistedThreadDetail.error) ? "failed" : "loading";
   }
-  return projection.thread.deletedAt !== null || projection.thread.archivedAt !== null
-    ? "missing"
-    : "ready";
+  if (projection.thread.deletedAt !== null) {
+    return "missing";
+  }
+  return projection.thread.archivedAt !== null ? "archived" : "ready";
 }
 
 export function buildThreadRouteParams(ref: ScopedThreadRef): {

@@ -1088,30 +1088,69 @@ it("opening the right panel keeps the chat on screen", async () => {
   await expect.element(page.getByTestId("composer-editor")).toBeVisible();
 });
 
-it("leaves a deleted thread's link when the environment has no other threads", async () => {
+it("explains deleted, missing, archived, and unconnected thread links instead of silently bouncing", async () => {
   const deleted = { ...threadWithHistory("thread-deleted", 1), deleted: true as const };
-  using _environment = installFakeEnvironment([deleted]);
+  const archived = { ...threadWithHistory("thread-archived", 1), archived: true as const };
+  using _environment = installFakeEnvironment([deleted, archived]);
   __setClientSettingsForTests({
     ...DEFAULT_CLIENT_SETTINGS,
     onboardingCompletedAt: "2026-01-01T00:00:00.000Z",
   });
   await page.viewport(1400, 900);
+
+  // 1. Deleted thread link stays put, explains why, and links back to groups.
   const deletedPath = `/${ENVIRONMENT_ID}/${deleted.id}`;
-  const router = getRouter(createMemoryHistory({ initialEntries: [deletedPath] }));
-  await router.load();
-  const leftDeletedThread = new Promise<string>((resolve) => {
-    const unsubscribe = router.history.subscribe(() => {
-      if (router.history.location.pathname === deletedPath) return;
-      unsubscribe();
-      resolve(router.history.location.pathname);
-    });
-  });
-  await using _app = await render(<AppRoot router={router} />, {
+  const deletedRouter = getRouter(createMemoryHistory({ initialEntries: [deletedPath] }));
+  await deletedRouter.load();
+  await using _deletedApp = await render(<AppRoot router={deletedRouter} />, {
     // AppRoot brings its own router.
     router: false,
   });
+  await expect.element(page.getByText("Thread not found")).toBeVisible();
+  expect(deletedRouter.state.location.pathname).toBe(deletedPath);
+  await userEvent.click(page.getByRole("link", { name: "Back to groups" }));
+  await expect.poll(() => deletedRouter.state.location.pathname).toBe("/groups");
+  await _deletedApp.unmount();
 
-  expect(await leftDeletedThread).toBe("/");
+  // 2. Nonexistent thread link via /threads/<env>/<id> explains missing thread on connected env.
+  const missingRouter = getRouter(
+    createMemoryHistory({ initialEntries: [`/threads/${ENVIRONMENT_ID}/does-not-exist`] }),
+  );
+  await missingRouter.load();
+  await using _missingApp = await render(<AppRoot router={missingRouter} />, {
+    // AppRoot brings its own router.
+    router: false,
+  });
+  await expect.element(page.getByText("Thread not found")).toBeVisible();
+  expect(missingRouter.state.location.pathname).toBe(`/${ENVIRONMENT_ID}/does-not-exist`);
+  await _missingApp.unmount();
+
+  // 3. Confirmed archived thread links directly to Archived threads.
+  const archivedRouter = getRouter(
+    createMemoryHistory({ initialEntries: [`/threads/${ENVIRONMENT_ID}/${archived.id}`] }),
+  );
+  await archivedRouter.load();
+  await using _archivedApp = await render(<AppRoot router={archivedRouter} />, {
+    // AppRoot brings its own router.
+    router: false,
+  });
+  await expect.element(page.getByText("This thread is archived")).toBeVisible();
+  await userEvent.click(page.getByRole("link", { name: "Archived threads" }));
+  await expect.poll(() => archivedRouter.state.location.pathname).toBe("/settings/archived");
+  await _archivedApp.unmount();
+
+  // 4. Unconnected environment never claims the thread does not exist.
+  const unreachableRouter = getRouter(
+    createMemoryHistory({ initialEntries: ["/threads/unknown-env/some-thread"] }),
+  );
+  await unreachableRouter.load();
+  await using _unreachableApp = await render(<AppRoot router={unreachableRouter} />, {
+    // AppRoot brings its own router.
+    router: false,
+  });
+  await expect.element(page.getByText("Thread unavailable")).toBeVisible();
+  expect(page.getByText("Thread not found").query()).toBeNull();
+  await expect.element(page.getByRole("link", { name: "Open Environments" })).toBeVisible();
 });
 
 it("a delegated thread names its source by the environment's current name in both places", async () => {

@@ -7,6 +7,7 @@ import {
   ExecutionEnvironmentDescriptor,
   MessageId,
   OrchestrationV2DispatchCommandError,
+  OrchestrationV2GetThreadProjectionError,
   ORCHESTRATION_PROTOCOL_VERSION,
   ORCHESTRATION_V2_WS_METHODS,
   ProjectId,
@@ -241,6 +242,8 @@ export interface FakeThread {
   readonly olderSettled?: true;
   /** Makes this a thread whose snooze has ended, which the sidebar marks Woke until it is visited. */
   readonly woke?: true;
+  /** Makes this a thread archived on the server: the shell leaves it out and its detail says so. */
+  readonly archived?: true;
   /** Makes this a thread deleted on the server: the shell leaves it out and its detail says so. */
   readonly deleted?: true;
   readonly id: ThreadId;
@@ -367,7 +370,7 @@ function projectionOf(thread: FakeThread): OrchestrationV2ThreadProjection {
       creationSource: shell.creationSource,
       createdAt: AT,
       updatedAt: AT,
-      archivedAt: null,
+      archivedAt: thread.archived ? AT : null,
       settledOverride: shell.settledOverride,
       settledAt: shell.settledAt,
       lastVisitedAt: AT,
@@ -421,7 +424,9 @@ const shellSnapshot = (): OrchestrationV2ShellStreamItem => ({
     schemaVersion: 1,
     snapshotSequence: sequence,
     projects,
-    threads: threads.filter((thread) => !thread.olderSettled && !thread.deleted).map(shellOf),
+    threads: threads
+      .filter((thread) => !thread.olderSettled && !thread.deleted && !thread.archived)
+      .map(shellOf),
     archivedThreads: [],
   },
 });
@@ -505,7 +510,14 @@ const handlers: Record<string, (input: never) => unknown> = {
     ),
   [ORCHESTRATION_V2_WS_METHODS.subscribeThread]: (input: { readonly threadId: ThreadId }) => {
     const thread = threads.find((candidate) => candidate.id === input.threadId);
-    if (!thread) return Stream.never;
+    if (!thread) {
+      return Stream.fail(
+        new OrchestrationV2GetThreadProjectionError({
+          threadId: input.threadId,
+          message: `Failed to load orchestration V2 thread ${input.threadId}`,
+        }),
+      );
+    }
     return subscribe<OrchestrationV2ThreadStreamItem>(
       [
         { kind: "snapshot", snapshotSequence: sequence, projection: projectionOf(thread) },
@@ -649,6 +661,23 @@ export function installFakeEnvironment(
         sessionMethod: "browser-session-cookie",
         expiresAt: "2099-01-01T00:00:00.000Z",
       });
+    }
+    const threadSnapshotMatch = url.pathname.match(
+      /^\/api\/orchestration\/threads\/([^/]+)\/(?:bounded|snapshot)$/,
+    );
+    if (threadSnapshotMatch) {
+      const requestedThreadId = decodeURIComponent(threadSnapshotMatch[1]!);
+      if (!threads.some((candidate) => candidate.id === requestedThreadId)) {
+        return json(
+          {
+            _tag: "EnvironmentResourceNotFoundError",
+            code: "not_found",
+            reason: "thread_not_found",
+            traceId: "fake-thread-not-found",
+          },
+          404,
+        );
+      }
     }
     // Snapshot endpoints fall back to the socket, which serves the same fixtures.
     if (/^\/(api|oauth|\.well-known)\//.test(url.pathname)) return json({}, 404);

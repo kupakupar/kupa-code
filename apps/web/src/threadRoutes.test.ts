@@ -163,9 +163,73 @@ describe("threadRoutes", () => {
     ).toBe("ready");
   });
 
-  it.each(["missing", "deleted", "archived"] as const)(
-    "redirects an unlisted thread only after detail confirms it is %s",
-    (outcome) => {
+  it("distinguishes disconnected environments from initial connecting and missing threads", () => {
+    const base = {
+      bootstrapComplete: false,
+      serverThreadExists: false,
+      serverThreadDeleted: false,
+      unlistedThreadDetail: EMPTY_ENVIRONMENT_THREAD_STATE,
+      draftThreadExists: false,
+    };
+
+    // Catalog not ready or initial connection attempt stays loading, never alarming early.
+    expect(resolveThreadRouteRenderState({ ...base, environmentConnectionPhase: null })).toBe(
+      "loading",
+    );
+    expect(
+      resolveThreadRouteRenderState({ ...base, environmentConnectionPhase: "connecting" }),
+    ).toBe("loading");
+    expect(
+      resolveThreadRouteRenderState({ ...base, environmentConnectionPhase: "connected" }),
+    ).toBe("loading");
+
+    // Offline / reconnecting / errored environments explain they are not connected instead of
+    // hanging blank or claiming the thread does not exist.
+    for (const phase of ["offline", "reconnecting", "error", "unsupported", "available"] as const) {
+      expect(
+        resolveThreadRouteRenderState({
+          ...base,
+          unlistedThreadDetail: { ...EMPTY_ENVIRONMENT_THREAD_STATE, status: "deleted" },
+          environmentConnectionPhase: phase,
+        }),
+        phase,
+      ).toBe("disconnected");
+    }
+
+    // An already-loaded unlisted thread stays readable during a temporary reconnect.
+    expect(
+      resolveThreadRouteRenderState({
+        ...base,
+        unlistedThreadDetail: {
+          ...EMPTY_ENVIRONMENT_THREAD_STATE,
+          status: "live",
+          data: Option.some(makeThreadProjectionFixture()),
+        },
+        environmentConnectionPhase: "reconnecting",
+      }),
+    ).toBe("ready");
+
+    expect(
+      resolveThreadRouteRenderState({
+        ...base,
+        unlistedThreadDetail: {
+          ...EMPTY_ENVIRONMENT_THREAD_STATE,
+          status: "live",
+          data: Option.some(makeThreadProjectionFixture()),
+        },
+        environmentUnreachable: true,
+        environmentConnectionPhase: "available",
+      }),
+    ).toBe("unreachable");
+  });
+
+  it.each([
+    { outcome: "missing", expected: "missing" },
+    { outcome: "deleted", expected: "missing" },
+    { outcome: "archived", expected: "archived" },
+  ] as const)(
+    "reports an unlisted thread as $expected only after detail confirms it is $outcome",
+    ({ outcome, expected }) => {
       const route = {
         bootstrapComplete: isThreadRouteSnapshotAuthoritative("live"),
         serverThreadExists: false,
@@ -203,7 +267,7 @@ describe("threadRoutes", () => {
                   }),
                 },
         }),
-      ).toBe("missing");
+      ).toBe(expected);
     },
   );
 

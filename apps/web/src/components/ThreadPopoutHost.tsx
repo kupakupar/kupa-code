@@ -129,15 +129,14 @@ function ThreadPopoutWindow({ popout }: { readonly popout: ThreadPopout }) {
     threadKey(threadRef),
   );
   // The thread route leaves a thread for the same reasons.
-  const gone =
-    hidden ||
-    resolveThreadRouteRenderState({
-      bootstrapComplete: isThreadRouteSnapshotAuthoritative(shellStatus),
-      serverThreadExists: shell !== null,
-      serverThreadDeleted: shell?.deletedAt != null,
-      unlistedThreadDetail: unlistedDetail,
-      draftThreadExists: false,
-    }) === "missing";
+  const popoutState = resolveThreadRouteRenderState({
+    bootstrapComplete: isThreadRouteSnapshotAuthoritative(shellStatus),
+    serverThreadExists: shell !== null,
+    serverThreadDeleted: shell?.deletedAt != null,
+    unlistedThreadDetail: unlistedDetail,
+    draftThreadExists: false,
+  });
+  const gone = hidden || popoutState === "missing" || popoutState === "archived";
   // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- closes the native window once its thread is deleted, archived or hidden by a tag filter
   useEffect(() => {
     if (gone) closeThreadPopout(threadRef);

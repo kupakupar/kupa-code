@@ -24609,5 +24609,13 @@
   "b9327bf64b826b53": "Agent could not start",
   "8f3c9e88c9d88f5a": "Usage limit nearly reached",
   "1c698dce97f012db": [["name"], " · ", ["remaining"], "% left"],
-  "943dfddf5cff5db7": "Could not verify the version to undo. The list has been refreshed; reopen it from Results if needed."
+  "943dfddf5cff5db7": "Could not verify the version to undo. The list has been refreshed; reopen it from Results if needed.",
+  "8a67175adafe4e24": "Environment not connected",
+  "41ca8500cc13a101": "Connect this environment, then try again. This thread will open automatically once it connects.",
+  "59c1a967296c0087": "This thread is archived",
+  "50bcd6611d9791af": "Archived threads stay out of the active list. Open Archived threads to restore it.",
+  "d921f0dd54834f4b": "Archived threads",
+  "131006b68c8ae626": "Thread not found",
+  "8c58d3442cbbffb4": "This environment is connected, but this thread is not here. It may have been deleted, or the link may be out of date.",
+  "7562274e4e606641": "Back to groups"
 }
