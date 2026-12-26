@@ -19,7 +19,7 @@
 
 ## 开发
 
-环境与命令见[开发说明](./docs/operations/00_development.md)。界面架构见 [Kupa 前端架构](./docs/kupa/frontend.md)，各家智能体支持哪些功能见[原生能力对照](./docs/kupa/capabilities.md)，验收进度见[验收清单](./docs/kupa/acceptance.md)。
+环境与命令见[开发说明](./docs/operations/00_development.md)。界面架构见 [Kupa 前端架构](./docs/kupa/frontend.md)，各家智能体支持哪些功能见[原生能力对照](./docs/kupa/capabilities.md)，验收进度见[验收清单](./docs/kupa/acceptance.md)，发布步骤见[发布 Windows 版](./docs/kupa/release.md)。
 
 ## 来源与许可
 

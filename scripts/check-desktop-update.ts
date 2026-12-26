@@ -49,6 +49,8 @@ export class DesktopUpdateReleaseError extends Schema.TaggedError<DesktopUpdateR
   }
 }
 
+const installerName = (version: string, arch: string) => `Kupa-Code-${version}-${arch}.exe`;
+
 const hashFile = Effect.fn("checkDesktopUpdate.hashFile")(function* (file: string) {
   const fs = yield* FileSystem.FileSystem;
   const sha512 = NodeCrypto.createHash("sha512");
@@ -101,9 +103,9 @@ export const checkWindowsUpdateRelease = Effect.fn("checkWindowsUpdateRelease")(
   const assets: Array<{ readonly name: string; readonly sha256: string; readonly size: number }> =
     [];
   for (const file of manifest.files) {
-    // GitHub renames an asset with other characters, and the manifest's link then answers 404.
-    if (!/^[\w.-]+\.exe$/.test(file.url) || !file.url.includes(`-${manifest.version}-`)) {
-      problems.push(`${file.url} is not named after version ${manifest.version}`);
+    // Installed copies accept no other name, and GitHub renames an asset with a space in it.
+    if (!["x64", "arm64"].some((arch) => file.url === installerName(manifest.version, arch))) {
+      problems.push(`${file.url} is not named ${installerName(manifest.version, "x64")}`);
     }
     if (!entries.includes(file.url)) {
       problems.push(`${file.url} is missing`);
@@ -112,9 +114,6 @@ export const checkWindowsUpdateRelease = Effect.fn("checkWindowsUpdateRelease")(
     const actual = yield* hashFile(path.join(input.directory, file.url));
     if (actual.sha512 !== file.sha512 || actual.size !== file.size) {
       problems.push(`${file.url} is not the file ${manifestName} describes`);
-    }
-    if (!entries.includes(`${file.url}.blockmap`)) {
-      problems.push(`${file.url}.blockmap is missing, so every update downloads the whole app`);
     }
     assets.push({ name: file.url, sha256: actual.sha256, size: actual.size });
   }
@@ -140,8 +139,9 @@ export const checkWindowsUpdateRelease = Effect.fn("checkWindowsUpdateRelease")(
 
 const publishedVersion = Effect.fn("checkDesktopUpdate.publishedVersion")(function* () {
   const http = yield* HttpClient.HttpClient;
+  // The website answers without the API's hourly limit per address.
   const release = yield* http
-    .get(`https://api.github.com/repos/${KUPA_REPOSITORY}/releases/latest`)
+    .get(`${KUPA_REPOSITORY_URL}/releases/latest`, { headers: { accept: "application/json" } })
     .pipe(
       Effect.flatMap(HttpClientResponse.filterStatusOk),
       Effect.flatMap(HttpClientResponse.schemaBodyJson(Schema.Struct({ tag_name: Schema.String }))),
@@ -153,7 +153,7 @@ const checkDesktopUpdateCommand = Command.make(
   "check-desktop-update",
   {
     directory: Argument.String("directory").pipe(
-      Argument.withDescription("Folder with latest.yml, the installer and its blockmap."),
+      Argument.withDescription("Folder with latest.yml and the installer it names."),
     ),
     offline: Flag.Boolean("offline").pipe(
       Flag.withDescription("Skip comparing the version with the latest published release."),
@@ -175,10 +175,9 @@ const checkDesktopUpdateCommand = Command.make(
     yield* Console.log(
       [
         `Ready for ${KUPA_REPOSITORY_URL}/releases/tag/v${release.version}. Upload the manifest last:`,
-        ...release.assets.flatMap(({ name, sha256, size }) => [
-          `  ${name}  ${size} bytes  sha256 ${sha256}`,
-          `  ${name}.blockmap`,
-        ]),
+        ...release.assets.map(
+          ({ name, sha256, size }) => `  ${name}  ${size} bytes  sha256 ${sha256}`,
+        ),
         `  ${release.manifestName}`,
       ].join("\n"),
     );

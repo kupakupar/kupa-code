@@ -20,6 +20,8 @@ Unified release workflow: `.github/workflows/release.yml`. Beta is a product lab
 
 ## Update feed
 
+Kupa Code's own Windows releases follow [docs/kupa/release.md](../kupa/release.md). The feed below is the upstream one.
+
 The desktop updater takes the higher version from GitHub's `releases.atom` and the `update-feed` release's `nightly.json`. It can also scan the GitHub API if Atom has no nightly. **Never delete the `update-feed` release.**
 
 - **Retrying a release.** Once a higher nightly ships, start a fresh run on `main`. Retrying an older run can use an old workflow that predates the rollback check.
