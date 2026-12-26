@@ -19241,6 +19241,7 @@
   "2da10feda785e931": "Sin iniciar sesión",
   "d7640f6f78db881b": "No puede iniciarse",
   "1259efa73b4da0b3": ["Solo queda un ", ["remaining"], "% de un límite de uso"],
+  "57631bc7413824ea": "Aquí aparecen las aprobaciones, las preguntas, las colas en pausa, los resultados por aceptar, el trabajo sin terminar y los inicios de sesión.",
   "82c284fcc8b3ffcb": [["count"], " terminados"],
   "536f22b18be19223": [["count"], " te necesitan"],
   "9ec3fc33d55855f1": ["Mientras estuviste fuera (", ["time"], ")"],
@@ -19250,6 +19251,7 @@
   "4a380ec78d71fb7e": "Cuentas y límites",
   "79a8c9aacb5e5204": "Cambiar al modo claro",
   "dc61b1d8d0d50db5": "Cambiar al modo oscuro",
+  "491785761004c08f": "Qué se está ejecutando",
   "f90ab3275e5ea0c5": [
     [
       "count",
@@ -19285,6 +19287,44 @@
   "1d0e611677cc337c": "Todos los hilos",
   "9eaa2e0f79d7d599": "Nombre del hilo",
   "84b33d1d1a1abbc1": "Cambiar nombre del hilo",
+  "8df3adb9d37ce999": "Recién iniciado",
+  "43a79f07ad8b7a21": [
+    [
+      "count",
+      "plural",
+      {
+        "one": ["Sigue en marcha ", ["count"], " comando en segundo plano"],
+        "many": ["Siguen en marcha ", ["count"], " comandos en segundo plano"],
+        "other": ["Siguen en marcha ", ["count"], " comandos en segundo plano"]
+      }
+    ]
+  ],
+  "bfdbba12dbc6dbc8": "Esperando su turno para empezar",
+  "f2da12f00f43f60a": ["En cola: ", ["count"], ", en pausa"],
+  "7f1a32526af42e19": ["En cola: ", ["count"]],
+  "b33170f529f000d0": "Este equipo",
+  "7a1a7760968eb2e0": "Ahora no se ejecuta ninguna tarea.",
+  "ab321c79121e4682": "No se ejecuta ninguna tarea en los equipos conectados.",
+  "51be85593dc53b2b": "Todo esto se ejecuta en este equipo.",
+  "fead9c0c3b059c9d": "Las tareas en otros equipos continúan aunque salgas aquí.",
+  "7a6cc5e86c36ca75": [
+    "No se puede conectar con ",
+    ["names"],
+    ", así que no se sabe qué se ejecuta allí."
+  ],
+  "c0aa24fa19f22f50": [
+    [
+      "count",
+      "plural",
+      {
+        "one": ["También se ejecuta ", ["count"], " tarea encargada a un subagente."],
+        "many": ["También se ejecutan ", ["count"], " tareas encargadas a subagentes."],
+        "other": ["También se ejecutan ", ["count"], " tareas encargadas a subagentes."]
+      }
+    ]
+  ],
+  "76f8d13d24b45532": "Sin terminar",
+  "0d0646c367ed2a83": "Qué se está ejecutando",
   "15a26434f5e76347": ["Mesa de trabajo de ", ["name"], ". Cambiar de miembro"],
   "cd029c2eb61a27fe": "De quién es la mesa de trabajo",
   "2262f3d12fdc495a": "Volver al chat del grupo",
@@ -24788,8 +24828,8 @@
   "b14b272471575e27": [["name"], " · Doble clic para renombrar"],
   "3d7bbc303ccd2dd1": "Más acciones",
   "a8ddb1c303660bfb": "Mensajes en cola en pausa",
+  "7356b296f896864a": "Se cortó antes de terminar",
   "21827046383a713a": "No se pudo iniciar",
-  "ec7ab5e220938e25": "Aquí aparecen aprobaciones, preguntas, colas en pausa, resultados por aceptar, tareas fallidas e inicios de sesión.",
   "65a45322c8ace45f": "Resultados por aceptar",
   "d8761d55d92a3c92": "Solo tienes permiso de lectura en este servidor.",
   "f201a45921bb5b7a": "Continuar mensajes en cola",
@@ -24805,7 +24845,7 @@
   "f36180c3b71d1784": ["Terminado durante tu ausencia (", ["time"], ")"],
   "fdb1283a51d95547": ["No se pudieron continuar los mensajes en cola de ", ["name"]],
   "304b73284557cd00": ["Se continuaron los mensajes en cola de ", ["name"]],
-  "dd18db90be523a92": ["Aviso de fallo descartado para ", ["name"]],
+  "ab59dba81551b801": ["Aviso de ", ["name"], " descartado"],
   "a9149353cae16b99": ["Aceptado \"", ["title"], "\""],
   "adb055e665148be8": ["Se dejó de seguir \"", ["title"], "\""],
   "6aaca7fc1d00da69": "No se pudo deshacer el cambio"

@@ -582,7 +582,11 @@ function OpenCommandPaletteDialog(props: {
   const desktopLocalBootstraps = useDesktopLocalBootstraps();
   const primaryEnvironmentId = usePrimaryEnvironmentId();
   const settingsSearchItems = useCommandPaletteSettingsItems(deferredQuery.trim().length > 0);
-  const { groups: groupSearchItems, create: newGroupItem } = useGroupPaletteItems();
+  const {
+    groups: groupSearchItems,
+    create: newGroupItem,
+    runStatus: runStatusItem,
+  } = useGroupPaletteItems();
   const { activeDraftThread, activeThread, defaultProjectRef, handleNewThread } =
     useHandleNewThread();
   const paletteRouteTarget = useThreadRouteTarget();
@@ -1648,6 +1652,7 @@ function OpenCommandPaletteDialog(props: {
   }
 
   if (newGroupItem !== null) actionItems.push(newGroupItem);
+  actionItems.push(runStatusItem);
 
   if (scratchTargetEnvironmentId !== null) {
     actionItems.push({

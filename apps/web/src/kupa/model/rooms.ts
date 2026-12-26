@@ -126,6 +126,17 @@ export const isThreadRunning = (
   thread: Pick<EnvironmentThreadShell, "runtime" | "pendingSubagentRequest">,
 ) => RUNNING.has(thread.runtime?.status) || Boolean(thread.pendingSubagentRequest);
 
+/** Work a restart or a crash ended, not looked at yet. A stop the user asked for is not one. */
+export function isUnseenCutOff({
+  lastVisitedAt,
+  latestRun,
+  source,
+}: Pick<EnvironmentThreadShell, "lastVisitedAt" | "latestRun" | "source">): boolean {
+  if (latestRun?.status !== "interrupted" || source.latestRunStopRequested === true) return false;
+  if (!latestRun.completedAt || !lastVisitedAt) return false;
+  return Date.parse(latestRun.completedAt) > Date.parse(lastVisitedAt);
+}
+
 /**
  * Whether the member has a run to stop. Status cannot tell: a question outlives the run that asked
  * it, so a member can wait for an answer with nothing running.

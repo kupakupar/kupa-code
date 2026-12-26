@@ -19,6 +19,7 @@ import {
   SquareCheckIcon,
   Trash2Icon,
   TriangleAlertIcon,
+  UnplugIcon,
   XIcon,
 } from "lucide-react";
 import { type ReactNode, useState } from "react";
@@ -48,7 +49,7 @@ import { showGroupPanel } from "../gateway/chatStore";
 import { useInbox } from "../gateway/useInbox";
 import { failureKind } from "../model/failures";
 import type { AgentTask, AwayDigest, ChatPlace, ChatTask, RequirementTask } from "../model/inbox";
-import { isUntitled } from "../model/rooms";
+import { useChatName, usePlaceName } from "./useChatName";
 
 interface RowPrimaryAction {
   readonly label: string;
@@ -67,17 +68,12 @@ function Section({ title, children }: { title: string; children: ReactNode }) {
   );
 }
 
-function useChatName() {
-  const gt = useGT();
-  return ({ chat }: Pick<ChatTask, "chat">) =>
-    isUntitled(chat.name) ? gt`Untitled thread` : chat.name;
-}
-
 const TASK_ICON: Record<ChatTask["kind"], LucideIcon> = {
   approval: ShieldQuestionIcon,
   question: MessageCircleQuestionIcon,
   plan: ListChecksIcon,
   "paused-queue": PauseCircleIcon,
+  interrupted: UnplugIcon,
   failed: CircleAlertIcon,
 };
 
@@ -267,7 +263,7 @@ export interface InboxPanelData {
   readonly digest: AwayDigest | null;
   readonly canOperateChat: (chat: ChatPlace["chat"]) => boolean;
   readonly resumePausedQueue: (chat: ChatPlace["chat"], label: string) => Promise<boolean>;
-  readonly dismissFailedTask: (chat: ChatPlace["chat"], label: string) => void;
+  readonly dismissChatTask: (chat: ChatPlace["chat"], label: string) => void;
   readonly acceptRequirement: (task: RequirementTask) => Promise<boolean>;
   readonly removeRequirement: (task: RequirementTask) => Promise<boolean>;
 }
@@ -343,7 +339,7 @@ export function InboxPanelView({
     digest,
     canOperateChat,
     resumePausedQueue,
-    dismissFailedTask,
+    dismissChatTask,
     acceptRequirement,
     removeRequirement,
   } = inbox;
@@ -397,12 +393,12 @@ export function InboxPanelView({
         onSelect: () => void runBusy(task.key, () => resumePausedQueue(task.chat, label)),
       });
     }
-    if (task.kind === "failed") {
+    if (task.kind === "failed" || task.kind === "interrupted") {
       actions.push({
         key: "dismiss",
         label: gt`Dismiss reminder`,
         icon: CheckIcon,
-        onSelect: () => dismissFailedTask(task.chat, label),
+        onSelect: () => dismissChatTask(task.chat, label),
       });
     }
     if (task.group !== null) {
@@ -494,6 +490,8 @@ export function InboxPanelView({
         return gt`Has a plan for you to approve`;
       case "paused-queue":
         return gt`Queued messages paused`;
+      case "interrupted":
+        return gt`Cut off before it finished`;
       case "failed":
         return failure(
           failureKind(runtime?.lastError ?? "", runtime?.lastErrorClass, runtime?.lastErrorCode),
@@ -502,8 +500,7 @@ export function InboxPanelView({
     }
   };
 
-  const placeOf = (place: ChatPlace) =>
-    place.group === null ? nameOf(place) : `${nameOf(place)} · ${place.group.name}`;
+  const placeOf = usePlaceName();
 
   const agentActionText = (task: AgentTask) =>
     task.kind === "sign-in"
@@ -538,7 +535,7 @@ export function InboxPanelView({
             </EmptyMedia>
             <EmptyTitle>{gt`Nothing waits on you`}</EmptyTitle>
             <EmptyDescription>
-              {gt`Approvals, questions, paused queues, results to accept, failed work and sign-ins show up here.`}
+              {gt`Approvals, questions, paused queues, results to accept, unfinished work and sign-ins show up here.`}
             </EmptyDescription>
           </EmptyHeader>
         </Empty>
@@ -569,12 +566,12 @@ export function InboxPanelView({
                           onClick: () =>
                             void runBusy(task.key, () => resumePausedQueue(task.chat, label)),
                         }
-                      : task.kind === "failed"
+                      : task.kind === "failed" || task.kind === "interrupted"
                         ? {
                             label: gt`Dismiss`,
                             variant: "outline",
                             disabled: busy,
-                            onClick: () => dismissFailedTask(task.chat, label),
+                            onClick: () => dismissChatTask(task.chat, label),
                           }
                         : undefined;
                   return (

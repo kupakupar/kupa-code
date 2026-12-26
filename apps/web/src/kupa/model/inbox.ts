@@ -14,13 +14,13 @@ import {
   type RequirementScope,
   requirementScopes,
 } from "./requirements";
-import { type Conversation, isThreadRunning } from "./rooms";
+import { type Conversation, isThreadRunning, isUnseenCutOff } from "./rooms";
 import type { GroupChat, GroupChatMember } from "./types";
 
 /** A chat that cannot go on, or did not end well, until the user looks at it. */
 export interface ChatTask {
   readonly key: string;
-  readonly kind: "approval" | "question" | "plan" | "paused-queue" | "failed";
+  readonly kind: "approval" | "question" | "plan" | "paused-queue" | "interrupted" | "failed";
   readonly chat: GroupChatMember;
   /** The group it happened in, or null for a chat of its own. */
   readonly group: GroupChat | null;
@@ -54,7 +54,8 @@ const KIND_ORDER = {
   question: 1,
   plan: 2,
   "paused-queue": 3,
-  failed: 4,
+  interrupted: 4,
+  failed: 5,
 } as const;
 const REQUIREMENT_STAGE_ORDER = { ready: 0, unfinished: 1 } as const;
 /** Below this, the next long task may not finish. */
@@ -95,6 +96,7 @@ function chatTaskKind(
   if (status === "needs-input") return "question";
   if (status === "plan-ready") return "plan";
   if (status !== "offline" && heldThreadKeys?.has(key) === true) return "paused-queue";
+  if (status !== "offline" && isUnseenCutOff(thread)) return "interrupted";
   // Opening or dismissing the chat marks the failure as seen, which is what takes it off the list.
   const failed =
     status === "failed" || (isAgentTrouble(status) && thread.latestRun?.status === "failed");
@@ -112,7 +114,7 @@ export function deriveChatTasks(
       if (kind === null) return [];
       const { thread } = chat;
       const at =
-        kind === "failed"
+        kind === "failed" || kind === "interrupted"
           ? (thread.latestRun?.completedAt ?? thread.updatedAt)
           : kind === "paused-queue"
             ? thread.updatedAt

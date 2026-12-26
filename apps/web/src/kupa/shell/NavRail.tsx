@@ -9,6 +9,7 @@ import { Link, useLocation, useNavigate } from "@tanstack/react-router";
 import { useGT, useMessages } from "gt-react";
 import {
   ChartNoAxesColumnIcon,
+  CircleGaugeIcon,
   FolderIcon,
   InboxIcon,
   LanguagesIcon,
@@ -34,9 +35,11 @@ import { SharedTooltipTrigger } from "~/components/ui/shared-tooltip";
 import { useSidebar } from "~/components/ui/sidebar";
 import { OwnAvatar } from "~/kupa/design/Avatar";
 import { useTrackAway } from "~/kupa/gateway/awayStore";
+import { useRunningTaskNames } from "~/kupa/gateway/runningTasks";
 import { useInboxCounts } from "~/kupa/gateway/useInbox";
 import { RailUpdateItem } from "~/kupa/shell/AppUpdate";
 import {
+  setShowingRunStatus,
   showWorkbenchView,
   useWorkbenchStore,
   type WorkbenchView,
@@ -101,6 +104,31 @@ function AppearanceToggle() {
       }
     >
       <Icon key={resolvedTheme} className="kupa-swap size-5.5" />
+    </RailItem>
+  );
+}
+
+/** What every agent is doing now. The dot is work on this computer that quitting would cut off. */
+function RunStatusItem() {
+  const gt = useGT();
+  const busy = useRunningTaskNames().length > 0;
+  const label = gt`What is running`;
+  return (
+    <RailItem
+      label={label}
+      render={
+        <button
+          type="button"
+          aria-label={label}
+          className={cn(ITEM, IDLE_ITEM)}
+          onClick={() => setShowingRunStatus(true)}
+        />
+      }
+    >
+      <CircleGaugeIcon className="size-5.5" />
+      {busy ? (
+        <span aria-hidden className="absolute top-1.5 right-1.5 size-2 rounded-full bg-info" />
+      ) : null}
     </RailItem>
   );
 }
@@ -228,6 +256,7 @@ export function AppNavRail({ onShowList }: { onShowList: (view: WorkbenchView) =
         </RailItem>
       )}
       <div className={cn("w-full flex-1", isElectron && "drag-region")} />
+      <RunStatusItem />
       <AppearanceToggle />
       <RailUpdateItem className={cn(ITEM, IDLE_ITEM)} />
       <RailItem

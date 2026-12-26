@@ -25,6 +25,7 @@ import { ThreadHandoffDialogHost } from "../components/chat/ThreadHandoffDialog"
 import { ThreadGroupDialogHost } from "../components/ThreadGroupDialog";
 import { AvatarDialogHost } from "~/kupa/shell/AvatarDialogHost";
 import { CreateGroupDialogHost } from "~/kupa/shell/CreateGroupDialogHost";
+import { RunStatusDialogHost } from "~/kupa/shell/RunStatusDialog";
 import { ThreadPopoutHost } from "../components/ThreadPopoutHost";
 import { GuestShareDialogHost } from "../components/chat/GuestShareControls";
 import { ThreadWorkspaceDialogHost } from "../components/chat/ThreadWorkspaceDialog";
@@ -219,6 +220,7 @@ function RootRouteBranch() {
       <ThreadGroupDialogHost />
       <CreateGroupDialogHost />
       <AvatarDialogHost />
+      <RunStatusDialogHost />
       <GuestShareDialogHost />
       <ThreadHandoffDialogHost />
       <ThreadWorkspaceDialogHost />

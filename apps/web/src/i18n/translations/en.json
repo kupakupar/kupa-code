@@ -24149,6 +24149,7 @@
   "2da10feda785e931": "Not signed in",
   "d7640f6f78db881b": "Cannot start",
   "1259efa73b4da0b3": ["Only ", ["remaining"], "% of a usage limit left"],
+  "57631bc7413824ea": "Approvals, questions, paused queues, results to accept, unfinished work and sign-ins show up here.",
   "82c284fcc8b3ffcb": [["count"], " finished"],
   "536f22b18be19223": [["count"], " need you"],
   "9ec3fc33d55855f1": ["While you were away for ", ["time"]],
@@ -24158,6 +24159,7 @@
   "4a380ec78d71fb7e": "Accounts and limits",
   "79a8c9aacb5e5204": "Switch to light mode",
   "dc61b1d8d0d50db5": "Switch to dark mode",
+  "491785761004c08f": "What is running",
   "f90ab3275e5ea0c5": [
     [
       "count",
@@ -24191,6 +24193,38 @@
   "1d0e611677cc337c": "All threads",
   "9eaa2e0f79d7d599": "Thread name",
   "84b33d1d1a1abbc1": "Rename thread",
+  "8df3adb9d37ce999": "Just started",
+  "43a79f07ad8b7a21": [
+    [
+      "count",
+      "plural",
+      {
+        "one": [["count"], " background command still runs"],
+        "other": [["count"], " background commands still run"]
+      }
+    ]
+  ],
+  "bfdbba12dbc6dbc8": "Waiting for its turn to start",
+  "f2da12f00f43f60a": ["Queued: ", ["count"], ", paused"],
+  "7f1a32526af42e19": ["Queued: ", ["count"]],
+  "b33170f529f000d0": "This computer",
+  "7a1a7760968eb2e0": "No task is running right now.",
+  "ab321c79121e4682": "No task is running on the connected computers.",
+  "51be85593dc53b2b": "Everything here runs on this computer.",
+  "fead9c0c3b059c9d": "Tasks on other computers go on when you quit here.",
+  "7a6cc5e86c36ca75": ["Cannot reach ", ["names"], ", so it is unknown what runs there."],
+  "c0aa24fa19f22f50": [
+    [
+      "count",
+      "plural",
+      {
+        "one": [["count"], " task handed to a subagent is running too."],
+        "other": [["count"], " tasks handed to subagents are running too."]
+      }
+    ]
+  ],
+  "76f8d13d24b45532": "Not finished",
+  "0d0646c367ed2a83": "What is running",
   "15a26434f5e76347": ["Workbench of ", ["name"], ". Change member"],
   "cd029c2eb61a27fe": "Whose workbench",
   "2262f3d12fdc495a": "Back to the group chat",
@@ -24463,8 +24497,8 @@
   "b14b272471575e27": [["name"], " · Double-click to rename"],
   "3d7bbc303ccd2dd1": "More actions",
   "a8ddb1c303660bfb": "Queued messages paused",
+  "7356b296f896864a": "Cut off before it finished",
   "21827046383a713a": "Could not start",
-  "ec7ab5e220938e25": "Approvals, questions, paused queues, results to accept, failed work and sign-ins show up here.",
   "65a45322c8ace45f": "Results to accept",
   "d8761d55d92a3c92": "You only have view access on this server.",
   "f201a45921bb5b7a": "Continue queued messages",
@@ -24480,7 +24514,7 @@
   "f36180c3b71d1784": ["Finished while you were away (", ["time"], ")"],
   "fdb1283a51d95547": ["Could not continue queued messages for ", ["name"]],
   "304b73284557cd00": ["Continued queued messages for ", ["name"]],
-  "dd18db90be523a92": ["Dismissed failure for ", ["name"]],
+  "ab59dba81551b801": ["Dismissed reminder for ", ["name"]],
   "a9149353cae16b99": ["Accepted \"", ["title"], "\""],
   "adb055e665148be8": ["Stopped tracking \"", ["title"], "\""],
   "6aaca7fc1d00da69": "Could not undo the change"

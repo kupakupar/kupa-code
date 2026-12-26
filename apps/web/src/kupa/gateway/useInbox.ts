@@ -191,14 +191,14 @@ export function useInbox() {
       return true;
     },
 
-    dismissFailedTask: (chat: GroupChatMember, label: string) => {
+    dismissChatTask: (chat: GroupChatMember, label: string) => {
       const completedAt = chat.thread.latestRun?.completedAt ?? chat.thread.updatedAt;
       const seenAt =
         Date.parse(chat.thread.updatedAt) > Date.parse(completedAt)
           ? chat.thread.updatedAt
           : completedAt;
       markVisited(chat.threadRef, seenAt);
-      showUndoToast(gt`Dismissed failure for ${{ name: label }}`, () =>
+      showUndoToast(gt`Dismissed reminder for ${{ name: label }}`, () =>
         markThreadUnread(chat.threadRef),
       );
     },

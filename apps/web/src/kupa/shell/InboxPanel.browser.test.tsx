@@ -81,7 +81,7 @@ function makeFixture(overrides: Partial<InboxPanelData> = {}) {
     onOpenAgentTask: vi.fn(),
     onDismissAway: vi.fn(),
     resumePausedQueue: vi.fn(async () => true),
-    dismissFailedTask: vi.fn(),
+    dismissChatTask: vi.fn(),
     acceptRequirement: vi.fn(async () => true),
     removeRequirement: vi.fn(async () => true),
   };
@@ -117,7 +117,7 @@ function makeFixture(overrides: Partial<InboxPanelData> = {}) {
     digest: null,
     canOperateChat: () => true,
     resumePausedQueue: spies.resumePausedQueue,
-    dismissFailedTask: spies.dismissFailedTask,
+    dismissChatTask: spies.dismissChatTask,
     acceptRequirement: spies.acceptRequirement,
     removeRequirement: spies.removeRequirement,
     ...overrides,
@@ -169,7 +169,7 @@ describe("InboxPanelView", () => {
     expect(spies.resumePausedQueue).toHaveBeenCalledTimes(1);
 
     await screen.getByRole("button", { name: "Dismiss", exact: true }).click();
-    expect(spies.dismissFailedTask).toHaveBeenCalledTimes(1);
+    expect(spies.dismissChatTask).toHaveBeenCalledTimes(1);
 
     // Overflow "..." menu exposes secondary actions such as Stop tracking.
     const moreButtons = screen.getByRole("button", { name: "More actions" });

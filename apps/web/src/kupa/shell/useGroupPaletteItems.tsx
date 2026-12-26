@@ -1,17 +1,18 @@
 import { useNavigate } from "@tanstack/react-router";
 import { useGT, useMessages } from "gt-react";
-import { UsersIcon } from "lucide-react";
+import { CircleGaugeIcon, UsersIcon } from "lucide-react";
 
 import { type CommandPaletteActionItem, ITEM_ICON_CLASS } from "~/components/CommandPalette.logic";
 import { formatRelativeTimeLabel } from "~/timestampFormat";
 import { useNameList } from "../gateway/useNameList";
 import { useGroupChats } from "../gateway/useRooms";
-import { setCreatingGroup } from "./workbenchStore";
+import { setCreatingGroup, setShowingRunStatus } from "./workbenchStore";
 
-/** Every group as a command palette row, latest activity first, and the command to start one. */
+/** Every group as a command palette row, latest activity first, and what else the workbench can do. */
 export function useGroupPaletteItems(): {
   readonly groups: ReadonlyArray<CommandPaletteActionItem>;
   readonly create: CommandPaletteActionItem | null;
+  readonly runStatus: CommandPaletteActionItem;
 } {
   const gt = useGT();
   const m = useMessages();
@@ -45,5 +46,13 @@ export function useGroupPaletteItems(): {
             icon: <UsersIcon className={ITEM_ICON_CLASS} />,
             run: async () => setCreatingGroup(true),
           },
+    runStatus: {
+      kind: "action",
+      value: "action:run-status",
+      searchTerms: ["what is running", "status", "running", "stopped", "quit"],
+      title: gt`What is running`,
+      icon: <CircleGaugeIcon className={ITEM_ICON_CLASS} />,
+      run: async () => setShowingRunStatus(true),
+    },
   };
 }

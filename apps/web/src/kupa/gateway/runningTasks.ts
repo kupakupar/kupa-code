@@ -31,6 +31,9 @@ const runningTaskNamesAtom = (() => {
   }).pipe(Atom.withLabel("kupa-running-task-names"));
 })();
 
+/** The servers this app runs itself. A browser has none, and what it shows runs elsewhere. */
+export const useLocalEnvironmentIds = () => useAtomValue(localEnvironmentIdsAtom);
+
 export const useRunningTaskNames = (): ReadonlyArray<string> => useAtomValue(runningTaskNamesAtom);
 
 /** Keeps the desktop app told what it would interrupt, so it can ask before it quits. */

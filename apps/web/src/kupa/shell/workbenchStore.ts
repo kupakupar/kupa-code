@@ -9,14 +9,19 @@ export type WorkbenchView = "chats" | "inbox" | "projects" | "threads";
 interface WorkbenchState {
   readonly view: WorkbenchView;
   readonly creatingGroup: boolean;
+  readonly showingRunStatus: boolean;
 }
 
 export const useWorkbenchStore = create<WorkbenchState>()(() => ({
   view: "chats",
   creatingGroup: false,
+  showingRunStatus: false,
 }));
 
 export const showWorkbenchView = (view: WorkbenchView) => useWorkbenchStore.setState({ view });
 
 export const setCreatingGroup = (creatingGroup: boolean) =>
   useWorkbenchStore.setState({ creatingGroup });
+
+export const setShowingRunStatus = (showingRunStatus: boolean) =>
+  useWorkbenchStore.setState({ showingRunStatus });
