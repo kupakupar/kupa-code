@@ -279,7 +279,25 @@ export interface DesktopRuntimeInfo {
   runningUnderArm64Translation: boolean;
 }
 
+const UpdateHold = Schema.Struct({
+  reason: Schema.Literals(["active-work", "backup-failed", "disk-space", "backend-unreachable"]),
+  taskCount: Schema.optionalKey(Schema.Int),
+  tasks: Schema.optionalKey(Schema.Array(Schema.String)),
+});
+const LastInstall = Schema.Struct({
+  fromVersion: Schema.String,
+  toVersion: Schema.String,
+  outcome: Schema.Literals(["applied", "not-applied", "rolled-back"]),
+  at: Schema.Number,
+});
+
 export interface DesktopUpdateState {
+  installHold?: typeof UpdateHold.Type;
+  installWhenIdle?: true;
+  /** Absent until the downloaded executable has been checked. */
+  packageSignature?: "signed" | "unsigned";
+  previousVersion?: string;
+  lastInstall?: typeof LastInstall.Type;
   /** In-app installation is enabled. Only status "disabled" rules out release checks too. */
   enabled: boolean;
   status: DesktopUpdateStatus;
@@ -328,6 +346,11 @@ export const DesktopUpdateReleaseNoteSchema = Schema.Struct({
 });
 
 export const DesktopUpdateStateSchema = Schema.Struct({
+  installHold: Schema.optionalKey(UpdateHold),
+  installWhenIdle: Schema.optionalKey(Schema.Literal(true)),
+  packageSignature: Schema.optionalKey(Schema.Literals(["signed", "unsigned"])),
+  previousVersion: Schema.optionalKey(Schema.String),
+  lastInstall: Schema.optionalKey(LastInstall),
   enabled: Schema.Boolean,
   status: DesktopUpdateStatusSchema,
   channel: DesktopUpdateChannelSchema,
@@ -1428,7 +1451,11 @@ export interface DesktopBridge {
   checkForUpdate: () => Promise<DesktopUpdateCheckResult>;
   downloadUpdate: () => Promise<DesktopUpdateActionResult>;
   /** With a version, installs only that downloaded build. */
-  installUpdate: (expectedVersion?: string) => Promise<DesktopUpdateActionResult>;
+  installUpdate: (
+    expectedVersion?: string,
+    options?: { whenIdle?: boolean },
+  ) => Promise<DesktopUpdateActionResult>;
+  cancelPendingInstall?: () => Promise<DesktopUpdateState>;
   onUpdateState: (listener: (state: DesktopUpdateState) => void) => () => void;
   cliCommand: {
     getState: () => Promise<DesktopCliCommandState>;
