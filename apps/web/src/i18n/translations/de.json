@@ -1392,8 +1392,8 @@
       "count",
       "plural",
       {
-        "one": ["T3-Tools ", ["count"], "-mal durchsucht"],
-        "other": ["T3-Tools ", ["count"], "-mal durchsucht"]
+        "one": ["Kupa-Tools ", ["count"], "-mal durchsucht"],
+        "other": ["Kupa-Tools ", ["count"], "-mal durchsucht"]
       }
     ]
   ],
@@ -1402,8 +1402,8 @@
       "count",
       "plural",
       {
-        "one": ["Versucht, T3-Tools ", ["count"], "-mal zu durchsuchen"],
-        "other": ["Versucht, T3-Tools ", ["count"], "-mal zu durchsuchen"]
+        "one": ["Versucht, Kupa-Tools ", ["count"], "-mal zu durchsuchen"],
+        "other": ["Versucht, Kupa-Tools ", ["count"], "-mal zu durchsuchen"]
       }
     ]
   ],
@@ -2792,7 +2792,7 @@
     ", um dich zu verbinden."
   ],
   "061db4286660c980": "Dieses Gerät ist offline",
-  "2b4845ce8401d8c3": "Dieses Gerät lädt noch seine T3-Connect-Anmeldung",
+  "2b4845ce8401d8c3": "Dieses Gerät lädt noch seine Kupa-Connect-Anmeldung",
   "bc1e9f13486ec3a5": [["host"], " wartet darauf, dass jemand dieses Gerät genehmigt"],
   "7d4898fb51ab2a13": [["host"], " verwendet eine ältere Kupa-Code-Version"],
   "1264a8595d7f54c0": "Die Uhr dieses Geräts geht falsch",
@@ -3054,7 +3054,7 @@
     ")."
   ],
   "d213b5f035b7cebc": "Das Relay hat keine aktive Verknüpfung für diese Umgebung. Falls sie bei Kupa Connect abgemeldet wurde, verknüpfe sie auf diesem Rechner erneut.",
-  "8e029995a4bd648e": "Der T3-Connect-Tunnel der Umgebung wird noch eingerichtet.",
+  "8e029995a4bd648e": "Der Kupa-Connect-Tunnel der Umgebung wird noch eingerichtet.",
   "090de35d73e62fc3": "Diese Umgebung ist nur zum Veröffentlichen von Agentenaktivität verknüpft und kann daher keine Verbindungen annehmen. Öffne auf diesem Computer Einstellungen > Freigabe & Zugriff und aktiviere Kupa Connect.",
   "0185144978496216": [
     "Das Relay hat die Verbindungsanfrage der Umgebung abgelehnt (",
@@ -3084,7 +3084,7 @@
   "2e8ff015ccd32630": [
     "Das Relay hat die Verknüpfung abgelehnt: Dieses Konto hat bereits das Maximum von ",
     ["maxTunnels"],
-    " verwalteten Tunneln. Löse eine Umgebung oder verknüpfe ein kostenpflichtiges T3-Chat-Konto in deinen T3-Connect-Kontoeinstellungen im Web oder auf dem Desktop. Pro hebt das Standardlimit auf ",
+    " verwalteten Tunneln. Löse eine Umgebung oder verknüpfe ein kostenpflichtiges T3-Chat-Konto in deinen Kupa-Connect-Kontoeinstellungen im Web oder auf dem Desktop. Pro hebt das Standardlimit auf ",
     ["pro"],
     " an, Premier auf ",
     ["premier"],
@@ -3104,7 +3104,7 @@
   "95690dfe04bff138": ["Im Relay ist ein interner Fehler aufgetreten (", ["reason"], ")."],
   "451052f59781a678": "Zeitüberschreitung des Relays vor Abschluss der Anfrage (HTTP 504). Versuche es in ein paar Minuten erneut. Wenn es weiter fehlschlägt, kopiere beim Melden die Trace-ID.",
   "cd1b7f7fe4209f60": ["Das Relay hat unerwartet HTTP ", ["status"], " zurückgegeben."],
-  "b69c964e75980f5f": "Eine Weile offline, daher wurde der T3-Connect-Tunnel entfernt. Starte Kupa Code auf diesem Computer und aktualisiere es auf die neueste Version, um die Verbindung wiederherzustellen.",
+  "b69c964e75980f5f": "Eine Weile offline, daher wurde der Kupa-Connect-Tunnel entfernt. Starte Kupa Code auf diesem Computer und aktualisiere es auf die neueste Version, um die Verbindung wiederherzustellen.",
   "2047a3b7ca77f365": "Der DPoP-Nachweisschlüssel des Relays konnte nicht geladen werden.",
   "9516251633488486": "Zeitüberschreitung beim Austausch des DPoP-Zugriffstokens des Relays.",
   "1860144bdea16f13": "Zeitüberschreitung beim Auflisten der Relay-Umgebungen.",
@@ -3163,7 +3163,7 @@
   "eadc0ce71e4d2885": "Melde dich bei Kupa Connect an, bevor du T3 Chat trennst.",
   "593850a749dd3d19": "Melde dich bei Kupa Connect an, bevor du einen Rechner hinzufügst oder ablehnst.",
   "a1e179ad322bcb42": "Melde dich bei Kupa Connect an, bevor du Relay-Daten lädst.",
-  "32f3120caae6f6a5": "T3-Connect-Daten konnten nicht geladen werden.",
+  "32f3120caae6f6a5": "Kupa-Connect-Daten konnten nicht geladen werden.",
   "3d04fa76db44a4c8": ["Diese Verbindung erfordert ", ["scope"], "."],
   "849d98121b8e81c5": [["host"], " ist nicht verbunden."],
   "0521142bfed308ba": [
@@ -5777,12 +5777,12 @@
       "status",
       "select",
       {
-        "completed": "T3-Tools durchsucht",
-        "declined": "Durchsuchen von T3-Tools abgelehnt",
-        "failed": "T3-Tools konnten nicht durchsucht werden",
-        "inProgress": "T3-Tools werden durchsucht",
-        "other": "T3-Tools werden durchsucht",
-        "stopped": "Durchsuchen von T3-Tools abgebrochen"
+        "completed": "Kupa-Tools durchsucht",
+        "declined": "Durchsuchen von Kupa-Tools abgelehnt",
+        "failed": "Kupa-Tools konnten nicht durchsucht werden",
+        "inProgress": "Kupa-Tools werden durchsucht",
+        "other": "Kupa-Tools werden durchsucht",
+        "stopped": "Durchsuchen von Kupa-Tools abgebrochen"
       }
     ]
   ],
@@ -6580,8 +6580,8 @@
   "65c9be634fd75d6b": "Kupa Connect konnte nicht aktualisiert werden",
   "2ca15ba9ec14d00b": "Trace-ID kopieren",
   "a5f88f29cfa6eec8": "Wähle zuerst eine Umgebung.",
-  "ddbc721d7e360015": "Diese Verbindung braucht die Berechtigung, T3-Connect-Einstellungen anzuzeigen und zu verwalten.",
-  "502ad0f2c4986015": "Warte, bis die aktuellen T3-Connect-Einstellungen gelesen werden können.",
+  "ddbc721d7e360015": "Diese Verbindung braucht die Berechtigung, Kupa-Connect-Einstellungen anzuzeigen und zu verwalten.",
+  "502ad0f2c4986015": "Warte, bis die aktuellen Kupa-Connect-Einstellungen gelesen werden können.",
   "d9345328f3888ea7": "Hier getrennt, aber Kupa Connect führt sie noch. Entferne sie unter Konto.",
   "fb95a7214da71c2e": "Melde dich bei Kupa Connect an, bevor du dies aktivierst.",
   "9850d03cf390413b": "Diese Verbindung benötigt die Berechtigung zur Relay-Konfiguration, um Kupa Connect einzurichten.",
@@ -8050,7 +8050,7 @@
     ["serverLabel"],
     " und starte es dann mit `",
     ["command"],
-    "` und demselben Unterbefehl und denselben Optionen neu. Ein installierter t3-Befehl wird dadurch nicht aktualisiert."
+    "` und demselben Unterbefehl und denselben Optionen neu. Ein installierter kupa-Befehl wird dadurch nicht aktualisiert."
   ],
   "bb3c0629dd10fa7b": "Update-Befehl konnte nicht kopiert werden",
   "641e1629ac8cb259": [
@@ -8946,7 +8946,7 @@
     " verwendet, und versuche es dann erneut."
   ],
   "660ad3faa261785b": "Melde dich bei Kupa Connect an, um diese Umgebung zu verbinden.",
-  "4f6710dbc72c7551": "Die T3-Connect-Sitzung ist nicht verfügbar.",
+  "4f6710dbc72c7551": "Die Kupa-Connect-Sitzung ist nicht verfügbar.",
   "584160a2f4e6cbc8": [
     "Die primären Anmeldedaten des Desktops konnten nicht geladen werden: ",
     ["cause"]
@@ -9444,8 +9444,8 @@
   "1b97c33e42a717f1": "Die Umgebung des Entwurfs ist für die Transkriptbereinigung nicht verfügbar.",
   "1db011556ef33d67": "Das ursprüngliche Transkript wurde eingefügt.",
   "6efe47ed9a984825": "Transkriptbereinigung fehlgeschlagen",
-  "60f87b938e91bbc4": "Der t3-Befehl ist nicht verfügbar.",
-  "d00e495683f8b74d": "Der Status des t3-Befehls konnte nicht geladen werden.",
+  "60f87b938e91bbc4": "Der kupa-Befehl ist nicht verfügbar.",
+  "d00e495683f8b74d": "Der Status des kupa-Befehls konnte nicht geladen werden.",
   "9b0bc9933df21dd0": "Netzwerkzugriff des Desktops ist nicht verfügbar.",
   "cd762e21e23327b2": "Der Freigabestatus des Desktop-Servers konnte nicht geladen werden.",
   "fdc822182cb2f080": "Die angebotenen Desktop-Endpunkte konnten nicht geladen werden.",
@@ -9489,7 +9489,7 @@
   "47ab21883dc618d5": "Diese Seite in einem eigenen Fenster öffnen",
   "9da717fbc5b08a6d": "Zu deiner Sicherheit können Agenten-Anmeldungen nicht innerhalb einer anderen Website genehmigt werden.",
   "292e4d639a9c548c": "Anmeldung konnte nicht geladen werden",
-  "be6ca49394ebee68": "Die T3-Connect-Anmeldung wurde nicht geladen. Prüfe deine Verbindung und versuche es erneut.",
+  "be6ca49394ebee68": "Die Kupa-Connect-Anmeldung wurde nicht geladen. Prüfe deine Verbindung und versuche es erneut.",
   "8083855caa76e0e9": "Agenten-Anmeldung",
   "c803430417e16676": "Verbindung mit Kupa Connect",
   "c676da8becd21c5a": "Einen Moment, dein Konto wird geladen.",
@@ -12065,9 +12065,9 @@
   "fe4e834cd36123fe": "Keine mobilen Clients",
   "25790575b825931a": "Installiere Kupa Code auf deinem Smartphone und melde dich bei Kupa Connect an, um Push-Benachrichtigungen und Live-Aktivitäten zu erhalten.",
   "de111af2fe5653a6": "Mobile Clients konnten nicht geladen werden",
-  "45ea6a3bb04e8dba": "T3-Connect-Einstellungen",
-  "9d4de9f062d0e0e1": "Es ist nicht mehr in deinem T3-Connect-Konto.",
-  "4e9cb58e91a24761": "T3-Connect-Einstellungen",
+  "45ea6a3bb04e8dba": "Kupa-Connect-Einstellungen",
+  "9d4de9f062d0e0e1": "Es ist nicht mehr in deinem Kupa-Connect-Konto.",
+  "4e9cb58e91a24761": "Kupa-Connect-Einstellungen",
   "9bcc27e193d36027": [
     {
       "i": 1,
@@ -12077,7 +12077,7 @@
   ],
   "e4881cc289fa945c": "Dadurch werden Kopplung, Anmeldedaten und zwischengespeicherte Threads hier vergessen.",
   "27a8cbc5c28d5613": [
-    "Es bleibt in deinem T3-Connect-Konto und belegt weiter seinen Host-Platz. Melde es unter",
+    "Es bleibt in deinem Kupa-Connect-Konto und belegt weiter seinen Host-Platz. Melde es unter",
     " ",
     {
       "i": 1,
@@ -12086,7 +12086,7 @@
     " ab, um ihn freizugeben."
   ],
   "2a1801ed8e00789f": [
-    "Dein T3-Connect-Konto bleibt unverändert. Um es dort abzumelden, verwende",
+    "Dein Kupa-Connect-Konto bleibt unverändert. Um es dort abzumelden, verwende",
     " ",
     {
       "i": 1,
@@ -12096,7 +12096,7 @@
   ],
   "3bd17825c03a079e": "Von diesem Gerät entfernen",
   "7f945074790aa1bc": [
-    "Verknüpfe ein kostenpflichtiges T3-Chat-Konto für mehr T3-Connect-Tunnel: bis zu ",
+    "Verknüpfe ein kostenpflichtiges T3-Chat-Konto für mehr Kupa-Connect-Tunnel: bis zu ",
     ["pro"],
     " mit Pro, ",
     ["premier"],
@@ -12147,7 +12147,7 @@
     "für mehr Tunnel"
   ],
   "c62b030942233a2e": "T3-Chat-Verknüpfung konnte nicht geladen werden",
-  "48b0b63e9ab7d839": "Dieser T3-Connect-Server unterstützt keine T3-Chat-Verknüpfung.",
+  "48b0b63e9ab7d839": "Dieser Kupa-Connect-Server unterstützt keine T3-Chat-Verknüpfung.",
   "ac298836b1483a1a": [
     "Bestätige auf",
     " ",
@@ -12168,7 +12168,7 @@
   "531e92cd18322177": "Wird abgemeldet…",
   "69ab232e17f6e4b2": "Abmelden",
   "5edb5dd2581f34f0": "Server abgemeldet",
-  "febd77324287748c": "Der T3-Connect-Zugriff wurde widerrufen, und ein Host-Platz ist jetzt frei.",
+  "febd77324287748c": "Der Kupa-Connect-Zugriff wurde widerrufen, und ein Host-Platz ist jetzt frei.",
   "899d14ca4313cbfc": "Der Server konnte nicht abgemeldet werden.",
   "c99e8d1021a90ea8": "Server konnte nicht abgemeldet werden",
   "e8205a3b0f0edb04": "Umgebungen, die in deinem Konto registriert sind. Verbindungen auf diesem Gerät werden in den Einstellungen verwaltet.",
@@ -12182,11 +12182,11 @@
     },
     "“ wird aus diesem Konto entfernt."
   ],
-  "5555ac122e738392": "Der T3-Connect-Zugriff wird widerrufen, ein verwalteter Tunnel wird entfernt, und ein Host-Platz wird frei. Lokale Verbindungen auf deinen Geräten bleiben unverändert.",
+  "5555ac122e738392": "Der Kupa-Connect-Zugriff wird widerrufen, ein verwalteter Tunnel wird entfernt, und ein Host-Platz wird frei. Lokale Verbindungen auf deinen Geräten bleiben unverändert.",
   "7364ee75aca1673d": "Auf T3 Chat upgraden",
-  "7d6df9abc55bcc3c": "T3-Connect-Umgebungen konnten nicht geladen werden",
+  "7d6df9abc55bcc3c": "Kupa-Connect-Umgebungen konnten nicht geladen werden",
   "6e9c36110fff2893": "Umgebungen werden geladen…",
-  "c6e96bc7587c4fd5": "Keine T3-Connect-Umgebungen",
+  "c6e96bc7587c4fd5": "Keine Kupa-Connect-Umgebungen",
   "26bc5945ee7d1772": "Verknüpfe eine Umgebung in ihren lokalen Einstellungen, um sie über Kupa Connect verfügbar zu machen.",
   "48beca36dbecf6fa": "Verknüpfung konnte nicht gestartet werden",
   "242daa80a976a113": "Verknüpfung mit T3 Chat konnte nicht gelöst werden",
@@ -12196,7 +12196,7 @@
     " weicht auf Kupa Connect aus, wenn die anderen Routen nicht erreichbar sind."
   ],
   "c3695e6b91b84035": ["Verbindung mit ", ["environment"], " über Kupa Connect."],
-  "f9f812d7dff70d8f": "Die T3-Connect-Umgebung konnte nicht verbunden werden.",
+  "f9f812d7dff70d8f": "Die Kupa-Connect-Umgebung konnte nicht verbunden werden.",
   "2b8428279389cdb2": "Umgebung konnte nicht verbunden werden",
   "a96f5ab812199261": "Du scheinst offline zu sein.",
   "1a841bb92ceb1fa4": "Ohne Kupa Connect gespeichert",
@@ -12231,7 +12231,7 @@
   "33a5b339776a29de": "Agentenaktivität veröffentlichen",
   "61b9f342dda10bd9": "Aktivität aus dieser Umgebung an deine mobilen Clients senden, für Push-Benachrichtigungen und Live-Aktivitäten.",
   "597e777d938cc3f1": "Genehmigung für neue Geräte verlangen",
-  "3aec04998bc32b64": "Geräte, die sich bei deinem T3-Connect-Konto anmelden, warten, bis jemand, der hier bereits verbunden ist, sie genehmigt.",
+  "3aec04998bc32b64": "Geräte, die sich bei deinem Kupa-Connect-Konto anmelden, warten, bis jemand, der hier bereits verbunden ist, sie genehmigt.",
   "830c0d59f168e295": "Vernetze deine Geräte. Veröffentliche diese Umgebung und verbinde die übrigen, alles an einem Ort.",
   "caaf2ca5395728f5": "Nicht mehr anzeigen",
   "fb4516dffeebe159": "Fertig",
@@ -12276,7 +12276,7 @@
   ],
   "7fec460e56c58317": ["Upgrade auf T3 Chat Premier für bis zu ", ["premier"], " Tunnel."],
   "72ed38b42795f9db": [["used"], " von ", ["limit"], " Tunneln in Gebrauch"],
-  "433ca827018a0b53": "T3-Connect-Tunnel in Gebrauch",
+  "433ca827018a0b53": "Kupa-Connect-Tunnel in Gebrauch",
   "be7772d0ebb06b2d": "Wechsle zu Tailscale oder hol dir mehr Tunnel, indem du dein T3-Chat-Abo verknüpfst (sorry!)",
   "a774184c3c531c9b": "Wechsle zu Tailscale oder hol dir mehr Tunnel mit einem Upgrade deines T3-Chat-Abos (sorry!)",
   "a9a310f1ecb28055": "Wechsle zu Tailscale oder melde eine Umgebung ab, die du nicht mehr nutzt (sorry!)",
@@ -12286,7 +12286,7 @@
   "923433741e1c10a2": "Verbunden",
   "55deb73d09aefc3a": "Warte auf Genehmigung…",
   "54749e4dbf685fcb": "Verbinde neu…",
-  "bfbe4c7c4623d8a7": "T3-Connect-Route hinzugefügt",
+  "bfbe4c7c4623d8a7": "Kupa-Connect-Route hinzugefügt",
   "98d972592024c01a": "Der Link konnte nicht geöffnet werden",
   "66c2203e8ec53f5e": "Backend konnte nicht hinzugefügt werden",
   "54012076139dd46f": "Backend konnte nicht hinzugefügt werden.",
@@ -13280,11 +13280,11 @@
   "8997cba2abc2b94f": "Nur von dir genehmigte Apps können sie nutzen. Du kannst sie in den Einstellungen abschalten.",
   "e0ba31a8b02bd1a8": "Aktivieren",
   "92fb7ae87f357ba8": "Tunnel verwalten",
-  "b5f3d59d3efa8534": "Wenn die App die Anmeldeseite öffnet, wähle aus, was sie darf, und genehmige es mit deinem T3-Connect-Konto.",
+  "b5f3d59d3efa8534": "Wenn die App die Anmeldeseite öffnet, wähle aus, was sie darf, und genehmige es mit deinem Kupa-Connect-Konto.",
   "98ac8eb30aac834e": [
     "Wenn ",
     ["app"],
-    " die Anmeldeseite öffnet, wähle, was es tun darf, und genehmige mit deinem T3-Connect-Konto."
+    " die Anmeldeseite öffnet, wähle, was es tun darf, und genehmige mit deinem Kupa-Connect-Konto."
   ],
   "c9891dc3d7c338f5": "URL",
   "1f2cb8dd96ddd135": "Nachricht",
@@ -13310,7 +13310,7 @@
   "af036929f69c9eca": ["Verknüpft: ", ["environments"]],
   "9ec433045537acfc": "Erneut prüfen",
   "b1ec41b30db0e04c": "Kupa Connect wird geprüft…",
-  "2cf79d21f79e3eb1": "Dein T3-Connect-Konto hat keine Tunnel mehr.",
+  "2cf79d21f79e3eb1": "Dein Kupa-Connect-Konto hat keine Tunnel mehr.",
   "ba487cec715cd8c2": [
     "Starte Kupa Code auf ",
     {
@@ -15995,7 +15995,7 @@
   "b9ef8b708adba03c": "Lokale SSH-Konfiguration, Agent und Tunnel für das Backend verwenden.",
   "e147ee6a5a38e6cd": "Host",
   "5e11277c0af743da": "Füge hier eine vollständige Kopplungs-URL ein, um beide Felder automatisch auszufüllen.",
-  "1a35ff760134fe5b": "Dieser Rechner ist in deinem T3-Connect-Konto. Verwende ihn als Ausweichroute.",
+  "1a35ff760134fe5b": "Dieser Rechner ist in deinem Kupa-Connect-Konto. Verwende ihn als Ausweichroute.",
   "28704631e048051a": "Kupa Connect hinzufügen",
   "5cb52026e1ff75f1": "SSH-Host oder Alias",
   "41f365a84e96f8ec": "Hosts werden geladen…",
@@ -16719,7 +16719,7 @@
   "8e91c2f67c10b0ff": "Keine Treffer.",
   "ae32d246905a1518": "Umfasst die geladenen Nachrichten und die Dateien, die mit den eigenen Bearbeitungswerkzeugen eines Agenten geändert wurden. Durch Befehle geänderte Dateien werden nicht aufgeführt.",
   "f63db6072fadd9e4": "Ich",
-  "5eee9f785ca0bec8": "Search loaded messages in this group",
+  "5eee9f785ca0bec8": "Geladene Nachrichten in dieser Gruppe durchsuchen",
   "5f8a3e7eb86b1879": "Suche schließen",
   "39c112d4baa881d9": "In den geladenen Nachrichten nichts gefunden.",
   "3143abee17076445": [["count"], " Treffer in den geladenen Nachrichten."],
@@ -16838,7 +16838,7 @@
   "c4e68ca143d1cb28": "Konto wechseln",
   "d356add77d113720": "Trennen",
   "ad6392ce4488c5dc": "Vorhandene CLI verwenden",
-  "d9b47f252d98576e": "T3-Connect-Geräte",
+  "d9b47f252d98576e": "Kupa-Connect-Geräte",
   "9cadf972da80c2d7": [["name"], " widerrufen?"],
   "495adccdce09ec07": "Das Gerät konnte nicht widerrufen werden",
   "485d8d60c22f0aaa": [
@@ -17464,7 +17464,7 @@
   ],
   "97d6a51ba1227ad6": [
     ["label"],
-    ", in deinem T3-Connect-Konto, dieser App nicht hinzugefügt. ",
+    ", in deinem Kupa-Connect-Konto, dieser App nicht hinzugefügt. ",
     ["status"]
   ],
   "386326d53cb75a3d": [["status"], ". Verknüpfungen unbekannt"],
@@ -18982,7 +18982,7 @@
   ],
   "e3f32bcf2e8f7f4e": "Logische Bytes nach Vorgang",
   "e6dcfe99de7ace4d": "Native Zähler zeigen, welcher Prozess liest oder schreibt. Diese Zähler auf Anwendungsebene identifizieren bekannte Kupa-Vorgänge, sodass sich Prozessspitzen bestimmten Persistenz- und Logging-Pfaden zuordnen lassen.",
-  "a8fb3e72518ea81a": "Die Genehmigung neuer Geräte ist aus, daher kann sich ein widerrufenes Gerät, das bei deinem T3-Connect-Konto angemeldet ist, von selbst wieder verbinden.",
+  "a8fb3e72518ea81a": "Die Genehmigung neuer Geräte ist aus, daher kann sich ein widerrufenes Gerät, das bei deinem Kupa-Connect-Konto angemeldet ist, von selbst wieder verbinden.",
   "080160002915c666": "Genehmigung für neue Geräte verlangen",
   "73dd0f86f5363431": "Das Gerät muss hier genehmigt werden, bevor es sich erneut verbinden kann.",
   "7df42b68a7c35187": ["Verbindung wird wiederhergestellt: ", ["error"]],
@@ -19031,9 +19031,9 @@
   "f43cde9caafdd870": ["Gib diese URL einem Agenten, der auf diesem Rechner läuft: ", ["url"]],
   "b1c1013f48732aec": ["Gib diese URL einem Agenten, der diese Umgebung erreichen kann: ", ["url"]],
   "0218014942133d7f": "Kupa Connect aktivieren",
-  "eb2c08c11c8f53db": "Deine Sitzung hat keine Berechtigung, den T3-Connect-Zugriff zu verwalten.",
+  "eb2c08c11c8f53db": "Deine Sitzung hat keine Berechtigung, den Kupa-Connect-Zugriff zu verwalten.",
   "af76c0c9def09ce8": "Kupa Connect verknüpft",
-  "d861eddfb5f0ab5d": "T3-Connect-Tunnel deaktiviert",
+  "d861eddfb5f0ab5d": "Kupa-Connect-Tunnel deaktiviert",
   "a9727ffb565d2394": "Kupa Connect getrennt",
   "b3963d533e76836b": "Diese Umgebung ist über Kupa Connect verfügbar.",
   "5fe066e3511629ad": "Der verwaltete Tunnel wurde entfernt. Die Veröffentlichung der Agentenaktivität bleibt aktiv.",
@@ -19057,7 +19057,7 @@
   "d7034d415686736e": "Agentenaktivität an mobile Clients veröffentlichen",
   "22a3eba6efbfe15c": "Webhook-Anfragen bis zu 24 Stunden zurückhalten, solange diese Umgebung offline ist, und sie dann zustellen. Aus: Kupa Connect leitet Anfragen nur weiter und speichert nichts.",
   "5f669fd5872b89f4": "Webhook-Anfragen zurückhalten, solange diese Umgebung offline ist",
-  "2003373134781fc9": "Genehmigung für neue T3-Connect-Geräte verlangen",
+  "2003373134781fc9": "Genehmigung für neue Kupa-Connect-Geräte verlangen",
   "3bcb3fc1a1c35db7": "Deine Sitzung hat keine Berechtigung, den Zugriff zu verwalten.",
   "e6fe04f7d585a6a9": "Kupa Connect",
   "74e07ef595e2da40": "Um diese Einstellungen zu bearbeiten, kopple diese Verbindung mit den Berechtigungen „Relay anzeigen“ und „Relay verwalten“.",
@@ -19261,38 +19261,38 @@
   "01aecded2c0d5044": "Keine Befehle gefunden",
   "c2cb29128044e0d2": "Neue Gruppe",
   "5aeb3d5cb0cc8df5": "Unterhaltungen anzeigen",
-  "95f34ae1d16cef5e": "Clear project filter",
+  "95f34ae1d16cef5e": "Projektfilter löschen",
   "8291edd601f8134e": "Project unavailable",
-  "3467c1409ffeabf9": "Back to chats",
+  "3467c1409ffeabf9": "Zurück zu den Chats",
   "97d101d919c70e1e": "Nachrichten werden durchsucht…",
-  "54c92f202d3fba70": "No matching user messages or agent replies in the selected chats.",
-  "7017764c452f2872": "One match per chat from your messages and agent replies. Select a result to jump to it.",
-  "aee7c5f7f6196ffd": "Showing the first 20 chats. Narrow your search.",
+  "54c92f202d3fba70": "Keine passenden Nachrichten oder Agentenantworten in den ausgewählten Chats.",
+  "7017764c452f2872": "Ein Treffer pro Chat aus deinen Nachrichten und den Antworten der Agenten. Wähle ein Ergebnis, um dorthin zu springen.",
+  "aee7c5f7f6196ffd": "Es werden die ersten 20 Chats angezeigt. Grenze die Suche ein.",
   "51b91978b22fe2c8": "Searching files…",
-  "98e41f32da95fc81": "No matching files",
-  "8c0814fb0253d139": "More files match. Narrow your search.",
-  "45e039e5a85fe948": "Choose one chat to search file names in its working directory.",
-  "d66d4cad32c6c0c9": "No connected working directories in this view.",
+  "98e41f32da95fc81": "Keine passenden Dateien",
+  "8c0814fb0253d139": "Weitere Dateien passen. Grenze die Suche ein.",
+  "45e039e5a85fe948": "Wähle einen Chat, um Dateinamen in seinem Arbeitsverzeichnis zu suchen.",
+  "d66d4cad32c6c0c9": "In dieser Ansicht gibt es kein verbundenes Arbeitsverzeichnis.",
   "42a8a1098a39473e": "Working directories",
   "cb58766272413fa7": "Change folder",
-  "24b9176891a344eb": "Type a file name or path.",
+  "24b9176891a344eb": "Gib einen Dateinamen oder Pfad ein.",
   "12e454e2b914599f": "Nachrichten konnten nicht durchsucht werden",
-  "1f804323233afed4": "Some environments could not search messages.",
-  "af45f9beaf368226": "Offline environments are excluded from message search.",
-  "9fdf77b732ac0c12": "Search within a project",
+  "1f804323233afed4": "Einige Umgebungen konnten Nachrichten nicht durchsuchen.",
+  "af45f9beaf368226": "Offline-Umgebungen sind von der Nachrichtensuche ausgenommen.",
+  "9fdf77b732ac0c12": "In einem Projekt suchen",
   "188309912b96334a": "Member chats",
-  "099a75a8b651b4ef": "Tasks in chats",
+  "099a75a8b651b4ef": "Aufgaben in Chats",
   "4bb1dbe2e7c4e4f6": "Du hast alles gelesen",
   "2c2b24a14425fd39": "Nichts wartet auf dich",
-  "56f6167edd47eda5": "File name or path",
-  "1381c62f695a82e1": "Chats, projects, tasks",
+  "56f6167edd47eda5": "Dateiname oder Pfad",
+  "1381c62f695a82e1": "Chats, Projekte, Aufgaben",
   "4e7908fd2b66ba13": "Chatverlauf",
-  "9de7fd24d1971960": "Use two Chinese characters or a word of at least three letters to search messages.",
+  "9de7fd24d1971960": "Gib für die Nachrichtensuche zwei chinesische Zeichen oder ein Wort mit mindestens drei Buchstaben ein.",
   "e28620d739dabd57": "Zu erledigen",
   "de491e22da68e077": "Pending approval",
-  "ef5edd2b47698b04": "Waiting for your answer",
-  "f90dcf997493330b": "Plan for review",
-  "8fefa1dd0792358d": "No connected environment to search.",
+  "ef5edd2b47698b04": "Wartet auf deine Antwort",
+  "f90dcf997493330b": "Plan zur Prüfung",
+  "8fefa1dd0792358d": "Keine verbundene Umgebung zum Durchsuchen.",
   "df86d0973b334280": "Braucht deine Genehmigung",
   "cc1757e88a8e6d3a": "Hat eine Frage an dich",
   "1cd06ac4d010d45e": "Hat einen Plan zur Genehmigung",
@@ -19346,7 +19346,7 @@
   "81c06cf26dafc49c": "Die von der Hauptumgebung dieses Computers gestarteten Agentenprogramme sind beendet.",
   "56cde01026b04ac6": "Möglicherweise läuft noch etwas. Prüfe das, bevor du das Netzwerk wechselst.",
   "9c109309cc28a9f2": "Mittendrin angehalten",
-  "ba4bd5d138ce24af": "No task will go on by itself next time.",
+  "ba4bd5d138ce24af": "Beim nächsten Mal läuft keine Aufgabe von selbst weiter.",
   "3bac6f30f8537c49": [
     [
       "count",
@@ -22396,7 +22396,7 @@
   "d503b7b5c884e329": "generierte thread-titel prompt benutzerdefiniert stil benennung umbenennen neu generieren",
   "4a586e2689f2d497": "info nach updates suchen herunterladen installieren upgrade version",
   "44d8a71d6a8af6ff": "release-kanal stabil latest nightly vorabversion",
-  "1b00649bab218f0d": "t3-Befehl",
+  "1b00649bab218f0d": "kupa-Befehl",
   "53950e7deed2d40e": "cli terminal shell pfad installieren kommandozeile",
   "85f5f7c3376675f8": "Willkommensseite",
   "52cc0414cbdbfbcf": "onboarding einrichtung erster start erste schritte agenten import projekte",
@@ -24319,7 +24319,7 @@
     ["host"],
     " hat den Anmeldenachweis dieses Geräts abgelehnt"
   ],
-  "c154dc62325351fb": [["host"], " ist nicht mit deinem T3-Connect-Konto verknüpft"],
+  "c154dc62325351fb": [["host"], " ist nicht mit deinem Kupa-Connect-Konto verknüpft"],
   "a818f46a282cfa82": "Kupa Connect hat einen Fehler zurückgegeben",
   "99764ff16fb386f2": ["Dieses Gerät hat keine Berechtigung für den Zugriff auf ", ["host"]],
   "8ef58b72245f00d0": ["Kupa Code auf ", ["host"], " hat dieses Gerät nicht akzeptiert"],
@@ -24363,7 +24363,7 @@
     ["host"],
     " oder kopple dieses Gerät erneut."
   ],
-  "816c1af2e959ad6e": "Prüfe, ob dieses Gerät beim selben T3-Connect-Konto angemeldet ist wie der Host.",
+  "816c1af2e959ad6e": "Prüfe, ob dieses Gerät beim selben Kupa-Connect-Konto angemeldet ist wie der Host.",
   "63ffa953799e992e": [
     "Öffne auf ",
     ["host"],

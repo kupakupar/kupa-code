@@ -22863,7 +22863,7 @@
   "81c06cf26dafc49c": "本机主环境启动的智能体程序都已经结束。",
   "56cde01026b04ac6": "可能还有程序在运行，切换网络前请先检查一下。",
   "9c109309cc28a9f2": "停在中途",
-  "ba4bd5d138ce24af": "No task will go on by itself next time.",
+  "ba4bd5d138ce24af": "下次打开时没有会自动接着做的任务。",
   "3bac6f30f8537c49": [
     [
       "count",
