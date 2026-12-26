@@ -1053,10 +1053,8 @@ it.layer(NodeServices.layer)("build-desktop-artifact", (it) => {
           /taskkill|Stop-Process|KillProcess|TerminateProcess|_CHECK_APP_RUNNING/i,
         );
         assert.include(script, "!ifndef KUPA_SAFE_UPGRADE");
-        // Everything it empties is inside a folder this installer created itself.
-        for (const [, target] of script.matchAll(/RMDir \/r (.+)/g)) {
-          assert.match(target ?? "", /^"\$kupaWork\\(?:new|old)"$/);
-        }
+        // It follows folder links: kupaRemoveTree does not.
+        assert.notMatch(script, /^\s*RMDir \/r/m);
         // The new app is unpacked and counted before anything of the installed one moves.
         const replace = script.slice(script.indexOf("!macro customReplaceApplication"));
         const unpacked = replace.indexOf('Nsis7z::Extract "$PLUGINSDIR');

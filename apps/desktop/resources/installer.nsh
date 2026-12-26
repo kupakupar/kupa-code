@@ -65,15 +65,59 @@
         ClearErrors
     FunctionEnd
 
+    # The error flag tells the caller that the mark is missing, on a full disk for example.
     Function kupaMark
       Pop $0
+      ClearErrors
       FileOpen $0 "$kupaWork\$0" w
-      FileClose $0
+      ${If} ${Errors}
+        SetErrors
+      ${Else}
+        FileClose $0
+      ${EndIf}
+    FunctionEnd
+
+    # Removes the folder $0. "RMDir /r" would follow a folder link and empty what it points to.
+    Function kupaRemoveTree
+      Push $1
+      Push $2
+      Push $3
+      Push $4
+      System::Call 'kernel32::GetFileAttributesW(w r0) i.r4'
+      IntOp $4 $4 & 0x400
+      ${If} $4 = 0
+        FindFirst $1 $2 "$0\*.*"
+        ${DoWhile} $2 != ""
+          ${If} $2 != "."
+          ${AndIf} $2 != ".."
+            StrCpy $3 "$0\$2"
+            System::Call 'kernel32::GetFileAttributesW(w r3) i.r4'
+            IntOp $4 $4 & 0x10
+            ${If} $4 = 0
+              Delete "$3"
+            ${Else}
+              Push $0
+              StrCpy $0 $3
+              Call kupaRemoveTree
+              Pop $0
+            ${EndIf}
+          ${EndIf}
+          FindNext $1 $2
+        ${Loop}
+        FindClose $1
+      ${EndIf}
+      RMDir "$0"
+      Pop $4
+      Pop $3
+      Pop $2
+      Pop $1
     FunctionEnd
 
     Function kupaRemoveWork
-      RMDir /r "$kupaWork\new"
-      RMDir /r "$kupaWork\old"
+      StrCpy $0 "$kupaWork\new"
+      Call kupaRemoveTree
+      StrCpy $0 "$kupaWork\old"
+      Call kupaRemoveTree
       # Something in it is still open. Its marks stay, so the next update can finish.
       ${If} ${FileExists} "$kupaWork\new\*.*"
       ${OrIf} ${FileExists} "$kupaWork\old\*.*"
@@ -121,6 +165,7 @@
       ${OrIf} ${FileExists} "$kupaWork\old\${UNINSTALL_FILENAME}"
         Push "${KUPA_DISCARD}"
         Call kupaMark
+        IfErrors kept
       ${ElseIfNot} ${FileExists} "$kupaWork\${KUPA_DISCARD}"
         # The folder held something else before the app was installed into it.
         StrCpy $0 "$kupaWork\old"
@@ -280,13 +325,17 @@
       StrCpy $kupaWork $1
       Push "${KUPA_OWNER}"
       Call kupaMark
+      ${If} ${Errors}
+        RMDir "$kupaWork"
+        StrCpy $kupaWork ""
+      ${EndIf}
       ${ExitFor}
     ${EndIf}
   ${Next}
   ${If} $kupaWork == ""
     !insertmacro kupaFail "replace" \
-      "无法在 $INSTDIR 旁边新建文件夹。请检查文件权限后重试。原来的版本没有改动。" \
-      "Could not create a folder beside $INSTDIR. Check its permissions and retry. The installed version was not changed."
+      "无法在 $INSTDIR 旁边新建文件夹。请检查文件权限和磁盘空间后重试。原来的版本没有改动。" \
+      "Could not create a folder beside $INSTDIR. Check permissions and free disk space, then retry. The installed version was not changed."
   ${EndIf}
 
   !ifdef COMPRESS
@@ -326,6 +375,11 @@
   ${EndIf}
   Push "${KUPA_TAKEN}"
   Call kupaMark
+  ${If} ${Errors}
+    !insertmacro kupaFail "replace" \
+      "无法写入 $kupaWork。已恢复原来的版本，请检查文件权限和磁盘空间后重试。" \
+      "Could not write to $kupaWork. The previous version was restored. Check permissions and free disk space, then retry."
+  ${EndIf}
   StrCpy $0 "$kupaWork\new"
   StrCpy $1 "$INSTDIR"
   Call kupaMoveEntries
