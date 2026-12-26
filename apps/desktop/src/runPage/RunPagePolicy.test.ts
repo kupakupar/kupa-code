@@ -6,7 +6,6 @@ import * as NodePath from "node:path";
 import { afterAll, beforeAll, describe, expect, it } from "vite-plus/test";
 
 import {
-  findGitProject,
   findRunPageFile,
   isLocalAbsolutePath,
   isPrivateAddress,
@@ -109,27 +108,23 @@ it("runs pages alone where unrelated files gather", () => {
   for (const folder of [
     ".app",
     ".app/history/export",
-    ".app/history/export/2026/12",
-    "AppData/Roaming/App",
+    ".config/Publisher/App/preferences",
+    "AppData/Roaming/Publisher/App/preferences",
     "AppData/Local/App/WebCache/1/2",
     "code/site/.cache/pages",
     NodePath.join(drive, "data", ".cache", "pages"),
   ]) {
     expect([folder, alone(folder)]).toEqual([folder, true]);
   }
-  // Unless they belong to a project, which an app's own settings folder never is.
+  // Unless the page was opened in a project there, as worktrees are.
   expect(alone(".app/worktrees/project/branch/site", ".app/worktrees/project/branch")).toBe(false);
   expect(alone("AppData/Local/Temp/demo/site", "AppData/Local/Temp/demo")).toBe(false);
   expect(alone("code/site/.output/public", "code/site")).toBe(false);
-  expect(alone(".app/history/export", ".app")).toBe(true);
-  expect(alone("AppData/Roaming/App/pages/1", "AppData/Roaming/App")).toBe(true);
-  expect(alone(".app/history/export", ".")).toBe(true);
-  expect(alone("AppData/Local/App/WebCache", ".")).toBe(true);
-});
-
-it("finds the project a folder belongs to", async () => {
-  expect(await findGitProject(NodePath.join(root, "sub"))).toBe(root);
-  expect(await findGitProject(NodePath.join(base, "outside"))).not.toBe(root);
+  // A project elsewhere, or one that takes in everything, opens nothing.
+  for (const project of ["code/site", ".app/history/export/2026", ".", "AppData", drive]) {
+    expect([project, alone(".app/history/export", project)]).toEqual([project, true]);
+    expect([project, alone("AppData/Local/App/WebCache", project)]).toEqual([project, true]);
+  }
 });
 
 it("notices a page reached through a link, and refuses a hidden one", () => {

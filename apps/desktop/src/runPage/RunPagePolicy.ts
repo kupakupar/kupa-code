@@ -84,47 +84,32 @@ export interface RunPagePlaces {
   readonly appData: readonly string[];
 }
 
-/** The path from its first hidden folder on, empty when it has none. */
-const hiddenPart = (path: string) => {
-  const segments = path.split(NodePath.sep);
-  const first = segments.findIndex((segment) => segment.startsWith("."));
-  return first === -1 ? [] : segments.slice(first);
-};
-
 /**
- * Folders that hold far more than one page's files: a drive, the home folder and what is directly
- * in it, and the places where downloads and documents gather. What apps keep for themselves and
- * everything in a hidden folder counts too, however deep, unless it belongs to a Git project, as
- * worktrees do. Pages there run alone.
+ * Folders whose pages run alone: a drive, the home folder and what is directly in it, the places
+ * where files gather, and at any depth hidden folders and what apps keep for themselves. The last
+ * two open up for a page opened in a project there, as worktrees are. A `.git` proves nothing,
+ * since apps keep settings in repositories too.
  */
 export function isSharedFolder(
   folder: string,
   { home, gathering, appData }: RunPagePlaces,
   project: string | null,
 ): boolean {
-  const holdsAll = (path: string) =>
+  const holds = (path: string, places: readonly string[]) =>
     NodePath.dirname(path) === path ||
-    [home, ...gathering].some((place) => path === place || inside(path, place));
-  if (holdsAll(folder) || NodePath.dirname(folder) === home) return true;
+    places.some((place) => path === place || inside(path, place));
+  const isWithin = (path: string, place: string) => path === place || inside(place, path);
+  if (holds(folder, [home, ...gathering]) || NodePath.dirname(folder) === home) return true;
   if (NodePath.basename(folder).startsWith(".")) return true;
-  const app = appData.find((place) => folder === place || inside(place, folder));
-  if (app === undefined && hiddenPart(folder).length === 0) return false;
-  if (project === null || holdsAll(project)) return true;
-  // An app may keep its settings in a repository. Projects and worktrees sit deeper than those.
-  if (app !== undefined) {
-    return !inside(app, project) || NodePath.relative(app, project).split(NodePath.sep).length <= 2;
-  }
-  const hidden = hiddenPart(project).length;
-  return hidden > 0 && hidden <= 2;
-}
-
-/** The nearest folder, from this one up, that Git tracks as a project or worktree. */
-export async function findGitProject(folder: string): Promise<string | null> {
-  for (let path = folder; ; path = NodePath.dirname(path)) {
-    const git = await NodeFSP.stat(NodePath.join(path, ".git")).catch(() => null);
-    if (git !== null) return path;
-    if (NodePath.dirname(path) === path) return null;
-  }
+  const isKeptByApps =
+    folder.split(NodePath.sep).some((segment) => segment.startsWith(".")) ||
+    appData.some((place) => isWithin(folder, place));
+  if (!isKeptByApps) return false;
+  return (
+    project === null ||
+    holds(project, [home, ...gathering, ...appData]) ||
+    !isWithin(folder, project)
+  );
 }
 
 /** A link inside a project can lead to a folder the user never meant to open to the page. */

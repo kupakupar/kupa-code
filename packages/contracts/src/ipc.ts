@@ -1211,6 +1211,8 @@ export const RunPageInput = Schema.Struct({
     Schema.Struct({
       kind: Schema.Literal("file"),
       path: Schema.String.check(Schema.isMinLength(1), Schema.isMaxLength(4096)),
+      /** The project or worktree the file was opened in, when it has one. */
+      project: Schema.optionalKey(Schema.String.check(Schema.isMaxLength(4096))),
     }),
     Schema.Struct({
       kind: Schema.Literal("text"),
@@ -1218,7 +1220,7 @@ export const RunPageInput = Schema.Struct({
       text: Schema.String.check(Schema.isMaxLength(8 * 1024 * 1024)),
     }),
   ]),
-  /** Public addresses only. This computer and its local network stay out of reach either way. */
+  /** Refuses every address known to be this computer's or its local network's, on or off. */
   network: Schema.Boolean,
 });
 export type RunPageInput = typeof RunPageInput.Type;

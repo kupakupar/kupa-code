@@ -17,7 +17,6 @@ import * as Electron from "electron";
 
 import {
   contentTypeOf,
-  findGitProject,
   findRunPageFile,
   isLocalAbsolutePath,
   isPublicAnswer,
@@ -290,7 +289,7 @@ const GATHERING = [
 
 /** On every system at once. Those of another system are not there and drop out. */
 const SYSTEM_FOLDERS = [
-  ...["ProgramData", "ProgramFiles", "ProgramFiles(x86)", "SystemRoot"].flatMap(
+  ...["LOCALAPPDATA", "ProgramData", "ProgramFiles", "ProgramFiles(x86)", "SystemRoot"].flatMap(
     (name) => process.env[name] ?? [],
   ),
   "/Library",
@@ -321,6 +320,13 @@ async function places(): Promise<RunPagePlaces> {
   return { home, gathering, appData };
 }
 
+/** The project a page was opened in, unless its path leads somewhere else. */
+async function openedProject(path: string | undefined): Promise<string | null> {
+  if (path === undefined || !isLocalAbsolutePath(path)) return null;
+  const real = await NodeFSP.realpath(path).catch(() => null);
+  return real !== null && isSamePlace(path, real) ? real : null;
+}
+
 async function locate(
   source: RunPageInput["source"],
 ): Promise<{ readonly page: Run["page"]; readonly path: string } | "missing" | "unsupported"> {
@@ -342,7 +348,7 @@ async function locate(
   const folder = NodePath.dirname(entry);
   const isAlone =
     !isSamePlace(source.path, entry) ||
-    isSharedFolder(folder, await places(), await findGitProject(folder));
+    isSharedFolder(folder, await places(), await openedProject(source.project));
   return {
     page: { root: isAlone ? null : folder, entry },
     path: name.toLowerCase() === "index.html" ? "/" : `/${encodeURIComponent(name)}`,

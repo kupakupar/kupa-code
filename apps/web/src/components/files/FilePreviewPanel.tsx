@@ -427,7 +427,9 @@ export function WorkspaceBrowserPreview(props: {
         id: documentId,
         name: props.title,
         load: async () => {
-          if (isLocalFile) return { kind: "file", path: props.absolutePath };
+          if (isLocalFile) {
+            return { kind: "file", path: props.absolutePath, project: props.workspaceRoot };
+          }
           const response = await fetch(assetUrl.url);
           if (!response.ok) throw new Error(`The page answered ${response.status}`);
           return { kind: "text", name: props.title, text: await response.text() };
