@@ -1013,7 +1013,7 @@ describe("AcpRegistryAdapter", () => {
       const http = (authorization: string, exposure: string) => [
         {
           type: "http",
-          name: "t3-code",
+          name: "kupa-code",
           url: endpoint,
           headers: [
             { name: "Authorization", value: authorization },
@@ -1023,7 +1023,7 @@ describe("AcpRegistryAdapter", () => {
       ];
       const stdio = (authorization: string, proxy: boolean) => [
         {
-          name: "t3-code",
+          name: "kupa-code",
           command: selfInvocation.command,
           args: [...selfInvocationArgs(selfInvocation, ["acp-mcp-bridge"])],
           env: [
@@ -1038,7 +1038,7 @@ describe("AcpRegistryAdapter", () => {
       const copilot = yield* inspectTransport({ agentId: "github-copilot-cli" });
       assert.deepEqual(copilot.initial.httpMcpServers, http("Bearer opened-token", "deferred"));
       assert.deepEqual(copilot.initial.acpMcpServers, [
-        { type: "acp", name: "t3-code", serverId: "t3-code" },
+        { type: "acp", name: "kupa-code", serverId: "kupa-code" },
       ]);
       assert.deepEqual(copilot.initial.mcpServers, stdio("Bearer opened-token", false));
       assert.deepEqual(
@@ -2077,7 +2077,7 @@ describe("AcpRegistryAdapter", () => {
                 i.type === "dynamic_tool" &&
                 i.nativeItemRef?.nativeId === "agent-1:session:grandchild:tool:terminal-tool" &&
                 i.threadId === resumedRow?.childThreadId &&
-                i.toolName === "t3-code.orchestrator_capabilities",
+                i.toolName === "kupa-code.orchestrator_capabilities",
             ),
         );
         assert.isTrue(yield* reg.harness.session.hasPendingBackgroundWork!);
@@ -2404,7 +2404,7 @@ describe("AcpRegistryAdapter", () => {
           action: "accept",
           content: {
             question_1: "other",
-            question_1_other: `Plain text\n\nAttached image "shot.png": "${path.join(dir, "droid-shot.png")}"\nAttached file "spec.txt": "${path.join(dir, "droid-spec.txt")}"`,
+            question_1_other: `Plain text\n\nAttached image "shot.png": ${JSON.stringify(path.join(dir, "droid-shot.png"))}\nAttached file "spec.txt": ${JSON.stringify(path.join(dir, "droid-spec.txt"))}`,
             question_2: "other",
             question_2_other: "option_1\n\nAttached notes: keep this custom text",
           },

@@ -830,15 +830,30 @@ describe("CodexAdapter session lifecycle & initialize", () => {
           ensureThread: false,
           client: {
             onRequest: (method, params, _controller, fallback) => {
-              if (method === "thread/start")
+              if (method === "config/read")
+                return Effect.succeed({
+                  config: {
+                    mcp_servers: {
+                      probe: { command: "node" },
+                      remote: { url: "http://localhost/mcp" },
+                    },
+                  },
+                  origins: {},
+                });
+              if (method === "thread/start") {
+                assert.deepEqual((params as { config: unknown }).config, {
+                  "mcp_servers.probe.enabled": false,
+                  "mcp_servers.remote.enabled": false,
+                });
                 return Effect.succeed({
                   thread: {
                     id: "empty",
-                    originator: "Kupa Code",
+                    originator: "codex_work_desktop",
                     historyMode: "paginated",
                     threadSource: "kupa",
                   },
                 });
+              }
               if (method === "thread/fork") {
                 assert.include(params as object, {
                   threadId: "empty",
@@ -874,12 +889,73 @@ describe("CodexAdapter session lifecycle & initialize", () => {
         assert.deepEqual(methods, [
           "thread/start",
           "thread/name/set",
-          "thread/unsubscribe",
           "thread/fork",
+          "thread/unsubscribe",
           ...(supported ? [] : ["thread/unsubscribe"]),
         ]);
       }
     }).pipe(Effect.scoped, Effect.provide(layerAdapterTest)),
+  );
+
+  it.effect.each(["attached", "ordinary", "legacy"] as const)(
+    "keeps forks of a %s Codex source in the same listing mode",
+    (source) =>
+      Effect.gen(function* () {
+        const { thread, controller } = yield* openCodexHarness({
+          scenario: "fork-source-" + source,
+          attachNewThreads: true,
+          client: {
+            onRequest: (method, params, _controller, fallback) => {
+              if (method === "thread/start")
+                return Effect.succeed({
+                  thread: { id: "root", threadSource: "kupa", historyMode: "paginated" },
+                });
+              if (method === "thread/read")
+                return Effect.succeed({
+                  thread: {
+                    id: "source",
+                    historyMode: source === "legacy" ? "legacy" : "paginated",
+                    attachedToThreadId: source === "attached" ? "root" : null,
+                  },
+                });
+              if (method === "thread/fork") {
+                const parent = (params as { threadId: string }).threadId;
+                return Effect.succeed({
+                  thread: {
+                    id: parent === "root" ? "source" : "next",
+                    createdAt: 1,
+                    updatedAt: 2,
+                    attachedToThreadId: parent === "root" || source === "attached" ? parent : null,
+                  },
+                });
+              }
+              return fallback();
+            },
+          },
+        });
+        const turn = makeSourceTurn({
+          id: "fork-source-turn",
+          ordinal: 1,
+          nativeId: "turn-boundary",
+          providerThreadId: thread.currentProviderThread().id,
+          now: yield* DateTime.now,
+        });
+        yield* thread.fork({
+          sourceProviderTurns: [turn],
+          providerTurnId: turn.id,
+          targetThreadId: ThreadId.make("fork-next"),
+        });
+        const forks = controller.requests().filter((r) => r.method === "thread/fork");
+        assert.lengthOf(forks, 2);
+        const params = forks[1]!.params as {
+          threadId: string;
+          lastTurnId: string;
+          attachToSource?: boolean;
+        };
+        assert.equal(params.threadId, "source");
+        assert.equal(params.lastTurnId, "turn-boundary");
+        assert.equal(params.attachToSource, source === "attached" ? true : undefined);
+      }).pipe(Effect.scoped, Effect.provide(layerAdapterTest)),
   );
 
   it.effect("refuses to open a session on a Codex version marked broken", () =>

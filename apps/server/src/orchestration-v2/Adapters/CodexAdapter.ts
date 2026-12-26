@@ -1305,7 +1305,6 @@ const decodeAttachedRoot = Schema.decodeUnknownEffect(
     thread: Schema.Struct({
       id: Schema.String,
       historyMode: Schema.optional(Schema.String),
-      originator: Schema.optional(Schema.NullOr(Schema.String)),
       threadSource: Schema.optional(Schema.NullOr(Schema.String)),
     }),
   }),
@@ -1322,34 +1321,69 @@ const decodeAttachedFork = Schema.decodeUnknownEffect(
   }),
 );
 
+const unsupportedCodexAttachment = () =>
+  new CodexErrors.CodexAppServerRequestError({
+    code: -32602,
+    method: "thread/fork",
+    errorMessage: "当前 Codex 不支持或未确认会话收纳。请更新 Codex 或关闭收纳新会话后再试。",
+  });
+
+const forkAttachedCodexThread = Effect.fn("CodexAdapter.forkAttachedThread")(function* (
+  client: Pick<CodexClient.CodexAppServerClient["Service"], "raw" | "request">,
+  params: CodexSchema.V2ThreadForkParams,
+) {
+  const { threadId } = params;
+  const unsupported = unsupportedCodexAttachment();
+  const fork = yield* client.raw.request("thread/fork", {
+    ...params,
+    attachToSource: true,
+    threadSource: "user",
+    excludeTurns: true,
+  });
+  const result = yield* decodeAttachedFork(fork).pipe(Effect.mapError(() => unsupported));
+  if (result.thread.attachedToThreadId !== threadId || result.thread.id === threadId) {
+    if (result.thread.id !== threadId)
+      yield* client
+        .request("thread/unsubscribe", { threadId: result.thread.id })
+        .pipe(Effect.timeout("5 seconds"), Effect.ignore);
+    return yield* unsupported;
+  }
+  return result;
+});
+
 // An empty, named paginated root persists without a user message. A private root per new
 // conversation prevents a fork from ever inheriting another conversation's instructions or turns.
 const startAttachedCodexThread = Effect.fn("CodexAdapter.startAttachedThread")(function* (
   client: Pick<CodexClient.CodexAppServerClient["Service"], "raw" | "request">,
   params: ReturnType<typeof codexThreadRuntimeParams>,
   supported: boolean,
+  mcp: CodexMcpServerNames,
 ) {
-  const unsupported = new CodexErrors.CodexAppServerRequestError({
-    code: -32602,
-    method: "thread/fork",
-    errorMessage: "当前 Codex 不支持或未确认会话收纳。请更新 Codex 或关闭收纳新会话后再试。",
-  });
+  const unsupported = unsupportedCodexAttachment();
   if (!supported) return yield* unsupported;
+  if (!mcp.canDisableAll)
+    return yield* new CodexErrors.CodexAppServerRequestError({
+      code: -32602,
+      method: "thread/start",
+      errorMessage: "无法确认空父会话的 MCP 配置。请检查 Codex 配置后重试，或关闭收纳新会话。",
+    });
   const root = yield* client.raw.request("thread/start", {
     cwd: params.cwd,
     historyMode: "paginated",
     threadSource: "kupa",
+    // Codex merges MCP tables. An empty table would still start the user's servers twice.
+    config: Object.fromEntries(mcp.all.map((name) => [`mcp_servers.${name}.enabled`, false])),
   });
   const metadata = yield* decodeAttachedRoot(root).pipe(Effect.mapError(() => unsupported));
   const threadId = metadata.thread.id;
-  yield* Effect.gen(function* () {
-    if (
-      metadata.thread.historyMode !== "paginated" ||
-      metadata.thread.originator !== "Kupa Code" ||
-      metadata.thread.threadSource !== "kupa"
-    )
+  return yield* Effect.gen(function* () {
+    // The launcher can override originator. Verify the source on this start reply and
+    // the actual parent id on the fork reply, without looking up any existing thread.
+    if (metadata.thread.historyMode !== "paginated" || metadata.thread.threadSource !== "kupa")
       return yield* unsupported;
     yield* client.request("thread/name/set", { threadId, name: "Kupa Code" });
+    // Fork while subscribed. A closing parent rejects forks and can omit thread/closed.
+    return yield* forkAttachedCodexThread(client, { ...params, threadId });
   }).pipe(
     Effect.ensuring(
       client
@@ -1357,25 +1391,13 @@ const startAttachedCodexThread = Effect.fn("CodexAdapter.startAttachedThread")(f
         .pipe(Effect.timeout("5 seconds"), Effect.ignore),
     ),
   );
-  const fork = yield* client.raw.request("thread/fork", {
-    ...params,
-    threadId,
-    attachToSource: true,
-    threadSource: "user",
-    excludeTurns: true,
-  });
-  const result = yield* decodeAttachedFork(fork).pipe(Effect.mapError(() => unsupported));
-  if (result.thread.attachedToThreadId !== threadId || result.thread.id === threadId) {
-    yield* client.request("thread/unsubscribe", { threadId: result.thread.id }).pipe(Effect.ignore);
-    return yield* unsupported;
-  }
-  return result;
 });
 
 /** Generated thread/read schemas omit historyMode; probe through the raw request channel. */
 const CodexThreadHistoryMetadata = Schema.Struct({
   thread: Schema.Struct({
     historyMode: Schema.optionalKey(Schema.Literals(["legacy", "paginated"])),
+    attachedToThreadId: Schema.optionalKey(Schema.NullOr(Schema.String)),
     status: Schema.optionalKey(Schema.Struct({ type: Schema.String })),
     cwd: Schema.optionalKey(Schema.String),
   }),
@@ -1399,6 +1421,7 @@ const readCodexThreadHistoryMetadata = Effect.fn("CodexAdapter.readThreadHistory
     );
     return {
       historyMode: metadata.thread.historyMode,
+      attachedToThreadId: metadata.thread.attachedToThreadId,
       loaded: metadata.thread.status?.type !== "notLoaded",
       cwd: metadata.thread.cwd,
     };
@@ -1862,6 +1885,7 @@ const CODEX_DIRECT_ONLY_T3_TOOLS = [...McpProviderSession.CODEX_DIRECT_ONLY_T3_T
 interface CodexMcpServerNames {
   /** The stdio servers, the ones Codex starts per thread. */
   readonly stdio: ReadonlyArray<string>;
+  readonly canDisableAll: boolean;
   /** Every server, the ones a per-name override can reach. */
   readonly all: ReadonlyArray<string>;
   /**
@@ -1872,6 +1896,7 @@ interface CodexMcpServerNames {
 }
 
 const NO_CODEX_MCP_SERVER_NAMES: CodexMcpServerNames = {
+  canDisableAll: false,
   stdio: [],
   all: [],
   defaultCompactLimit: false,
@@ -1885,7 +1910,7 @@ function codexMcpServerNames(config: {
   const defaultCompactLimit = config.model_auto_compact_token_limit == null;
   const mcpServers = config.mcp_servers;
   if (mcpServers === null || typeof mcpServers !== "object")
-    return { ...NO_CODEX_MCP_SERVER_NAMES, defaultCompactLimit };
+    return { ...NO_CODEX_MCP_SERVER_NAMES, defaultCompactLimit, canDisableAll: mcpServers == null };
   // Codex splits config override keys on every dot.
   const entries = Object.entries(mcpServers).filter(
     ([name, server]) => !name.includes(".") && server !== null && typeof server === "object",
@@ -1895,6 +1920,7 @@ function codexMcpServerNames(config: {
       .filter(([, server]) => typeof Reflect.get(server, "command") === "string")
       .map(([name]) => name),
     all: entries.map(([name]) => name),
+    canDisableAll: entries.length === Object.keys(mcpServers).length,
     defaultCompactLimit,
   };
 }
@@ -7686,7 +7712,7 @@ export const makeCodexAdapter = Effect.fn("makeCodexAdapter")(function* (
               yield* emitSystemNotice(
                 context,
                 `private-question:${payload.itemId}`,
-                "已阻止在群聊中收集敏感信息",
+                "已阻止在聊天中收集敏感信息",
                 "这组提问包含私密字段，已取消。请使用专用的安全输入工具。",
                 "warning",
               );
@@ -9885,7 +9911,12 @@ export const makeCodexAdapter = Effect.fn("makeCodexAdapter")(function* (
                     CodexErrors.CodexAppServerError
                   > =
                     attach && !delegated
-                      ? startAttachedCodexThread(client, params, supportsAttachedThreads)
+                      ? startAttachedCodexThread(
+                          client,
+                          params,
+                          supportsAttachedThreads,
+                          mcpServerNames,
+                        )
                       : client.request("thread/start", {
                           ...params,
                           threadSource: delegated ? "subagent" : "user",
@@ -11354,7 +11385,7 @@ export const makeCodexAdapter = Effect.fn("makeCodexAdapter")(function* (
               const forkBackgroundCompaction = yield* backgroundCompactionEnabled;
               const mcpSession = yield* mcpSessions.read(threadInput.targetThreadId);
               const requestedAtMs = clock.currentTimeMillisUnsafe();
-              const fork = client.request("thread/fork", {
+              const forkParams: CodexSchema.V2ThreadForkParams = {
                 threadId,
                 excludeTurns: true,
                 ...(boundary.lastTurnId === undefined ? {} : { lastTurnId: boundary.lastTurnId }),
@@ -11377,6 +11408,18 @@ export const makeCodexAdapter = Effect.fn("makeCodexAdapter")(function* (
                     ? {}
                     : { runtimePolicy: threadInput.runtimePolicy }),
                 }),
+              };
+              const fork = Effect.gen(function* () {
+                if (
+                  supportsAttachedThreads &&
+                  (resolvedRuntime?.config ?? adapterOptions.settings).attachNewThreads === true
+                ) {
+                  const source = yield* readCodexThreadHistoryMetadata(client.raw, threadId);
+                  if (source.historyMode === "paginated" && source.attachedToThreadId) {
+                    return yield* forkAttachedCodexThread(client, forkParams);
+                  }
+                }
+                return yield* client.request("thread/fork", forkParams);
               });
               const response = yield* ensureInitialized.pipe(
                 Effect.andThen(

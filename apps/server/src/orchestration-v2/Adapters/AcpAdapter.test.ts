@@ -2019,7 +2019,7 @@ describe("AcpAdapter", () => {
           (i) =>
             i.threadId === task?.childThreadId &&
             i.type === "dynamic_tool" &&
-            i.toolName === "t3-code.task_status",
+            i.toolName === "kupa-code.task_status",
         ),
       );
       for (const tid of [acp.threadId, task?.childThreadId]) {
@@ -2407,8 +2407,8 @@ describe("AcpAdapter", () => {
         assert.deepEqual(
           (acp.controller().attachedInput().mcpServers ?? []).map((s) => s.name),
           includeUnbridgedHttp
-            ? ["t3-code", "linear", "local", "sentry", "notes"]
-            : ["t3-code", "local", "notes"],
+            ? ["kupa-code", "linear", "local", "sentry", "notes"]
+            : ["kupa-code", "local", "notes"],
         );
         assert.deepEqual(
           acp
@@ -3664,7 +3664,7 @@ describe("AcpAdapter", () => {
       assert.equal(forked.forkedFrom?.providerThreadId, sourceProviderThread.id);
       assert.deepEqual(forkActivation?.mcpServers, [
         {
-          name: "t3-code",
+          name: "kupa-code",
           command: process.execPath,
           args: [
             process.argv[1] === undefined ? "t3" : NodePath.resolve(process.argv[1]),
@@ -3753,7 +3753,7 @@ describe("AcpAdapter", () => {
         flavor: { interruptPromptOnCancel: true },
         runtime: {
           onPrompt: Effect.fn("sseStop.onPrompt")(function* (_p, _o, ctrl) {
-            const conn = yield* ctrl.mcpConnect({ serverId: "t3-code" });
+            const conn = yield* ctrl.mcpConnect({ serverId: "kupa-code" });
             yield* ctrl
               .mcpMessage({
                 connectionId: conn.connectionId,
@@ -5307,7 +5307,7 @@ describe("AcpAdapter", () => {
       assert.equal(lookups, 2);
       assert.deepEqual(
         opened.runtimeInputs[0]?.mcpServers?.flatMap((server) =>
-          "command" in server && server.name !== "t3-code" ? [server.command] : [],
+          "command" in server && server.name !== "kupa-code" ? [server.command] : [],
         ),
         ["/resolved/srv1-bin", "missing-bin"],
       );

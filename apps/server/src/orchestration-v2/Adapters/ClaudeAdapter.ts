@@ -6165,7 +6165,12 @@ type PendingClaudeRuntimeRequest =
   | {
       readonly type: "user_input";
       readonly answers: Deferred.Deferred<ProviderUserInputAnswers, never>;
+      readonly questionIds: ReadonlyMap<string, string>;
     };
+
+const isClaudeAnswer = Schema.is(
+  Schema.Union([TrimmedNonEmptyString, Schema.NonEmptyArray(TrimmedNonEmptyString)]),
+);
 
 function claudeUserInputQuestions(input: unknown): ReadonlyArray<OrchestrationV2UserInputQuestion> {
   const value =
@@ -6210,6 +6215,7 @@ function claudeUserInputQuestions(input: unknown): ReadonlyArray<OrchestrationV2
         question,
         options,
         multiSelect: record.multiSelect === true,
+        required: true,
       },
     ];
   });
@@ -14557,6 +14563,28 @@ export const makeClaudeAdapter = Effect.fn("makeClaudeAdapter")(function* (
 
           if (toolName === "AskUserQuestion") {
             const questions = claudeUserInputQuestions(nativeToolInput);
+            // The wire ID is trimmed. Claude indexes its response by the exact prompt text.
+            const questionIds = new Map<string, string>();
+            if (Array.isArray(toolInput.questions)) {
+              for (const entry of toolInput.questions) {
+                const key =
+                  typeof entry === "object" && entry !== null
+                    ? Reflect.get(entry, "question")
+                    : undefined;
+                if (typeof key === "string") questionIds.set(key.trim(), key);
+              }
+            }
+            if (
+              !Array.isArray(toolInput.questions) ||
+              questions.length === 0 ||
+              questions.length !== toolInput.questions.length ||
+              questionIds.size !== questions.length
+            ) {
+              return {
+                behavior: "deny",
+                message: "Claude 提问缺少有效题目或存在重复题目，请重新提问。",
+              } satisfies PermissionResult;
+            }
             const artifacts = yield* buildApprovalRequestArtifacts({
               context,
               nativeItemId: nativeRequestId,
@@ -14574,6 +14602,7 @@ export const makeClaudeAdapter = Effect.fn("makeClaudeAdapter")(function* (
               updated.set(String(artifacts.request.id), {
                 type: "user_input",
                 answers,
+                questionIds,
               });
               return updated;
             });
@@ -14610,7 +14639,7 @@ export const makeClaudeAdapter = Effect.fn("makeClaudeAdapter")(function* (
               ),
             );
             if (!(yield* Deferred.isDone(answers))) yield* cancelWithdrawnRequest(artifacts);
-            return callbackOptions.signal.aborted
+            return callbackOptions.signal.aborted || Object.keys(resolvedAnswers).length === 0
               ? ({
                   behavior: "deny",
                   message: "User cancelled tool execution.",
@@ -17790,7 +17819,30 @@ export const makeClaudeAdapter = Effect.fn("makeClaudeAdapter")(function* (
                 });
               }
               if (pending.type === "user_input") {
-                yield* Deferred.succeed(pending.answers, requestInput.answers ?? {});
+                const cancelled =
+                  requestInput.decision === "cancel" || requestInput.decision === "decline";
+                const entries = Object.entries(requestInput.answers ?? {});
+                const answers = Object.fromEntries(
+                  entries.map(([key, value]) => [pending.questionIds.get(key) ?? key, value]),
+                );
+                const invalid = cancelled
+                  ? Object.keys(answers).length !== 0
+                  : entries.length !== pending.questionIds.size ||
+                    Array.from(pending.questionIds.values()).some(
+                      (key) => !Object.hasOwn(answers, key) || !isClaudeAnswer(answers[key]),
+                    );
+                if (invalid || !(yield* Deferred.succeed(pending.answers, answers))) {
+                  return yield* new ProviderAdapter.ProviderAdapterRuntimeRequestResponseError({
+                    driver: CLAUDE_PROVIDER,
+                    requestId: requestInput.requestId,
+                    cause: new ProviderAdapter.ProviderAdapterProtocolError({
+                      driver: CLAUDE_PROVIDER,
+                      detail: invalid
+                        ? "请完整回答 Claude 的全部问题，或取消且不提交答案。"
+                        : "Claude 的提问已处理。",
+                    }),
+                  });
+                }
                 return;
               }
               if (requestInput.decision === undefined) {

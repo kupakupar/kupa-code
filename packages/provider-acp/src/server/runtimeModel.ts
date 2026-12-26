@@ -1273,7 +1273,10 @@ export function extractMcpToolCallIdentity(
     const match = qualifiedMatch ?? T3_MCP_BARE_TITLE_CALL.exec(name);
     const candidateTool = match?.groups?.tool;
     if (candidateTool !== undefined && T3_MCP_TOOL_NAMES.has(candidateTool)) {
-      return { server: registeredMcpServer(name), tool: candidateTool };
+      return {
+        server: qualifiedMatch ? registeredMcpServer(name) : "kupa-code",
+        tool: candidateTool,
+      };
     }
   }
   const commands = [
@@ -1320,7 +1323,7 @@ function acpMcpFallbackCall(command: string): AcpMcpToolCallIdentity | undefined
         acpMcpFallbackInput(args) ??
         acpMcpFallbackInput(args.split("\n", 1)[0]) ??
         acpMcpFallbackInput(stdin.slice(0, stdinEnd === -1 ? undefined : stdinEnd).join("\n"));
-      return { server: "t3-code", tool, ...(input === undefined ? {} : { input }) };
+      return { server: "kupa-code", tool, ...(input === undefined ? {} : { input }) };
     }
   }
   return undefined;

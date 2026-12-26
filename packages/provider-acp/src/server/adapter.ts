@@ -1352,7 +1352,7 @@ export function acpMcpContext(
       },
       ...bridgedUserServers,
     ],
-    acpServers: [{ type: "acp", name: "kupa-code", serverId: "t3-code" }, ...bridgedUserServers],
+    acpServers: [{ type: "acp", name: "kupa-code", serverId: "kupa-code" }, ...bridgedUserServers],
     httpServers:
       mcpOverHttp === true
         ? [
