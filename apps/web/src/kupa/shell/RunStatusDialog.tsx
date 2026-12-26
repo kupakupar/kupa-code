@@ -137,7 +137,7 @@ function PauseFooter({
   return (
     <DialogFooter>
       {step === "idle" ? null : (
-        <p role="status" className="kupa-label w-full text-muted-foreground">
+        <p role="status" className="kupa-label w-full text-muted-foreground max-sm:order-last">
           {step === "refused" ? (
             <T>Kupa Code is busy and did not start stopping. Try again.</T>
           ) : stopping ? (

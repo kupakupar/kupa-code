@@ -11,7 +11,7 @@ import { m } from "../i18n/messages.ts";
 
 const ORIGIN = "https://resume-prompt.invalid";
 const WIDTH = 448;
-const MIN_HEIGHT = 200;
+const MIN_HEIGHT = 160;
 
 const copy = () => ({
   title: m(msg("Resume Kupa Code?")),
@@ -34,16 +34,16 @@ function promptHtml(): string {
 <meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'; form-action ${ORIGIN}">
 <title>${escapeHtml(title)}</title><style>
 :root { color-scheme: light dark; font: 14px/1.5 -apple-system, "SF Pro Text", "PingFang SC", "Segoe UI Variable Text", "Segoe UI", "Microsoft YaHei UI", system-ui, sans-serif; }
-body { margin: 0; color: light-dark(#191919, #e3e3e3); background: light-dark(#fff, #292929); -webkit-app-region: drag; user-select: none; }
-main { padding: 24px 24px 20px; }
+body { margin: 0; color: light-dark(#191919, #e3e3e3); background: light-dark(#f7f7f7, #242424); -webkit-app-region: drag; user-select: none; }
+main { padding: 24px 24px 20px; background: light-dark(#fff, #292929); }
 h1 { margin: 0; font-size: 18px; line-height: 1.4; font-weight: 600; }
 p { margin: 6px 0 0; color: light-dark(#636363, #a8a8a8); }
-form { display: flex; flex-wrap: wrap; justify-content: end; gap: 8px; padding: 14px 24px; border-top: 1px solid light-dark(#dadada, #ffffff17); background: light-dark(#f7f7f7, #242424); -webkit-app-region: no-drag; }
+form { display: flex; flex-wrap: wrap; justify-content: end; gap: 8px; padding: 14px 24px; border-top: 1px solid light-dark(#dadada, #ffffff17); -webkit-app-region: no-drag; }
 button { min-height: 34px; padding: 6px 14px; border: 1px solid light-dark(#cfcfcf, #ffffff29); border-radius: 8px; color: inherit; background: light-dark(#fff, #383838); font: inherit; font-weight: 500; cursor: pointer; }
 button:hover { background: light-dark(#f0f0f0, #424242); }
 button.primary { border-color: transparent; color: #06210f; background: #07c160; }
 button.primary:hover { background: light-dark(#06ae56, #20cb70); }
-button:focus-visible { outline: 2px solid light-dark(#06803a, #07c160); outline-offset: 2px; }
+button:focus-visible { outline: 2px solid light-dark(#8a8a8a, #9a9a9a); outline-offset: 2px; }
 </style></head><body><main><h1>${escapeHtml(title)}</h1><p>${escapeHtml(detail)}</p></main>
 <form action="${ORIGIN}/"><button autofocus formaction="${ORIGIN}/stay">${escapeHtml(stay)}</button><button class="primary" formaction="${ORIGIN}/resume">${escapeHtml(resume)}</button></form>
 </body></html>`;
