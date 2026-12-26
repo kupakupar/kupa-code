@@ -80,6 +80,7 @@ it("merges successful environments, and reports a failure only when none answere
     matches: [{ ...result.matches[0], environmentId: envA }],
     isLoading: false,
     failed: false,
+    failedRequests: [{ environmentId: envB, input: { query: "needle" } }],
     rows: [],
   });
   expect(threadSearchMatchKey(state.matches[0]!)).toBe('["env-a","thread-a"]');
@@ -88,6 +89,7 @@ it("merges successful environments, and reports a failure only when none answere
     matches: [],
     isLoading: false,
     failed: true,
+    failedRequests: [{ environmentId: envB, input: { query: "needle" } }],
     rows: [],
   });
 

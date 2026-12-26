@@ -10,6 +10,7 @@ import {
 import type { ChatAttachment, ChatMessage } from "~/types";
 import {
   effectiveSnoozed,
+  type EnvironmentProject,
   type EnvironmentThreadShell,
   hasUnseenCompletion,
   threadGroups,
@@ -303,13 +304,22 @@ export function deriveConversations(
 
 export type ConversationFilter = "all" | "unread" | "waiting" | "groups";
 
-function passesFilter(conversation: Conversation, filter: ConversationFilter): boolean {
-  if (filter === "all") return true;
-  if (filter === "groups") return conversation.kind === "group";
-  const chats = conversation.kind === "direct" ? [conversation.chat] : conversation.group.members;
-  return filter === "waiting"
-    ? chats.some(waitsOnUser)
-    : chats.some(({ thread }) => hasUnseenCompletion(thread));
+export type SearchProject = Pick<EnvironmentProject, "id" | "environmentId">;
+
+export function matchesChatScope(
+  chat: GroupChatMember,
+  filter: ConversationFilter,
+  project: SearchProject | null,
+) {
+  const { thread } = chat;
+  if (
+    project &&
+    (thread.environmentId !== project.environmentId || thread.projectId !== project.id)
+  )
+    return false;
+  if (filter === "waiting") return waitsOnUser(chat);
+  if (filter === "unread") return hasUnseenCompletion(thread);
+  return true;
 }
 
 /** Conversations whose name, or for a group a member's name, contains `query`. */
@@ -317,18 +327,24 @@ export function filterConversations(
   conversations: ReadonlyArray<Conversation>,
   query: string,
   filter: ConversationFilter = "all",
+  project: SearchProject | null = null,
 ): ReadonlyArray<Conversation> {
   const needle = query.trim().toLowerCase();
   const matches = (name: string) => name.toLowerCase().includes(needle);
-  return conversations.filter(
-    (conversation) =>
-      passesFilter(conversation, filter) &&
-      (needle === "" ||
-        (conversation.kind === "direct"
-          ? matches(conversation.chat.name)
-          : matches(conversation.group.name) ||
-            conversation.group.members.some((member) => matches(member.name)))),
-  );
+  return conversations.filter((conversation) => {
+    if (conversation.kind === "direct") {
+      return (
+        filter !== "groups" &&
+        matchesChatScope(conversation.chat, filter, project) &&
+        matches(conversation.chat.name)
+      );
+    }
+    const { group } = conversation;
+    const byGroup = matches(group.name);
+    return group.members.some(
+      (member) => matchesChatScope(member, filter, project) && (byGroup || matches(member.name)),
+    );
+  });
 }
 
 /** The member whose thread holds the group's newest message: the one active most recently. */

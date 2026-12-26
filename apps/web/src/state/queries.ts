@@ -26,6 +26,7 @@ import { mergeBranchRefPages, type VcsRefTarget } from "@t3tools/client-runtime/
 import type {
   EnvironmentId,
   OrchestrationV2GetTurnItemResult,
+  OrchestrationV2SearchThreadsInput,
   ProjectContentMatch,
   ProjectEntry,
   ProjectEntryKind,
@@ -84,11 +85,12 @@ const anyOlderSettledAtom = Atom.family((environmentIdsKey: string) =>
     ),
   ).pipe(Atom.withLabel(`web:any-older-settled:${environmentIdsKey}`)),
 );
+const threadSearchAtom = (environmentId: EnvironmentId, input: OrchestrationV2SearchThreadsInput) =>
+  input.olderSettledBefore === undefined
+    ? orchestrationEnvironment.threadSearch({ environmentId, input })
+    : olderSettledThreads.searchAtom(environmentId, input);
 const threadSearch = createThreadSearchResultsAtomFamily({
-  getSearchAtom: (environmentId, input) =>
-    input.olderSettledBefore === undefined
-      ? orchestrationEnvironment.threadSearch({ environmentId, input })
-      : olderSettledThreads.searchAtom(environmentId, input),
+  getSearchAtom: threadSearchAtom,
   olderSettledBefore: olderSettledBeforeAtom,
   labelPrefix: "web:thread-search",
 });
@@ -126,6 +128,8 @@ export function useThreadSearch(
   readonly isSettled: boolean;
   /** No environment could run the search for the current query, so an empty result is not "no matches". */
   readonly failed: boolean;
+  readonly partialFailure: boolean;
+  readonly retryFailed: () => void;
 } {
   // A pasted wall of text searches by its start rather than failing the request.
   const normalizedQuery = normalizeThreadSearchQuery(query);
@@ -225,6 +229,18 @@ export function useThreadSearch(
     isPending,
     isSettled,
     failed,
+    partialFailure: !failed && !isPending && Boolean(result.failedRequests?.length),
+    retryFailed: () => {
+      for (const { environmentId, input } of result.failedRequests ?? []) {
+        if (input.olderSettledBefore !== undefined) {
+          olderSettledThreads.retrySearch(appAtomRegistry, environmentId, input);
+        } else {
+          const read = threadSearchAtom(environmentId, input);
+          const state = appAtomRegistry.get(read);
+          if (!state.waiting && AsyncResult.isFailure(state)) appAtomRegistry.refresh(read);
+        }
+      }
+    },
   };
 }
 

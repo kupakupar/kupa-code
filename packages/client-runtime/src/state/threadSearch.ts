@@ -146,6 +146,10 @@ export interface ThreadSearchResultsState {
    * environment failing beside another that answered still counts as an answer.
    */
   readonly failed: boolean;
+  readonly failedRequests?: ReadonlyArray<{
+    readonly environmentId: EnvironmentId;
+    readonly input: OrchestrationV2SearchThreadsInput;
+  }>;
   /** Rows of matching older settled threads, which shells that omit them do not hold. */
   readonly rows: ReadonlyArray<{
     readonly environmentId: EnvironmentId;
@@ -295,7 +299,10 @@ export function createThreadSearchResultsAtomFamily<E>(options: {
       const rows: Array<ThreadSearchResultsState["rows"][number]> = [];
       let isLoading = false;
       let asked = 0;
-      let failures = 0;
+      const failures: Array<{
+        environmentId: EnvironmentId;
+        input: OrchestrationV2SearchThreadsInput;
+      }> = [];
 
       for (const environmentId of environmentIds) {
         const before = options.olderSettledBefore
@@ -307,22 +314,21 @@ export function createThreadSearchResultsAtomFamily<E>(options: {
         if (scope.projectIdsByEnvironment !== undefined && (envProjectIds?.length ?? 0) === 0) {
           continue;
         }
-        const result = get(
-          options.getSearchAtom(environmentId, {
-            query,
-            ...(envProjectIds === undefined ? {} : { projectIds: envProjectIds }),
-            ...(before === null
-              ? {}
-              : {
-                  olderSettledBefore: before,
-                  ...(label === undefined ? {} : { environmentLabel: label }),
-                  ...(searchMessages ? {} : { titlesOnly: true }),
-                }),
-          }),
-        );
+        const input: OrchestrationV2SearchThreadsInput = {
+          query,
+          ...(envProjectIds === undefined ? {} : { projectIds: envProjectIds }),
+          ...(before === null
+            ? {}
+            : {
+                olderSettledBefore: before,
+                ...(label === undefined ? {} : { environmentLabel: label }),
+                ...(searchMessages ? {} : { titlesOnly: true }),
+              }),
+        };
+        const result = get(options.getSearchAtom(environmentId, input));
         isLoading ||= result.waiting;
         asked += 1;
-        if (AsyncResult.isFailure(result)) failures += 1;
+        if (AsyncResult.isFailure(result)) failures.push({ environmentId, input });
         const value = AsyncResult.getOrElse(result, () => null);
         if (value !== null) {
           matches.push(...value.matches.map((match) => ({ ...match, environmentId })));
@@ -338,7 +344,8 @@ export function createThreadSearchResultsAtomFamily<E>(options: {
       return {
         matches,
         isLoading,
-        failed: asked > 0 && failures === asked,
+        failed: asked > 0 && failures.length === asked,
+        ...(failures.length > 0 ? { failedRequests: failures } : {}),
         rows: rows.length === 0 ? EMPTY_SEARCH_ROWS : rows,
       };
     }).pipe(Atom.withLabel(`${options.labelPrefix}:${key}`)),

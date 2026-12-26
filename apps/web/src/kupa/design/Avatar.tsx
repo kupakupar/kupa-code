@@ -28,7 +28,7 @@ const AVATAR_SIZES = {
   sm: { box: "size-4 rounded-sm", icon: "size-3", text: "text-2xs" },
 };
 
-const STATUS: Record<GroupMemberStatus, { label: string | Msg; dot: string }> = {
+export const MEMBER_STATUS: Record<GroupMemberStatus, { label: string | Msg; dot: string }> = {
   idle: { label: msg({ context: "group member status" })`Ready`, dot: "bg-success" },
   queued: { label: msg({ context: "group member status" })`Queued`, dot: "bg-muted-foreground" },
   working: { label: msg({ context: "group member status" })`Working`, dot: "bg-info" },
@@ -228,7 +228,7 @@ export function GroupChatAvatar({ group }: { group: GroupChat }) {
 
 export function GroupMemberStatusLabel({ status }: { status: GroupMemberStatus }) {
   const m = useMessages();
-  const { label, dot } = STATUS[status];
+  const { label, dot } = MEMBER_STATUS[status];
   return (
     <span className="inline-flex shrink-0 items-center gap-1.5 text-xs text-muted-foreground">
       <span aria-hidden className={cn("size-1.5 rounded-full", dot)} />

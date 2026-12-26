@@ -1,11 +1,13 @@
 import { scopeProjectRef, scopeThreadRef } from "@t3tools/client-runtime/environment";
-import { threadKey } from "@t3tools/client-runtime/state/entities";
+import { projectKey, threadKey } from "@t3tools/client-runtime/state/entities";
 import type { EnvironmentProject } from "@t3tools/client-runtime/state/shell";
 import { resolveListedAncestorThreadRef } from "@t3tools/client-runtime/state/threads";
 import type { ContextMenuSource } from "@t3tools/contracts";
 import { useLocation, useNavigate } from "@tanstack/react-router";
 import { part, plural, useGT, useMessages } from "gt-react";
 import {
+  FileSearchIcon,
+  XIcon,
   FolderIcon,
   FolderPlusIcon,
   InboxIcon,
@@ -31,10 +33,15 @@ import { textDirection } from "~/textDirection";
 import { buildThreadRouteParams, resolveActiveThreadRouteRef } from "~/threadRoutes";
 import { formatRelativeTimeLabel } from "~/timestampFormat";
 import { markdownPlainText } from "~/components/chat/timelineMinimapItems";
-import { ThreadSearchMatchExcerpt } from "~/components/ThreadSearchMatch";
+import { ConversationSearch, FileSearch } from "./ConversationSearch";
 import { hasUnseenCompletion } from "~/kupa/gateway/upstream";
 import { splitQuote } from "~/kupa/model/quote";
-import { type ConversationFilter, filterConversations, isUntitled } from "~/kupa/model/rooms";
+import {
+  type ConversationFilter,
+  filterConversations,
+  isUntitled,
+  matchesChatScope,
+} from "~/kupa/model/rooms";
 import type { GroupChat, GroupChatMember, GroupMessagePreview } from "~/kupa/model/types";
 import {
   GroupChatAvatar,
@@ -45,7 +52,6 @@ import {
 import { useConversationMenus } from "~/kupa/gateway/useConversationMenus";
 import { useGroupLatestMessage } from "~/kupa/gateway/useRooms";
 import { useConversations } from "~/kupa/gateway/useInbox";
-import { useMessageSearch } from "~/kupa/gateway/useMessageSearch";
 import { AwayBanner } from "~/kupa/shell/InboxPanel";
 import { RenameChatDialog } from "~/kupa/shell/RenameChatDialog";
 import { useDraftTerminalLabels, useSidebarDrafts } from "~/components/sidebar/SidebarDraftBlock";
@@ -291,7 +297,10 @@ function DirectRow({
             .filter(Boolean)
             .join(" · ")
         ) : (
-          <GroupMemberStatusLabel status={chat.status} />
+          <span className="flex min-w-0 items-center gap-1.5">
+            <GroupMemberStatusLabel status={chat.status} />
+            {project && !project.isScratch && <span className="truncate">{project.title}</span>}
+          </span>
         )
       }
       badge={!selected && hasUnseenCompletion(chat.thread) ? <UnreadBadge count={1} /> : null}
@@ -356,6 +365,8 @@ export function ConversationPanel() {
   const projects = useProjects();
   const { groups, groupEnvironmentIds, conversations } = useConversations();
   const [query, setQuery] = useState("");
+  const [files, setFiles] = useState(false);
+  const [scope, setScope] = useState<string | null>(null);
   const [filter, setFilter] = useState<ConversationFilter>("all");
   const [limit, setLimit] = useState(PAGE_SIZE);
   const [renaming, setRenaming] = useState<GroupChatMember | null>(null);
@@ -377,8 +388,19 @@ export function ConversationPanel() {
   // The group page opens the first group when none is asked for; phones show the list instead.
   const openGroupId = askedGroupId === "" ? (isMobile ? null : groups[0]?.id) : askedGroupId;
 
-  const matching = filterConversations(conversations, query, filter);
-  const messages = useMessageSearch(query, conversations);
+  const projectByKey = new Map(
+    projects.map((project) => [
+      projectKey(scopeProjectRef(project.environmentId, project.id)),
+      project,
+    ]),
+  );
+  const projectOf = ({ thread }: GroupChatMember) => projectByKey.get(projectKey(thread));
+  const liveProjects = projects.filter((project) => project.archivedAt == null);
+  const selected = scope === null ? null : projectByKey.get(scope);
+  const missing = scope !== null && (!selected || selected.archivedAt != null);
+  const term = query.trim();
+  const matching =
+    files || missing ? [] : filterConversations(conversations, term, filter, selected ?? null);
   const isOpen = (conversation: (typeof matching)[number]) =>
     conversation.kind === "direct"
       ? conversation.key === openKey
@@ -388,20 +410,15 @@ export function ConversationPanel() {
   const shown = matching.filter((conversation, index) => index < limit || isOpen(conversation));
   const previewedGroups = new Set(groups.slice(0, PREVIEWED_GROUPS).map((group) => group.id));
 
-  const projectByKey = new Map(
-    projects.map((project) => [`${project.environmentId}:${project.id}`, project]),
-  );
-  const projectOf = ({ thread }: GroupChatMember) =>
-    projectByKey.get(`${thread.environmentId}:${thread.projectId}`);
-  const liveProjects = projects.filter((project) => project.archivedAt == null);
   const listedDraftIds =
     routeDraftId !== null && routeDraft?.promotedTo == null && !draftIds.includes(routeDraftId)
       ? [routeDraftId, ...draftIds]
       : draftIds;
-  const drafts = (filter === "all" ? listedDraftIds : []).flatMap((draftId) => {
+  const drafts = (!files && filter === "all" ? listedDraftIds : []).flatMap((draftId) => {
     const session = draftSessions[draftId];
     if (session === undefined) return [];
-    const project = projectByKey.get(`${session.environmentId}:${session.projectId}`);
+    const project = projectByKey.get(projectKey(session));
+    if (scope !== null && project !== selected) return [];
     const title = project === undefined || project.isScratch ? gt`New thread` : project.title;
     const needle = query.trim().toLowerCase();
     return needle === "" || title.toLowerCase().includes(needle) ? [{ draftId, title }] : [];
@@ -434,6 +451,99 @@ export function ConversationPanel() {
     }
   };
 
+  const searchProps = {
+    query: term,
+    filter,
+    project: selected ?? null,
+    conversations,
+    projectOf,
+    openChat,
+  };
+  const list =
+    drafts.length + shown.length === 0 ? (
+      term ? null : (
+        <p role="status" className="flex-1 px-3 py-6 text-center text-xs text-muted-foreground">
+          {filter === "unread"
+            ? gt`You have read everything`
+            : filter === "waiting"
+              ? gt`Nothing waits on you`
+              : gt`No threads found`}
+        </p>
+      )
+    ) : (
+      <ul aria-label={gt`Threads`} className={term ? undefined : "min-h-0 flex-1 overflow-y-auto"}>
+        {drafts.map(({ draftId, title }) => (
+          <li key={`draft:${draftId}`}>
+            <DraftRow
+              title={title}
+              selected={draftId === routeDraftId}
+              onSelect={() => {
+                leavePanel();
+                void navigate({ to: "/draft/$draftId", params: { draftId } });
+              }}
+              onMenu={(place) => menus.openDraftMenu(draftId, place)}
+            />
+          </li>
+        ))}
+        {shown.map((conversation) => {
+          if (conversation.kind === "direct") {
+            const { chat } = conversation;
+            return (
+              <li key={conversation.key}>
+                <DirectRow
+                  chat={chat}
+                  at={conversation.at}
+                  project={projectOf(chat)}
+                  selected={conversation.key === openKey}
+                  pinned={conversation.pinned}
+                  onSelect={() => openChat(chat)}
+                  onMenu={menus.openChatMenu}
+                />
+              </li>
+            );
+          }
+          const { group } = conversation;
+          const openMember = term
+            ? undefined
+            : group.members.find(
+                (member) =>
+                  member.key === openKey && matchesChatScope(member, filter, selected ?? null),
+              );
+          return (
+            <li key={conversation.key}>
+              <GroupRow
+                group={group}
+                selected={group.id === openGroupId}
+                pinned={conversation.pinned}
+                previewed={previewedGroups.has(group.id)}
+                onMenu={(place) => menus.openGroupMenu(group, place)}
+                onSelect={() => {
+                  leavePanel();
+                  void navigate({ to: "/groups", search: { group: group.id } });
+                }}
+              />
+              {openMember === undefined ? null : (
+                <DirectRow
+                  chat={openMember}
+                  project={projectOf(openMember)}
+                  selected
+                  nested
+                  onSelect={() => openChat(openMember)}
+                  onMenu={menus.openChatMenu}
+                />
+              )}
+            </li>
+          );
+        })}
+        {matching.length > limit ? (
+          <li className="flex justify-center py-2">
+            <Button size="xs" variant="ghost-muted" onClick={() => setLimit(limit + PAGE_SIZE)}>
+              {gt`Show more`}
+            </Button>
+          </li>
+        ) : null}
+      </ul>
+    );
   return (
     <div className="kupa-slide-in flex min-h-0 flex-1 flex-col overflow-x-clip">
       {/* On macOS the window buttons and the sidebar toggle reach over this column. */}
@@ -449,10 +559,22 @@ export function ConversationPanel() {
         <Input
           type="search"
           size="sm"
-          aria-label={gt({ context: "search box placeholder" })`Search`}
-          placeholder={gt({ context: "search box placeholder" })`Search`}
+          aria-label={
+            files ? gt`File name or path` : gt({ context: "search box placeholder" })`Search`
+          }
+          placeholder={files ? gt`File name or path` : gt`Chats, projects, tasks`}
           value={query}
-          onChange={(event) => setQuery(event.target.value)}
+          onChange={(event) => {
+            setQuery(event.target.value);
+            setLimit(PAGE_SIZE);
+          }}
+          onKeyDown={(event) => {
+            if (event.key !== "Escape" || event.nativeEvent.isComposing) return;
+            event.stopPropagation();
+            if (query) setQuery("");
+            else if (files) setFiles(false);
+            else setScope(null);
+          }}
         />
         <Menu>
           <MenuTrigger
@@ -470,6 +592,10 @@ export function ConversationPanel() {
             >
               <UsersIcon />
               {gt`New group`}
+            </MenuItem>
+            <MenuItem onClick={() => setFiles(true)}>
+              <FileSearchIcon />
+              {gt`Search files`}
             </MenuItem>
             <MenuItem disabled={liveProjects.length === 0} onClick={newChat}>
               <MessageSquarePlusIcon />
@@ -496,7 +622,10 @@ export function ConversationPanel() {
           value={[filter]}
           onValueChange={(next) => {
             const picked = filters.find(({ value }) => value === next[0]);
-            if (picked !== undefined) setFilter(picked.value);
+            if (picked !== undefined) {
+              setFilter(picked.value);
+              setLimit(PAGE_SIZE);
+            }
           }}
         >
           {filters.map(({ value, label }) => (
@@ -506,115 +635,61 @@ export function ConversationPanel() {
           ))}
         </ToggleGroup>
       </div>
-      <AwayBanner onOpen={() => showWorkbenchView("inbox")} />
-      {drafts.length + shown.length + messages.matches.length === 0 ? (
-        <p role="status" className="flex-1 px-3 py-6 text-center text-xs text-muted-foreground">
-          {messages.pending
-            ? gt`Searching messages…`
-            : messages.failed
-              ? gt`Could not search messages`
-              : filter === "unread" && query === ""
-                ? gt`You have read everything`
-                : filter === "waiting" && query === ""
-                  ? gt`Nothing waits on you`
-                  : gt`No threads found`}
-        </p>
-      ) : (
-        <ul aria-label={gt`Threads`} className="min-h-0 flex-1 overflow-y-auto">
-          {drafts.map(({ draftId, title }) => (
-            <li key={`draft:${draftId}`}>
-              <DraftRow
-                title={title}
-                selected={draftId === routeDraftId}
-                onSelect={() => {
-                  leavePanel();
-                  void navigate({ to: "/draft/$draftId", params: { draftId } });
-                }}
-                onMenu={(place) => menus.openDraftMenu(draftId, place)}
-              />
-            </li>
-          ))}
-          {shown.map((conversation) => {
-            if (conversation.kind === "direct") {
-              const { chat } = conversation;
-              return (
-                <li key={conversation.key}>
-                  <DirectRow
-                    chat={chat}
-                    at={conversation.at}
-                    project={projectOf(chat)}
-                    selected={conversation.key === openKey}
-                    pinned={conversation.pinned}
-                    onSelect={() => openChat(chat)}
-                    onMenu={menus.openChatMenu}
-                  />
-                </li>
-              );
-            }
-            const { group } = conversation;
-            const openMember = group.members.find((member) => member.key === openKey);
-            return (
-              <li key={conversation.key}>
-                <GroupRow
-                  group={group}
-                  selected={group.id === openGroupId}
-                  pinned={conversation.pinned}
-                  previewed={previewedGroups.has(group.id)}
-                  onMenu={(place) => menus.openGroupMenu(group, place)}
-                  onSelect={() => {
-                    leavePanel();
-                    void navigate({ to: "/groups", search: { group: group.id } });
-                  }}
-                />
-                {openMember === undefined ? null : (
-                  <DirectRow
-                    chat={openMember}
-                    project={projectOf(openMember)}
-                    selected
-                    nested
-                    onSelect={() => openChat(openMember)}
-                    onMenu={menus.openChatMenu}
-                  />
-                )}
-              </li>
-            );
-          })}
-          {matching.length > limit ? (
-            <li className="flex justify-center py-2">
-              <Button size="xs" variant="ghost-muted" onClick={() => setLimit(limit + PAGE_SIZE)}>
-                {gt`Show more`}
-              </Button>
-            </li>
-          ) : null}
-          {messages.matches.length === 0 ? null : (
-            <li>
-              <h3 className="kupa-label px-3 pt-3 pb-1 text-sidebar-muted-foreground">
-                {gt`Chat history`}
-              </h3>
-              <ul>
-                {messages.matches.map((match) => (
-                  <li key={match.key}>
-                    <ConversationRow
-                      avatar={<GroupMemberAvatar member={match.chat} />}
-                      title={
-                        match.group === null
-                          ? match.chat.name
-                          : `${match.group.name} · ${match.chat.name}`
-                      }
-                      {...(match.at === undefined ? {} : { at: match.at })}
-                      subtitle={<ThreadSearchMatchExcerpt match={match} />}
-                      selected={false}
-                      onSelect={() => {
-                        openChat(match.chat);
-                        match.find();
-                      }}
-                    />
-                  </li>
-                ))}
-              </ul>
-            </li>
+      {term || files || scope !== null ? (
+        <div className="flex shrink-0 flex-wrap items-center justify-between gap-1 px-3 pb-1">
+          {scope !== null && (
+            <Button
+              variant="secondary"
+              size="xs"
+              onClick={() => {
+                setScope(null);
+                setQuery("");
+              }}
+              aria-label={gt`Clear project filter`}
+            >
+              <span className="max-w-36 min-w-0 truncate">
+                {selected?.title ?? gt`Project unavailable`}
+              </span>
+              <XIcon />
+            </Button>
           )}
-        </ul>
+          <Button
+            size="xs"
+            variant="ghost-muted"
+            onClick={() => {
+              if (files) setQuery("");
+              setFiles(!files);
+            }}
+          >
+            <FileSearchIcon />
+            {files ? gt`Back to chats` : gt`Search files`}
+          </Button>
+        </div>
+      ) : (
+        <AwayBanner onOpen={() => showWorkbenchView("inbox")} />
+      )}
+      {missing ? (
+        <p role="status" className="px-3 py-3 text-xs">{gt`Project unavailable`}</p>
+      ) : files ? (
+        <div className="min-h-0 flex-1 overflow-y-auto">
+          <FileSearch key={JSON.stringify([scope, filter])} {...searchProps} />
+        </div>
+      ) : term ? (
+        <div className="min-h-0 flex-1 overflow-y-auto">
+          <ConversationSearch
+            {...searchProps}
+            projects={liveProjects}
+            onProject={(project) => {
+              setScope(projectKey(scopeProjectRef(project.environmentId, project.id)));
+              setQuery("");
+              setLimit(PAGE_SIZE);
+            }}
+          >
+            {list}
+          </ConversationSearch>
+        </div>
+      ) : (
+        list
       )}
       {renaming === null ? null : (
         <RenameChatDialog chat={renaming} onClose={() => setRenaming(null)} />
