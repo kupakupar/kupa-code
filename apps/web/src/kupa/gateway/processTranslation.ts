@@ -273,11 +273,10 @@ export function useProcessTranslation({
     let release: (() => void) | undefined;
     const observer = new IntersectionObserver(
       ([entry]) => {
-        if (entry?.isIntersecting === true) release ??= want(requests);
-        else {
+        if (entry?.isIntersecting !== true) {
           release?.();
           release = undefined;
-        }
+        } else if (release === undefined) release = want(requests);
       },
       { rootMargin: "200px 0px" },
     );

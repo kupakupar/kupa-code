@@ -72,7 +72,7 @@ vi.mock(import("~/state/pullRequests"), async (original) => {
   );
   const source = At.make(
     AR.success({
-      html: `<script>fetch("data:,chart").catch(() => parent.parent.postMessage("chart ready", "*"))</script>`,
+      html: `<script>parent.parent.postMessage("chart ready", "*")</script>`,
     }),
   );
   const getDetailAtom = (number: number) => {
@@ -211,7 +211,7 @@ const renderPanel = (number: number, background: boolean) => (
   </BackgroundThreadContext>
 );
 
-it("requires a preview click to run an HTML report in an isolated frame with connections blocked", async () => {
+it("previews an HTML report only after a click, in a frame that cannot run scripts", async () => {
   harness.detailAtoms.set(
     7,
     Atom.make<AsyncResult.AsyncResult<PullRequestDetail, unknown>>(
@@ -221,22 +221,13 @@ it("requires a preview click to run an HTML report in an isolated frame with con
   await using screen = await render(renderPanel(7, false));
   await userEvent.click(screen.getByRole("button", { name: "Artifacts" }));
   await userEvent.click(screen.getByRole("button", { name: "Visual diff" }));
-  await expect.element(screen.getByText(/<script>fetch/)).toBeVisible();
+  await expect.element(screen.getByText(/<script>parent/)).toBeVisible();
   await expect.element(screen.getByRole("link", { name: "Open on GitHub" })).toBeVisible();
   expect(screen.container.querySelector("iframe")).toBeNull();
-  const ready = Promise.withResolvers<string>();
-  const receive = (event: MessageEvent) => {
-    if (event.data === "chart ready") ready.resolve(event.origin);
-  };
-  window.addEventListener("message", receive);
-  try {
-    await userEvent.click(screen.getByRole("button", { name: "Preview", exact: true }));
-    expect(await ready.promise).toBe("null");
-    await userEvent.click(screen.getByRole("button", { name: "Source", exact: true }));
-    expect(screen.container.querySelector("iframe")).toBeNull();
-  } finally {
-    window.removeEventListener("message", receive);
-  }
+  await userEvent.click(screen.getByRole("button", { name: "Preview", exact: true }));
+  await expect.element(screen.getByTitle("Visual diff")).toHaveAttribute("sandbox", "");
+  await userEvent.click(screen.getByRole("button", { name: "Source", exact: true }));
+  expect(screen.container.querySelector("iframe")).toBeNull();
 });
 
 it("keeps an open comment editor mounted with its unsaved draft when backgrounding and returning, and clears retained activity on PR change", async () => {

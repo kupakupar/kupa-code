@@ -119,12 +119,12 @@ export function useConversationMenus({ onRename }: { onRename: (chat: GroupChatM
     });
     const unanswered: string[] = [];
     const reasons: string[] = [];
-    for (const [index, { name, thread }] of group.members.entries()) {
+    group.members.forEach(({ name, thread }, index) => {
       const fork = forks[index];
-      if (fork?.kind !== "failed" || fork.reason === null) continue;
+      if (fork?.kind !== "failed" || fork.reason === null) return;
       if (thread.latestRun == null) unanswered.push(name);
       else reasons.push(`${name}: ${fork.reason}`);
-    }
+    });
     if (unanswered.length > 0) {
       reasons.unshift(
         gt`These members have no finished reply to copy from: ${{ names: nameList(unanswered) }}`,

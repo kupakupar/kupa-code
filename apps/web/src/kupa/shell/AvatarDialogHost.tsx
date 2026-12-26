@@ -125,6 +125,14 @@ function drawn(image: HTMLImageElement, crop: AvatarCrop): string | null {
   return canvas.toDataURL("image/webp", 0.9);
 }
 
+/** Null for a drawing without a size of its own, which cannot be cropped. */
+async function decodePicture(file: File): Promise<HTMLImageElement | null> {
+  const picture = new Image();
+  picture.src = await readFileAsDataUrl(file);
+  await picture.decode();
+  return picture.naturalWidth === 0 ? null : picture;
+}
+
 function AvatarForm({ owner }: { owner: AvatarOwner }) {
   const gt = useGT();
   const saved = useAvatarPicture(owner);
@@ -136,16 +144,13 @@ function AvatarForm({ owner }: { owner: AvatarOwner }) {
 
   const open = async (file: File | undefined) => {
     if (file === undefined) return;
-    const picture = new Image();
-    try {
-      picture.src = await readFileAsDataUrl(file);
-      await picture.decode();
-      if (picture.naturalWidth === 0) throw new Error("The picture has no size of its own.");
-      setImage(picture);
-      setCrop(INITIAL_CROP);
-    } catch {
+    const picture = await decodePicture(file).catch(() => null);
+    if (picture === null) {
       toastManager.add({ type: "error", title: gt`This file cannot be used as a picture` });
+      return;
     }
+    setImage(picture);
+    setCrop(INITIAL_CROP);
   };
   const save = (picture: string | null) => {
     if (saveAvatarPicture(owner, picture)) close();
