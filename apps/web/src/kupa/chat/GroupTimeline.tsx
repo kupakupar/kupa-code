@@ -14,6 +14,7 @@ import {
   FoldVerticalIcon,
   ListChecksIcon,
   type LucideIcon,
+  MessageCircleQuestionMarkIcon,
   PencilIcon,
   RotateCwIcon,
 } from "lucide-react";
@@ -79,6 +80,7 @@ import { ContextMenuRegion } from "../design/ContextMenu";
 import { FailureNotice } from "../design/Failure";
 import { Foldable } from "../design/Foldable";
 import { createNearbyObserver, isInUse, NEAR_PX, type ObserveNearby } from "../design/nearby";
+import { getQuestionAnswerHistory } from "../gateway/upstream";
 import { useHandoffStage } from "../gateway/useMemberRuns";
 import { useStepRows } from "../gateway/useStepRows";
 import { useStreamedReply } from "../gateway/useStreamedReply";
@@ -517,6 +519,39 @@ function Plan({
         {answerable ? (
           <PlanAnswer onCarryOut={() => void carryOutPlan(member, item.planId)} />
         ) : null}
+      </ChatBubble>
+    </MemberRow>
+  );
+}
+
+/** What the member asked and what its server took as the answer, wherever it was given. */
+function Answers({ item, member }: { item: ItemOf<"answers">; member: GroupChatMember }) {
+  const gt = useGT();
+  const { entries } = getQuestionAnswerHistory(item.answer, item.questions, useMessages());
+  return (
+    <MemberRow member={member}>
+      <ChatBubble>
+        <p className="kupa-label mb-1 flex items-center gap-1.5 text-muted-foreground">
+          <MessageCircleQuestionMarkIcon aria-hidden className="size-3.5" />
+          <T>Question, answered</T>
+        </p>
+        <dl className="flex flex-col gap-2">
+          {entries.map((entry) => (
+            <div key={entry.id}>
+              <dt className="text-muted-foreground">
+                <MemberMarkdown member={member} text={entry.question ?? ""} />
+              </dt>
+              <dd className="whitespace-pre-wrap">
+                {entry.text || (entry.attachments.length === 0 ? gt`Empty answer` : null)}
+                {entry.attachments.map((file) => (
+                  <span key={file.id} className="kupa-label block text-muted-foreground">
+                    {file.name}
+                  </span>
+                ))}
+              </dd>
+            </div>
+          ))}
+        </dl>
       </ChatBubble>
     </MemberRow>
   );
@@ -1048,6 +1083,8 @@ function Row({
       return <Reply item={item} member={member} newest={newest} />;
     case "plan":
       return <Plan item={item} member={member} newest={newest} />;
+    case "answers":
+      return <Answers item={item} member={member} />;
     case "page":
       return <Page item={item} member={member} />;
     case "activity":

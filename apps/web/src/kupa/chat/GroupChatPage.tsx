@@ -47,6 +47,7 @@ import {
 import { useGroupWorkbench } from "../gateway/useGroupWorkbench";
 import { useGroupWorkbenchShortcuts } from "../gateway/useWorkbenchShortcuts";
 import { useMemberNotes } from "../gateway/useMemberNotes";
+import { type GroupQuestion, useGroupQuestions } from "../gateway/useGroupQuestions";
 import { useMemberRequests } from "../gateway/useMemberRequests";
 import { useRequirements } from "../gateway/useRequirements";
 import {
@@ -75,6 +76,7 @@ import { GroupMembersPanel } from "./GroupMembersPanel";
 import { ContestedFiles, GroupResultsPanel, useGroupResults } from "./GroupResults";
 import { GroupSearch } from "./GroupSearch";
 import { GroupTimeline, type TimelineHandle } from "./GroupTimeline";
+import { QuestionCards } from "./QuestionCard";
 import type { MessageCommands } from "./useMessageActions";
 import { WorkingMembers } from "./WorkingMembers";
 import { MemberWorkbench } from "../workbench/MemberWorkbench";
@@ -107,7 +109,7 @@ function Notice({
   );
 }
 
-/** A request that only the thread that asked can answer. */
+/** A request whose details have not loaded here, so only the thread that asked can answer it. */
 function RequestLink({
   threadRef,
   name,
@@ -136,8 +138,19 @@ function RequestLink({
   );
 }
 
-function MemberRequests({ member }: { member: GroupChatMember }) {
-  const { approvals, links } = useMemberRequests(member);
+function MemberRequests({
+  member,
+  questions,
+}: {
+  member: GroupChatMember;
+  questions: ReadonlyArray<GroupQuestion>;
+}) {
+  const { approvals, links } = useMemberRequests(
+    member,
+    questions.flatMap((question) =>
+      question.member.key === member.key ? [question.threadRef] : [],
+    ),
+  );
   return (
     <>
       {approvals.map((entry) => (
@@ -337,6 +350,7 @@ function GroupConversation({
   const panelOpen = panel !== "closed" && !(typeof panel === "object" && "workbench" in panel);
   const maximized = workbench.member !== null && workbench.maximized;
   const workbenchSheet = narrow && !maximized;
+  const questions = useGroupQuestions(group.members);
   const waiting = group.members.filter(
     ({ status }) => status === "needs-approval" || status === "needs-input",
   );
@@ -522,10 +536,14 @@ function GroupConversation({
           requirements={tracking.requirements}
           onOpenRequirements={() => openPanel("results")}
         />
-        {waiting.length > 0 ? (
-          <div className="flex max-h-80 shrink-0 flex-col gap-2 overflow-y-auto px-3 pb-3 sm:px-4">
+        {waiting.length + questions.length > 0 ? (
+          <div className="flex max-h-[min(36rem,60dvh)] shrink-0 flex-col gap-2 overflow-y-auto px-3 pb-3 sm:px-4">
+            <QuestionCards
+              questions={questions}
+              onStop={(member) => void controller.stop([member])}
+            />
             {waiting.map((member) => (
-              <MemberRequests key={member.key} member={member} />
+              <MemberRequests key={member.key} member={member} questions={questions} />
             ))}
           </div>
         ) : null}

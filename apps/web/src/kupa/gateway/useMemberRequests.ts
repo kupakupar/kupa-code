@@ -15,10 +15,14 @@ export interface LinkedRequest {
 }
 
 /**
- * Everything the member and its subagents wait on. Approvals can be answered in the group; a
- * question, or an approval whose details have not loaded, links to the thread that asked.
+ * The approvals the member and its subagents wait on, and a link to the thread that asked for
+ * whatever has not loaded. Questions that have are `useGroupQuestions`.
  */
-export function useMemberRequests(member: GroupChatMember) {
+export function useMemberRequests(
+  member: GroupChatMember,
+  /** The threads whose questions the group already shows. */
+  questions: ReadonlyArray<ScopedThreadRef>,
+) {
   const { threadRef, name, thread, status } = member;
   const requests = useAtomValue(environmentThreadDetails.pendingRequestsAtom(threadRef));
   const childApprovals = useAtomValue(childThreadApprovalsAtom(threadRef));
@@ -30,7 +34,9 @@ export function useMemberRequests(member: GroupChatMember) {
     ...childApprovals.map((entry) => ({ ...entry, title: childName(entry.title) })),
   ];
 
-  const loadedChildren = new Set(childApprovals.map((entry) => threadKey(entry.thread)));
+  const loadedChildren = new Set(
+    [...childApprovals.map((entry) => entry.thread), ...questions].map(threadKey),
+  );
   const fromChildren = children.flatMap((child): LinkedRequest[] => {
     const ref = { environmentId: child.environmentId, threadId: child.id };
     const key = threadKey(ref);
@@ -38,11 +44,14 @@ export function useMemberRequests(member: GroupChatMember) {
     const kind = child.hasPendingApprovals ? "approval" : "question";
     return [{ key, threadRef: ref, name: childName(child.title), kind }];
   });
-  const hasQuestion = thread.hasPendingUserInput || (requests?.userInputs.length ?? 0) > 0;
+  const questionShown = questions.some((ref) => threadKey(ref) === member.key);
+  const hasQuestion = thread.hasPendingUserInput && !questionShown;
   const approvalNotLoaded = thread.hasPendingApprovals && own.length === 0;
   // The status can arrive before the request behind it.
   const onlyStatus =
-    approvals.length + fromChildren.length === 0 && !hasQuestion && !approvalNotLoaded;
+    approvals.length + fromChildren.length + questions.length === 0 &&
+    !hasQuestion &&
+    !approvalNotLoaded;
   const ownLink = (kind: LinkedRequest["kind"]): LinkedRequest => ({
     key: `${member.key}:${kind}`,
     threadRef,

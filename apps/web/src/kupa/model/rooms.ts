@@ -15,6 +15,7 @@ import {
   threadGroups,
   threadKey,
   type TimelineEntry,
+  userInputRequestQuestions,
   type WorkLogEntry,
 } from "../gateway/upstream";
 import { failureKind } from "./failures";
@@ -643,6 +644,21 @@ export function mergeGroupTimeline(
         placed.push({
           sortAt,
           item: { kind: "notice", id, createdAt, memberKey, runId: null, notice: aside },
+        });
+        continue;
+      }
+      if (entry.kind === "work" && entry.entry.questionAnswer !== undefined) {
+        work = null;
+        placed.push({
+          sortAt,
+          item: {
+            kind: "answers",
+            id,
+            createdAt,
+            memberKey,
+            answer: entry.entry.questionAnswer,
+            questions: userInputRequestQuestions(entry.entry.structuredPayload),
+          },
         });
         continue;
       }

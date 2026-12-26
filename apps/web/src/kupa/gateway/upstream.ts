@@ -7,6 +7,21 @@ export { parseThreadKey, threadKey } from "@t3tools/client-runtime/state/entitie
 export { scopedThreadKey } from "@t3tools/client-runtime/environment";
 export type { EnvironmentThreadShell } from "@t3tools/client-runtime/state/models";
 export type { EnvironmentProject } from "@t3tools/client-runtime/state/shell";
+export {
+  isPendingUserInputOptionSelected,
+  normalizeSelectedOptionValues,
+  type PendingUserInputDraftAnswer,
+  resolvePendingUserInputAnswer,
+  togglePendingUserInputOptionSelection,
+} from "@t3tools/client-runtime/state/pending-user-input";
+export type {
+  ThreadPendingUserInput,
+  ThreadUserInputQuestion,
+} from "@t3tools/client-runtime/state/thread-requests";
+export {
+  getQuestionAnswerHistory,
+  userInputRequestQuestions,
+} from "@t3tools/client-runtime/work-log/user-input";
 export { threadGroupName, threadGroups } from "@t3tools/client-runtime/state/thread-groups";
 export { providersWithLimits, remainingPercent } from "@t3tools/shared/usageLimits";
 export { effectiveSnoozed } from "@t3tools/client-runtime/state/thread-settled";

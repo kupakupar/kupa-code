@@ -19,6 +19,7 @@ import {
   type ThreadId,
 } from "@t3tools/contracts";
 import { create } from "zustand";
+import { createJSONStorage, persist } from "zustand/middleware";
 import { movePendingKeys, pendingKeyOwners } from "./components/chat/pendingKeys";
 import {
   type ComposerThreadTarget,
@@ -34,17 +35,27 @@ import {
   movePreparingComposerImagesToThread,
 } from "./components/chat/preparingComposerImages";
 import { releaseDraftAttachments } from "./lib/attachmentUploadQueue";
+import { resolveStorage } from "./lib/storage";
 import {
   carryDisplacedCustomAnswerIntoPrompt,
   threadContextsReferencedByAnswer,
 } from "./pendingUserInput";
 import { hasActiveVoiceInputMatching } from "./speech/voiceInputSession";
 
-/** Edited question answers, keyed by `userInputDraftKey`; suggested answers are not stored. */
+const draftStorage = createJSONStorage<never>(() =>
+  resolveStorage(typeof window === "undefined" ? undefined : window.localStorage),
+);
+
+/**
+ * Edited question answers, keyed by `userInputDraftKey`; suggested answers are not stored. They
+ * outlive a reload, and the listener below drops those whose request was closed meanwhile.
+ */
 export const usePendingUserInputAnswers = create<
   Record<string, Record<string, PendingUserInputDraftAnswer>>
->(() => ({}));
-export const usePendingUserInputQuestionIndex = create<Record<string, number>>(() => ({}));
+>()(persist(() => ({}), { name: "kupa:question-answers:v1", storage: draftStorage }));
+export const usePendingUserInputQuestionIndex = create<Record<string, number>>()(
+  persist(() => ({}), { name: "kupa:question-steps:v1", storage: draftStorage }),
+);
 
 // Tracks pending question requests observed open so off-screen voice commits ignore requests
 // that resolved after the user switched threads.

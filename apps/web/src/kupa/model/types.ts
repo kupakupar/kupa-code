@@ -15,7 +15,11 @@ import type {
 import type { HtmlRenderReference } from "@t3tools/shared/htmlRender";
 
 import type { ChatAttachment } from "~/types";
-import type { EnvironmentThreadShell, WorkLogEntry } from "../gateway/upstream";
+import type {
+  EnvironmentThreadShell,
+  userInputRequestQuestions,
+  WorkLogEntry,
+} from "../gateway/upstream";
 import type { FailureKind } from "./failures";
 import type { MessageNote } from "./notes";
 import type { OutgoingDelivery } from "./outbox";
@@ -138,6 +142,15 @@ export type GroupTimelineItem =
       readonly createdAt: string;
       readonly memberKey: GroupMemberKey;
       readonly entries: ReadonlyArray<WorkLogEntry>;
+    }
+  /** A question the member asked and the answer its server recorded. */
+  | {
+      readonly kind: "answers";
+      readonly id: string;
+      readonly createdAt: string;
+      readonly memberKey: GroupMemberKey;
+      readonly answer: NonNullable<WorkLogEntry["questionAnswer"]>;
+      readonly questions: ReturnType<typeof userInputRequestQuestions>;
     }
   /** A page the member drew, shown in the conversation itself. */
   | {
