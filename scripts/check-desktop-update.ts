@@ -157,6 +157,7 @@ const checkDesktopUpdateCommand = Command.make(
     ),
     offline: Flag.Boolean("offline").pipe(
       Flag.withDescription("Skip comparing the version with the latest published release."),
+      Flag.withDefault(false),
     ),
   },
   Effect.fn("checkDesktopUpdate.run")(function* ({ directory, offline }) {

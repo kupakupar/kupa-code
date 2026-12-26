@@ -28,4 +28,4 @@
 
 ## 更新失败时
 
-安装程序先解压并核对新版，再替换旧版。中途失败会放回旧版并重新打开它。更新前的会话数据库备份在 `~/.kupacode/userdata/update-backups`，上一版的安装包在 `%LOCALAPPDATA%\kupacode-updater\previous-installer.exe`。退回旧版要同时恢复备份，因为旧版可能打不开新版改过的数据库。
+安装程序先解压并核对新版，再替换旧版。中途失败会放回旧版并重新打开它。如果有文件放不回去，它们会留在安装目录旁边的 `kupacode-kupa-update-1\old`，安装程序会写明位置；关掉占用的程序再运行一次就会先放回。不要手动删除这个文件夹。更新前的会话数据库备份在 `~/.kupacode/userdata/update-backups`，上一版的安装包在 `%LOCALAPPDATA%\kupacode-updater\previous-installer.exe`。退回旧版要同时恢复备份，因为旧版可能打不开新版改过的数据库。
