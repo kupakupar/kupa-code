@@ -24,7 +24,7 @@ export function StandalonePageHeader({
     <>
       <div className="flex items-baseline justify-between gap-3 text-muted-foreground">
         <span className="flex items-center gap-2">
-          <img src="/kupa-logo.png" alt="" className="size-6 shrink-0 rounded-md" />
+          <img src="/kupa-logo.svg" alt="" className="size-6 shrink-0" />
           <span className="text-lg font-medium tracking-tight text-foreground">
             {APP_BASE_NAME}
           </span>
