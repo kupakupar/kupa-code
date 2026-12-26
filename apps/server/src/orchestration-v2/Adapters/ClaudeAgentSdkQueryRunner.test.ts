@@ -191,7 +191,10 @@ it.live.skipIf(HostProcess.Platform.defaultValue() !== "win32")(
       let launches = 0;
       const scope = AgentScope.of({
         ...AgentScope.defaultValue(),
-        wrap: ({ command, args }) => Effect.succeed({ command, args, unit: String(++launches) }),
+        windowsLaunch: {
+          reserve: () => String(++launches),
+          seal: () => {},
+        },
         hold: (unit, pid) =>
           Effect.suspend(() => {
             held.set(unit, pid);

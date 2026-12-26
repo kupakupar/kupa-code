@@ -55,6 +55,12 @@ export interface AgentScopeShape {
    * Elsewhere the scope already holds the agent.
    */
   readonly hold: (unit: string, pid: number) => Effect.Effect<void>;
+  /** Synchronous SDK callbacks must reserve a slot before spawning, even before a PID exists. */
+  readonly windowsLaunch?: {
+    readonly reserve: (agent: string, threadId?: string) => string | undefined;
+    /** One way, on a backend already committed to shutting down. */
+    readonly seal: () => void;
+  };
   readonly windowsJobs?: Effect.Effect<{
     /** This server's tracked jobs only. An empty list cannot certify a whole desktop shutdown. */
     readonly jobs: ReadonlyArray<AgentJob>;

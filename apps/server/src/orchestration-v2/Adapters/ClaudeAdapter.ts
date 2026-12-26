@@ -1901,23 +1901,29 @@ export const makeClaudeQueryRunner = (
             }
             return child;
           }
-          const child = SpawnWorker.spawnPiped(spawnOptions.command, spawnOptions.args, {
-            cwd: spawnOptions.cwd,
-            env: spawnOptions.env,
-            signal: spawnOptions.signal,
-            windowsHide: true,
-          });
-          // One SDK query may launch multiple CLIs, including scripts and retries.
-          // Keep the Windows command intact and hold each actual spawn in its own job.
+          // A retry can be waiting for its PID while the desktop asks what is still running.
+          const job = agentScope.windowsLaunch?.reserve(
+            "claude",
+            input.untracked ? undefined : input.threadId,
+          );
+          if (agentScope.windowsLaunch && job === undefined) {
+            throw new Error("Kupa Code is shutting down.");
+          }
+          let child: ReturnType<typeof SpawnWorker.spawnPiped>;
+          try {
+            child = SpawnWorker.spawnPiped(spawnOptions.command, spawnOptions.args, {
+              cwd: spawnOptions.cwd,
+              env: spawnOptions.env,
+              signal: spawnOptions.signal,
+              windowsHide: true,
+            });
+          } catch (error) {
+            if (job !== undefined) runFork(agentScope.stop(job));
+            throw error;
+          }
           const hold = (pid: number) =>
             runFork(
               Effect.gen(function* () {
-                const { unit: job } = yield* agentScope.wrap({
-                  command: spawnOptions.command,
-                  args: spawnOptions.args,
-                  name: "claude",
-                  threadId: input.untracked ? undefined : input.threadId,
-                });
                 if (job === undefined) return;
                 const exited = () => child.exitCode !== null || child.signalCode != null;
                 if (exited()) return yield* agentScope.stop(job);
@@ -1927,7 +1933,12 @@ export const makeClaudeQueryRunner = (
               }),
             );
           if (child.pid !== undefined) hold(child.pid);
-          else child.once("spawn", () => child.pid !== undefined && hold(child.pid));
+          else {
+            child.once("spawn", () => child.pid !== undefined && hold(child.pid));
+            child.once("error", () => {
+              if (child.pid === undefined && job !== undefined) runFork(agentScope.stop(job));
+            });
+          }
           child.stderr.setEncoding("utf8").on("data", (chunk: string) => options.stderr?.(chunk));
           return child;
         });

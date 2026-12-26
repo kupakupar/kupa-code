@@ -13,7 +13,9 @@ import * as Stream from "effect/Stream";
 import * as ChildProcessSpawner from "effect/process/ChildProcessSpawner";
 import * as TestClock from "effect/testing/TestClock";
 import * as HostProcess from "@t3tools/shared/HostProcess";
+import { AgentScope } from "@t3tools/shared/AgentScope";
 
+import { makeWindows } from "../process/agentScope.ts";
 import {
   applyPreferredCodexDefaultModel,
   checkCodexProviderStatus,
@@ -182,6 +184,52 @@ it.effect("reuses one Codex skills helper per launch until it idles out", () =>
     yield* Scope.close(providerScope, Exit.void);
     assert.strictEqual(helpers[3]!.closed, true);
   }).pipe(Effect.provideService(HostProcess.Platform, "linux")),
+);
+
+it.effect("tracks a warm Windows helper until its provider closes, even between reads", () =>
+  Effect.gen(function* () {
+    const { helpers, spawner } = makeFakeCodexAppServers();
+    const held: number[] = [];
+    const closed: number[] = [];
+    const jobs = makeWindows((pid) => {
+      held.push(pid);
+      return {
+        covered: true,
+        pids: () => [pid],
+        active: () => (helpers[0]?.closed ? 0 : 1),
+        terminate: () => true,
+        close: () => {
+          closed.push(pid);
+        },
+      };
+    });
+    yield* Effect.scoped(
+      Effect.gen(function* () {
+        const probe = yield* makeCodexSkillsProbe().pipe(
+          Effect.provideService(ChildProcessSpawner.ChildProcessSpawner, spawner),
+          Effect.provideService(AgentScope, jobs),
+        );
+        for (const cwd of ["/alpha", "/beta"]) {
+          yield* probe({ binaryPath: "codex", cwd, environment: {} });
+        }
+        assert.strictEqual(helpers.length, 1);
+        assert.deepStrictEqual(held, [900_000_001]);
+        const { jobs: running } = yield* jobs.windowsJobs!;
+        assert.strictEqual(running[0]?.agent, "codex");
+        assert.strictEqual(running[0]?.state.phase, "running");
+        assert.isUndefined(running[0]?.threadId);
+        jobs.windowsLaunch!.seal();
+        yield* helpers[0]!.crash;
+        const replacement = yield* Effect.exit(
+          probe({ binaryPath: "codex", cwd: "/beta", environment: {} }),
+        );
+        assert.isTrue(Exit.isFailure(replacement));
+        assert.strictEqual(helpers.length, 1);
+      }),
+    );
+    assert.deepStrictEqual(closed, held);
+    assert.strictEqual((yield* jobs.windowsJobs!).jobs[0]?.state.phase, "stopped");
+  }).pipe(Effect.provideService(HostProcess.Platform, "win32")),
 );
 
 it.effect("closing the provider stops a probed Codex during or after the probe", () =>

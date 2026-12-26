@@ -440,6 +440,8 @@ export const reportAgentJobs = Effect.fn("DesktopTelemetryReceiver.reportAgentJo
   let preparedContinuations: number | undefined;
   if (requested && pause && inventory) {
     preparedContinuations = yield* pause;
+    // The desktop can leave the result open while probes and SDK retries are still scheduled.
+    scope.windowsLaunch?.seal();
     const remaining = (yield* inventory).jobs.filter(
       ({ state }) => state.phase !== "stopped" && state.phase !== "starting",
     );

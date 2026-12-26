@@ -154,28 +154,40 @@ export function makeWindows(attach = windowsKillJob): AgentScopeShape {
     }
   };
 
+  let sealed = false;
+  const reserve = (agent: string, threadId?: string) => {
+    if (sealed) return undefined;
+    const unit = `kupacode-${agent}-${NodeCrypto.randomUUID()}.job`;
+    remember(pending, {
+      unit,
+      agent,
+      ...(threadId ? { threadId } : {}),
+      state: { phase: "starting" },
+    });
+    return unit;
+  };
   return {
     ...AgentScope.defaultValue(),
+    windowsLaunch: {
+      reserve,
+      seal: () => {
+        sealed = true;
+      },
+    },
     wrap: ({ command, args, name, threadId, shared, survivesRestart }) =>
-      Effect.sync(() => {
-        if (survivesRestart || name === "preview-browser") return { command, args };
-        const unit = `kupacode-${name}-${NodeCrypto.randomUUID()}.job`;
-        remember(pending, {
-          unit,
-          agent: name,
-          ...(shared || !threadId ? {} : { threadId }),
-          state: { phase: "starting" },
-        });
-        return { command, args, unit };
+      Effect.suspend(() => {
+        if (survivesRestart || name === "preview-browser") return Effect.succeed({ command, args });
+        const unit = reserve(name, shared ? undefined : threadId);
+        return unit === undefined ? Effect.interrupt : Effect.succeed({ command, args, unit });
       }),
     hold: (unit, pid) =>
       Effect.uninterruptible(
         Effect.gen(function* () {
           const info = pending.get(unit);
           if (!info) return;
-          pending.delete(unit);
           const job = nativeResult(() => attach(pid));
           if (!job) {
+            pending.delete(unit);
             remember(history, { ...info, state: { phase: "unverified", reason: "attachment" } });
             return;
           }
@@ -195,7 +207,9 @@ export function makeWindows(attach = windowsKillJob): AgentScopeShape {
               }
             }),
           );
+          pending.delete(unit);
           live.set(unit, { job, info: { ...info, state: { phase: "running" } }, stop });
+          if (sealed) yield* stop;
         }),
       ),
     windowsJobs: Effect.sync(() => ({
