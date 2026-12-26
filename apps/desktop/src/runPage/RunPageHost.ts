@@ -485,6 +485,7 @@ function watch(run: Run, contents: Electron.WebContents) {
 const statusOf = (run: Run): RunPageStatus => ({
   state: run.stopped !== null ? "stopped" : run.isQuiet ? "stuck" : "running",
   reason: run.stopped,
+  isCutOff: run.isCutOff,
   memoryMb: run.memoryMb,
   blocked: [...run.blocked],
   errors: [...run.errors],
@@ -493,7 +494,14 @@ const statusOf = (run: Run): RunPageStatus => ({
 export function readRunPage(id: string): RunPageStatus {
   if (current?.id === id) return statusOf(current);
   if (ended?.id === id) return ended.status;
-  return { state: "stopped", reason: "closed", memoryMb: 0, blocked: [], errors: [] };
+  return {
+    state: "stopped",
+    reason: "closed",
+    isCutOff: false,
+    memoryMb: 0,
+    blocked: [],
+    errors: [],
+  };
 }
 
 export const isRunPagePartition = (partition: string | undefined) =>

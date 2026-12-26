@@ -1256,6 +1256,8 @@ export type RunPageBlocked = typeof RunPageBlocked.Type;
 export const RunPageStatus = Schema.Struct({
   state: Schema.Literals(["running", "stuck", "stopped"]),
   reason: Schema.NullOr(Schema.Literals(["closed", "crashed", "memory", "stuck", "proxied"])),
+  /** An online page runs on without the internet while a proxy or VPN cannot be ruled out. */
+  isCutOff: Schema.Boolean,
   memoryMb: Schema.Number,
   blocked: Schema.Array(RunPageBlocked),
   errors: Schema.Array(Schema.String),

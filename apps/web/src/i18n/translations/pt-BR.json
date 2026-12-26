@@ -19181,6 +19181,7 @@
   "edf187b78d9b6308": "Abrindo a página…",
   "5d4127f1dc5dca98": "Não está em execução",
   "387628d9f07a1247": "A página não está respondendo. Será interrompida após um minuto.",
+  "cb6a135ede636835": "Internet em pausa: não é possível descartar um proxy ou uma VPN. Ela volta assim que isso for confirmado.",
   "8640796b530008a8": "O arquivo mudou desde que esta página foi iniciada.",
   "0f4bf067e3c3157e": "Em execução isolada, com acesso à internet",
   "414a238518af449e": "Em execução isolada, offline",

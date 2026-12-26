@@ -23985,6 +23985,7 @@
   "edf187b78d9b6308": "Opening the page…",
   "5d4127f1dc5dca98": "Not running",
   "387628d9f07a1247": "The page is not responding. It is stopped after a minute.",
+  "cb6a135ede636835": "Internet paused: a proxy or VPN cannot be ruled out. It resumes once that is certain.",
   "8640796b530008a8": "The file has changed since this page started.",
   "0f4bf067e3c3157e": "Running on its own, with internet access",
   "414a238518af449e": "Running on its own, offline",

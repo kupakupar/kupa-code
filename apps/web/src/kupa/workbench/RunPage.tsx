@@ -100,6 +100,13 @@ function Running({
             <span className="text-warning-foreground">
               <T>The page is not responding. It is stopped after a minute.</T>
             </span>
+          ) : report?.isCutOff ? (
+            <span className="text-warning-foreground">
+              <T>
+                Internet paused: a proxy or VPN cannot be ruled out. It resumes once that is
+                certain.
+              </T>
+            </span>
           ) : isOutdated ? (
             <T>The file has changed since this page started.</T>
           ) : network ? (

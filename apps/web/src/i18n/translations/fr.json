@@ -19248,6 +19248,7 @@
   "edf187b78d9b6308": "Ouverture de la page…",
   "5d4127f1dc5dca98": "Pas en cours d’exécution",
   "387628d9f07a1247": "La page ne répond pas. Elle sera arrêtée au bout d’une minute.",
+  "cb6a135ede636835": "Internet en pause : impossible d’exclure un proxy ou un VPN. L’accès reprendra dès que ce sera certain.",
   "8640796b530008a8": "Le fichier a changé depuis le démarrage de cette page.",
   "0f4bf067e3c3157e": "Exécution isolée, avec accès à internet",
   "414a238518af449e": "Exécution isolée, hors ligne",
