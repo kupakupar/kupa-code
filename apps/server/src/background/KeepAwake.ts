@@ -182,6 +182,42 @@ const pendingBackgroundWork = (sql: SqlClient.SqlClient) => sql`
       )
 `;
 
+// Closing the app can interrupt unattended commands and pending questions, even when
+// neither would keep the computer awake. Only scan the live partial indexes on demand.
+export const desktopOpenWorkQuery = Effect.gen(function* () {
+  const sql = yield* SqlClient.SqlClient;
+  return sql<{ readonly total: number }>`
+    SELECT COUNT(*) AS total FROM (
+      SELECT thread_id FROM orchestration_v2_projection_runs
+        INDEXED BY orchestration_v2_projection_runs_recovery_idx
+        WHERE status IN ('queued', 'preparing', 'starting', 'running', 'waiting')
+      UNION
+      SELECT thread_id FROM orchestration_v2_projection_runtime_requests
+        INDEXED BY orchestration_v2_projection_requests_recovery_idx
+        WHERE status = 'pending'
+      UNION
+      SELECT thread_id FROM orchestration_v2_projection_turn_items
+        INDEXED BY orchestration_v2_projection_turn_items_recovery_idx
+        WHERE type IN ('command_execution', 'dynamic_tool', 'subagent')
+          AND status IN ('pending', 'running', 'waiting')
+      UNION
+      SELECT thread_id FROM orchestration_v2_projection_provider_threads
+        INDEXED BY orchestration_v2_projection_provider_threads_pending_tasks_idx
+        WHERE (CASE WHEN json_valid(payload_json)
+               THEN json_array_length(payload_json, '$.pendingBackgroundTasks') > 0
+               ELSE 0 END)
+    ) AS work
+    WHERE NOT EXISTS (
+      SELECT 1 FROM orchestration_v2_projection_threads AS owner
+      WHERE owner.thread_id = work.thread_id AND owner.deleted_at IS NOT NULL
+    )
+  `.pipe(
+    NodeSqliteClient.readOnly,
+    Effect.map((rows) => rows[0]?.total),
+    Effect.orElseSucceed(() => undefined),
+  );
+});
+
 // An active run, background work `backgroundWorkHoldsCompletion` holds a thread for, or a pull
 // request watch with checks running (or unanswered after a push). One waiting on a person must not
 // hold: it can stay open for days. Payload filters match their partial indexes; json_each throws on

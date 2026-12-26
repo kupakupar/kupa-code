@@ -1,3 +1,4 @@
+import type { DesktopAgentJobs } from "@t3tools/contracts";
 import * as Effect from "effect/Effect";
 import * as Option from "effect/Option";
 import * as Ref from "effect/Ref";
@@ -5,7 +6,10 @@ import { msg } from "gt-i18n";
 
 import * as ElectronDialog from "../electron/ElectronDialog.ts";
 import * as ElectronWindow from "../electron/ElectronWindow.ts";
+import { DesktopTelemetryPublisher } from "../telemetry/DesktopTelemetryPublisher.ts";
 import { m } from "../i18n/messages.ts";
+import * as DesktopEnvironment from "./DesktopEnvironment.ts";
+import * as DesktopPause from "./DesktopPause.ts";
 import * as DesktopState from "./DesktopState.ts";
 
 const NAMED_TASKS = 6;
@@ -17,31 +21,135 @@ function taskList(names: ReadonlyArray<string>): string {
   return lines.join("\n");
 }
 
-/** Asks before a quit interrupts running tasks. True when the quit may go on. */
-export const confirmQuit = Effect.gen(function* () {
-  const names = yield* Ref.get((yield* DesktopState.DesktopState).runningTasks);
-  if (names.length === 0) return true;
+const jobStatus = (report: Option.Option<DesktopAgentJobs>) => {
+  const unavailable = m(msg("Local CLI status could not be verified."));
+  if (Option.isNone(report) || report.value.groups.length === 0) return unavailable;
+  const names = { codex: "Codex", claude: "Claude", acp: "ACP", other: m(msg("Other")) };
+  const phases = {
+    starting: m(msg("Starting")),
+    running: m(msg("Active")),
+    stopping: m(msg("Stopping")),
+    stopped: m(msg("Stopped")),
+    unverified: m(msg("Unverified")),
+  };
+  const groups = report.value.groups.map(
+    ({ agent, phase, count }) => `${names[agent]} · ${phases[phase]} ×${count}`,
+  );
+  if (report.value.incomplete) groups.push(unavailable);
+  return [m(msg("Tracked local CLI groups at this moment")), ...groups].join("\n");
+};
+
+export const pausePrimary = Effect.gen(function* () {
+  const publisher = yield* Effect.serviceOption(DesktopTelemetryPublisher);
+  if (Option.isNone(publisher)) return Option.none<DesktopAgentJobs>();
+  return yield* publisher.value.pauseAgentJobs.pipe(Effect.catchCause(() => Effect.succeedNone));
+});
+
+export const showPauseResult = Effect.fn("DesktopQuitPrompt.showPauseResult")(function* (
+  report: Option.Option<DesktopAgentJobs>,
+) {
+  const dialog = yield* ElectronDialog.ElectronDialog;
+  const result = Option.getOrUndefined(report);
+  const prepared = result?.preparedContinuations;
+  const verified =
+    result &&
+    !result.incomplete &&
+    prepared !== undefined &&
+    result.groups.length > 0 &&
+    result.groups.every(({ phase }) => phase === "stopped");
+  const message = verified
+    ? m(msg("Tracked CLI groups on the primary backend have stopped"))
+    : m(msg("Exit could not be fully verified. Check before switching networks."));
+  const detail = [
+    jobStatus(report),
+    prepared === undefined
+      ? m(msg("Could not confirm that resume records were saved."))
+      : m(msg`Eligible tasks with resume records: ${{ count: String(prepared) }}`),
+    m(
+      msg(
+        "This check covers only tracked processes on the primary local backend. Remote work and other environments may still be running. Interrupted commands may need manual review.",
+      ),
+    ),
+  ].join("\n\n");
+  yield* dialog
+    .showMessageBox({
+      type: verified ? "info" : "warning",
+      message,
+      detail,
+      buttons: [m(msg("Close"))],
+      defaultId: 0,
+      cancelId: 0,
+      noLink: true,
+    })
+    .pipe(Effect.catch(() => dialog.showErrorBox(message, detail)));
+});
+
+export const savePause = Effect.gen(function* () {
+  const environment = yield* DesktopEnvironment.DesktopEnvironment;
   const electronDialog = yield* ElectronDialog.ElectronDialog;
+  return yield* DesktopPause.request(environment.stateDir).pipe(
+    Effect.as(environment.platform === "win32" ? ("pause" as const) : true),
+    Effect.catch(() =>
+      electronDialog
+        .showErrorBox(
+          m(msg("Could not save the pause request")),
+          m(msg("Kupa Code will stay open. Check the data directory and try again.")),
+        )
+        .pipe(Effect.as(false)),
+    ),
+  );
+});
+
+export const confirmQuit = Effect.gen(function* () {
+  const state = yield* DesktopState.DesktopState;
+  const environment = yield* DesktopEnvironment.DesktopEnvironment;
+  if (!DesktopState.needsQuitConfirmation(state, environment.platform)) return true;
+  const electronDialog = yield* ElectronDialog.ElectronDialog;
+  const publisher = yield* Effect.serviceOption(DesktopTelemetryPublisher);
+  const report =
+    environment.platform === "win32" && Option.isSome(publisher)
+      ? yield* publisher.value.inspectAgentJobs
+      : Option.none<DesktopAgentJobs>();
+  const names = yield* Ref.get(state.runningTasks);
+  const current = Option.getOrUndefined(report);
+  if (
+    names.length === 0 &&
+    current?.openWork === 0 &&
+    !current.incomplete &&
+    current.groups.every(({ phase }) => phase === "running" || phase === "stopped")
+  )
+    return true;
+  const snapshot = environment.platform === "win32" ? jobStatus(report) : "";
   const electronWindow = yield* ElectronWindow.ElectronWindow;
   const window = Option.getOrUndefined(yield* electronWindow.currentMainOrFirst);
   const { response } = yield* electronDialog.showMessageBox(
     {
       type: "warning",
-      message: m(msg`Tasks still running: ${{ count: String(names.length) }}`),
-      detail: `${taskList(names)}\n\n${m(
-        msg("Quitting stops them. What they have done so far is kept, and you can continue later."),
+      message:
+        !names.length && !current?.openWork
+          ? m(msg("Pause Kupa Code before quitting?"))
+          : m(
+              msg`Tasks still running: ${{ count: String(Math.max(names.length, current?.openWork ?? 0)) }}`,
+            ),
+      detail: `${[taskList(names), snapshot].filter(Boolean).join("\n\n")}\n\n${m(
+        msg(
+          "Pausing requires your confirmation to resume next time. Commands may be interrupted. Quitting alone cannot confirm that all local agents have stopped or that remote work has paused.",
+        ),
       )}`,
-      buttons: [m(msg("Minimize and keep running")), m(msg("Quit anyway")), m(msg("Cancel"))],
-      defaultId: 0,
+      buttons: [m(msg("Minimize and keep running")), m(msg("Pause and quit")), m(msg("Cancel"))],
+      defaultId: 2,
       cancelId: 2,
       noLink: true,
     },
     window,
   );
   if (response === 0) window?.minimize();
-  return response === 1;
+  if (response !== 1) return false;
+  return yield* savePause;
 }).pipe(
-  // A prompt that cannot open must not leave the app impossible to quit.
-  Effect.orElseSucceed(() => true),
+  Effect.tapError((error) =>
+    Effect.logError("Desktop quit confirmation failed", { error: error._tag }),
+  ),
+  Effect.orElseSucceed(() => false),
   Effect.withSpan("desktop.quitPrompt.confirm"),
 );

@@ -84,7 +84,8 @@ export class ProviderRuntimeRecoveryService extends Context.Service<
     readonly reconcile: (
       trigger: "startup" | "shutdown",
     ) => Effect.Effect<ProviderRuntimeReconciliationSummary, ProviderRuntimeRecoveryError>;
-    readonly prepareForShutdown: Effect.Effect<void, ProviderRuntimeRecoveryError>;
+    /** Number of eligible runs with continuation intent. Missing means at least one write or read was unverified. */
+    readonly prepareForShutdown: Effect.Effect<number | undefined, ProviderRuntimeRecoveryError>;
     readonly recover: Effect.Effect<ProviderRuntimeRecoverySummary, ProviderRuntimeRecoveryError>;
   }
 >()("t3/orchestration-v2/ProviderRuntimeRecoveryService") {}
@@ -1227,11 +1228,11 @@ export const make = Effect.gen(function* () {
 
   const prepareForShutdown = Effect.gen(function* () {
     const enabled = yield* settings.getSettings.pipe(Effect.orElseSucceed(() => null));
-    if (!enabled) return;
+    if (!enabled) return undefined;
     const enabledProjects = Object.entries(enabled.projectSettingsOverrides)
       .filter(([, overrides]) => overrides.continueThreadsAfterServerUpdate === true)
       .map(([id]) => id);
-    if (!enabled.continueThreadsAfterServerUpdate && enabledProjects.length === 0) return;
+    if (!enabled.continueThreadsAfterServerUpdate && enabledProjects.length === 0) return 0;
     const disabledProjects = Object.entries(enabled.projectSettingsOverrides)
       .filter(([, overrides]) => overrides.continueThreadsAfterServerUpdate === false)
       .map(([id]) => id);
@@ -1241,6 +1242,8 @@ export const make = Effect.gen(function* () {
         ? { exclude: disabledProjects }
         : { include: enabledProjects },
     );
+    let prepared = 0;
+    let incomplete = false;
     yield* Effect.forEach(
       threadIds,
       (threadId) =>
@@ -1273,16 +1276,23 @@ export const make = Effect.gen(function* () {
               },
             ],
           });
+          prepared++;
         }).pipe(
           Effect.catchCauseIf(
             (cause) => !Cause.hasInterruptsOnly(cause),
-            (cause) =>
-              Effect.logWarning("Failed to prepare a restart continuation", { threadId, cause }),
+            (cause) => {
+              incomplete = true;
+              return Effect.logWarning("Failed to prepare a restart continuation", {
+                threadId,
+                cause,
+              });
+            },
           ),
         ),
       // Leave room in the four-reader pool for other shutdown reads.
       { concurrency: 2, discard: true },
     );
+    return incomplete ? undefined : prepared;
   }).pipe(
     Effect.withSpan("ProviderRuntimeRecoveryService.prepareForShutdown"),
     Effect.mapError((cause) => new ProviderRuntimeRecoveryError({ operation: "reconcile", cause })),

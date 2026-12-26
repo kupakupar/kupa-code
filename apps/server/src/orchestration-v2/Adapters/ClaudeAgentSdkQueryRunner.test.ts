@@ -180,6 +180,73 @@ it.effect("finds a subagent's launch call under the instance's own CLAUDE_CONFIG
 
 const realQueryRunner = makeTestQueryRunner();
 
+it.live.skipIf(HostProcess.Platform.defaultValue() !== "win32")(
+  "tracks each Windows SDK spawn independently when the default launcher retries",
+  () =>
+    Effect.gen(function* () {
+      const held = new Map<string, number>();
+      const released = new Set<string>();
+      const bothHeld = yield* Deferred.make<void>();
+      const bothReleased = yield* Deferred.make<void>();
+      let launches = 0;
+      const scope = AgentScope.of({
+        ...AgentScope.defaultValue(),
+        wrap: ({ command, args }) => Effect.succeed({ command, args, unit: String(++launches) }),
+        hold: (unit, pid) =>
+          Effect.suspend(() => {
+            held.set(unit, pid);
+            return held.size === 2
+              ? Deferred.succeed(bothHeld, undefined).pipe(Effect.asVoid)
+              : Effect.void;
+          }),
+        stop: (unit) =>
+          Effect.suspend(() => {
+            released.add(unit);
+            return released.size === 2
+              ? Deferred.succeed(bothReleased, undefined).pipe(Effect.asVoid)
+              : Effect.void;
+          }),
+      });
+      const finish: Array<() => void> = [];
+      yield* Effect.addFinalizer(() =>
+        Effect.sync(() => {
+          for (const end of finish) end();
+        }),
+      );
+      const runner = yield* ClaudeAgentSdkQueryRunner.pipe(
+        Effect.provide(
+          makeTestQueryRunner({
+            query: ({ options }) => {
+              assert.isUndefined(options?.pathToClaudeCodeExecutable);
+              for (let i = 0; i < 2; i++) {
+                const child = options!.spawnClaudeCodeProcess!({
+                  command: process.execPath,
+                  args: ["-e", "process.stdin.resume()"],
+                  cwd: process.cwd(),
+                  env: {},
+                  signal: new AbortController().signal,
+                });
+                finish.push(() => child.stdin.end());
+              }
+              return { close: () => {} } as unknown as ClaudeSdk.Query;
+            },
+          }).pipe(Layer.provide(Layer.succeed(AgentScope, scope))),
+        ),
+      );
+      const session = yield* runner.open({
+        threadId: ThreadId.make("test-thread"),
+        providerSessionId: ProviderSessionId.make("test-session"),
+        options: { sessionId: "native-test", model: "test", tools: [], permissionMode: "default" },
+      });
+      yield* Deferred.await(bothHeld);
+      assert.equal(new Set(held.values()).size, 2);
+      for (const end of finish.splice(0)) end();
+      yield* Deferred.await(bothReleased);
+      assert.deepEqual(released, new Set(held.keys()));
+      yield* session.close;
+    }),
+);
+
 const resumedMcpQueryInput = {
   threadId: ThreadId.make("thread-restart-registration"),
   providerSessionId: ProviderSessionId.make("session-restart-registration"),
@@ -189,7 +256,7 @@ const resumedMcpQueryInput = {
     tools: [],
     permissionMode: "default",
     mcpServers: {
-      "t3-code": {
+      "kupa-code": {
         type: "http",
         url: "http://localhost:3773/mcp",
         headers: { Authorization: "Bearer test-mcp-credential" },
@@ -263,7 +330,7 @@ it.effect(
       const secondRegistration = async (servers: Record<string, ClaudeSdk.McpServerConfig>) => {
         secondRegistrationCalls.push(servers);
         return {
-          added: ["tracker", "offline", "t3-code"],
+          added: ["tracker", "offline", "kupa-code"],
           removed: [],
           errors: { offline: "connection timed out" },
         };
@@ -350,7 +417,7 @@ it.effect("drops the user's MCP servers when registration stalls on the retry to
               setMcpServers: (servers: Record<string, ClaudeSdk.McpServerConfig>) => {
                 registrations.push(servers);
                 if (attempt === 2) {
-                  return Promise.resolve({ added: ["t3-code"], removed: [], errors: {} });
+                  return Promise.resolve({ added: ["kupa-code"], removed: [], errors: {} });
                 }
                 stalled[attempt]!.resolve();
                 return new Promise<ClaudeSdk.McpSetServersResult>(() => {});
@@ -431,7 +498,7 @@ it.effect("times out a CLI that never boots", () =>
               setMcpServers: async () => {
                 waiting.resolve();
                 await booted.promise;
-                return { added: ["t3-code"], removed: [], errors: {} };
+                return { added: ["kupa-code"], removed: [], errors: {} };
               },
               close: () => {},
               [Symbol.asyncDispose]: async () => {},

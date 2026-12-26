@@ -29,6 +29,7 @@ vi.mock("../backend/DesktopBackendRecoveryProcess.ts", () => ({
 vi.mock("./DesktopStartupRecovery.ts", () => ({ listen: Effect.void }));
 
 import * as DesktopApp from "./DesktopApp.ts";
+import * as DesktopPause from "./DesktopPause.ts";
 import * as DesktopAppActivation from "./DesktopAppActivation.ts";
 import * as DesktopAppIdentity from "./DesktopAppIdentity.ts";
 import * as DesktopClerk from "./DesktopClerk.ts";
@@ -92,6 +93,7 @@ interface StubbedDesktop {
   readonly backends?: ReadonlyArray<{ readonly stop: () => Effect.Effect<void> }>;
   readonly flushRendererHistory?: Effect.Effect<void>;
   readonly tokenRequested?: Deferred.Deferred<void>;
+  readonly resume?: (options: Electron.MessageBoxOptions) => Effect.Effect<number>;
   readonly activationStarted?: Deferred.Deferred<void>;
 }
 
@@ -108,8 +110,13 @@ const runStubbedDesktop = (stub: StubbedDesktop) =>
         Effect.provideService(ElectronApp.ElectronApp, {
           setPath: () => Effect.void,
           whenReady: stub.record("ready"),
+          quit: stub.record("quit"),
         } as unknown as ElectronApp.ElectronApp["Service"]),
         Effect.provideService(ElectronDialog.ElectronDialog, {
+          showMessageBox: (options: Electron.MessageBoxOptions) =>
+            stub.resume
+              ? stub.resume(options).pipe(Effect.map((response) => ({ response })))
+              : Effect.die("unexpected prompt"),
           showErrorBox: () => Effect.die("unexpected fatal startup error"),
         } as unknown as ElectronDialog.ElectronDialog["Service"]),
         Effect.provideService(DesktopEnvironment.DesktopEnvironment, {
@@ -211,13 +218,13 @@ const runStubbedDesktop = (stub: StubbedDesktop) =>
         Layer.mergeAll(
           Layer.mock(DesktopCustomFrontend.DesktopCustomFrontend, {
             current: () => undefined,
-            start: Effect.void,
+            start: stub.record("frontend"),
           }),
           Layer.mock(BrowserImport.BrowserImport, {}),
           Layer.mock(ChildProcessSpawner.ChildProcessSpawner, {}),
           Layer.mock(DesktopBackendConfiguration.DesktopBackendConfiguration, {}),
           Layer.mock(DesktopCliCommand.DesktopCliCommand, {}),
-          Layer.mock(DesktopClientSettings.DesktopClientSettings, {}),
+          Layer.mock(DesktopClientSettings.DesktopClientSettings, { get: Effect.succeedNone }),
           Layer.mock(DesktopConnectionCatalogStore.DesktopConnectionCatalogStore, {}),
           Layer.mock(DesktopIpc.DesktopIpc, {}),
           Layer.mock(DesktopLocalEnvironmentAuth.DesktopLocalEnvironmentAuth, {
@@ -323,7 +330,7 @@ it.effect.each([false])(
       yield* Deferred.await(tokenRequested);
       // The backend spawns before menus, and its token is minted without waiting for the renderer.
       assert.deepEqual(
-        events.filter((event) => event !== "token"),
+        events.filter((event) => event !== "token" && event !== "frontend"),
         ["identity", "ready", "identity", "backend", "menu", "window"],
       );
       assert.isAbove(events.indexOf("token"), events.indexOf("backend"));
@@ -401,4 +408,84 @@ it.effect(
         "startup left the t3 <dir> control socket closed",
       );
     }).pipe(Effect.provide(Layer.mergeAll(DesktopShutdown.layer, NodeServices.layer))),
+);
+
+it.effect(
+  "keeps a pause across launches and waits for explicit consent before starting either side",
+  () =>
+    Effect.gen(function* () {
+      const fs = yield* FileSystem.FileSystem;
+      const stateDir = yield* fs.makeTempDirectoryScoped({ prefix: "kupa-pause-" });
+      yield* DesktopPause.request(stateDir);
+      assert.isTrue(yield* Effect.isFailure(DesktopPause.request(stateDir)));
+      for (const response of [0, 1]) {
+        yield* Effect.gen(function* () {
+          const events: string[] = [];
+          const windowStarted = yield* Deferred.make<void>();
+          const app = yield* runStubbedDesktop({
+            environment: { stateDir },
+            localEnvironmentEnabled: true,
+            fileSystem: Layer.succeed(FileSystem.FileSystem, fs),
+            registerLinuxUrlHandler: Effect.void,
+            record: (event) =>
+              Effect.sync(() => {
+                events.push(event);
+              }),
+            windowStarted,
+            resume: (options) =>
+              Effect.sync(() => {
+                assert.equal(options.cancelId, 0);
+                assert.equal(options.defaultId, 0);
+                events.push("prompt");
+                return response;
+              }),
+          });
+          if (response === 1) {
+            yield* Deferred.await(windowStarted);
+            yield* (yield* DesktopShutdown.DesktopShutdown).request;
+          }
+          yield* Fiber.join(app);
+          assert.include(events, "prompt");
+          for (const event of ["window", "frontend", "backend"]) {
+            if (response === 0) assert.notInclude(events, event);
+            else assert.isAbove(events.indexOf(event), events.indexOf("prompt"));
+          }
+          if (response === 0) {
+            assert.include(events, "quit");
+            assert.notInclude(events, "token");
+          }
+        }).pipe(Effect.provide(DesktopShutdown.layer));
+      }
+      assert.isTrue(yield* DesktopPause.allowStartup(stateDir, Effect.die("stale prompt")));
+    }).pipe(Effect.provide(Layer.mergeAll(NodeCrypto.layer, NodeServices.layer))),
+);
+
+it.effect(
+  "a failed or stale confirmation cannot clear a later pause, and a torn write fails closed",
+  () =>
+    Effect.gen(function* () {
+      const fs = yield* FileSystem.FileSystem;
+      const stateDir = yield* fs.makeTempDirectoryScoped({ prefix: "kupa-pause-" });
+      const file = (yield* Path.Path).join(stateDir, "desktop-pause-v1");
+      yield* DesktopPause.request(stateDir);
+      assert.isTrue(
+        yield* Effect.isFailure(DesktopPause.allowStartup(stateDir, Effect.fail("dialog"))),
+      );
+      assert.isFalse(
+        yield* DesktopPause.allowStartup(
+          stateDir,
+          Effect.gen(function* () {
+            yield* fs.remove(file);
+            yield* DesktopPause.request(stateDir);
+            return true;
+          }),
+        ),
+      );
+      assert.isFalse(yield* DesktopPause.allowStartup(stateDir, Effect.succeed(false)));
+      yield* fs.writeFileString(file, "");
+      assert.isTrue(
+        yield* Effect.isFailure(DesktopPause.allowStartup(stateDir, Effect.succeed(true))),
+      );
+      assert.isTrue(yield* fs.exists(file));
+    }).pipe(Effect.provide(Layer.mergeAll(NodeCrypto.layer, NodeServices.layer))),
 );

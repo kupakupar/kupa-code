@@ -3,6 +3,7 @@ import * as NodeModule from "node:module";
 // A single-executable server resolves packages on disk only through `require`.
 const requireForFfi = NodeModule.createRequire(import.meta.url);
 
+const NTDLL = "kupa-agent-ntdll";
 const KERNEL32 = "t3-kernel32";
 // AssignProcessToJobObject needs both rights; GetProcessTimes needs the third.
 const PROCESS_TERMINATE = 0x0001;
@@ -18,6 +19,7 @@ const loadFfi = () => {
   if (ffi === undefined) {
     const loaded = requireForFfi("ffi-rs") as typeof import("ffi-rs");
     loaded.open({ library: KERNEL32, path: "kernel32.dll" });
+    loaded.open({ library: NTDLL, path: "ntdll.dll" });
     ffi = loaded;
   }
   return ffi;
@@ -34,30 +36,6 @@ const call = (funcName: string, params: ReadonlyArray<bigint | number>, returnsH
   }) as bigint | number;
 };
 
-/** Calls `funcName(handle, ...outs)` with each buffer as an out-parameter; returns what it wrote. */
-const callWithBuffers = (funcName: string, handle: bigint, buffers: ReadonlyArray<Buffer>) => {
-  const { DataType, arrayConstructor, createPointer, load, restorePointer, unwrapPointer } =
-    loadFfi();
-  const types = buffers.map((buffer) =>
-    arrayConstructor({ type: DataType.U8Array, length: buffer.length }),
-  );
-  const pointers = createPointer({ paramsType: types, paramsValue: [...buffers] });
-  const ok =
-    load({
-      library: KERNEL32,
-      funcName,
-      retType: DataType.I32,
-      paramsType: [DataType.BigInt, ...buffers.map(() => DataType.External)],
-      paramsValue: [handle, ...unwrapPointer(pointers)],
-    }) !== 0;
-  if (!ok) return undefined;
-  const written = restorePointer({
-    retType: types,
-    paramsValue: pointers,
-  }) as unknown as number[][];
-  return written.map((bytes) => Buffer.from(bytes));
-};
-
 const openProcess = (pid: number) =>
   call(
     "OpenProcess",
@@ -65,31 +43,81 @@ const openProcess = (pid: number) =>
     true,
   ) as bigint;
 
-/** Creation time as a FILETIME count; GetProcessTimes also writes exit, kernel and user times. */
-const creationTime = (process: bigint) =>
-  callWithBuffers(
-    "GetProcessTimes",
-    process,
-    [0, 1, 2, 3].map(() => Buffer.alloc(8)),
-  )?.[0]?.readBigUInt64LE(0);
+const closeHandle = (handle: bigint) => {
+  call("CloseHandle", [handle], false);
+};
+
+const creationTime = (handle: bigint) => {
+  const { DataType, load } = loadFfi();
+  const times = Array.from({ length: 4 }, () => Buffer.alloc(8));
+  const ok = load({
+    library: KERNEL32,
+    funcName: "GetProcessTimes",
+    retType: DataType.I32,
+    paramsType: [DataType.BigInt, ...times.map(() => DataType.U8Array)],
+    paramsValue: [handle, ...times],
+  });
+  return ok === 0 ? undefined : times[0]?.readBigUInt64LE(0);
+};
+
+// Keep the process handle open across the ownership check and assignment. A snapshot PID
+// alone can belong to a different process by the time OpenProcess returns.
+const parentOf = (handle: bigint) => {
+  const { DataType, load } = loadFfi();
+  const info = Buffer.alloc(48);
+  const status = load({
+    library: NTDLL,
+    funcName: "NtQueryInformationProcess",
+    retType: DataType.I32,
+    paramsType: [DataType.BigInt, DataType.U32, DataType.U8Array, DataType.U32, DataType.BigInt],
+    paramsValue: [handle, 0, info, info.length, 0n],
+  });
+  return status === 0 ? Number(info.readBigUInt64LE(40)) : undefined;
+};
 
 const parentByPid = () => {
+  const { DataType, load } = loadFfi();
   const parents = new Map<number, number>();
   const snapshot = call("CreateToolhelp32Snapshot", [TH32CS_SNAPPROCESS, 0], true) as bigint;
-  if (snapshot === 0n || snapshot === -1n || snapshot === 0xffffffffffffffffn) return parents;
+  if (snapshot === 0n || snapshot === -1n || snapshot === 0xffffffffffffffffn) return undefined;
   try {
+    const entry = Buffer.alloc(PROCESS_ENTRY_SIZE);
     let next = "Process32FirstW";
     for (;;) {
-      const entry = Buffer.alloc(PROCESS_ENTRY_SIZE);
       entry.writeUInt32LE(PROCESS_ENTRY_SIZE, 0);
-      const read = callWithBuffers(next, snapshot, [entry])?.[0];
-      if (read === undefined) return parents;
-      parents.set(read.readUInt32LE(8), read.readUInt32LE(32));
+      const read = load({
+        library: KERNEL32,
+        funcName: next,
+        retType: DataType.I32,
+        paramsType: [DataType.BigInt, DataType.U8Array],
+        paramsValue: [snapshot, entry],
+        errno: true,
+      });
+      if (typeof read === "number") return undefined;
+      if (read.value === 0) return read.errnoCode === 18 && parents.size > 0 ? parents : undefined;
+      parents.set(entry.readUInt32LE(8), entry.readUInt32LE(32));
       next = "Process32NextW";
     }
   } finally {
-    call("CloseHandle", [snapshot], false);
+    closeHandle(snapshot);
   }
+};
+
+// A Windows supervisor can end the server without running any JavaScript finalizers.
+// Apply only to owned agents, never to sessions intended to outlive the backend.
+const terminateOnClose = (job: bigint) => {
+  const { DataType, load } = loadFfi();
+  const limits = Buffer.alloc(144); // JOBOBJECT_EXTENDED_LIMIT_INFORMATION, 64-bit Windows
+  limits.writeUInt32LE(0x2000, 16); // JOB_OBJECT_LIMIT_KILL_ON_JOB_CLOSE
+  return (
+    load({
+      library: KERNEL32,
+      funcName: "SetInformationJobObject",
+      retType: DataType.I32,
+      paramsType: [DataType.BigInt, DataType.U32, DataType.U8Array, DataType.U32],
+      paramsValue: [job, 9, limits, limits.length],
+    }) !== 0
+  );
 };
 
 const assign = (job: bigint, process: bigint) =>
@@ -127,65 +155,120 @@ const jobPids = (job: bigint) => {
  */
 const assignDescendants = (job: bigint, rootPid: number, rootCreated: bigint) => {
   const parents = parentByPid();
-  const held = new Set([rootPid]);
+  if (parents === undefined || parents.get(rootPid) !== process.pid) return false;
+  const held = new Map([[rootPid, rootCreated]]);
   const seen = new Set([rootPid]);
+  let complete = true;
   let grew = true;
   while (grew) {
     grew = false;
     for (const [pid, parent] of parents) {
-      if (seen.has(pid) || !held.has(parent)) continue;
+      const parentTime = held.get(parent);
+      if (seen.has(pid) || parentTime === undefined) continue;
       seen.add(pid);
       const child = openProcess(pid);
-      if (child === 0n) continue;
-      const created = creationTime(child);
-      if (created !== undefined && created >= rootCreated && assign(job, child)) {
-        held.add(pid);
-        grew = true;
+      if (child === 0n) {
+        complete = false;
+        continue;
       }
-      call("CloseHandle", [child], false);
+      try {
+        const created = creationTime(child);
+        if (created === undefined || created < parentTime || parentOf(child) !== parent) {
+          complete = false;
+          continue;
+        }
+        // A child born after its parent joined is already in this job.
+        if (!inJob(job, child) && !assign(job, child)) {
+          complete = false;
+          continue;
+        }
+        held.set(pid, created);
+        grew = true;
+      } finally {
+        closeHandle(child);
+      }
     }
   }
+  return complete;
 };
 
-/**
- * Puts a running process and what it has started so far in a new job object. What they start
- * later joins the job and stays in it after its launching shell exits, so ending the job also
- * ends background work no tree kill reaches. Undefined when the process could not be put in a job.
- */
+const inJob = (job: bigint, child: bigint) => {
+  const { DataType, load } = loadFfi();
+  const result = Buffer.alloc(4);
+  const ok = load({
+    library: KERNEL32,
+    funcName: "IsProcessInJob",
+    retType: DataType.I32,
+    paramsType: [DataType.BigInt, DataType.BigInt, DataType.U8Array],
+    paramsValue: [child, job, result],
+  });
+  return ok !== 0 && result.readUInt32LE(0) !== 0;
+};
+
+// JOBOBJECT_BASIC_ACCOUNTING_INFORMATION.ActiveProcesses, independent of the size of the PID list.
+const activeProcesses = (job: bigint) => {
+  const { DataType, load } = loadFfi();
+  const counts = Buffer.alloc(48, 0xff);
+  const ok = load({
+    library: KERNEL32,
+    funcName: "QueryInformationJobObject",
+    retType: DataType.I32,
+    paramsType: [DataType.BigInt, DataType.U32, DataType.U8Array, DataType.U32, DataType.BigInt],
+    paramsValue: [job, 1, counts, counts.length, 0n],
+  });
+  const active = counts.readUInt32LE(40);
+  return ok === 0 || active === 0xffffffff ? undefined : active;
+};
+
 export interface WindowsKillJob {
-  readonly stop: () => void;
-  /** Processes in the job now, or none once it has been stopped. */
+  readonly covered: boolean;
+  readonly terminate: () => boolean;
+  readonly active: () => number | undefined;
+  readonly close: () => void;
   readonly pids: () => ReadonlyArray<number>;
 }
 
 export function windowsKillJob(pid: number): WindowsKillJob | undefined {
+  if (!Number.isSafeInteger(pid) || pid <= 0 || pid > 0xffffffff || pid === process.pid)
+    return undefined;
+  let job = 0n;
   try {
-    const job = call("CreateJobObjectW", [0n, 0n], true) as bigint;
-    if (job === 0n) return undefined;
     const target = openProcess(pid);
-    const assigned = target !== 0n && assign(job, target);
-    const created = assigned ? creationTime(target) : undefined;
-    if (target !== 0n) call("CloseHandle", [target], false);
-    if (!assigned) {
-      call("CloseHandle", [job], false);
-      return undefined;
+    if (target === 0n) return undefined;
+    let created: bigint | undefined;
+    let guarded = false;
+    try {
+      if (parentOf(target) !== process.pid) return undefined;
+      created = creationTime(target);
+      if (created === undefined) return undefined;
+      job = call("CreateJobObjectW", [0n, 0n], true) as bigint;
+      if (job === 0n) return undefined;
+      guarded = terminateOnClose(job);
+      if (!assign(job, target)) {
+        closeHandle(job);
+        return undefined;
+      }
+    } finally {
+      closeHandle(target);
     }
-    if (created !== undefined) {
-      try {
-        assignDescendants(job, pid, created);
-      } catch {}
+    let covered = false;
+    try {
+      covered = assignDescendants(job, pid, created);
+    } catch {
+      // The root still belongs to us, but the launcher may have started work outside the job.
     }
-    let ended = false;
-    const stop = () => {
-      if (ended) return;
-      ended = true;
-      try {
-        call("TerminateJobObject", [job, 1], false);
-        call("CloseHandle", [job], false);
-      } catch {}
+    return {
+      covered: covered && guarded,
+      terminate: () => job !== 0n && call("TerminateJobObject", [job, 1], false) !== 0,
+      active: () => (job === 0n ? undefined : activeProcesses(job)),
+      close: () => {
+        if (job !== 0n) closeHandle(job);
+        job = 0n;
+      },
+      pids: () => (job === 0n ? [] : jobPids(job)),
     };
-    return { stop, pids: () => (ended ? [] : jobPids(job)) };
   } catch {
+    if (job !== 0n) closeHandle(job);
     return undefined;
   }
 }

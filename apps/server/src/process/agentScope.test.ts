@@ -1,4 +1,5 @@
-// oxlint-disable effecttsgo/node-builtin-import -- fake systemd binaries live in a temp dir.
+// oxlint-disable effecttsgo/node-builtin-import -- isolated process fixtures exercise real job ownership and systemd launches.
+import * as NodeChildProcess from "node:child_process";
 import * as NodeFS from "node:fs";
 import * as NodeOS from "node:os";
 import * as NodePath from "node:path";
@@ -8,6 +9,8 @@ import { assert, describe, expect, it } from "@effect/vitest";
 import { AgentScope } from "@t3tools/shared/AgentScope";
 import * as HostProcess from "@t3tools/shared/HostProcess";
 import * as Effect from "effect/Effect";
+import * as Fiber from "effect/Fiber";
+import * as TestClock from "effect/testing/TestClock";
 import * as FileSystem from "effect/FileSystem";
 import * as Layer from "effect/Layer";
 import { ChildProcess, ChildProcessSpawner } from "effect/process";
@@ -16,7 +19,8 @@ import * as ServerConfig from "../config.ts";
 import { makeCodexAppServerSpawnCommand } from "../orchestration-v2/Adapters/CodexAdapter.ts";
 import * as ProcessRunner from "../processRunner.ts";
 import * as ProviderProcesses from "./providerProcesses.ts";
-import { make, ownedAgentSlice } from "./agentScope.ts";
+import { make, makeWindows, ownedAgentSlice } from "./agentScope.ts";
+import { windowsKillJob } from "./windowsJob.ts";
 
 const GiB = 1024 ** 3;
 
@@ -54,6 +58,8 @@ const withFakeSystemd = <A, E>(
       NodeFS.writeFileSync(NodePath.join(bin, name), "", { mode: 0o755 });
     }
     const cgroupRoot = NodePath.join(bin, "cgroup");
+    const fixturePath = (path: string) =>
+      path.replace(NodePath.normalize("/sys/fs/cgroup"), cgroupRoot);
     const units = new Map<string, FakeUnit>();
     const calls: Array<ReadonlyArray<string>> = [];
     const failingVerbs = new Set<string>();
@@ -108,11 +114,10 @@ const withFakeSystemd = <A, E>(
         readFileString: (path, encoding) =>
           path === "/proc/meminfo"
             ? Effect.sync(() => `MemTotal:       16384 kB\nSwapTotal:      ${memory.swapKb} kB\n`)
-            : fileSystem.readFileString(path.replace("/sys/fs/cgroup", cgroupRoot), encoding),
-        readDirectory: (path, options) =>
-          fileSystem.readDirectory(path.replace("/sys/fs/cgroup", cgroupRoot), options),
+            : fileSystem.readFileString(fixturePath(path), encoding),
+        readDirectory: (path, options) => fileSystem.readDirectory(fixturePath(path), options),
         writeFileString: (path, data, options) =>
-          fileSystem.writeFileString(path.replace("/sys/fs/cgroup", cgroupRoot), data, options),
+          fileSystem.writeFileString(fixturePath(path), data, options),
       }),
     );
     return yield* body({ scope, units, calls, failingVerbs, stateDir, cgroupRoot, memory }).pipe(
@@ -183,6 +188,188 @@ const launchCodex = (
     }),
   );
 
+describe("Windows agent ownership", () => {
+  it.live.skipIf(
+    HostProcess.Platform.defaultValue() !== "win32" ||
+      !["x64", "arm64"].includes(HostProcess.Architecture.defaultValue()),
+  )("closing the last job handle stops an owned child without a JS shutdown callback", () =>
+    Effect.gen(function* () {
+      const child = NodeChildProcess.spawn(process.execPath, ["-e", "process.stdin.resume()"], {
+        windowsHide: true,
+        env: {},
+        stdio: ["pipe", "ignore", "ignore"],
+      });
+      const exit = new Promise<void>((resolve) => child.once("exit", () => resolve()));
+      yield* Effect.addFinalizer(() => Effect.sync(() => child.stdin.end()));
+      const job = windowsKillJob(child.pid!);
+      assert.isDefined(job);
+      job.close();
+      yield* Effect.promise(() => exit);
+      expect(job.active()).toBeUndefined();
+    }),
+  );
+
+  it.effect("leaves persistent services and terminals outside owned CLI jobs", () =>
+    Effect.gen(function* () {
+      const scope = makeWindows();
+      expect(
+        (yield* scope.wrap({
+          command: "terminal",
+          name: "terminal",
+          args: [],
+          survivesRestart: true,
+        })).unit,
+      ).toBeUndefined();
+      expect((yield* scope.windowsJobs!).jobs).toEqual([]);
+    }),
+  );
+
+  it.effect("a concurrent stop waits for accounting and a shared job stays unattributed", () =>
+    Effect.gen(function* () {
+      let active = 2;
+      let stops = 0;
+      let closed = 0;
+      const scope = makeWindows(() => ({
+        covered: true,
+        pids: () => [],
+        terminate: () => ++stops === 1,
+        active: () => active,
+        close: () => {
+          closed++;
+        },
+      }));
+      const { unit } = yield* scope.wrap({
+        command: "cli",
+        args: [],
+        name: "codex",
+        shared: true,
+        threadId: "one",
+      });
+      yield* scope.hold(unit!, 12);
+      const stopping = yield* Effect.all([scope.stop(unit!), scope.stop(unit!)], {
+        concurrency: 2,
+      }).pipe(Effect.forkChild);
+      yield* TestClock.adjust("25 millis");
+      const report = yield* scope.windowsJobs!;
+      expect(report.jobs).toEqual([{ unit, agent: "codex", state: { phase: "stopping" } }]);
+      expect(closed).toBe(0);
+      active = 0;
+      yield* TestClock.adjust("25 millis");
+      yield* Fiber.join(stopping);
+      expect((yield* scope.windowsJobs!).jobs[0]?.state.phase).toBe("stopped");
+      expect({ stops, closed }).toEqual({ stops: 1, closed: 1 });
+    }),
+  );
+
+  it.effect(
+    "never reports success after a missing job, partial coverage, failed termination, unreadable counts or timeout",
+    () =>
+      Effect.gen(function* () {
+        for (const reason of ["attachment", "coverage", "termination", "query", "timeout"]) {
+          let closed = 0;
+          const scope = makeWindows(() =>
+            reason === "attachment"
+              ? undefined
+              : {
+                  covered: reason !== "coverage",
+                  pids: () => [],
+                  terminate: () => reason !== "termination",
+                  active: () => (reason === "query" ? undefined : reason === "timeout" ? 1 : 0),
+                  close: () => {
+                    closed++;
+                  },
+                },
+          );
+          const { unit } = yield* scope.wrap({
+            command: "cli",
+            args: [],
+            name: "acp",
+            threadId: "two",
+          });
+          yield* scope.hold(unit!, 13);
+          const stop = yield* scope.stop(unit!).pipe(Effect.forkChild);
+          yield* TestClock.adjust("2 seconds");
+          yield* Fiber.join(stop);
+          yield* scope.stop(unit!);
+          expect((yield* scope.windowsJobs!).jobs).toEqual([
+            { unit, agent: "acp", threadId: "two", state: { phase: "unverified", reason } },
+          ]);
+          expect(closed).toBe(reason === "attachment" ? 0 : 1);
+        }
+      }),
+  );
+
+  it.live.skipIf(
+    HostProcess.Platform.defaultValue() !== "win32" ||
+      !["x64", "arm64"].includes(HostProcess.Architecture.defaultValue()),
+  )(
+    "verifies a real job with children born before and after attachment and leaves a separate CLI alive",
+    () =>
+      Effect.gen(function* () {
+        const onExit = (child: NodeChildProcess.ChildProcess) =>
+          new Promise<void>((resolve) => child.once("exit", () => resolve()));
+        const data = (stream: NodeJS.ReadableStream) =>
+          new Promise<string>((resolve) =>
+            stream.once("data", (chunk: Buffer) => resolve(String(chunk))),
+          );
+        const launch = (source: string) =>
+          Effect.acquireRelease(
+            Effect.sync(() =>
+              NodeChildProcess.spawn(process.execPath, ["-e", source], {
+                windowsHide: true,
+                stdio: ["pipe", "pipe", "ignore"],
+                env: {},
+              }),
+            ),
+            (child) =>
+              Effect.promise(async () => {
+                if (child.exitCode !== null || child.signalCode !== null) return;
+                const exited = onExit(child);
+                child.stdin.end();
+                child.kill();
+                await exited;
+              }),
+          );
+        const sibling = yield* launch("process.stdin.pipe(process.stdout)");
+        const root = yield* launch(`
+        function start() {
+          const child = require('node:child_process').spawn(process.execPath,
+           ['-e','process.stdin.resume()'],{stdio:['pipe','ignore','ignore'],windowsHide:true});
+          process.stdout.write(String(child.pid));
+        }
+        process.stdin.on('data', start);
+        start();
+      `);
+        const first = Number(yield* Effect.promise(() => data(root.stdout)));
+        const scope = makeWindows();
+        const { unit } = yield* scope.wrap({
+          command: "cli",
+          args: [],
+          name: "acp",
+          threadId: "native",
+        });
+        yield* scope.hold(unit!, root.pid!);
+        yield* Effect.addFinalizer(() => scope.stop(unit!));
+        const secondReady = data(root.stdout);
+        root.stdin.write("launch");
+        const second = Number(yield* Effect.promise(() => secondReady));
+        const pids = scope.windowsJobPids!(unit!);
+        // Windows can also add a console host for each child.
+        expect(pids).toEqual(expect.arrayContaining([root.pid, first, second]));
+        expect(pids).not.toContain(sibling.pid);
+        expect(pids).not.toContain(process.pid);
+        expect((yield* scope.windowsJobs!).jobs[0]?.state.phase).toBe("running");
+        const exit = onExit(root);
+        yield* scope.stop(unit!);
+        expect((yield* scope.windowsJobs!).jobs[0]?.state.phase).toBe("stopped");
+        yield* Effect.promise(() => exit);
+        const echo = data(sibling.stdout);
+        sibling.stdin.write("alive");
+        expect(yield* Effect.promise(() => echo)).toBe("alive");
+      }).pipe(Effect.scoped),
+  );
+});
+
 describe("AgentScope service", () => {
   it.effect("labels a thread from its newest scope until its next session clears it", () =>
     withFakeSystemd(({ scope, units }) =>
@@ -221,7 +408,8 @@ describe("AgentScope service", () => {
           // Anchored to the cwd for systemd-run, with its ".." kept; it names the same file.
           const anchored = String(codex.args.at(-2));
           expect(NodePath.isAbsolute(anchored)).toBe(true);
-          expect(NodePath.resolve(anchored)).toBe(executable);
+          expect(NodePath.isAbsolute(executable)).toBe(true);
+          expect(NodePath.resolve(anchored)).toBe(NodePath.resolve(executable));
           expect(codex.args).toContain("--property=OOMPolicy=continue");
           expect(codex.args).not.toContain("--property=OOMPolicy=stop");
           expect(codex.args).toContain("--property=TimeoutStopSec=10s");

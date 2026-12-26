@@ -190,7 +190,10 @@ function makeTestInstance(input: MakeInstanceInput) {
     Layer.succeed(DesktopTelemetryPublisher.DesktopTelemetryPublisher, {
       latest: Effect.succeedNone,
       changes: Stream.empty,
-      encoded: input.desktopTelemetryStream ?? Stream.empty,
+      encoded: Stream.empty,
+      primaryEncoded: input.desktopTelemetryStream ?? Stream.empty,
+      pauseAgentJobs: Effect.succeedNone,
+      inspectAgentJobs: Effect.succeedNone,
       handleControlForSource: () => Effect.void,
       removeControlSource: () => Effect.void,
       publishUpdateReport: () => Effect.void,

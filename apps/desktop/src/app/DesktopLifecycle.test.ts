@@ -1,9 +1,15 @@
+import * as NodeServices from "@effect/platform-node/NodeServices";
+import * as NodeCrypto from "@effect/platform-node/NodeCrypto";
+import * as FileSystem from "effect/FileSystem";
+import { DesktopTelemetryPublisher } from "../telemetry/DesktopTelemetryPublisher.ts";
+import * as DesktopPause from "./DesktopPause.ts";
 import { assert, describe, it } from "@effect/vitest";
 import * as Deferred from "effect/Deferred";
 import * as Effect from "effect/Effect";
 import * as Layer from "effect/Layer";
 import * as Option from "effect/Option";
 import * as Ref from "effect/Ref";
+import * as SubscriptionRef from "effect/SubscriptionRef";
 import * as TestClock from "effect/testing/TestClock";
 
 import * as HostProcess from "@t3tools/shared/HostProcess";
@@ -153,7 +159,9 @@ describe("DesktopLifecycle", () => {
         Layer.provideMerge(layerDesktopWindow()),
         Layer.provideMerge(layerEnvironment),
         Layer.provideMerge(DesktopShutdown.layer),
-        Layer.provideMerge(DesktopState.layer),
+        Layer.provideMerge(
+          Layer.mergeAll(DesktopState.layer, NodeServices.layer, NodeCrypto.layer),
+        ),
       );
 
       return Effect.scoped(
@@ -227,7 +235,9 @@ describe("DesktopLifecycle", () => {
         Layer.provideMerge(layerDesktopWindow({ flushMainWindowBounds })),
         Layer.provideMerge(layerEnvironment),
         Layer.provideMerge(layerDesktopShutdown),
-        Layer.provideMerge(DesktopState.layer),
+        Layer.provideMerge(
+          Layer.mergeAll(DesktopState.layer, NodeServices.layer, NodeCrypto.layer),
+        ),
       );
 
       yield* Effect.scoped(
@@ -273,7 +283,9 @@ describe("DesktopLifecycle", () => {
         Layer.provideMerge(layerDesktopWindow()),
         Layer.provideMerge(layerEnvironment),
         Layer.provideMerge(DesktopShutdown.layer),
-        Layer.provideMerge(DesktopState.layer),
+        Layer.provideMerge(
+          Layer.mergeAll(DesktopState.layer, NodeServices.layer, NodeCrypto.layer),
+        ),
       );
 
       const options = yield* Effect.gen(function* () {
@@ -317,7 +329,9 @@ describe("DesktopLifecycle", () => {
         Layer.provideMerge(layerEnvironment),
         // Nothing marks this shutdown complete, so it stays pending.
         Layer.provideMerge(DesktopShutdown.layer),
-        Layer.provideMerge(DesktopState.layer),
+        Layer.provideMerge(
+          Layer.mergeAll(DesktopState.layer, NodeServices.layer, NodeCrypto.layer),
+        ),
       );
 
       yield* Effect.scoped(
@@ -351,65 +365,136 @@ describe("DesktopLifecycle", () => {
     }),
   );
 
-  it.effect("asks before a quit interrupts running tasks", () =>
-    Effect.gen(function* () {
-      const appListeners = new Map<string, (...args: readonly unknown[]) => void>();
-      const quitRequested = yield* Deferred.make<void>();
-      const answers = [yield* Deferred.make<number>(), yield* Deferred.make<number>()];
-      const asked: Electron.MessageBoxOptions[] = [];
-      let destroyed = 0;
-      const layerEnvironment = Layer.succeed(DesktopEnvironment.DesktopEnvironment, {
-        platform: "win32",
-        isDevelopment: false,
-      } as DesktopEnvironment.DesktopEnvironment["Service"]);
-      const layer = DesktopLifecycle.layer.pipe(
-        Layer.provideMerge(
-          layerElectronApp(
-            appListeners,
-            Deferred.succeed(quitRequested, undefined).pipe(Effect.asVoid),
+  it.effect.each(["busy", "idle", "confirmed", "no-reply"])(
+    "handles a Windows quit with %s backend evidence",
+    (scenario) =>
+      Effect.gen(function* () {
+        const appListeners = new Map<string, (...args: readonly unknown[]) => void>();
+        const quitRequested = yield* Deferred.make<void>();
+        const answers = [yield* Deferred.make<number>(), yield* Deferred.make<number>()];
+        const asked: Electron.MessageBoxOptions[] = [];
+        const fs = yield* FileSystem.FileSystem;
+        const stateDir = yield* fs.makeTempDirectoryScoped({ prefix: "kupa-exit-" });
+        let destroyed = 0;
+        const layerEnvironment = Layer.succeed(DesktopEnvironment.DesktopEnvironment, {
+          stateDir,
+          platform: "win32",
+          isDevelopment: false,
+        } as DesktopEnvironment.DesktopEnvironment["Service"]);
+        const layer = DesktopLifecycle.layer.pipe(
+          Layer.provideMerge(
+            layerElectronApp(
+              appListeners,
+              Deferred.succeed(quitRequested, undefined).pipe(Effect.asVoid),
+            ),
           ),
-        ),
-        Layer.provideMerge(layerElectronTheme),
-        Layer.provideMerge(
-          layerElectronDialog((options) => Deferred.await(answers[asked.push(options) - 1]!)),
-        ),
-        Layer.provideMerge(
-          layerElectronWindow(
-            Effect.sync(() => {
-              destroyed += 1;
+          Layer.provideMerge(layerElectronTheme),
+          Layer.provideMerge(
+            Layer.mock(DesktopTelemetryPublisher, {
+              pauseAgentJobs:
+                scenario === "no-reply"
+                  ? Effect.succeedNone
+                  : Effect.succeedSome({
+                      version: 1,
+                      type: "agentJobs",
+                      requestId: "after",
+                      incomplete: false,
+                      preparedContinuations: 1,
+                      groups: [{ agent: "claude", phase: "stopped", count: 2 }],
+                    } as const),
+              inspectAgentJobs:
+                scenario === "no-reply"
+                  ? Effect.succeedNone
+                  : Effect.succeedSome({
+                      version: 1,
+                      type: "agentJobs",
+                      requestId: "example",
+                      openWork: scenario === "idle" ? 0 : 2,
+                      incomplete: false,
+                      groups: [{ agent: "codex", phase: "running", count: 1 }],
+                    } as const),
             }),
           ),
-        ),
-        Layer.provideMerge(layerDesktopWindow()),
-        Layer.provideMerge(layerEnvironment),
-        Layer.provideMerge(DesktopShutdown.layer),
-        Layer.provideMerge(DesktopState.layer),
-      );
+          Layer.provideMerge(
+            layerElectronDialog((options) => {
+              const index = asked.push(options) - 1;
+              if (scenario !== "busy") return Effect.succeed(options.buttons?.length === 3 ? 1 : 0);
+              const answer = answers[index];
+              return answer ? Deferred.await(answer) : Effect.succeed(0);
+            }),
+          ),
+          Layer.provideMerge(
+            layerElectronWindow(
+              Effect.sync(() => {
+                destroyed += 1;
+              }),
+            ),
+          ),
+          Layer.provideMerge(layerDesktopWindow()),
+          Layer.provideMerge(layerEnvironment),
+          Layer.provideMerge(DesktopShutdown.layer),
+          Layer.provideMerge(
+            Layer.mergeAll(DesktopState.layer, NodeServices.layer, NodeCrypto.layer),
+          ),
+        );
 
-      yield* Effect.scoped(
-        Effect.gen(function* () {
-          const state = yield* DesktopState.DesktopState;
-          yield* (yield* DesktopShutdown.DesktopShutdown).markComplete;
-          yield* (yield* DesktopLifecycle.DesktopLifecycle).register;
-          yield* Ref.set(state.runningTasks, ["Refactor · Codex", "Tests"]);
+        yield* Effect.scoped(
+          Effect.gen(function* () {
+            const state = yield* DesktopState.DesktopState;
+            yield* (yield* DesktopShutdown.DesktopShutdown).markComplete;
+            yield* (yield* DesktopLifecycle.DesktopLifecycle).register;
+            const event = { preventDefault: () => undefined } as Electron.Event;
+            yield* SubscriptionRef.set(state.primaryBackendStartup, { _tag: "Ready" });
+            if (scenario !== "busy") {
+              if (scenario === "confirmed") {
+                assert.isTrue(yield* DesktopLifecycle.pauseAndQuit);
+                assert.isFalse(yield* DesktopLifecycle.pauseAndQuit);
+              } else appListeners.get("before-quit")?.(event);
+              yield* Deferred.await(quitRequested);
+              assert.equal(destroyed, 1);
+              assert.equal(
+                asked.length,
+                scenario === "idle" ? 0 : scenario === "confirmed" ? 1 : 2,
+              );
+              if (scenario === "confirmed") assert.equal(asked[0]?.type, "info");
+              if (scenario === "no-reply") {
+                assert.include(asked[0]?.detail, "could not be verified");
+                assert.include(asked[1]?.message, "could not be fully verified");
+              }
+              assert.equal(
+                yield* DesktopPause.allowStartup(stateDir, Effect.succeed(false)),
+                scenario === "idle",
+              );
+              return;
+            }
+            yield* Ref.set(state.runningTasks, ["Refactor · Codex", "Tests"]);
+            appListeners.get("before-quit")?.(event);
+            appListeners.get("before-quit")?.(event);
+            assert.equal(asked.length, 1, "a repeated quit must not stack a second question");
+            assert.include(asked[0]?.detail, "Refactor · Codex");
+            assert.include(asked[0]?.detail, "Codex · Active ×1");
+            assert.equal(asked[0]?.defaultId, asked[0]?.cancelId);
+            yield* Deferred.succeed(answers[0]!, asked[0]!.cancelId!);
+            yield* Effect.promise(() => Promise.resolve());
+            assert.isFalse(yield* Ref.get(state.quitting));
+            assert.equal(destroyed, 0);
+            assert.isTrue(yield* DesktopPause.allowStartup(stateDir, Effect.succeed(false)));
 
-          const event = { preventDefault: () => undefined } as Electron.Event;
-          appListeners.get("before-quit")?.(event);
-          appListeners.get("before-quit")?.(event);
-          assert.equal(asked.length, 1, "a repeated quit must not stack a second question");
-          assert.include(asked[0]?.detail, "Refactor · Codex");
-          yield* Deferred.succeed(answers[0]!, asked[0]!.cancelId!);
-          yield* Effect.promise(() => Promise.resolve());
-          assert.isFalse(yield* Ref.get(state.quitting));
-          assert.equal(destroyed, 0);
-
-          appListeners.get("before-quit")?.(event);
-          assert.equal(asked.length, 2);
-          yield* Deferred.succeed(answers[1]!, 1);
-          yield* Deferred.await(quitRequested);
-          assert.equal(destroyed, 1);
-        }),
-      ).pipe(Effect.provide(layer));
-    }),
+            yield* Ref.set(state.runningTasks, []);
+            appListeners.get("before-quit")?.(event);
+            assert.equal(asked.length, 2);
+            assert.include(asked[1]?.detail, "Codex · Active ×1");
+            assert.include(asked[1]?.message, "2");
+            assert.isFalse(yield* DesktopLifecycle.pauseAndQuit);
+            yield* Deferred.succeed(answers[1]!, 1);
+            yield* Deferred.await(quitRequested);
+            assert.equal(destroyed, 1);
+            assert.equal(asked.length, 3);
+            assert.include(asked[2]?.detail, "Claude · Stopped ×2");
+            assert.include(asked[2]?.detail, "Eligible tasks with resume records: 1");
+            assert.isFalse(yield* DesktopPause.allowStartup(stateDir, Effect.succeed(false)));
+          }),
+        ).pipe(Effect.provide(layer));
+      }).pipe(Effect.provide(NodeServices.layer)),
   );
 });

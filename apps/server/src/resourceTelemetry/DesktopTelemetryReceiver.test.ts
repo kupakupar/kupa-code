@@ -11,9 +11,70 @@ import * as Logger from "effect/Logger";
 import * as Path from "effect/Path";
 import { describe, expect } from "vite-plus/test";
 
-import { makeApplyDesktopShellEnvironmentSnapshot } from "./DesktopTelemetryReceiver.ts";
+import { makeWindows } from "../process/agentScope.ts";
+import {
+  makeApplyDesktopShellEnvironmentSnapshot,
+  reportAgentJobs,
+} from "./DesktopTelemetryReceiver.ts";
 
 describe("DesktopTelemetryReceiver", () => {
+  it.effect(
+    "only a ready primary pause drains owned jobs, after checkpointing, without returning identifiers",
+    () =>
+      Effect.gen(function* () {
+        const events: string[] = [];
+        const scope = makeWindows(() => ({
+          covered: true,
+          pids: () => [123],
+          active: () => (events.includes("terminate") ? 0 : 1),
+          terminate: () => {
+            events.push("terminate");
+            return true;
+          },
+          close: () => {
+            events.push("close");
+          },
+        }));
+        const { unit } = yield* scope.wrap({
+          command: "fake-cli",
+          args: [],
+          name: "claude",
+          threadId: "private-thread",
+        });
+        yield* scope.hold(unit!, 123);
+        const shutdown = yield* Effect.cached(
+          Effect.sync(() => {
+            events.push("checkpoint");
+            return 1;
+          }),
+        );
+        const request = { version: 1, requestId: "test", type: "pauseAgentJobs" } as const;
+        const early = yield* reportAgentJobs(scope, request, undefined);
+        expect(early.incomplete).toBe(true);
+        const before = yield* reportAgentJobs(
+          scope,
+          { ...request, type: "inspectAgentJobs" },
+          shutdown,
+        );
+        expect(before.groups).toEqual([{ agent: "claude", phase: "running", count: 1 }]);
+        expect(events).toEqual([]);
+        const result = yield* reportAgentJobs(scope, request, shutdown);
+        expect(result).toEqual({
+          version: 1,
+          type: "agentJobs",
+          requestId: "test",
+          preparedContinuations: 1,
+          incomplete: false,
+          groups: [{ agent: "claude", phase: "stopped", count: 1 }],
+        });
+        expect(yield* reportAgentJobs(scope, request, shutdown)).toEqual(result);
+        expect(events).toEqual(["checkpoint", "terminate", "close"]);
+        const failed = yield* reportAgentJobs(scope, request, Effect.undefined);
+        expect(failed.incomplete).toBe(true);
+        expect(failed.preparedContinuations).toBeUndefined();
+      }),
+  );
+
   it.effect("updates live TLS trust when shell certificates arrive after startup", () =>
     Effect.gen(function* () {
       const fs = yield* FileSystem.FileSystem;

@@ -161,7 +161,9 @@ it.effect("a provider thread with background tasks still running keeps the machi
         )
       `;
 
+    const openWork = yield* KeepAwake.desktopOpenWorkQuery;
     yield* insertProviderThread("finished", []);
+    expect(yield* openWork).toBe(0);
     // A background command the agent does not wait on is usually a dev server.
     yield* insertProviderThread("dev-server", [
       { kind: "command", taskId: "task-0", command: "vp run dev" },
@@ -186,6 +188,7 @@ it.effect("a provider thread with background tasks still running keeps the machi
     ]);
     expect(yield* KeepAwake.hasActiveWork).toBe(false);
 
+    expect(yield* openWork).toBe(1);
     // The turn has ended (no run), but a Claude background subagent is still running.
     yield* insertProviderThread("background-agent", [
       {
@@ -198,6 +201,7 @@ it.effect("a provider thread with background tasks still running keeps the machi
     ]);
     expect(yield* KeepAwake.hasActiveWork).toBe(true);
     expect(yield* KeepAwake.hasProviderWork).toBe(true);
+    expect(yield* openWork).toBe(2);
   }).pipe(Effect.provide(SqlitePersistence.layerMemory)),
 );
 
@@ -214,9 +218,13 @@ it.effect("only preparing, starting, and running runs keep the machine awake", (
         )
       `;
 
+    const openWork = yield* KeepAwake.desktopOpenWorkQuery;
     yield* insertRun("run-completed", 1, "completed");
+    expect(yield* openWork).toBe(0);
     yield* insertRun("run-queued", 2, "queued");
+    expect(yield* openWork).toBe(1);
     yield* insertRun("run-waiting", 3, "waiting");
+    expect(yield* openWork).toBe(1);
     expect(yield* KeepAwake.hasActiveWork).toBe(false);
 
     for (const [index, status] of (["preparing", "starting", "running"] as const).entries()) {

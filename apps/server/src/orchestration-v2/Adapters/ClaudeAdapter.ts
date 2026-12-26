@@ -1830,7 +1830,9 @@ export const makeClaudeQueryRunner = (
       // The SDK can prepend a scope wrapper to native binaries; script entries run through node.
       const binaryPath = queryOptions.pathToClaudeCodeExecutable;
       const launch =
-        binaryPath === undefined || CLAUDE_SCRIPT_EXTENSIONS.some((ext) => binaryPath.endsWith(ext))
+        platform === "win32" ||
+        binaryPath === undefined ||
+        CLAUDE_SCRIPT_EXTENSIONS.some((ext) => binaryPath.endsWith(ext))
           ? undefined
           : yield* agentScope.wrap({
               command: binaryPath,
@@ -1905,13 +1907,27 @@ export const makeClaudeQueryRunner = (
             signal: spawnOptions.signal,
             windowsHide: true,
           });
-          if (unit !== undefined && stopScope !== undefined) {
-            // The job holds what the CLI starts, including work whose shell has exited.
-            const hold = (pid: number) => runFork(agentScope.hold(unit, pid));
-            if (child.pid !== undefined) hold(child.pid);
-            else child.once("spawn", () => child.pid !== undefined && hold(child.pid));
-            child.once("exit", stopScope);
-          }
+          // One SDK query may launch multiple CLIs, including scripts and retries.
+          // Keep the Windows command intact and hold each actual spawn in its own job.
+          const hold = (pid: number) =>
+            runFork(
+              Effect.gen(function* () {
+                const { unit: job } = yield* agentScope.wrap({
+                  command: spawnOptions.command,
+                  args: spawnOptions.args,
+                  name: "claude",
+                  threadId: input.untracked ? undefined : input.threadId,
+                });
+                if (job === undefined) return;
+                const exited = () => child.exitCode !== null || child.signalCode != null;
+                if (exited()) return yield* agentScope.stop(job);
+                yield* agentScope.hold(job, pid);
+                if (exited()) return yield* agentScope.stop(job);
+                child.once("exit", () => void runFork(agentScope.stop(job)));
+              }),
+            );
+          if (child.pid !== undefined) hold(child.pid);
+          else child.once("spawn", () => child.pid !== undefined && hold(child.pid));
           child.stderr.setEncoding("utf8").on("data", (chunk: string) => options.stderr?.(chunk));
           return child;
         });

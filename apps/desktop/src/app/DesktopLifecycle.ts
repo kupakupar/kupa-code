@@ -1,5 +1,8 @@
 import * as Clock from "effect/Clock";
 import * as Context from "effect/Context";
+import type * as SecureRandom from "effect/crypto/SecureRandom";
+import type * as FileSystem from "effect/FileSystem";
+import type * as Path from "effect/Path";
 import * as Duration from "effect/Duration";
 import * as Effect from "effect/Effect";
 import * as Layer from "effect/Layer";
@@ -15,7 +18,7 @@ import * as HostProcess from "@t3tools/shared/HostProcess";
 import * as DesktopEnvironment from "./DesktopEnvironment.ts";
 import { stopChildProcessesBeforeExit, stopZygotesBeforeExit } from "./DesktopExitChildren.ts";
 import { makeComponentLogger } from "./DesktopObservability.ts";
-import { confirmQuit } from "./DesktopQuitPrompt.ts";
+import { confirmQuit, pausePrimary, savePause, showPauseResult } from "./DesktopQuitPrompt.ts";
 import * as DesktopShutdown from "./DesktopShutdown.ts";
 import * as ElectronApp from "../electron/ElectronApp.ts";
 import * as ElectronDialog from "../electron/ElectronDialog.ts";
@@ -47,6 +50,9 @@ export type DesktopLifecycleRuntimeServices =
 
 type DesktopLifecycleRegistrationServices =
   | DesktopLifecycleRuntimeServices
+  | FileSystem.FileSystem
+  | Path.Path
+  | SecureRandom.SecureRandom
   | ElectronDialog.ElectronDialog
   | ElectronWindow.ElectronWindow;
 
@@ -148,8 +154,14 @@ const exitIfShutdownStalled = Effect.fn("desktop.lifecycle.exitIfShutdownStalled
   yield* electronApp.exit(0);
 });
 
+/** Only a trusted main window may request this after the user explicitly confirms. */
+export const pauseAndQuit = Effect.gen(function* () {
+  const state = yield* DesktopState.DesktopState;
+  return (yield* Ref.get(state.confirmedPause))?.() ?? false;
+});
+
 function handleBeforeQuit(
-  event: Electron.Event,
+  event: Electron.Event | "confirmed-pause",
   runEffect: <A, E>(
     effect: Effect.Effect<A, E, DesktopLifecycleRegistrationServices>,
   ) => Promise<A>,
@@ -166,7 +178,7 @@ function handleBeforeQuit(
     return;
   }
 
-  event.preventDefault();
+  if (event !== "confirmed-pause") event.preventDefault();
   if (quit.phase === "asking") return;
   if (quit.phase === "waiting") {
     void runEffect(exitIfShutdownStalled(quit, "before-quit"));
@@ -176,9 +188,11 @@ function handleBeforeQuit(
     Effect.gen(function* () {
       const state = yield* DesktopState.DesktopState;
       const electronWindow = yield* ElectronWindow.ElectronWindow;
+      let pause = false;
       if (!(yield* Ref.get(state.quitting))) {
         quit.phase = "asking";
-        const confirmed = yield* confirmQuit;
+        const confirmed = yield* event === "confirmed-pause" ? savePause : confirmQuit;
+        pause = confirmed === "pause";
         // A signal or an update can take over the exit while the question is open.
         if (quit.phase !== "asking") return false;
         if (!confirmed) {
@@ -190,6 +204,7 @@ function handleBeforeQuit(
       const wasQuitting = yield* Ref.getAndSet(state.quitting, true);
       if (!wasQuitting) yield* Ref.set(state.quitClosedWindows, true);
       yield* logLifecycleInfo("before-quit received");
+      const receipt = pause ? yield* pausePrimary : undefined;
       yield* requestDesktopShutdownAndWait(
         electronWindow.destroyAll.pipe(
           Effect.catchCause((cause) =>
@@ -197,10 +212,14 @@ function handleBeforeQuit(
           ),
         ),
       );
+      if (receipt !== undefined) yield* showPauseResult(receipt);
       return true;
     }).pipe(Effect.withSpan("desktop.lifecycle.beforeQuit")),
   )
-    .catch(() => true)
+    .catch(() => {
+      if (quit.phase === "asking") quit.phase = "running";
+      return false;
+    })
     .then((leaving) => {
       if (!leaving) return;
       quit.phase = "allowed";
@@ -290,6 +309,15 @@ export const make = DesktopLifecycle.of({
     const context = yield* Effect.context<DesktopLifecycleRegistrationServices>();
     const runEffect = Effect.runPromiseWith(context);
     const quit: QuitState = { phase: "running", waitingSinceNanos: 0n };
+    const state = yield* DesktopState.DesktopState;
+    yield* Effect.acquireRelease(
+      Ref.set(state.confirmedPause, () => {
+        if (quit.phase !== "running" || Ref.getUnsafe(state.quitting)) return false;
+        handleBeforeQuit("confirmed-pause", runEffect, quit);
+        return true;
+      }),
+      () => Ref.set(state.confirmedPause, undefined),
+    );
     yield* electronTheme.onUpdated(() => {
       void runEffect(
         desktopWindow.syncAppearance.pipe(Effect.withSpan("desktop.lifecycle.themeUpdated")),
