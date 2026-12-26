@@ -418,7 +418,7 @@ export function ProjectsPanel() {
             onChange={(event) => setQuery(event.target.value)}
           />
         ) : (
-          <h2 className="min-w-0 flex-1 truncate text-sm font-medium">{gt`Projects`}</h2>
+          <h2 className="kupa-title min-w-0 flex-1 truncate">{gt`Projects`}</h2>
         )}
         <SharedTooltipTrigger
           label={gt`Add project`}
