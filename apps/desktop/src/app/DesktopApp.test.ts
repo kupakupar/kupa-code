@@ -486,6 +486,8 @@ it.effect(
       );
       assert.isFalse(yield* DesktopPause.allowStartup(stateDir, Effect.succeed(false)));
       yield* fs.writeFileString(file, "");
+      assert.isTrue(yield* Effect.isFailure(DesktopPause.request(stateDir)));
+      assert.equal(yield* fs.readFileString(file), "");
       assert.isTrue(
         yield* Effect.isFailure(DesktopPause.allowStartup(stateDir, Effect.succeed(true))),
       );
