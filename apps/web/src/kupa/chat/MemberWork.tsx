@@ -73,7 +73,15 @@ function useStepTitle(member: GroupChatMember) {
     );
 }
 
-function DoneLine({ work, titleOf }: { work: DoneWork; titleOf: (entry: WorkLogEntry) => string }) {
+function DoneLine({
+  work,
+  titleOf,
+  onReveal,
+}: {
+  work: DoneWork;
+  titleOf: (entry: WorkLogEntry) => string;
+  onReveal: (itemId: string) => void;
+}) {
   const gt = useGT();
   const m = useMessages();
   const now = Date.parse(`${useNowMinute()}Z`);
@@ -101,24 +109,35 @@ function DoneLine({ work, titleOf }: { work: DoneWork; titleOf: (entry: WorkLogE
   const title = !isEdit ? titleOf(latest) : failed ? gt`Failed · ${{ label: edited }}` : edited;
   const Icon = failed ? XIcon : CheckIcon;
   return (
-    <li className="kupa-label flex min-w-0 items-start gap-2">
-      <Icon
-        aria-hidden
-        className={cn("mt-0.5 size-3.5 shrink-0", failed ? "text-destructive" : "text-success")}
-      />
-      <span className="line-clamp-2 min-w-0 flex-1 wrap-anywhere">
-        {title}
-        {!isEdit && work.entries.length > 1 ? ` ×${work.entries.length}` : null}
-        {lines.added + lines.removed > 0 ? (
-          <span className="tabular-nums">
-            <span className="ps-1.5 text-success-foreground">+{lines.added}</span>
-            <span className="ps-1 text-destructive-foreground">−{lines.removed}</span>
-          </span>
-        ) : null}
-      </span>
-      <span className="kupa-meta shrink-0 text-muted-foreground tabular-nums">
-        {formatRelativeTimeLabel(work.at, now, m)}
-      </span>
+    <li className="-mx-1.5">
+      <PopoverClose
+        render={
+          <button
+            type="button"
+            className="kupa-label flex w-full min-w-0 cursor-pointer items-start gap-2 rounded-sm px-1.5 text-start outline-none hover:bg-accent focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-inset"
+          />
+        }
+        title={gt`Show it in the chat`}
+        onClick={() => onReveal(work.itemId)}
+      >
+        <Icon
+          aria-hidden
+          className={cn("mt-0.5 size-3.5 shrink-0", failed ? "text-destructive" : "text-success")}
+        />
+        <span className="line-clamp-2 min-w-0 flex-1 wrap-anywhere">
+          {title}
+          {!isEdit && work.entries.length > 1 ? ` ×${work.entries.length}` : null}
+          {lines.added + lines.removed > 0 ? (
+            <span className="tabular-nums">
+              <span className="ps-1.5 text-success-foreground">+{lines.added}</span>
+              <span className="ps-1 text-destructive-foreground">−{lines.removed}</span>
+            </span>
+          ) : null}
+        </span>
+        <span className="kupa-meta shrink-0 text-muted-foreground tabular-nums">
+          {formatRelativeTimeLabel(work.at, now, m)}
+        </span>
+      </PopoverClose>
     </li>
   );
 }
@@ -143,7 +162,7 @@ export function MemberWork({
   const titleOf = useStepTitle(member);
   const steps = useRunTaskList(member);
   const startedAt = workStartedAt(member);
-  const progress = workProgress(items, member.key, startedAt ?? "", titleOf);
+  const progress = workProgress(items, member.key, startedAt, titleOf);
   const { said } = progress;
   const translated = useTranslatedOpening(said?.text ?? "", false);
   const words = said === null ? "" : markdownPlainText((translated ?? said.text).slice(0, 1500));
@@ -210,7 +229,7 @@ export function MemberWork({
         {progress.done.length > 0 ? (
           <ul className="flex flex-col gap-1">
             {progress.done.map((work) => (
-              <DoneLine key={work.id} work={work} titleOf={titleOf} />
+              <DoneLine key={work.id} work={work} titleOf={titleOf} onReveal={onReveal} />
             ))}
           </ul>
         ) : (

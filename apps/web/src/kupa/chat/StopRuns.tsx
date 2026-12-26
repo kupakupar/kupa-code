@@ -50,6 +50,8 @@ export function StopRuns({
   const running = members.filter((member) => activeRunOf(member) !== null);
   const targets = running.filter((member) => asked.get(member.key) === activeRunOf(member));
   const names = nameList(targets.map(({ name }) => name));
+  const nothingToStop = running.length === 0;
+  const reason = gt`There is no running task to stop. Stop background work in the member's own chat.`;
   return (
     <Popover
       open={targets.length > 0}
@@ -67,15 +69,14 @@ export function StopRuns({
       }
     >
       <SharedTooltipTrigger
-        label={
-          running.length > 0
-            ? hint
-            : gt`Only background work is left. Stop it in the member's own chat.`
-        }
+        label={nothingToStop ? reason : hint}
         render={
           <PopoverTrigger
             aria-label={label}
-            disabled={disabled || running.length === 0}
+            disabled={disabled}
+            // Not `disabled`: that takes the hover and the focus the reason is shown on.
+            aria-disabled={nothingToStop || undefined}
+            aria-description={nothingToStop ? reason : undefined}
             render={button}
           />
         }
@@ -84,9 +85,15 @@ export function StopRuns({
         <PopoverTitle>{gt`Stop ${{ names }}?`}</PopoverTitle>
         <p className="kupa-label mt-1.5 text-muted-foreground">
           <T>
-            The current task and its background commands stop. What is done so far is kept, queued
-            messages wait, and nobody else is affected.
+            This interrupts the current task and tells its commands to stop. What is done so far is
+            kept, and queued messages wait.
           </T>
+          {members.length === 1 ? (
+            <>
+              {" "}
+              <T>Other members are not affected.</T>
+            </>
+          ) : null}
         </p>
         <div className="mt-3 flex justify-end gap-2">
           <PopoverClose render={<Button size="sm" variant="ghost" />}>

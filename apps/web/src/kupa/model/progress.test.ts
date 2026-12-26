@@ -63,6 +63,9 @@ describe("workProgress", () => {
       activity([command("other", 12, "npm test")], "claude"),
     ]);
     expect({ done, said, lastAt }).toEqual({ done: [], said: null, lastAt: null });
+
+    const starting = workProgress([reply("old", 5, "last run")], "codex", null, titleOf);
+    expect({ said: starting.said, lastAt: starting.lastAt }).toEqual({ said: null, lastAt: null });
   });
 
   it("shows the running step, the newest words and finished work, newest first", () => {

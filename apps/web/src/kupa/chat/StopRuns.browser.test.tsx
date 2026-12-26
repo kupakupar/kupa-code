@@ -8,8 +8,12 @@ import { Button } from "~/components/ui/button";
 import type { GroupChatMember } from "../model/types";
 import { StopRuns } from "./StopRuns";
 
-const member = (name: string, run: string) =>
-  ({ key: name, name, thread: { runtime: { activeRunId: RunId.make(run) } } }) as GroupChatMember;
+const member = (name: string, run: string | null) =>
+  ({
+    key: name,
+    name,
+    thread: { runtime: { activeRunId: run === null ? null : RunId.make(run) } },
+  }) as GroupChatMember;
 
 it("asks first, and never stops a run that started after it asked", async () => {
   const onStop = vi.fn();
@@ -32,4 +36,22 @@ it("asks first, and never stops a run that started after it asked", async () => 
   await screen.rerender(view([member("Ann", "ann-2"), member("Bob", "bob-3")]));
   await expect.element(confirm).not.toBeInTheDocument();
   expect(onStop).toHaveBeenCalledTimes(1);
+});
+
+it("says why there is nothing to stop when only background work is left", async () => {
+  await using screen = await render(
+    <StopRuns
+      members={[member("Ann", null)]}
+      label="Stop Ann"
+      button={<Button />}
+      onStop={vi.fn()}
+    />,
+  );
+  const stop = screen.getByRole("button", { name: "Stop Ann" });
+  await expect.element(stop).toHaveAttribute("aria-disabled", "true");
+  await userEvent.hover(stop);
+  await expect.element(page.getByText(/^There is no running task to stop/u)).toBeVisible();
+  await userEvent.keyboard("{Tab}{Enter}");
+  await expect.element(stop).toHaveFocus();
+  await expect.element(page.getByText("Stop Ann?")).not.toBeInTheDocument();
 });

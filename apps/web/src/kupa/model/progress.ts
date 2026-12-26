@@ -16,6 +16,8 @@ export interface DoneWork {
   readonly id: string;
   /** The steps it stands for: one, or edits and repeats in a row. */
   readonly entries: ReadonlyArray<WorkLogEntry>;
+  /** The row of the group chat that holds the newest of them. */
+  readonly itemId: string;
   readonly at: string;
 }
 
@@ -73,24 +75,25 @@ function sameLine(a: WorkLogEntry, b: WorkLogEntry, titleOf: (entry: WorkLogEntr
 
 /**
  * `items` are the group's, `since` is when the member's current run started. Steps of an earlier
- * run are left out, so nothing old is passed off as progress on this one.
+ * run are left out, so nothing old is passed off as progress on this one. A run that has no start
+ * yet has no progress either.
  */
 export function workProgress(
   items: ReadonlyArray<GroupTimelineItem>,
   memberKey: GroupMemberKey,
-  since: string,
+  since: string | null,
   titleOf: (entry: WorkLogEntry) => string,
 ): WorkProgress {
   let now: WorkProgress["now"] = null;
   let said: WorkProgress["said"] = null;
   let lastAt: string | null = null;
   let looked = false;
-  const done: { id: string; entries: WorkLogEntry[]; at: string }[] = [];
+  const done: { id: string; entries: WorkLogEntry[]; itemId: string; at: string }[] = [];
   const seen = (at: string) => {
     if (lastAt === null || at > lastAt) lastAt = at;
   };
   for (const item of items) {
-    if (!("memberKey" in item) || item.memberKey !== memberKey) continue;
+    if (since === null || !("memberKey" in item) || item.memberKey !== memberKey) continue;
     if (item.kind === "reply" && item.createdAt >= since) {
       seen(item.createdAt);
       if (item.streaming) now = { kind: "writing" };
@@ -119,8 +122,9 @@ export function workProgress(
       const last = done.at(-1);
       if (last !== undefined && sameLine(last.entries.at(-1)!, entry, titleOf)) {
         last.entries.push(entry);
+        last.itemId = item.id;
         last.at = at;
-      } else done.push({ id: entry.id, entries: [entry], at });
+      } else done.push({ id: entry.id, entries: [entry], itemId: item.id, at });
     }
   }
   return { now, said, done: done.slice(-RECENT).toReversed(), looked, lastAt };
