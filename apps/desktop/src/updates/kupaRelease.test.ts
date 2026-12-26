@@ -13,6 +13,7 @@ import {
   readWindowsRelease,
 } from "./kupaRelease.ts";
 import {
+  beginUpdateCheckpoint,
   checkTasks,
   hasUpdateSpace,
   readInstallFailure,
@@ -64,6 +65,10 @@ describe("Kupa Windows release boundary", () => {
     ])
       expect(loopbackFeed(bad)).toBeUndefined();
     expect(permitsUpdateRequest(base + name)).toBe(true);
+    const releases = "https://github.com/kupakupar/kupa-code/releases";
+    expect(permitsUpdateRequest(releases + "/latest")).toBe(true);
+    expect(permitsUpdateRequest(releases + "/tag/v1.2.3")).toBe(true);
+    expect(permitsUpdateRequest(releases + "/tag/v1.2.3/../../../../pingdotgg/t3code")).toBe(false);
     for (const bad of [
       base.replace("https", "http"),
       base.replace("kupakupar", "other"),
@@ -151,6 +156,20 @@ describe("Kupa Windows release boundary", () => {
     expect(hasUpdateSpace(gb, 2 * gb, gb, false)).toBe(false);
     expect(hasUpdateSpace(3 * gb, gb, gb, false)).toBe(false);
   });
+  it("drains an existing writer and reads its committed status before closing admission", async () => {
+    await using tmp = await NodeFSP.mkdtempDisposable(NodePath.join(NodeOS.tmpdir(), "kupa-lock-"));
+    const file = NodePath.join(tmp.path, "checkpoint.sqlite");
+    using writer = new NodeSqlite.DatabaseSync(file);
+    using reader = new NodeSqlite.DatabaseSync(file);
+    writer.exec(
+      "PRAGMA journal_mode=WAL; CREATE TABLE tasks(status TEXT); BEGIN IMMEDIATE; INSERT INTO tasks VALUES ('running')",
+    );
+    const checkpoint = beginUpdateCheckpoint(reader);
+    writer.exec("COMMIT");
+    await checkpoint;
+    expect(reader.prepare("SELECT status FROM tasks").get()?.status).toBe("running");
+    reader.exec("ROLLBACK");
+  });
   it("refuses altered downloads and preserves WAL-backed tasks through a verified snapshot", async () => {
     await using tmp = await NodeFSP.mkdtempDisposable(
       NodePath.join(NodeOS.tmpdir(), "kupa-upgrade-"),
@@ -175,6 +194,11 @@ describe("Kupa Windows release boundary", () => {
     ]) {
       db.exec("CREATE TABLE orchestration_v2_" + table + "(status TEXT)");
     }
+    db.exec(
+      "CREATE TABLE workflow_runs(status TEXT); INSERT INTO workflow_runs VALUES ('waiting')",
+    );
+    expect(await checkTasks(dir, true)).toEqual({ reason: "active-work" });
+    db.exec("UPDATE workflow_runs SET status='completed'");
     const runs = "orchestration_v2_projection_runs";
     db.exec("INSERT INTO " + runs + " VALUES ('running')");
     expect(await checkTasks(dir, false)).toEqual({ reason: "active-work" });

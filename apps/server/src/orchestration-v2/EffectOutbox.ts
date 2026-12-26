@@ -415,7 +415,7 @@ export const layer: Layer.Layer<EffectOutboxV2, never, SqlClient.SqlClient> = La
     const fs = yield* FileSystem.FileSystem;
     const path = yield* Path.Path;
     const decodeMarker = Schema.decodeUnknownEffect(
-      Schema.fromJsonString(Schema.Struct({ expiresAt: Schema.Number })),
+      Schema.fromJsonString(Schema.Struct({ startedAt: Schema.Number, expiresAt: Schema.Number })),
     );
     const updateMarker = yield* Effect.cached(
       sql<{ file: string }>`SELECT file FROM pragma_database_list WHERE name='main'`.pipe(
@@ -442,8 +442,14 @@ export const layer: Layer.Layer<EffectOutboxV2, never, SqlClient.SqlClient> = La
       );
       if (contents === undefined) return;
       const current = DateTime.toEpochMillis(yield* DateTime.now);
-      const { expiresAt } = yield* decodeMarker(contents);
-      if (expiresAt > current && expiresAt <= current + DESKTOP_UPDATE_IN_PROGRESS_TTL_MS)
+      const decoded = yield* decodeMarker(contents).pipe(Effect.option);
+      if (Option.isNone(decoded)) return;
+      const { startedAt, expiresAt } = decoded.value;
+      if (
+        startedAt <= current &&
+        expiresAt > current &&
+        expiresAt - startedAt <= DESKTOP_UPDATE_IN_PROGRESS_TTL_MS
+      )
         return yield* Effect.fail("Desktop update in progress" as const);
     });
     const available = {

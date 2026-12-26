@@ -6,6 +6,7 @@ import * as NodeFSP from "node:fs/promises";
 import * as NodePath from "node:path";
 import * as NodeSqlite from "node:sqlite";
 import * as NodeUtil from "node:util";
+import * as NodeTimersPromises from "node:timers/promises";
 import { stableVersion } from "./kupaRelease.ts";
 import { getAppCacheDir } from "electron-updater/out/AppAdapter.js";
 import type { DesktopUpdateState } from "@t3tools/contracts";
@@ -68,6 +69,7 @@ function active(db: NodeSqlite.DatabaseSync) {
   return (
     db
       .prepare(`SELECT
+    EXISTS(SELECT 1 FROM workflow_runs WHERE status IN ('running','waiting')) OR
     EXISTS(SELECT 1 FROM orchestration_v2_projection_runs WHERE status IN ('queued','preparing','starting','running','waiting')) OR
     EXISTS(SELECT 1 FROM orchestration_v2_projection_provider_turns WHERE status IN ('pending','running')) OR
     EXISTS(SELECT 1 FROM orchestration_v2_projection_subagents WHERE status IN ('pending','running','waiting')) OR
@@ -185,6 +187,24 @@ async function pruneSnapshots(dir: string, keep: string) {
   }
 }
 
+// sqlite's synchronous busy_timeout would freeze the Electron event loop during a busy write.
+export async function beginUpdateCheckpoint(db: NodeSqlite.DatabaseSync) {
+  const deadline = performance.now() + 5000;
+  while (true) {
+    try {
+      db.exec("BEGIN IMMEDIATE");
+      return;
+    } catch (error) {
+      if (
+        !(error instanceof Error && "errcode" in error && error.errcode === 5) ||
+        performance.now() >= deadline
+      )
+        throw error;
+      await NodeTimersPromises.setTimeout(50);
+    }
+  }
+}
+
 export async function checkTasks(
   stateDir: string,
   final: boolean,
@@ -204,7 +224,7 @@ export async function checkTasks(
   try {
     // The server checks the admission marker inside its write transaction. Drain any
     // earlier writer before the last idle check, then release before graceful stop.
-    if (final) db.exec("BEGIN IMMEDIATE");
+    if (final) await beginUpdateCheckpoint(db);
     if (!offline && active(db)) return { reason: "active-work" };
     const pages = Number(db.prepare("PRAGMA page_count").get()?.page_count);
     const pageSize = Number(db.prepare("PRAGMA page_size").get()?.page_size);

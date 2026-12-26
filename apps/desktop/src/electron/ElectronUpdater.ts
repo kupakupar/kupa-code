@@ -19,6 +19,7 @@ import {
   NsisUpdater,
   type UpdateInfo,
 } from "electron-updater";
+import type { DownloadedUpdateHelper } from "electron-updater/out/DownloadedUpdateHelper.js";
 import { Provider, type ProviderRuntimeOptions } from "electron-updater/out/providers/Provider.js";
 import {
   permitsUpdateRequest,
@@ -296,6 +297,24 @@ const prepareInstall = (() => {
   );
 })();
 
+export async function verifyWindowsDownload(
+  cache: DownloadedUpdateHelper,
+  file: UpdateInfo["files"][number],
+) {
+  const path = cache.file;
+  try {
+    if (!path || !file.size || path !== NodePath.join(cache.cacheDirForPendingUpdate, file.url))
+      throw new Error("Unexpected Kupa installer path");
+    await verifyBytes(path, file.size, file.sha512);
+    return path;
+  } catch (error) {
+    // Within a running app electron-updater checks only existence on a cache hit.
+    // Use its own pending-cache invalidation so retry cannot recycle the rejected file.
+    await cache.clear();
+    throw error;
+  }
+}
+
 let pendingInstaller: UpdateInfo | undefined;
 function configureWindows(updater: NsisUpdater, options: ElectronUpdaterFeedUrl, arch: string) {
   if (typeof options === "string" || !("provider" in options)) throw new Error("Unsupported feed");
@@ -361,13 +380,13 @@ export const make = ElectronUpdater.of({
         });
       }),
     verify: async (version) => {
-      const path = (autoUpdater as unknown as { readonly installerPath: string | null })
-        .installerPath;
+      const cache = (
+        autoUpdater as unknown as { readonly downloadedUpdateHelper: DownloadedUpdateHelper | null }
+      ).downloadedUpdateHelper;
       const file = pendingInstaller?.files[0];
-      if (!path || !file?.size || pendingInstaller?.version !== version)
+      if (!cache || !file || pendingInstaller?.version !== version)
         throw new Error("Missing Kupa installer");
-      await verifyBytes(path, file.size, file.sha512);
-      return authenticode(path);
+      return authenticode(await verifyWindowsDownload(cache, file));
     },
     confirm: async (version, signature) => {
       const result = await Electron.dialog.showMessageBox({

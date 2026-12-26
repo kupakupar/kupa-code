@@ -15,6 +15,7 @@ it("keeps lazy Linux imports and worker bundles from executing desktop startup t
     const workerEntries = [
       "src/backend/DesktopBackendRecoveryWorker.ts",
       "src/electron/WindowsForegroundFocusWorker.ts",
+      "src/updates/WindowsUpdateBackupWorker.ts",
       "src/snapShot/GlobalShiftShortcutWorker.ts",
       "src/snapShot/RegionSnapShotWorker.ts",
       "src/snapShot/SnapShotAccessibilityWorker.ts",
@@ -22,6 +23,7 @@ it("keeps lazy Linux imports and worker bundles from executing desktop startup t
     await Promise.all([
       NodeFSP.mkdir(NodePath.join(directory, "src/backend"), { recursive: true }),
       NodeFSP.mkdir(NodePath.join(directory, "src/electron"), { recursive: true }),
+      NodeFSP.mkdir(NodePath.join(directory, "src/updates"), { recursive: true }),
       NodeFSP.mkdir(NodePath.join(directory, "src/snapShot"), { recursive: true }),
     ]);
     await Promise.all([
