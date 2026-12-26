@@ -20,7 +20,7 @@ import {
   useProjectPathSearch,
 } from "../gateway/useMessageSearch";
 import { openMemberFile } from "../gateway/useRoomAccess";
-import type { EnvironmentProject } from "../gateway/upstream";
+import { type EnvironmentProject, hasUnseenCompletion } from "../gateway/upstream";
 import { type ChatPlace, chatsOf } from "../model/inbox";
 import { type Conversation, type ConversationFilter, matchesChatScope } from "../model/rooms";
 import type { GroupChatMember } from "../model/types";
@@ -192,11 +192,11 @@ export function ConversationSearch(
         ? [{ ...place, title: description, key: JSON.stringify([chat.key, taskId]) }]
         : [],
     );
-    if (
-      !request &&
-      (background.length > 0 || (state !== "working" && state !== "queued" && state !== "failed"))
-    )
-      return background;
+    const showRun =
+      state === "working" ||
+      state === "queued" ||
+      (state === "failed" && hasUnseenCompletion(chat.thread));
+    if (!request && (background.length > 0 || !showRun)) return background;
     const status = m(MEMBER_STATUS[state].label);
     if (!byName && !matches(status) && !(request && matches(request))) return background;
     return [{ ...place, title: request ?? status, key: chat.key }, ...background];
