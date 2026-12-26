@@ -404,7 +404,7 @@ export function ProjectsPanel() {
     <div className="kupa-slide-in flex min-h-0 flex-1 flex-col overflow-x-clip">
       <div
         className={cn(
-          "flex h-(--workspace-topbar-height) shrink-0 items-center gap-2 px-3 max-md:pl-(--workspace-titlebar-content-left)",
+          "flex h-(--workspace-topbar-height) shrink-0 items-center gap-2 px-3",
           isElectron && "drag-region",
         )}
       >

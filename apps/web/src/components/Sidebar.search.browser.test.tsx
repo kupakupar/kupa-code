@@ -43,7 +43,7 @@ async function openSearchApp(history: ReadonlyArray<string> = []) {
   const searchHistory = useSearchQueryHistoryStore.getState();
   searchHistory.clear();
   for (const query of history) searchHistory.remember(query);
-  showWorkbenchView("projects");
+  showWorkbenchView("threads");
   stack.use(installFakeEnvironment([first, second]));
   __setClientSettingsForTests({
     ...DEFAULT_CLIENT_SETTINGS,
