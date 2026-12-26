@@ -91,7 +91,7 @@ function report(run: Run | null, kind: RunPageBlocked["kind"], target: string) {
 const isDirect = async (addresses: readonly string[]) => (await routeTo(addresses)) === "direct";
 
 /** Lets the page connect to a site only at the addresses found public here. */
-async function mayReach(session: Electron.Session, url: string): Promise<boolean> {
+async function mayReach(run: Run, session: Electron.Session, url: string): Promise<boolean> {
   let parsed: URL;
   try {
     parsed = new URL(url);
@@ -112,7 +112,8 @@ async function mayReach(session: Electron.Session, url: string): Promise<boolean
       return false;
     }
     const opened = await gate;
-    if (runIn(true)?.isCutOff !== false) return false;
+    // The page may have ended or been cut off meanwhile, and the next one must not inherit this.
+    if (isOver(run) || run.isCutOff) return false;
     opened?.admit(`${parsed.hostname}:${parsed.port || "443"}`, addresses);
     return true;
   } catch {
@@ -235,7 +236,7 @@ async function openSession(network: boolean): Promise<Electron.Session> {
       report(run, "network", url);
       return callback({ cancel: true });
     }
-    void mayReach(session, url).then((allowed) => {
+    void mayReach(run, session, url).then((allowed) => {
       if (!allowed) report(run, "network", url);
       callback({ cancel: !allowed || isOver(run) });
     });
