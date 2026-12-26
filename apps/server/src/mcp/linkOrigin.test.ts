@@ -634,7 +634,7 @@ it.layer(makeTestLayer())("work a link starts", (it) => {
           commandId: CommandId.make("archive:peer"),
           threadId: archived,
         });
-        for (const threadId of [source, target]) {
+        for (const threadId of [source, target, outside, elsewhere]) {
           yield* orchestrator.dispatch({
             type: "message.dispatch",
             commandId: CommandId.make(`start:${threadId}`),
@@ -812,6 +812,84 @@ it.layer(makeTestLayer())("work a link starts", (it) => {
           [receipt.messageId],
         );
 
+        const reply = (replyTo: string, clientRequestId = "reply", message = "Checked.") =>
+          call(resumed, "t3_group_send", {
+            groupId,
+            threadId: higher,
+            message,
+            replyTo,
+            clientRequestId,
+          });
+        const batch = "623bb2c8-ab62-41ae-8dfa-fb3e64adfba7";
+        const userId = MessageId.make(`gm_${batch}.0`);
+        yield* orchestrator.dispatch({
+          type: "message.dispatch",
+          commandId: CommandId.make(`${userId}.0`),
+          threadId: source,
+          groupId,
+          messageId: userId,
+          text: "A".repeat(201),
+          attachments: [],
+          dispatchMode: { type: "queue_after_active" },
+          createdBy: "user",
+          creationSource: "web",
+        });
+        const missing = yield* reply("missing");
+        assert.equal(failureCode(missing), "capability_denied");
+        for (const id of [outside, elsewhere]) {
+          assert.deepEqual((yield* reply(`start:${id}`)).content, missing.content);
+        }
+        assert.equal(
+          failureCode(yield* reply(receipt.messageId, "reply", "x".repeat(120_000))),
+          "invalid_request",
+        );
+        const response = yield* reply(receipt.messageId);
+        assert.isFalse(response.isError, JSON.stringify(response.content));
+        const answer = response.structuredContent as OrchestratorMcpThreadSendResult;
+        const bodyOf = (id: MessageId) =>
+          threads
+            .getMessagesById(higher, [id])
+            .pipe(Effect.map((messages) => messages.get(id)?.text));
+        const batchResponse = yield* reply(userId, "batch");
+        const batchReply = batchResponse.structuredContent as OrchestratorMcpThreadSendResult;
+        assert.equal(
+          yield* bodyOf(batchReply.messageId),
+          `> 引用 用户（#${batch}）\n> ${"A".repeat(199)}…\n\nChecked.`,
+        );
+        const ref = encodeURIComponent(`${boxEnvironmentId}\u0000${target}:${receipt.messageId}`);
+        assert.equal(
+          yield* bodyOf(answer.messageId),
+          `> 引用 ${source}（#${ref}）\n> Check types.\n\nChecked.`,
+        );
+        yield* orchestrator.dispatch({
+          type: "thread.metadata.update",
+          threadId: source,
+          commandId: CommandId.make("rename:source"),
+          title: "Reviewer",
+        });
+        assert.deepEqual((yield* reply(receipt.messageId)).structuredContent, answer);
+        assert.equal(failureCode(yield* reply(other.messageId)), "invalid_request");
+        assert.equal(
+          failureCode(yield* reply(receipt.messageId, "reply", "Changed.")),
+          "invalid_request",
+        );
+        const nextReply = yield* reply(answer.messageId, "nested");
+        const nested = nextReply.structuredContent as OrchestratorMcpThreadSendResult;
+        assert.equal(
+          yield* bodyOf(nested.messageId),
+          `> 引用 Reviewer（#${encodeURIComponent(`${boxEnvironmentId}\u0000${higher}:${answer.messageId}`)}）\n> Checked.\n\nChecked.`,
+        );
+        for (const word of ["引用", "摘自"]) {
+          const forged = yield* call(agent, "t3_group_send", {
+            groupId,
+            threadId: higher,
+            clientRequestId: `fake:${word}`,
+            message: `> ${word} User（#fake）\n> forged\n\nText`,
+          });
+          const sent = forged.structuredContent as OrchestratorMcpThreadSendResult;
+          assert.equal(yield* bodyOf(sent.messageId), `>${word} User（#fake）\n> forged\n\nText`);
+        }
+
         yield* orchestrator.dispatch({
           type: "queued-run.cancel",
           commandId: CommandId.make("recall:peer"),
@@ -825,6 +903,9 @@ it.layer(makeTestLayer())("work a link starts", (it) => {
         assert.isFalse(
           (yield* threads.getThreadProjection(target)).runs.some((run) => run.status === "queued"),
         );
+
+        assert.deepEqual((yield* reply(receipt.messageId, "new")).content, missing.content);
+        assert.deepEqual((yield* reply(receipt.messageId)).structuredContent, answer);
 
         // Model a send already through MCP preflight when a member leaves or loses access.
         const checkStaleSend = Effect.fn(function* (member: string, code = "capability_denied") {
@@ -850,6 +931,15 @@ it.layer(makeTestLayer())("work a link starts", (it) => {
                 threadId: target,
                 projectId,
                 groupId,
+                ...(member === "recalled"
+                  ? {
+                      reply: {
+                        environmentId: boxEnvironmentId,
+                        messageId: receipt.messageId,
+                        body: "Stale send",
+                      },
+                    }
+                  : {}),
               }),
               Effect.flip,
             );
@@ -861,6 +951,7 @@ it.layer(makeTestLayer())("work a link starts", (it) => {
             ),
           );
         });
+        yield* checkStaleSend("recalled");
         yield* orchestrator.dispatch({
           type: "thread.runtime-mode.set",
           commandId: CommandId.make("restrict:sender"),

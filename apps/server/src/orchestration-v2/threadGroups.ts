@@ -4,6 +4,8 @@ import * as NodeCrypto from "node:crypto";
 
 import {
   type CommandId,
+  type EnvironmentId,
+  type MessageId,
   isListedThreadLineage,
   type OrchestrationV2ThreadShell,
   type ProjectId,
@@ -60,8 +62,16 @@ export const isActiveGroupMember = (
 
 export class GroupDeliveryRefused extends Schema.TaggedError<GroupDeliveryRefused>()(
   "GroupDeliveryRefused",
-  { reason: Schema.Literals(["membership", "runtime", "interaction"]) },
+  {
+    reason: Schema.Literals(["membership", "runtime", "interaction", "quote", "conflict"]),
+    cause: Schema.optional(Schema.Defect()),
+  },
 ) {}
+
+export interface GroupReply {
+  readonly messageId: MessageId;
+  readonly environmentId: EnvironmentId;
+}
 
 /** Only the authenticated send can set this constraint. Other commands in its fiber are unrelated. */
 export const GroupSendGuard = Context.Reference<
@@ -71,6 +81,7 @@ export const GroupSendGuard = Context.Reference<
       readonly threadId: ThreadId;
       readonly projectId: ProjectId;
       readonly groupId: string;
+      readonly reply?: GroupReply & { readonly body: string };
     }
   | undefined
 >("t3/orchestration-v2/GroupSendGuard", { defaultValue: () => undefined });

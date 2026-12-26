@@ -55,7 +55,7 @@ import {
 import { ModelSelection } from "./modelSelection.ts";
 import { ProviderDriverKind, ProviderInstanceId } from "./providerInstance.ts";
 
-const OrchestratorMcpPrompt = TrimmedNonEmptyString.check(Schema.isMaxLength(120_000));
+export const OrchestratorMcpPrompt = TrimmedNonEmptyString.check(Schema.isMaxLength(120_000));
 const OrchestratorMcpTitle = TrimmedNonEmptyString.check(Schema.isMaxLength(512));
 export const OrchestratorMcpClientRequestId = TrimmedNonEmptyString.check(Schema.isMaxLength(256))
   .check(
@@ -535,6 +535,10 @@ export const OrchestratorMcpGroupSendInput = Schema.Struct({
   groupId: ThreadGroup.fields.id,
   threadId: ThreadId,
   message: OrchestratorMcpPrompt,
+  replyTo: Schema.optional(MessageId).annotate({
+    description:
+      "To quote a specific group message, pass its exact messageId from t3_thread_read. Otherwise omit. Never write a quote header yourself.",
+  }),
   clientRequestId: Schema.optional(OrchestratorMcpClientRequestId),
 });
 export type OrchestratorMcpGroupSendInput = typeof OrchestratorMcpGroupSendInput.Type;
