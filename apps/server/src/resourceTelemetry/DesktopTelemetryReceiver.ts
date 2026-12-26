@@ -6,6 +6,8 @@ import * as NodeTls from "node:tls";
 import * as NodeStream from "@effect/platform-node/NodeStream";
 import {
   DesktopHostTelemetryMessage,
+  type DesktopAgentJobs,
+  type DesktopAgentJobRequest,
   type DesktopHostTelemetryMessage as DesktopHostTelemetryMessageValue,
   type DesktopHostTelemetrySnapshot,
   type DesktopShellEnvironmentSnapshot,
@@ -17,6 +19,7 @@ import {
 import { resolveServerBackgroundActivitySettings } from "@t3tools/shared/backgroundActivitySettings";
 import * as HostProcess from "@t3tools/shared/HostProcess";
 import { applyShellEnvironment } from "@t3tools/shared/shell";
+import { AgentScope, type AgentScopeShape } from "@t3tools/shared/AgentScope";
 import * as Cause from "effect/Cause";
 import * as Context from "effect/Context";
 import * as DateTime from "effect/DateTime";
@@ -190,6 +193,10 @@ export class DesktopTelemetryReceiver extends Context.Service<
       enabled: boolean,
     ) => Effect.Effect<void, DesktopTelemetryControlError>;
     /** Tells the desktop parent that the server accepts requests, so it can skip readiness polling. */
+    readonly setPauseHandler: (
+      shutdown: Effect.Effect<number | undefined>,
+      query: Effect.Effect<number | undefined>,
+    ) => Effect.Effect<void>;
     readonly announceServerReady: Effect.Effect<void, DesktopTelemetryControlError>;
     readonly requestDesktopUpdate: (
       requestId: string,
@@ -422,8 +429,53 @@ export const makeDesktopShellEnvironmentUpdates = Effect.fn(
   return { apply, pathChanges: Stream.fromPubSub(pathChanges) };
 });
 
+export const reportAgentJobs = Effect.fn("DesktopTelemetryReceiver.reportAgentJobs")(function* (
+  scope: AgentScopeShape,
+  message: DesktopAgentJobRequest,
+  pause: Effect.Effect<number | undefined> | undefined,
+  query?: Effect.Effect<number | undefined>,
+): Effect.fn.Return<DesktopAgentJobs> {
+  const inventory = scope.windowsJobs;
+  const requested = message.type === "pauseAgentJobs";
+  let preparedContinuations: number | undefined;
+  if (requested && pause && inventory) {
+    preparedContinuations = yield* pause;
+    const remaining = (yield* inventory).jobs.filter(
+      ({ state }) => state.phase !== "stopped" && state.phase !== "starting",
+    );
+    yield* Effect.forEach(remaining, ({ unit }) => scope.stop(unit), {
+      concurrency: "unbounded",
+      discard: true,
+    });
+  }
+  const openWork = !requested && query ? yield* query : undefined;
+  const current = inventory ? yield* inventory : undefined;
+  type Group = DesktopAgentJobs["groups"][number];
+  const groups = new Map<string, Group>();
+  for (const job of current?.jobs ?? []) {
+    const agent =
+      job.agent === "codex" || job.agent === "claude" || job.agent === "acp" ? job.agent : "other";
+    const phase = job.state.phase;
+    const key = agent + "/" + phase;
+    groups.set(key, { agent, phase, count: (groups.get(key)?.count ?? 0) + 1 });
+  }
+  return {
+    type: "agentJobs",
+    version: 1,
+    requestId: message.requestId,
+    groups: Array.from(groups.values()),
+    ...(openWork === undefined ? {} : { openWork }),
+    ...(preparedContinuations === undefined ? {} : { preparedContinuations }),
+    incomplete:
+      !current || current.omittedUnverified || (requested && preparedContinuations === undefined),
+  };
+});
+
 /** @public */
 export const make = Effect.fn("resourceTelemetry.desktopTelemetryReceiver.make")(function* () {
+  const scope = yield* AgentScope;
+  let pause: Effect.Effect<number | undefined> | undefined;
+  let openWork: Effect.Effect<number | undefined> | undefined;
   const config = yield* ServerConfig.ServerConfig;
   const environment = yield* HostProcess.Environment;
   const platform = yield* HostProcess.Platform;
@@ -623,6 +675,12 @@ export const make = Effect.fn("resourceTelemetry.desktopTelemetryReceiver.make")
           );
         }
 
+        if (message.type === "inspectAgentJobs" || message.type === "pauseAgentJobs") {
+          return reportAgentJobs(scope, message, pause, openWork).pipe(
+            Effect.flatMap(sendControlMessage),
+            Effect.ignore,
+          );
+        }
         if (message.type === "shellEnvironment") {
           return recordContact.pipe(Effect.andThen(shellEnvironment.apply(message)));
         }
@@ -745,6 +803,18 @@ export const make = Effect.fn("resourceTelemetry.desktopTelemetryReceiver.make")
     health: Ref.get(health),
     subscribeHealth: subscribeBeforeSnapshotWithoutMutex(healthChanges, Ref.get(health)),
     setDiagnosticsDemand,
+    setPauseHandler: Effect.fn("DesktopTelemetryReceiver.setPauseHandler")((shutdown, query) =>
+      Effect.sync(() => {
+        if (
+          config.mode === "desktop" &&
+          platform === "win32" &&
+          config.desktopTelemetryControlFd !== undefined
+        ) {
+          pause = shutdown;
+          openWork = query;
+        }
+      }),
+    ),
     announceServerReady: sendControlMessage({ version: 1, type: "serverReady" }).pipe(
       Effect.withSpan("DesktopTelemetryReceiver.announceServerReady"),
     ),
@@ -824,6 +894,7 @@ export const layerTest = (
       setDiagnosticsDemand: Effect.fn("DesktopTelemetryReceiver.setDiagnosticsDemand")(function () {
         return Effect.void;
       }),
+      setPauseHandler: Effect.fn("DesktopTelemetryReceiver.setPauseHandler")(() => Effect.void),
       announceServerReady: Effect.void,
       requestDesktopUpdate: Effect.fn("DesktopTelemetryReceiver.requestDesktopUpdate")(function () {
         return Effect.void;

@@ -895,7 +895,7 @@ export const make = Effect.gen(function* () {
     });
 
     const quitWouldAsk = () =>
-      Ref.getUnsafe(desktopState.runningTasks).length > 0 && !Ref.getUnsafe(desktopState.quitting);
+      DesktopState.needsQuitConfirmation(desktopState, environment.platform);
     const quitShortcutHandler = makeQuitShortcutHandler({
       platform: environment.platform,
       getMode: () =>

@@ -500,7 +500,40 @@ export const DesktopShellEnvironmentSnapshot = Schema.Struct({
 });
 export type DesktopShellEnvironmentSnapshot = typeof DesktopShellEnvironmentSnapshot.Type;
 
+// Private desktop pipes. A pause is sent only to the primary local backend, never broadcast.
+export const DesktopAgentJobRequest = Schema.Union([
+  Schema.Struct({
+    version: Schema.Literal(1),
+    type: Schema.Literal("inspectAgentJobs"),
+    requestId: TrimmedNonEmptyString,
+  }),
+  Schema.Struct({
+    version: Schema.Literal(1),
+    type: Schema.Literal("pauseAgentJobs"),
+    requestId: TrimmedNonEmptyString,
+  }),
+]);
+export type DesktopAgentJobRequest = typeof DesktopAgentJobRequest.Type;
+
+export const DesktopAgentJobs = Schema.Struct({
+  version: Schema.Literal(1),
+  type: Schema.Literal("agentJobs"),
+  requestId: TrimmedNonEmptyString,
+  preparedContinuations: Schema.optionalKey(NonNegativeInt),
+  openWork: Schema.optionalKey(NonNegativeInt),
+  incomplete: Schema.Boolean,
+  groups: Schema.Array(
+    Schema.Struct({
+      agent: Schema.Literals(["codex", "claude", "acp", "other"]),
+      phase: Schema.Literals(["starting", "running", "stopping", "stopped", "unverified"]),
+      count: PositiveInt,
+    }),
+  ).check(Schema.isMaxLength(20)),
+});
+export type DesktopAgentJobs = typeof DesktopAgentJobs.Type;
+
 export const DesktopHostTelemetryMessage = Schema.Union([
+  DesktopAgentJobRequest,
   DesktopHostTelemetryHello,
   DesktopShellEnvironmentSnapshot,
   DesktopHostTelemetrySnapshot,
@@ -564,6 +597,7 @@ export const DesktopTelemetryRevealItemInFolder = Schema.Struct({
 });
 
 export const DesktopTelemetryControlMessage = Schema.Union([
+  DesktopAgentJobs,
   DesktopTelemetryServerReady,
   DesktopTelemetryRevealItemInFolder,
   DesktopTelemetrySetDiagnosticsDemand,

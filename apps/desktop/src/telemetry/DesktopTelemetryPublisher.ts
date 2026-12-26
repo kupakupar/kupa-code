@@ -1,5 +1,8 @@
 import {
   DesktopHostTelemetryMessage,
+  PRIMARY_LOCAL_ENVIRONMENT_ID,
+  type DesktopAgentJobRequest,
+  type DesktopAgentJobs,
   type DesktopHostTelemetrySnapshot,
   type DesktopTelemetryControlMessage,
   type DesktopTelemetryCancelDesktopUpdate,
@@ -66,6 +69,9 @@ export class DesktopTelemetryPublisher extends Context.Service<
     readonly latest: Effect.Effect<Option.Option<DesktopHostTelemetrySnapshot>>;
     readonly changes: Stream.Stream<DesktopHostTelemetrySnapshot>;
     readonly encoded: Stream.Stream<Uint8Array>;
+    readonly primaryEncoded: Stream.Stream<Uint8Array>;
+    readonly pauseAgentJobs: Effect.Effect<Option.Option<DesktopAgentJobs>>;
+    readonly inspectAgentJobs: Effect.Effect<Option.Option<DesktopAgentJobs>>;
     readonly handleControlForSource: (
       sourceId: string,
       message: DesktopTelemetryControlMessage,
@@ -176,6 +182,27 @@ export const make = Effect.fn("desktop.telemetryPublisher.make")(function* () {
   const sequence = yield* Ref.make(0);
   const latestUpdateReport = yield* Ref.make(Option.none<DesktopUpdateStatusReport>());
   const updateReportChanges = yield* PubSub.sliding<DesktopUpdateStatusReport>(16);
+  const jobRequests = yield* PubSub.sliding<DesktopAgentJobRequest>(1);
+  const jobReports = yield* PubSub.sliding<DesktopAgentJobs>(2);
+  let requestSequence = 0;
+  const requestJobs = (type: DesktopAgentJobRequest["type"]) =>
+    Effect.scoped(
+      Effect.gen(function* () {
+        const replies = yield* PubSub.subscribe(jobReports);
+        const requestId = String(++requestSequence);
+        yield* PubSub.publish(jobRequests, {
+          type,
+          version: 1,
+          requestId,
+        } as const);
+        return yield* Stream.fromSubscription(replies).pipe(
+          Stream.filter((reply) => reply.requestId === requestId),
+          Stream.runHead,
+          Effect.timeoutOption(type === "inspectAgentJobs" ? "500 millis" : "8 seconds"),
+          Effect.map(Option.flatten),
+        );
+      }),
+    );
   const updateRequestQueue = yield* Queue.unbounded<DesktopTelemetryRequestDesktopUpdate>();
   const updateCommitQueue = yield* Queue.unbounded<DesktopTelemetryCommitDesktopUpdate>();
   const updateCancellationQueue = yield* Queue.unbounded<DesktopTelemetryCancelDesktopUpdate>();
@@ -326,6 +353,10 @@ export const make = Effect.fn("desktop.telemetryPublisher.make")(function* () {
     message,
   ) => {
     switch (message.type) {
+      case "agentJobs":
+        return sourceId === PRIMARY_LOCAL_ENVIRONMENT_ID
+          ? PubSub.publish(jobReports, message).pipe(Effect.asVoid)
+          : Effect.void;
       case "setDiagnosticsDemand":
         return Ref.modify(diagnosticsDemandSources, (sources) => {
           const previous = sources.size > 0;
@@ -402,14 +433,18 @@ export const make = Effect.fn("desktop.telemetryPublisher.make")(function* () {
       );
     }),
   );
-  const encoded = Stream.concat(
-    Stream.make({
-      version: 1,
-      type: "desktopTelemetryHello",
-      electronPid: process.pid,
-    } as const),
-    Stream.merge(Stream.merge(snapshots, updateReports), shellEnvironment.updates),
-  ).pipe(Stream.map((message) => textEncoder.encode(`${encodeMessage(message)}\n`)));
+  const encoded = (primary: boolean) =>
+    Stream.concat(
+      Stream.make({
+        version: 1,
+        type: "desktopTelemetryHello",
+        electronPid: process.pid,
+      } as const),
+      Stream.merge(
+        Stream.merge(Stream.merge(snapshots, updateReports), shellEnvironment.updates),
+        primary ? Stream.fromPubSub(jobRequests) : Stream.empty,
+      ),
+    ).pipe(Stream.map((message) => textEncoder.encode(`${encodeMessage(message)}\n`)));
 
   const publishUpdateReport: DesktopTelemetryPublisher["Service"]["publishUpdateReport"] = (
     report,
@@ -422,7 +457,10 @@ export const make = Effect.fn("desktop.telemetryPublisher.make")(function* () {
   return DesktopTelemetryPublisher.of({
     latest: Ref.get(latest),
     changes: Stream.fromPubSub(changes),
-    encoded,
+    encoded: encoded(false),
+    primaryEncoded: encoded(true),
+    inspectAgentJobs: requestJobs("inspectAgentJobs"),
+    pauseAgentJobs: requestJobs("pauseAgentJobs"),
     handleControlForSource,
     removeControlSource,
     publishUpdateReport,

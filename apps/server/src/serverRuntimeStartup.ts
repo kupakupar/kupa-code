@@ -77,6 +77,7 @@ export class ServerRuntimeStartup extends Context.Service<
   ServerRuntimeStartup,
   {
     readonly awaitCommandReady: Effect.Effect<void, ServerRuntimeStartupError>;
+    readonly pauseForDesktop: Effect.Effect<number | undefined>;
     readonly markHttpListening: Effect.Effect<void>;
     readonly enqueueCommand: <A, E>(
       effect: Effect.Effect<A, E>,
@@ -510,7 +511,9 @@ const make = Effect.fn("serverRuntimeStartup.make")(function* (options?: Startup
   const httpListening = yield* Deferred.make<void>();
   const effectWorkerFiber = yield* Ref.make<Fiber.Fiber<void, never> | null>(null);
 
-  yield* Effect.addFinalizer(() =>
+  // The desktop can ask for an acknowledgement before Windows tears down this process.
+  // Share the same shutdown with the scope finalizer so it never prepares a second run.
+  const pauseForDesktop = yield* Effect.cached(
     Effect.gen(function* () {
       yield* commandGate.failCommandReady(
         new ServerRuntimeStartupError({
@@ -524,7 +527,7 @@ const make = Effect.fn("serverRuntimeStartup.make")(function* (options?: Startup
       if (workerFiber !== null) {
         yield* Fiber.interrupt(workerFiber).pipe(Effect.ignore);
       }
-      yield* providerRuntimeRecovery.prepareForShutdown.pipe(
+      const prepared = yield* providerRuntimeRecovery.prepareForShutdown.pipe(
         Effect.ensuring(providerSessions.shutdown),
       );
       // Provider sessions no longer need the device helpers. Keep the database alive for reconciliation.
@@ -539,15 +542,18 @@ const make = Effect.fn("serverRuntimeStartup.make")(function* (options?: Startup
         { concurrency: 2 },
       );
       yield* Effect.logInfo("V2 orchestration shutdown reconciliation completed", reconciliation);
+      return prepared;
     }).pipe(
       Effect.withSpan("server.shutdown"),
       Effect.catchCause((cause) =>
         Effect.logWarning("V2 orchestration shutdown reconciliation failed", {
           cause: Cause.pretty(cause),
-        }),
+        }).pipe(Effect.as(undefined)),
       ),
+      Effect.uninterruptible,
     ),
   );
+  yield* Effect.addFinalizer(() => pauseForDesktop.pipe(Effect.asVoid));
 
   const startup = Effect.gen(function* () {
     yield* Effect.logDebug("startup phase: starting keybindings runtime");
@@ -788,6 +794,7 @@ const make = Effect.fn("serverRuntimeStartup.make")(function* (options?: Startup
   );
 
   return {
+    pauseForDesktop,
     awaitCommandReady: commandGate.awaitCommandReady,
     markHttpListening: Deferred.succeed(httpListening, undefined),
     enqueueCommand: commandGate.enqueueCommand,

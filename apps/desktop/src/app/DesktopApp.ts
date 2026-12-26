@@ -46,7 +46,9 @@ import * as DesktopWslBackend from "../wsl/DesktopWslBackend.ts";
 import * as DesktopRendererHistory from "../telemetry/DesktopRendererHistory.ts";
 import * as HostProcess from "@t3tools/shared/HostProcess";
 import { msg } from "gt-i18n";
-import { m } from "../i18n/messages.ts";
+import { applyLanguage, m } from "../i18n/messages.ts";
+import * as DesktopClientSettings from "../settings/DesktopClientSettings.ts";
+import * as DesktopPause from "./DesktopPause.ts";
 
 const DEFAULT_DESKTOP_BACKEND_PORT = 3773;
 const MAX_TCP_PORT = 65_535;
@@ -359,6 +361,28 @@ const bootstrap = Effect.fn("desktop.bootstrap")(function* (backendStarted: bool
   yield* Effect.forkScoped((yield* DesktopWslBackend.DesktopWslBackend).reconcile);
 });
 
+const confirmResume = Effect.gen(function* () {
+  const settings = yield* (yield* DesktopClientSettings.DesktopClientSettings).get.pipe(
+    Effect.orElseSucceed(() => Option.none()),
+  );
+  if (Option.isSome(settings)) yield* applyLanguage(settings.value.language);
+  const dialog = yield* ElectronDialog.ElectronDialog;
+  const { response } = yield* dialog.showMessageBox({
+    type: "question",
+    message: m(msg("Resume Kupa Code?")),
+    detail: m(
+      msg(
+        "You requested a pause. Starting the app may reconnect agents and continue queued tasks. Check interrupted commands before running them again.",
+      ),
+    ),
+    buttons: [m(msg("Stay paused and quit")), m(msg("Resume"))],
+    defaultId: 0,
+    cancelId: 0,
+    noLink: true,
+  });
+  return response === 1;
+});
+
 const startup = Effect.gen(function* () {
   const appIdentity = yield* DesktopAppIdentity.DesktopAppIdentity;
   const applicationMenu = yield* DesktopApplicationMenu.DesktopApplicationMenu;
@@ -438,6 +462,15 @@ const startup = Effect.gen(function* () {
     });
   }
   yield* appIdentity.configure;
+  const allowStartup = yield* DesktopPause.allowStartup(environment.stateDir, confirmResume).pipe(
+    Effect.catchCause((cause) => fatalStartupCause("resume", cause)),
+  );
+  if (!allowStartup) {
+    yield* Ref.set((yield* DesktopState.DesktopState).quitting, true);
+    yield* (yield* DesktopShutdown.DesktopShutdown).request;
+    yield* electronApp.quit;
+    return;
+  }
   // Sets canInstallUpdates, which the backend bootstrap payload reads.
   yield* updates.configure;
   yield* DesktopRemoteUpdates.listen;

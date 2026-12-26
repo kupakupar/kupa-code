@@ -1,6 +1,9 @@
 import * as NodeServices from "@effect/platform-node/NodeServices";
 import { assert, describe, it } from "@effect/vitest";
 import * as Deferred from "effect/Deferred";
+import * as Fiber from "effect/Fiber";
+import * as TestClock from "effect/testing/TestClock";
+import { DesktopHostTelemetryMessage, PRIMARY_LOCAL_ENVIRONMENT_ID } from "@t3tools/contracts";
 import * as Context from "effect/Context";
 import * as Option from "effect/Option";
 import * as Effect from "effect/Effect";
@@ -117,6 +120,63 @@ describe("DesktopTelemetryPublisher", () => {
         if (Option.isSome(update))
           assert.include(new TextDecoder().decode(update.value), "/discovered/bin");
         yield* Deferred.await(pollStarted);
+
+        const decode = Schema.decodeUnknownEffect(
+          Schema.fromJsonString(DesktopHostTelemetryMessage),
+        );
+        const next = yield* publisher.primaryEncoded.pipe(
+          Stream.mapEffect((bytes) => decode(new TextDecoder().decode(bytes))),
+          Stream.filter((item) => item.type === "inspectAgentJobs"),
+          Stream.runHead,
+          Effect.forkChild,
+        );
+        yield* TestClock.adjust(0);
+        const waiting = yield* publisher.inspectAgentJobs.pipe(Effect.forkChild);
+        const request = Option.getOrThrow(yield* Fiber.join(next));
+        if (request.type !== "inspectAgentJobs") throw new Error("Expected job request");
+        const report = {
+          version: 1,
+          type: "agentJobs",
+          requestId: request.requestId,
+          incomplete: false,
+          groups: [{ agent: "codex", phase: "running", count: 1 }],
+        } as const;
+        yield* publisher.handleControlForSource("secondary", { ...report, groups: [] });
+        yield* publisher.handleControlForSource(PRIMARY_LOCAL_ENVIRONMENT_ID, {
+          ...report,
+          requestId: "old",
+        });
+        yield* publisher.handleControlForSource(PRIMARY_LOCAL_ENVIRONMENT_ID, report);
+        assert.deepEqual(Option.getOrThrow(yield* Fiber.join(waiting)), report);
+        const pause = yield* publisher.primaryEncoded.pipe(
+          Stream.mapEffect((bytes) => decode(new TextDecoder().decode(bytes))),
+          Stream.filter((item) => item.type === "pauseAgentJobs"),
+          Stream.runHead,
+          Effect.forkChild,
+        );
+        const secondary = yield* publisher.encoded.pipe(
+          Stream.mapEffect((bytes) => decode(new TextDecoder().decode(bytes))),
+          Stream.filter((item) => item.type === "pauseAgentJobs"),
+          Stream.runHead,
+          Effect.forkChild,
+        );
+        yield* TestClock.adjust(0);
+        const paused = yield* publisher.pauseAgentJobs.pipe(Effect.forkChild);
+        const stop = Option.getOrThrow(yield* Fiber.join(pause));
+        if (stop.type !== "pauseAgentJobs") throw new Error("Expected primary pause");
+        yield* publisher.handleControlForSource(PRIMARY_LOCAL_ENVIRONMENT_ID, report);
+        yield* publisher.handleControlForSource(PRIMARY_LOCAL_ENVIRONMENT_ID, {
+          ...report,
+          requestId: stop.requestId,
+          preparedContinuations: 1,
+          groups: [],
+        });
+        assert.equal(Option.getOrThrow(yield* Fiber.join(paused)).preparedContinuations, 1);
+        assert.isUndefined(secondary.pollUnsafe());
+        yield* Fiber.interrupt(secondary);
+        const absent = yield* publisher.inspectAgentJobs.pipe(Effect.forkChild);
+        yield* TestClock.adjust("500 millis");
+        assert.isTrue(Option.isNone(yield* Fiber.join(absent)));
 
         const closeFiber = yield* Scope.close(scope, Exit.void).pipe(Effect.forkDetach);
         yield* Effect.yieldNow;

@@ -3,6 +3,8 @@ import * as NodeCrypto from "node:crypto";
 
 import {
   type AgentControlGroups,
+  type AgentJob,
+  type WindowsJobState,
   type AgentProcess,
   AgentScope,
   agentScopeCommand,
@@ -108,32 +110,152 @@ const MAX_TRACKED_THREADS = 500;
 const unitName = (name: string, suffix: string) =>
   `kupacode-${name}-${NodeCrypto.randomUUID().slice(0, 8)}.${suffix}`;
 
-// A job is created only once the agent runs, so a unit that is never held costs nothing.
-function makeWindows(): AgentScopeShape {
-  const jobs = new Map<string, WindowsKillJob>();
+function nativeResult<A>(call: () => A): A | undefined {
+  try {
+    return call();
+  } catch {
+    return undefined;
+  }
+}
+
+const verifyStop = Effect.fn("AgentScope.verifyStop")(
+  function* (job: WindowsKillJob): Effect.fn.Return<WindowsJobState> {
+    const sent = nativeResult(job.terminate);
+    if (!sent) return { phase: "unverified", reason: "termination" };
+    // Termination is asynchronous. Keep the handle until the kernel reports zero, with
+    // a bounded wait inside the provider's finalizer and no polling during normal work.
+    for (let attempt = 0; attempt <= 40; attempt++) {
+      const active = nativeResult(job.active);
+      if (active === undefined) return { phase: "unverified", reason: "query" };
+      if (active === 0)
+        return job.covered ? { phase: "stopped" } : { phase: "unverified", reason: "coverage" };
+      if (attempt < 40) yield* Effect.sleep("25 millis");
+    }
+    return { phase: "unverified", reason: "timeout" };
+  },
+  (effect, job) => effect.pipe(Effect.ensuring(Effect.sync(() => nativeResult(job.close)))),
+);
+
+export function makeWindows(attach = windowsKillJob): AgentScopeShape {
+  const pending = new Map<string, AgentJob>();
+  const live = new Map<
+    string,
+    { job: WindowsKillJob; info: AgentJob; stop: Effect.Effect<void> }
+  >();
+  const history = new Map<string, AgentJob>();
+  let omittedUnverified = false;
+  const remember = (records: Map<string, AgentJob>, info: AgentJob) => {
+    records.set(info.unit, info);
+    if (records.size <= MAX_TRACKED_THREADS) return;
+    const oldest = records.values().next().value;
+    if (oldest !== undefined) {
+      if (oldest.state.phase !== "stopped") omittedUnverified = true;
+      records.delete(oldest.unit);
+    }
+  };
+
   return {
     ...AgentScope.defaultValue(),
-    wrap: ({ command, args, name }) =>
-      Effect.sync(() => ({ command, args, unit: unitName(name, "job") })),
+    wrap: ({ command, args, name, threadId, shared, survivesRestart }) =>
+      Effect.sync(() => {
+        if (survivesRestart || name === "preview-browser") return { command, args };
+        const unit = `kupacode-${name}-${NodeCrypto.randomUUID()}.job`;
+        remember(pending, {
+          unit,
+          agent: name,
+          ...(shared || !threadId ? {} : { threadId }),
+          state: { phase: "starting" },
+        });
+        return { command, args, unit };
+      }),
     hold: (unit, pid) =>
-      Effect.sync(() => {
-        if (jobs.has(unit)) return;
-        const job = windowsKillJob(pid);
-        if (job !== undefined) jobs.set(unit, job);
-      }),
-    windowsJobPids: (unit) => jobs.get(unit)?.pids() ?? [],
+      Effect.uninterruptible(
+        Effect.gen(function* () {
+          const info = pending.get(unit);
+          if (!info) return;
+          pending.delete(unit);
+          const job = nativeResult(() => attach(pid));
+          if (!job) {
+            remember(history, { ...info, state: { phase: "unverified", reason: "attachment" } });
+            return;
+          }
+          const stop = yield* Effect.cached(
+            Effect.gen(function* () {
+              const current = live.get(unit);
+              if (!current) return;
+              current.info = { ...info, state: { phase: "stopping" } };
+              const state = yield* verifyStop(job);
+              live.delete(unit);
+              remember(history, { ...info, state });
+              if (state.phase === "unverified") {
+                yield* Effect.logWarning("Could not verify managed agent exit", {
+                  agent: info.agent,
+                  reason: state.reason,
+                });
+              }
+            }),
+          );
+          live.set(unit, { job, info: { ...info, state: { phase: "running" } }, stop });
+        }),
+      ),
+    windowsJobs: Effect.sync(() => ({
+      jobs: [
+        ...pending.values(),
+        ...Array.from(live.values(), ({ info, job }): AgentJob => {
+          if (info.state.phase === "stopping") return info;
+          if (!job.covered) return { ...info, state: { phase: "unverified", reason: "coverage" } };
+          const active = nativeResult(job.active);
+          if (active !== undefined)
+            return active > 0 ? info : { ...info, state: { phase: "stopped" } };
+          return { ...info, state: { phase: "unverified", reason: "query" } };
+        }),
+        ...history.values(),
+      ],
+      omittedUnverified,
+    })),
+    windowsJobPids: (unit) => nativeResult(() => live.get(unit)?.job.pids()) ?? [],
     stop: (unit) =>
-      Effect.sync(() => {
-        const job = jobs.get(unit);
-        jobs.delete(unit);
-        job?.stop();
-      }),
+      Effect.uninterruptible(
+        Effect.suspend(() => {
+          const info = pending.get(unit);
+          if (info) {
+            pending.delete(unit);
+            remember(history, { ...info, state: { phase: "unverified", reason: "attachment" } });
+          }
+          return live.get(unit)?.stop ?? Effect.void;
+        }),
+      ),
   };
 }
 
 export const make = Effect.gen(function* () {
   const platform = yield* HostProcess.Platform;
-  if (platform === "win32") return makeWindows();
+  if (platform === "win32") {
+    const arch = yield* HostProcess.Architecture;
+    const windows = makeWindows(
+      arch === "x64" || arch === "arm64" ? windowsKillJob : () => undefined,
+    );
+    const inventory = windows.windowsJobs;
+    if (inventory)
+      yield* Effect.addFinalizer(() =>
+        Effect.gen(function* () {
+          const { jobs } = yield* inventory;
+          yield* Effect.forEach(jobs, ({ unit }) => windows.stop(unit), {
+            concurrency: "unbounded",
+            discard: true,
+          });
+          const final = yield* inventory;
+          const remaining = final.jobs.filter((job) => job.state.phase !== "stopped").length;
+          if (remaining || final.omittedUnverified) {
+            yield* Effect.logWarning("Managed Windows agent exits could not all be verified", {
+              remaining,
+              omittedUnverified: final.omittedUnverified,
+            });
+          }
+        }),
+      );
+    return windows;
+  }
   if (platform === "darwin") {
     const clock = yield* Clock.Clock;
     const roots = new Map<number, AgentProcess>();

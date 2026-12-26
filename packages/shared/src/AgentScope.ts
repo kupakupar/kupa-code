@@ -8,6 +8,21 @@ export interface AgentProcess {
   readonly registeredAt: number;
 }
 
+export type WindowsJobState =
+  | { readonly phase: "starting" | "running" | "stopping" | "stopped" }
+  | {
+      readonly phase: "unverified";
+      readonly reason: "attachment" | "coverage" | "termination" | "query" | "timeout";
+    };
+
+export interface AgentJob {
+  readonly unit: string;
+  readonly agent: string;
+  /** A shared app-server cannot be attributed to its first conversation. */
+  readonly threadId?: string;
+  readonly state: WindowsJobState;
+}
+
 export interface AgentScopeShape {
   /** On macOS the native monitor can only identify an agent tree by its live root PID. */
   readonly processes?: {
@@ -40,7 +55,12 @@ export interface AgentScopeShape {
    * Elsewhere the scope already holds the agent.
    */
   readonly hold: (unit: string, pid: number) => Effect.Effect<void>;
-  /** Windows only: the processes in the unit's job, including workers whose shell has exited. */
+  readonly windowsJobs?: Effect.Effect<{
+    /** This server's tracked jobs only. An empty list cannot certify a whole desktop shutdown. */
+    readonly jobs: ReadonlyArray<AgentJob>;
+    readonly omittedUnverified: boolean;
+  }>;
+  /** Best-effort process discovery only. Use job accounting for stop verification. */
   readonly windowsJobPids?: (unit: string) => ReadonlyArray<number>;
   /**
    * SIGKILLs every process in the thread's own scope, which works even while

@@ -1230,8 +1230,8 @@ it.layer(layerTest)("EffectOutboxV2 and EffectWorkerV2", (it) => {
         const recovery = yield* ProviderRuntimeRecovery.make.pipe(
           Effect.provide(ServerSettings.layerTest({ continueThreadsAfterServerUpdate: true })),
         );
-        yield* recovery.prepareForShutdown;
-        yield* recovery.prepareForShutdown;
+        assert.equal(yield* recovery.prepareForShutdown, 1);
+        assert.equal(yield* recovery.prepareForShutdown, 1);
 
         const effects = yield* outbox.listByCommandId(
           CommandId.make(`command:restart-prepare:${runId}`),

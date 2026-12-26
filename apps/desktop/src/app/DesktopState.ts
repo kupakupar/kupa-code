@@ -18,6 +18,7 @@ export class DesktopState extends Context.Service<
   {
     readonly backendReady: Ref.Ref<boolean>;
     readonly quitting: Ref.Ref<boolean>;
+    readonly confirmedPause: Ref.Ref<(() => boolean) | undefined>;
     // A plain quit destroyed every window and waits on shutdown; no restart or install owns the exit.
     readonly quitClosedWindows: Ref.Ref<boolean>;
     /** Names of the tasks this machine is running, as the page last reported them. */
@@ -32,6 +33,7 @@ export class DesktopState extends Context.Service<
 const make = Effect.all({
   backendReady: Ref.make(false),
   quitting: Ref.make(false),
+  confirmedPause: Ref.make<(() => boolean) | undefined>(undefined),
   quitClosedWindows: Ref.make(false),
   runningTasks: Ref.make<ReadonlyArray<string>>([]),
   canInstallUpdates: Ref.make(false),
@@ -40,3 +42,13 @@ const make = Effect.all({
 });
 
 export const layer = Layer.effect(DesktopState, make);
+
+// A renderer can lag or disconnect while an owned CLI is still running.
+export function needsQuitConfirmation(state: DesktopState["Service"], platform: NodeJS.Platform) {
+  return (
+    !Ref.getUnsafe(state.quitting) &&
+    (Ref.getUnsafe(state.runningTasks).length > 0 ||
+      (platform === "win32" &&
+        SubscriptionRef.getUnsafe(state.primaryBackendStartup)._tag === "Ready"))
+  );
+}

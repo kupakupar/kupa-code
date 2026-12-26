@@ -55,6 +55,9 @@ function runRemoteUpdatesTest(
         latest: Effect.succeedNone,
         changes: Stream.empty,
         encoded: Stream.empty,
+        primaryEncoded: Stream.empty,
+        pauseAgentJobs: Effect.succeedNone,
+        inspectAgentJobs: Effect.succeedNone,
         handleControlForSource: () => Effect.void,
         removeControlSource: () => Effect.void,
         publishUpdateReport: (report) =>

@@ -252,6 +252,7 @@ it.effect(
         Layer.succeed(
           ServerRuntimeStartup.ServerRuntimeStartup,
           ServerRuntimeStartup.ServerRuntimeStartup.of({
+            pauseForDesktop: Effect.undefined,
             awaitCommandReady: Effect.void,
             markHttpListening: Effect.void,
             enqueueCommand: (effect) => effect,

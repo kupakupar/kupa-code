@@ -1148,6 +1148,12 @@ const layerMakeServer = Layer.unwrap(
         const startup = yield* ServerRuntimeStartup.ServerRuntimeStartup;
         const receiver = yield* DesktopTelemetryReceiver.DesktopTelemetryReceiver;
         yield* startup.awaitCommandReady.pipe(
+          Effect.andThen(
+            receiver.setPauseHandler(
+              startup.pauseForDesktop,
+              yield* KeepAwake.desktopOpenWorkQuery,
+            ),
+          ),
           Effect.andThen(receiver.announceServerReady),
           Effect.ignore,
           Effect.forkScoped,
