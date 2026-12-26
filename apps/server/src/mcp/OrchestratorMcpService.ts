@@ -1449,8 +1449,13 @@ function commandPage(
   };
 }
 
+interface HandoffProgress {
+  readonly original: OrchestrationV2Run;
+  readonly current: OrchestrationV2Run;
+}
+
 function timelineItem(input: {
-  readonly handoffs: ReadonlyMap<RunId, OrchestrationV2Run>;
+  readonly handoffs: ReadonlyMap<RunId, HandoffProgress>;
   readonly row: OrchestrationV2ThreadProjection["visibleTurnItems"][number];
   readonly maxChars: number;
   readonly textOffset?: number;
@@ -1498,14 +1503,21 @@ function timelineItem(input: {
       message === undefined ? null : idleCompactionOf(message) ? "system" : message.createdBy,
     creationSource: message?.creationSource ?? null,
     ...(message?.senderThreadId === undefined ? {} : { senderThreadId: message.senderThreadId }),
-    ...(handoff && handoff.threadId === message?.threadId && handoff.userMessageId === message.id
+    ...(handoff &&
+    handoff.original.threadId === message?.threadId &&
+    handoff.original.userMessageId === message.id
       ? {
           handoff: {
             receivedAt: DateTime.formatIso(message.createdAt),
-            runStatus: handoff.status,
-            startedAt: handoff.startedAt === null ? null : DateTime.formatIso(handoff.startedAt),
+            runStatus: handoff.current.status,
+            startedAt:
+              handoff.current.startedAt === null
+                ? null
+                : DateTime.formatIso(handoff.current.startedAt),
             completedAt:
-              handoff.completedAt === null ? null : DateTime.formatIso(handoff.completedAt),
+              handoff.current.completedAt === null
+                ? null
+                : DateTime.formatIso(handoff.current.completedAt),
           },
         }
       : {}),
@@ -4219,12 +4231,26 @@ const make = Effect.gen(function* () {
           ? [message.runId]
           : [],
       );
-      const handoffs = new Map<RunId, OrchestrationV2Run>();
+      const handoffs = new Map<RunId, HandoffProgress>();
       if (handoffIds.length) {
         const records = yield* threadManagement
-          .getThreadRecords(shell.id, ["runs"], { runIds: handoffIds })
+          .getThreadRecords(shell.id, ["runs"], {
+            runIds: handoffIds,
+            includeHandoffContinuations: true,
+          })
           .pipe(Effect.mapError(threadManagementFailure));
-        for (const run of records.runs) handoffs.set(run.id, run);
+        // Walk back in ordinal order so each original keeps the end of its first continuation chain.
+        const resumed = new Map<RunId, OrchestrationV2Run>();
+        const requested = new Set(handoffIds);
+        for (const run of records.runs.toReversed()) {
+          const current = resumed.get(run.id) ?? run;
+          if (requested.has(run.id)) handoffs.set(run.id, { original: run, current });
+          const source =
+            run.restartContinuationOfRunId ??
+            run.usageLimitContinuationOfRunId ??
+            run.manualContinuationOfRunId;
+          if (source !== undefined) resumed.set(source, current);
+        }
       }
       const firstPage =
         input.afterPosition === undefined &&

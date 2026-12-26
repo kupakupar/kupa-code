@@ -580,6 +580,8 @@ export interface ProjectionRecordFilter {
   readonly stopRunIds?: ReadonlyArray<RunId>;
   /** For each run in `runIds`, follows its earliest restart continuation at each hop. */
   readonly includeRestartContinuations?: true;
+  /** Include the runs that resumed these handoffs, excluding retries withdrawn from the queue. */
+  readonly includeHandoffContinuations?: true;
   /** Keeps only the run referenced by this message's current `run_id`. */
   readonly runForMessageId?: MessageId;
   /** Keeps only the earliest `user_message` turn item for this message, in ordinal then ID order. */
@@ -4950,10 +4952,29 @@ export const layer: Layer.Layer<ProjectionStoreV2, never, ProjectionStoreService
     const runIdsMatch = (
       threadId: ThreadId,
       ids: ReadonlyArray<RunId>,
-      includeContinuations?: true,
+      filter?: ProjectionRecordFilter,
     ) => {
       const knownIds = sql`SELECT value FROM json_each(${encodeIdList(ids)})`;
-      if (includeContinuations !== true) return sql`AND run_id IN (${knownIds})`;
+      if (filter?.includeHandoffContinuations) {
+        return sql`AND run_id IN (
+          WITH RECURSIVE chain(run_id, ordinal) AS (
+            SELECT run_id, ordinal FROM orchestration_v2_projection_runs
+            WHERE +thread_id = ${threadId} AND run_id IN (${knownIds})
+            UNION
+            SELECT n.run_id, n.ordinal FROM chain
+            CROSS JOIN orchestration_v2_projection_runs n INDEXED BY kupa_run_continuation_idx
+            WHERE n.thread_id = ${threadId} AND n.ordinal > chain.ordinal
+              AND json_valid(n.payload_json) AND coalesce(
+                json_extract(n.payload_json, '$.restartContinuationOfRunId'),
+                json_extract(n.payload_json, '$.usageLimitContinuationOfRunId'),
+                json_extract(n.payload_json, '$.manualContinuationOfRunId')
+              ) = +chain.run_id
+              AND (n.status <> 'cancelled' OR json_extract(n.payload_json, '$.startedAt') IS NOT NULL)
+          )
+          SELECT run_id FROM chain
+        )`;
+      }
+      if (!filter?.includeRestartContinuations) return sql`AND run_id IN (${knownIds})`;
       // Full run reads are in ordinal order, so the first continuation wins if a run has two.
       // The unary + removes the CTE column's TEXT affinity so SQLite seeks both index keys.
       return sql`AND run_id IN (
@@ -5520,7 +5541,7 @@ export const layer: Layer.Layer<ProjectionStoreV2, never, ProjectionStoreService
                     OR run_id IN (SELECT value FROM json_each(${recentRunIds}))
                   )`
               }
-              ${selectedRunIds === undefined ? sql`` : runIdsMatch(threadId, selectedRunIds, filter?.includeRestartContinuations)}
+              ${selectedRunIds === undefined ? sql`` : runIdsMatch(threadId, selectedRunIds, filter)}
               ${
                 filter?.runForMessageId === undefined
                   ? sql``

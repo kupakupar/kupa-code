@@ -35,6 +35,8 @@ import * as FileSystem from "effect/FileSystem";
 import * as FetchHttpClient from "effect/http/FetchHttpClient";
 import * as Layer from "effect/Layer";
 import * as Path from "effect/Path";
+import * as SqlClient from "effect/sql/SqlClient";
+import * as Statement from "effect/sql/Statement";
 import { McpSchema, McpServer } from "effect/ai";
 
 import * as McpToolkitSupport from "../../testkit/McpToolkitSupport.ts";
@@ -723,6 +725,77 @@ it.layer(makeTestLayer())("work a link starts", (it) => {
         assert.equal(handoff?.handoff?.runStatus, other.status);
         assert.isString(handoff?.handoff?.receivedAt);
         assert.isNull(handoff?.handoff?.completedAt);
+
+        // A targeted read has no recent runs. Keep the original receipt and follow only its work.
+        const store = yield* ProjectionStore.ProjectionStoreV2;
+        const original = (yield* threads.getThreadProjection(higher)).runs.find(
+          (run) => run.id === other.runId,
+        )!;
+        const now = DateTime.add(yield* DateTime.now, { seconds: 30 });
+        const record = (run: OrchestrationV2Run) =>
+          store.apply({
+            type: run.id === original.id ? "run.updated" : "run.created",
+            id: EventId.make(`peer:record:${run.id}`),
+            threadId: higher,
+            occurredAt: now,
+            payload: run,
+          });
+        yield* record({ ...original, status: "failed", completedAt: original.requestedAt });
+        const next = (ordinal: number) => ({
+          ...original,
+          ordinal: original.ordinal + ordinal,
+          id: RunId.make(`peer:run:${ordinal}`),
+          userMessageId: MessageId.make(`peer:message:${ordinal}`),
+          startedAt: now,
+          completedAt: now,
+        });
+        yield* record({
+          ...next(1),
+          manualContinuationOfRunId: original.id,
+          status: "cancelled",
+          startedAt: null,
+        });
+        const retry = next(2);
+        yield* record({ ...retry, manualContinuationOfRunId: original.id, status: "interrupted" });
+        const restart = next(3);
+        yield* record({ ...restart, restartContinuationOfRunId: retry.id, status: "failed" });
+        yield* record({
+          ...next(4),
+          usageLimitContinuationOfRunId: restart.id,
+          status: "completed",
+        });
+        yield* record({ ...next(5), status: "failed" });
+        const queries: Array<readonly [string, ReadonlyArray<unknown>]> = [];
+        const reread = yield* call(agent, "t3_thread_read", { threadId: higher, itemId }).pipe(
+          Effect.provideService(Statement.CurrentTransformer, (statement) => {
+            const compiled = statement.compile();
+            if (compiled[0].includes("kupa_run_continuation_idx")) queries.push(compiled);
+            return Effect.succeed(statement);
+          }),
+        );
+        assert.isFalse(reread.isError, JSON.stringify(reread.content));
+        const result = reread.structuredContent as OrchestratorMcpThreadReadResult;
+        assert.isEmpty(result.recentRuns);
+        const receiptItem = result.items.find((item) => item.messageId === other.messageId);
+        assert.equal(receiptItem?.runId, other.runId);
+        assert.deepEqual(receiptItem?.handoff, {
+          receivedAt: handoff?.handoff?.receivedAt,
+          runStatus: "completed",
+          startedAt: DateTime.formatIso(now),
+          completedAt: DateTime.formatIso(now),
+        });
+        const sql = yield* SqlClient.SqlClient;
+        assert.lengthOf(queries, 1);
+        const [query, params] = queries[0]!;
+        const plan = yield* sql.unsafe<{ readonly detail: string }>(
+          `EXPLAIN QUERY PLAN ${query}`,
+          params,
+        );
+        const details = plan.map((step) => step.detail).join("\n");
+        assert.include(
+          details,
+          "kupa_run_continuation_idx (thread_id=? AND <expr>=? AND ordinal>?)",
+        );
 
         const resumed = {
           ...agent,
