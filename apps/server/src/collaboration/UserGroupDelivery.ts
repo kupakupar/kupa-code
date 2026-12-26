@@ -1,18 +1,22 @@
 import type {
   AssistantCitation,
+  MessageId,
+  ThreadId,
   OrchestrationV2ConversationMessage,
   OrchestrationV2DomainEvent,
   ProjectId,
   TurnItemId,
 } from "@t3tools/contracts";
 import { collectAssistantCitations } from "@t3tools/shared/assistantCitations";
+import { quoteExcerpt, splitQuote, withQuote } from "@t3tools/shared/groupQuote";
 import { searchableMessageSegments } from "@t3tools/shared/threadFindText";
 import * as Effect from "effect/Effect";
 import * as Option from "effect/Option";
 import type * as SqlClient from "effect/sql/SqlClient";
+import type * as Statement from "effect/sql/Statement";
 import { ServerEnvironment } from "../environment/ServerEnvironment.ts";
 import type { ProjectionStoreV2Shape } from "../orchestration-v2/ProjectionStore.ts";
-import { isActiveGroupMember } from "../orchestration-v2/threadGroups.ts";
+import { type GroupReply, isActiveGroupMember } from "../orchestration-v2/threadGroups.ts";
 
 const batchPattern = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/;
 const groupMessage = /^gm_([0-9a-f-]{36})\.\d+$/;
@@ -131,6 +135,54 @@ const permitsReferences = Effect.fn("UserGroupDelivery.permitsReferences")(funct
   return true;
 });
 
+const quotedMessages = (sql: SqlClient.SqlClient, source: Statement.Fragment) =>
+  sql<{ readonly thread_id: ThreadId; readonly message_id: MessageId }>`
+    SELECT m.thread_id, m.message_id FROM orchestration_v2_projection_messages m
+    JOIN orchestration_v2_projection_runs r ON r.run_id = m.run_id AND r.thread_id = m.thread_id
+    WHERE ${source} AND m.role IN ('user', 'assistant')
+      AND r.status NOT IN ('cancelled', 'rolled_back')
+    ORDER BY m.message_id LIMIT 128
+  `;
+
+export const groupReplyText = Effect.fn("UserGroupDelivery.groupReplyText")(function* (
+  sql: SqlClient.SqlClient,
+  store: ProjectionStoreV2Shape,
+  projectId: ProjectId,
+  group: string,
+  { messageId, environmentId }: GroupReply,
+  body: string,
+) {
+  const [row] = yield* quotedMessages(sql, sql`m.message_id = ${messageId}`);
+  if (!row) return undefined;
+  const owner = yield* store.findThread(row.thread_id);
+  if (!owner || !isActiveGroupMember(owner, projectId, group)) return undefined;
+  const original = (yield* store.getMessagesById(row.thread_id, [messageId])).get(messageId);
+  if (!original || (original.groupId !== undefined && original.groupId !== group)) return undefined;
+
+  const sender = original.senderThreadId
+    ? yield* store.findThread(original.senderThreadId)
+    : undefined;
+  const user =
+    original.role === "user" &&
+    original.createdBy === "user" &&
+    !original.senderThreadId &&
+    !original.linkedSender &&
+    !original.scheduledTaskId;
+  const author =
+    original.role === "assistant"
+      ? owner.title
+      : sender && isActiveGroupMember(sender, projectId, group)
+        ? sender.title
+        : user
+          ? "用户"
+          : "自动消息";
+  const batch = user ? batchId(messageId) : undefined;
+  const itemId = batch ?? `${environmentId}\u0000${row.thread_id}:${messageId}`;
+  const text = quoteExcerpt(splitQuote(original.text).text, 200);
+  if (!text || !itemId.isWellFormed()) return undefined;
+  return withQuote({ itemId, author, text }, body);
+});
+
 export const permitsDelivery = Effect.fn("UserGroupDelivery.permitsDelivery")(function* (
   sql: SqlClient.SqlClient,
   store: ProjectionStoreV2Shape,
@@ -176,16 +228,7 @@ export const permitsDelivery = Effect.fn("UserGroupDelivery.permitsDelivery")(fu
     ? sql`m.message_id >= ${`gm_${ref}.`} AND m.message_id < ${`gm_${ref}/`}
           AND json_extract(m.payload_json, '$.groupId') = ${group}`
     : sql`m.message_id IN ${sql.in(ids)} AND m.thread_id || ':' || m.message_id = ${ref}`;
-  const rows = yield* sql<{
-    readonly thread_id: typeof message.threadId;
-    readonly message_id: typeof message.id;
-  }>`
-    SELECT m.thread_id, m.message_id FROM orchestration_v2_projection_messages m
-    JOIN orchestration_v2_projection_runs r ON r.run_id = m.run_id AND r.thread_id = m.thread_id
-    WHERE ${source} AND m.role IN ('user', 'assistant')
-      AND r.status NOT IN ('cancelled', 'rolled_back')
-    ORDER BY m.message_id LIMIT 128
-  `;
+  const rows = yield* quotedMessages(sql, source);
   for (const row of rows) {
     const owner = yield* store.findThread(row.thread_id);
     if (!owner || !isActiveGroupMember(owner, target.projectId, group)) continue;

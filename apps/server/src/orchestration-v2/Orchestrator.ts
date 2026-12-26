@@ -261,7 +261,12 @@ import {
   isForkableSourceRunStatus,
   ThreadForkServiceV2,
 } from "./ThreadForkService.ts";
-import { canShareGroup, newGroupFor } from "./threadGroups.ts";
+import {
+  canShareGroup,
+  GroupDeliveryRefused,
+  GroupSendGuard,
+  newGroupFor,
+} from "./threadGroups.ts";
 import * as UserGroupDelivery from "../collaboration/UserGroupDelivery.ts";
 import { planThreadDeletion } from "./ThreadDeletion.ts";
 import type * as ProviderAdapter from "@t3tools/provider-core/server/ProviderAdapter";
@@ -19059,6 +19064,19 @@ const makeOrchestrator = Effect.fn("orchestrationV2.Orchestrator.layer")(functio
           }),
       ),
     );
+    if (
+      command.type === "message.dispatch" &&
+      (yield* GroupSendGuard)?.commandId === command.commandId &&
+      !storedEvents.some(
+        ({ event }) => event.type === "message.updated" && event.payload.id === command.messageId,
+      )
+    ) {
+      return yield* new OrchestratorDispatchError({
+        commandId: command.commandId,
+        commandType: command.type,
+        cause: new GroupDeliveryRefused({ reason: "conflict" }),
+      });
+    }
     if (
       (command.type === "message.dispatch" &&
         command.steerFollowUpOfRunId === undefined &&

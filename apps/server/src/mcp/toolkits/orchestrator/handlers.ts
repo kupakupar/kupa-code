@@ -204,7 +204,7 @@ const handlers = {
             clientRequestId: input.clientRequestId,
             mode: "queue",
           },
-          input.groupId,
+          { groupId: input.groupId, replyTo: input.replyTo },
         );
       }),
     (input) => input.groupId,

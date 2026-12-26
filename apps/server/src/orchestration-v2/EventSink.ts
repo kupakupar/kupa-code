@@ -1146,6 +1146,26 @@ const layerBase: Layer.Layer<
             }
             const reason = exceededDispatchModeLimit(sender, target);
             if (reason !== undefined) return yield* new GroupDeliveryRefused({ reason });
+            if (guard.reply) {
+              const quoted = yield* UserGroupDelivery.groupReplyText(
+                sql,
+                projectionStore,
+                guard.projectId,
+                guard.groupId,
+                guard.reply,
+                guard.reply.body,
+              );
+              if (
+                quoted === undefined ||
+                !input.events.some(
+                  (event) =>
+                    event.type === "message.updated" &&
+                    event.payload.id === input.incomingMessageId &&
+                    event.payload.text === quoted,
+                )
+              )
+                return yield* new GroupDeliveryRefused({ reason: "quote" });
+            }
           }
 
           if (input.incomingMessageId !== undefined || input.commandType === "queued-run.edit") {

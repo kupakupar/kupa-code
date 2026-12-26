@@ -386,6 +386,10 @@
       "types": "./src/assistantCitations.ts",
       "import": "./src/assistantCitations.ts"
     },
+    "./groupQuote": {
+      "types": "./src/groupQuote.ts",
+      "import": "./src/groupQuote.ts"
+    },
     "./promptLinks": {
       "types": "./src/promptLinks.ts",
       "import": "./src/promptLinks.ts"

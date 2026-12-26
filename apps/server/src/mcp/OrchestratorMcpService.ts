@@ -102,6 +102,7 @@ import * as Layer from "effect/Layer";
 import * as Option from "effect/Option";
 import * as Ref from "effect/Ref";
 import * as Schema from "effect/Schema";
+import type * as SqlClient from "effect/sql/SqlClient";
 import * as Stream from "effect/Stream";
 
 import * as ProviderAdapterRegistry from "../orchestration-v2/ProviderAdapterRegistry.ts";
@@ -120,6 +121,7 @@ import {
 import type {
   ProjectionRecordField,
   ProjectionRecordFilter,
+  ProjectionStoreV2,
 } from "../orchestration-v2/ProjectionStore.ts";
 import {
   delegatedTaskAwaitsWork,
@@ -280,7 +282,7 @@ export interface OrchestratorMcpServiceShape {
   readonly sendToThread: (
     scope: McpInvocationScope,
     input: OrchestratorMcpThreadSendInput,
-    expectedGroupId?: string,
+    groupDeliveryOptions?: { readonly groupId: string; readonly replyTo?: MessageId | undefined },
   ) => Effect.Effect<OrchestratorMcpThreadSendResult, OrchestratorMcpFailure>;
   readonly waitForThread: (
     scope: McpInvocationScope,
@@ -4356,7 +4358,8 @@ const make = Effect.gen(function* () {
       } satisfies OrchestratorMcpThreadReadResult;
     }),
     sendToThread: Effect.fn("OrchestratorMcpService.sendToThread")(
-      function* (scope, input, expectedGroupId) {
+      function* (scope, input, groupDeliveryOptions) {
+        const expectedGroupId = groupDeliveryOptions?.groupId;
         if (expectedGroupId !== undefined && !isGroupThread(scope))
           return yield* groupPeerUnavailable;
         const { parent, limits, target } = yield* loadScopedThread(scope, input.threadId, ["runs"]);
@@ -4381,6 +4384,14 @@ const make = Effect.gen(function* () {
             ? enqueueGroupMessage({
                 projectId: parent.thread.projectId,
                 groupId: expectedGroupId,
+                ...(groupDeliveryOptions?.replyTo === undefined
+                  ? {}
+                  : {
+                      reply: {
+                        messageId: groupDeliveryOptions.replyTo,
+                        environmentId: scope.environmentId,
+                      },
+                    }),
                 senderThreadId: parent.thread.id,
                 recipientThreadId: target.thread.id,
                 requestKey: key,
@@ -4414,7 +4425,7 @@ const make = Effect.gen(function* () {
               });
         const result = yield* send.pipe(
           Effect.mapError((error) => {
-            if (error._tag === "GroupMessageConflict")
+            if (error._tag === "GroupReplyTooLong")
               return failure("invalid_request", error.message);
             const refused = groupDeliveryFailure(error);
             if (refused) return refused;
@@ -4653,6 +4664,8 @@ export const layer: Layer.Layer<
   never,
   | SecureRandom.SecureRandom
   | Digest.Digest
+  | SqlClient.SqlClient
+  | ProjectionStoreV2
   | ThreadManagementService.ThreadManagementService
   | ThreadLaunchService.ThreadLaunchService
   | GitVcsDriver.GitVcsDriver

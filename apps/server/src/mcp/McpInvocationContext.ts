@@ -295,11 +295,27 @@ export const groupPeerUnavailable = new OrchestratorMcpFailure({
 const isGroupDeliveryRefused = Schema.is(GroupDeliveryRefused);
 
 export const groupDeliveryFailure = (error: unknown) => {
-  // A failed commit crosses both the event sink and command dispatch boundaries.
-  if (!(error instanceof Error && error.cause instanceof Error)) return undefined;
-  const refusal = error.cause.cause;
+  // Preflight, replay and a failed commit cross zero, one and two error boundaries.
+  const cause = error instanceof Error ? error.cause : undefined;
+  const refusal = isGroupDeliveryRefused(error)
+    ? error
+    : isGroupDeliveryRefused(cause)
+      ? cause
+      : cause instanceof Error
+        ? cause.cause
+        : undefined;
   if (!isGroupDeliveryRefused(refusal)) return undefined;
   if (refusal.reason === "membership") return groupPeerUnavailable;
+  if (refusal.reason === "quote")
+    return new OrchestratorMcpFailure({
+      code: "capability_denied",
+      message: "The quoted message is unavailable in this group.",
+    });
+  if (refusal.reason === "conflict")
+    return new OrchestratorMcpFailure({
+      code: "invalid_request",
+      message: "This group request already delivered different content. Use a new clientRequestId.",
+    });
   return new OrchestratorMcpFailure({
     code:
       refusal.reason === "runtime"
