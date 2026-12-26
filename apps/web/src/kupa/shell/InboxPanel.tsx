@@ -82,7 +82,8 @@ const TASK_ICON: Record<ChatTask["kind"], LucideIcon> = {
 };
 
 /**
- * Default two-line todo row: line 1 states who needs what; line 2 states source and time.
+ * Default two-line todo row: who on line 1, what they need and since when on line 2. A long name
+ * is cut before it can push out what there is to do.
  * Clicking the row body only navigates to the source; state changes happen via explicit actions.
  */
 function TodoRow({
@@ -90,8 +91,8 @@ function TodoRow({
   avatar,
   Icon,
   tone,
-  primaryLine,
-  secondaryLine,
+  who,
+  what,
   timeLabel,
   onOpen,
   primaryAction,
@@ -101,8 +102,8 @@ function TodoRow({
   avatar: ReactNode;
   Icon: LucideIcon;
   tone: string;
-  primaryLine: string;
-  secondaryLine: string;
+  who: string;
+  what: string;
   timeLabel?: string;
   onOpen: () => void;
   primaryAction?: RowPrimaryAction;
@@ -121,12 +122,10 @@ function TodoRow({
       >
         {avatar}
         <span className="min-w-0 flex-1">
-          <span className="flex min-w-0 items-center gap-1.5 text-sm leading-5">
-            <Icon aria-hidden className={cn("size-3.5 shrink-0", tone)} />
-            <span className="min-w-0 truncate">{primaryLine}</span>
-          </span>
+          <span className="block truncate text-sm leading-5">{who}</span>
           <span className="kupa-label mt-0.5 flex min-w-0 items-center gap-1.5 text-sidebar-muted-foreground">
-            <span className="min-w-0 truncate">{secondaryLine}</span>
+            <Icon aria-hidden className={cn("size-3.5 shrink-0", tone)} />
+            <span className="min-w-0 truncate">{what}</span>
             {timeLabel === undefined ? null : (
               <>
                 <span aria-hidden className="shrink-0">
@@ -503,6 +502,9 @@ export function InboxPanelView({
     }
   };
 
+  const placeOf = (place: ChatPlace) =>
+    place.group === null ? nameOf(place) : `${nameOf(place)} · ${place.group.name}`;
+
   const agentActionText = (task: AgentTask) =>
     task.kind === "sign-in"
       ? gt`Not signed in`
@@ -582,12 +584,8 @@ export function InboxPanelView({
                       avatar={<GroupMemberAvatar member={task.chat} />}
                       Icon={TASK_ICON[task.kind]}
                       tone={task.kind === "failed" ? "text-destructive" : "text-warning"}
-                      primaryLine={
-                        task.kind === "failed"
-                          ? chatActionText(task, label)
-                          : `${label} · ${chatActionText(task, label)}`
-                      }
-                      secondaryLine={task.group === null ? gt`Single chat` : task.group.name}
+                      who={placeOf(task)}
+                      what={chatActionText(task, label)}
                       timeLabel={formatRelativeTimeLabel(task.at, now, m)}
                       onOpen={() => openChatTask(task)}
                       {...(primaryAction === undefined ? {} : { primaryAction })}
@@ -625,14 +623,14 @@ export function InboxPanelView({
                       avatar={<GroupChatAvatar group={group} />}
                       Icon={ready ? SquareCheckIcon : TriangleAlertIcon}
                       tone={ready ? "text-primary" : "text-destructive"}
-                      primaryLine={
+                      who={requirement.title}
+                      what={
                         ready
-                          ? requirement.title
+                          ? group.name
                           : `${gt({
                               context: "a tracked requirement whose work failed or was stopped",
-                            })`Did not finish`} · ${requirement.title}`
+                            })`Did not finish`} · ${group.name}`
                       }
-                      secondaryLine={group.name}
                       timeLabel={formatRelativeTimeLabel(requirement.createdAt, now, m)}
                       onOpen={() => onOpenGroup(group.id, "results")}
                       {...(primaryAction === undefined ? {} : { primaryAction })}
@@ -658,8 +656,8 @@ export function InboxPanelView({
                     }
                     Icon={task.kind === "limit" ? TriangleAlertIcon : CircleAlertIcon}
                     tone={task.kind === "limit" ? "text-warning" : "text-destructive"}
-                    primaryLine={`${task.name} · ${agentActionText(task)}`}
-                    secondaryLine={task.kind === "limit" ? gt`Usage` : gt`Settings`}
+                    who={task.name}
+                    what={agentActionText(task)}
                     onOpen={() => onOpenAgentTask(task)}
                     menuActions={menuActionsByKey.get(task.key) ?? []}
                   />
@@ -678,7 +676,6 @@ export function InboxPanelView({
               <div className="mt-3 border-t">
                 <Section title={gt`Finished while you were away (${{ time: awayTime(digest) }})`}>
                   {digest.failed.map((entry) => {
-                    const label = nameOf(entry);
                     const at =
                       entry.chat.thread.latestRun?.completedAt ?? entry.chat.thread.updatedAt;
                     return (
@@ -688,8 +685,8 @@ export function InboxPanelView({
                         avatar={<GroupMemberAvatar member={entry.chat} />}
                         Icon={CircleAlertIcon}
                         tone="text-destructive"
-                        primaryLine={`${label} · ${gt`Failed`}`}
-                        secondaryLine={entry.group === null ? gt`Single chat` : entry.group.name}
+                        who={placeOf(entry)}
+                        what={gt`Failed`}
                         timeLabel={formatRelativeTimeLabel(at, now, m)}
                         onOpen={() => openDigestEntry(entry)}
                         menuActions={[]}
@@ -697,7 +694,6 @@ export function InboxPanelView({
                     );
                   })}
                   {digest.finished.map((entry) => {
-                    const label = nameOf(entry);
                     const at =
                       entry.chat.thread.latestRun?.completedAt ?? entry.chat.thread.updatedAt;
                     return (
@@ -707,8 +703,8 @@ export function InboxPanelView({
                         avatar={<GroupMemberAvatar member={entry.chat} />}
                         Icon={CircleCheckIcon}
                         tone="text-success"
-                        primaryLine={`${label} · ${gt`Finished`}`}
-                        secondaryLine={entry.group === null ? gt`Single chat` : entry.group.name}
+                        who={placeOf(entry)}
+                        what={gt`Finished`}
                         timeLabel={formatRelativeTimeLabel(at, now, m)}
                         onOpen={() => openDigestEntry(entry)}
                         menuActions={[]}

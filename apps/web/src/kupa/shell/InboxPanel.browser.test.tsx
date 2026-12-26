@@ -145,7 +145,7 @@ describe("InboxPanelView", () => {
     await expect.element(screen.getByText("4", { exact: true })).toBeVisible();
 
     // Clicking plan row opens the originating member threadRef directly without mutating.
-    await screen.getByRole("button", { name: /Gemini · Has a plan for you to approve/ }).click();
+    await screen.getByRole("button", { name: /^Gemini .*Has a plan for you to approve/ }).click();
     expect(spies.onOpenChatThread).toHaveBeenCalledTimes(1);
     expect(spies.onOpenChatThread).toHaveBeenCalledWith(
       expect.objectContaining({
