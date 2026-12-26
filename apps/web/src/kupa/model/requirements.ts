@@ -100,8 +100,20 @@ function stageOf(
 export function mergeRequirements(
   group: Pick<GroupChat, "members">,
   lists: ReadonlyArray<RequirementList>,
+  expectedScopes?: ReadonlyArray<RequirementScope>,
 ): ReadonlyArray<Requirement> {
-  const complete = lists.every(({ requirements }) => requirements !== null);
+  const complete =
+    expectedScopes !== undefined
+      ? expectedScopes.length > 0 &&
+        expectedScopes.every((expected) =>
+          lists.some(
+            ({ scope, requirements }) =>
+              requirements !== null &&
+              scope.environmentId === expected.environmentId &&
+              scope.projectId === expected.projectId,
+          ),
+        )
+      : lists.length > 0 && lists.every(({ requirements }) => requirements !== null);
   const byId = new Map<string, Array<{ scope: RequirementScope; requirement: KupaRequirement }>>();
   for (const { scope, requirements } of lists) {
     for (const requirement of requirements ?? []) {

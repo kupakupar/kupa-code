@@ -76,6 +76,7 @@ import { GroupMembersPanel } from "./GroupMembersPanel";
 import { ContestedFiles, GroupResultsPanel, useGroupResults } from "./GroupResults";
 import { GroupSearch } from "./GroupSearch";
 import { GroupTimeline, type TimelineHandle } from "./GroupTimeline";
+import { GroupTitle } from "./GroupTitle";
 import { QuestionCards } from "./QuestionCard";
 import type { MessageCommands } from "./useMessageActions";
 import { WorkingMembers } from "./WorkingMembers";
@@ -205,7 +206,7 @@ function PageHeader({
           </Button>
         </span>
       ) : null}
-      <h1 className="kupa-title min-w-0 flex-1 truncate">{title}</h1>
+      <h1 className="kupa-title flex min-w-0 flex-1 items-baseline overflow-hidden">{title}</h1>
       {search === undefined ? null : (
         <SharedTooltipTrigger
           render={
@@ -333,6 +334,7 @@ function GroupConversation({
   const [layoutElement, setLayoutElement] = useState<HTMLElement | null>(null);
   const operable = useOperableMembers(group);
   const canOperate = operable.length > 0;
+  const canRename = operable.length === group.members.length;
   const allowed = (members: ReadonlyArray<GroupChatMember>) =>
     members.filter((member) => operable.includes(member));
   const { copyToClipboard } = useCopyToClipboard<void>({
@@ -487,7 +489,14 @@ function GroupConversation({
         onFocus={onEngage}
       >
         <PageHeader
-          title={`${group.name} (${group.members.length})`}
+          title={
+            <GroupTitle
+              name={group.name}
+              memberCount={group.members.length}
+              canRename={canRename}
+              onRename={(next) => controller.renameGroup(group, next)}
+            />
+          }
           showBack={showBack}
           clearsWindowButtons={!panelOpen && (workbench.member === null || workbenchSheet)}
           search={{ open: searching, onToggle: () => setSearching(!searching) }}
@@ -617,7 +626,7 @@ function GroupConversation({
           hiddenCount={timeline.hiddenCount}
           controller={controller}
           canOperate={canOperate}
-          canRename={operable.length === group.members.length}
+          canRename={canRename}
           onShowHidden={() => showHiddenItems(group.id)}
           onInvite={() => setInviting(true)}
           onOpenMember={(member) => openPanel(member === null ? "group" : { member })}
@@ -713,7 +722,11 @@ export function GroupChatPage() {
           {group === undefined ? (
             <div className="flex min-h-0 min-w-0 flex-1 flex-col">
               <PageHeader
-                title={<T>Group chats</T>}
+                title={
+                  <span className="truncate">
+                    <T>Group chats</T>
+                  </span>
+                }
                 showBack={asked !== undefined}
                 clearsWindowButtons
               />
