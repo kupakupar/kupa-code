@@ -88,9 +88,8 @@ function DoneLine({ work, titleOf }: { work: DoneWork; titleOf: (entry: WorkLogE
   }
   const isEdit = latest.structuredPayload?.type === "file_change";
   const [file = ""] = files;
-  const title = !isEdit
-    ? titleOf(latest)
-    : files.size === 1
+  const edited =
+    files.size === 1
       ? gt`Changed ${{ file: file.split(/[/\\]/u).at(-1) ?? file }}`
       : gt`${plural(
           { count: files.size },
@@ -99,6 +98,7 @@ function DoneLine({ work, titleOf }: { work: DoneWork; titleOf: (entry: WorkLogE
             other: part`Changed ${{ count: files.size }} files`,
           },
         )}`;
+  const title = !isEdit ? titleOf(latest) : failed ? gt`Failed · ${{ label: edited }}` : edited;
   const Icon = failed ? XIcon : CheckIcon;
   return (
     <li className="kupa-label flex min-w-0 items-start gap-2">

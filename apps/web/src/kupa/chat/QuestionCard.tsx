@@ -17,6 +17,7 @@ import { buildThreadRouteParams } from "~/threadRoutes";
 import { GroupMemberAvatar } from "../design/Avatar";
 import type { ThreadUserInputQuestion } from "../gateway/upstream";
 import { type GroupQuestion, useQuestionAnswers } from "../gateway/useGroupQuestions";
+import { activeRunOf } from "../model/rooms";
 import { useMemberFolders } from "../gateway/useMemberFolders";
 import {
   answerState,
@@ -27,6 +28,7 @@ import {
   writeAnswer,
 } from "../model/questions";
 import type { GroupChatMember } from "../model/types";
+import { StopRuns } from "./StopRuns";
 
 type Answers = ReturnType<typeof useQuestionAnswers>;
 type Draft = Answers["drafts"][string] | undefined;
@@ -495,15 +497,18 @@ function QuestionCard({
                 >
                   <T>Do not answer</T>
                 </Button>
-              ) : subagent === null && answers.editable ? (
-                <Button
-                  size="sm"
-                  variant="ghost"
-                  title={gt`${{ name: member.name }} waits for an answer. To leave it unanswered, stop the task.`}
-                  onClick={() => onStop(member)}
-                >
-                  <T>Stop instead of answering</T>
-                </Button>
+              ) : subagent === null && answers.editable && activeRunOf(member) !== null ? (
+                <StopRuns
+                  members={[member]}
+                  label={gt`Stop instead of answering`}
+                  hint={gt`${{ name: member.name }} waits for an answer. To leave it unanswered, stop the task.`}
+                  button={
+                    <Button size="sm" variant="ghost">
+                      <T>Stop instead of answering</T>
+                    </Button>
+                  }
+                  onStop={() => onStop(member)}
+                />
               ) : null}
             </span>
             {several && current > 0 ? (

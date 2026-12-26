@@ -21392,6 +21392,7 @@
     ["name"],
     " para continuar."
   ],
+  "0f416dc7f36dfee8": "Stop instead of answering",
   "23700a11222476e2": [["name"], " espera una respuesta. Para no responder, detén la tarea."],
   "7322525a70e10640": ["Enviar a ", ["name"]],
   "88cb841e56a93aab": "Hay una opción elegida, así que este texto no se enviará.",

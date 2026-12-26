@@ -133,6 +133,10 @@ export const isThreadRunning = (
 export const isMemberRunning = ({ status, thread }: Pick<GroupChatMember, "status" | "thread">) =>
   status !== "offline" && isThreadRunning(thread);
 
+/** The run a stop is for. Without one the server would stop whatever the thread does next. */
+export const activeRunOf = ({ thread }: Pick<GroupChatMember, "thread">) =>
+  thread.runtime?.activeRunId ?? null;
+
 function toneHash(key: string): number {
   let hash = 0;
   for (let index = 0; index < key.length; index += 1) {

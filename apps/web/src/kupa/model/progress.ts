@@ -1,6 +1,11 @@
 import * as DateTime from "effect/DateTime";
 
-import { commandDoesWork, toolGroupAction, type WorkLogEntry } from "../gateway/upstream";
+import {
+  commandDoesWork,
+  toolGroupAction,
+  type WorkLogEntry,
+  workEntryDisplayIndicatesToolFailure,
+} from "../gateway/upstream";
 import type { GroupMemberKey, GroupTimelineItem } from "./types";
 
 /** Nothing new for this long is said out loud, so a silent task does not look like a busy one. */
@@ -56,10 +61,13 @@ function weight(entry: WorkLogEntry): Weight {
     : "work";
 }
 
-/** The steps that read as one line: edits in a row, and the same command again and again. */
+/** The steps that read as one line: edits in a row, and the same command with the same outcome. */
 function sameLine(a: WorkLogEntry, b: WorkLogEntry, titleOf: (entry: WorkLogEntry) => string) {
   const [first, second] = [a.structuredPayload, b.structuredPayload];
   if (first?.type !== second?.type) return false;
+  if (workEntryDisplayIndicatesToolFailure(a) !== workEntryDisplayIndicatesToolFailure(b)) {
+    return false;
+  }
   return first?.type === "file_change" || titleOf(a) === titleOf(b);
 }
 

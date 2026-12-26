@@ -52,6 +52,7 @@ import {
   settleDelivery,
 } from "../model/outbox";
 import {
+  activeRunOf,
   deriveGroupChats,
   groupMessageId,
   latestActiveMember,
@@ -410,12 +411,12 @@ export function useGroupChatController(): GroupChatController {
       succeeded(
         gt`Could not stop every member`,
         await Promise.all(
-          members.map(({ threadRef, thread }) => {
-            const runId = thread.runtime?.activeRunId ?? null;
-            return interruptTurn({
-              environmentId: threadRef.environmentId,
-              input: { threadId: threadRef.threadId, ...(runId === null ? {} : { runId }) },
-            });
+          members.flatMap((member) => {
+            const runId = activeRunOf(member);
+            const { environmentId, threadId } = member.threadRef;
+            return runId === null
+              ? []
+              : [interruptTurn({ environmentId, input: { threadId, runId } })];
           }),
         ),
       ),

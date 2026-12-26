@@ -12,9 +12,8 @@ import {
 } from "~/components/ui/popover";
 import { SharedTooltipTrigger } from "~/components/ui/shared-tooltip";
 import { useNameList } from "../gateway/useNameList";
+import { activeRunOf } from "../model/rooms";
 import type { GroupChatMember } from "../model/types";
-
-const activeRun = ({ thread }: GroupChatMember) => thread.runtime?.activeRunId ?? null;
 
 /** Filled, and round: a bare square was taken for a checkbox. */
 export function StopGlyph() {
@@ -34,20 +33,22 @@ export function StopRuns({
   members,
   disabled = false,
   label,
+  hint = label,
   button,
   onStop,
 }: {
   members: ReadonlyArray<GroupChatMember>;
   disabled?: boolean;
   label: string;
+  hint?: string;
   button: ReactElement<Record<string, unknown>>;
   onStop: (members: ReadonlyArray<GroupChatMember>) => void;
 }) {
   const gt = useGT();
   const nameList = useNameList();
   const [asked, setAsked] = useState<ReadonlyMap<string, RunId>>(new Map());
-  const running = members.filter((member) => activeRun(member) !== null);
-  const targets = running.filter((member) => asked.get(member.key) === activeRun(member));
+  const running = members.filter((member) => activeRunOf(member) !== null);
+  const targets = running.filter((member) => asked.get(member.key) === activeRunOf(member));
   const names = nameList(targets.map(({ name }) => name));
   return (
     <Popover
@@ -57,7 +58,7 @@ export function StopRuns({
           new Map(
             open
               ? running.flatMap((member) => {
-                  const runId = activeRun(member);
+                  const runId = activeRunOf(member);
                   return runId === null ? [] : [[member.key, runId] as const];
                 })
               : [],
@@ -68,7 +69,7 @@ export function StopRuns({
       <SharedTooltipTrigger
         label={
           running.length > 0
-            ? label
+            ? hint
             : gt`Only background work is left. Stop it in the member's own chat.`
         }
         render={

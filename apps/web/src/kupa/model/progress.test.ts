@@ -87,6 +87,16 @@ describe("workProgress", () => {
     expect(progress.lastAt).toBe(at(20));
   });
 
+  it("keeps a failure apart from the same step that worked", () => {
+    const run = (id: string, minute: number, exitCode: number) =>
+      step(id, minute, { type: "command_execution", input: "npm test", exitCode });
+    const { done } = read([activity([run("bad", 11, 1), run("good", 13, 0), run("again", 15, 0)])]);
+    expect(done.map(({ entries }) => entries.map(({ id }) => id))).toEqual([
+      ["good", "again"],
+      ["bad"],
+    ]);
+  });
+
   it("says that it thinks, and never what", () => {
     const { now, done, said } = read([
       activity([step("secret plan", 12, { type: "reasoning" }, "inProgress")]),
