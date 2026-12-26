@@ -100,7 +100,7 @@ function Running({
         {report === null ? null : (
           <>
             <Errors errors={report.errors} />
-            <Blocked blocked={report.blocked} />
+            <Blocked blocked={report.blocked} isAlone={folder === null} />
           </>
         )}
         <Button
@@ -165,9 +165,8 @@ function Running({
             <AlertDialogDescription>
               {folder === null ? (
                 <T>
-                  Its scripts could send out anything on the page. This computer and its local
-                  network stay out of reach. The page restarts, and the permission ends with this
-                  run.
+                  Its scripts could send out anything on the page. The page restarts, and the
+                  permission ends with this run.
                 </T>
               ) : (
                 <T>
@@ -175,10 +174,13 @@ function Running({
                   <Var>
                     <code className="font-medium break-all">{folder}</code>
                   </Var>
-                  . This computer and its local network stay out of reach. The page restarts, and
-                  the permission ends with this run.
+                  . The page restarts, and the permission ends with this run.
                 </T>
-              )}
+              )}{" "}
+              <T>
+                Addresses that belong to this computer or its local network are blocked. With a
+                proxy or VPN on, Kupa Code cannot see where a site finally leads.
+              </T>
             </AlertDialogDescription>
           </AlertDialogHeader>
           <AlertDialogFooter>
@@ -275,7 +277,14 @@ function BlockedKind({ kind }: { kind: RunPageBlocked["kind"] }) {
   }
 }
 
-function Blocked({ blocked }: { blocked: RunPageStatus["blocked"] }) {
+function Blocked({
+  blocked,
+  isAlone,
+}: {
+  blocked: RunPageStatus["blocked"];
+  /** Only the page itself may load, and nothing beside it. */
+  isAlone: boolean;
+}) {
   if (blocked.length === 0) return null;
   return (
     <Popover>
@@ -289,6 +298,14 @@ function Blocked({ blocked }: { blocked: RunPageStatus["blocked"] }) {
         <PopoverTitle>
           <T>What the page could not do</T>
         </PopoverTitle>
+        {isAlone && blocked.some(({ kind }) => kind === "file") ? (
+          <p className="mt-2 text-xs text-muted-foreground">
+            <T>
+              Only the page itself may load from where it is stored. To load the files beside it,
+              run it from a project folder.
+            </T>
+          </p>
+        ) : null}
         <ul className="mt-2 max-h-64 space-y-2 overflow-y-auto text-xs">
           {blocked.map(({ kind, target }) => (
             <li key={`${kind}:${target}`}>

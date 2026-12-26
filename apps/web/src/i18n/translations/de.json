@@ -19219,15 +19219,16 @@
   "dc66597d182a13c8": "Die Datei konnte nicht gelesen werden. Starte neu, um es erneut zu versuchen.",
   "2e97cbecb7767d31": "Diese Seite kann von ihrem Speicherort aus nicht ausgeführt werden.",
   "31241414d25ede21": "Darf diese Seite das Internet nutzen?",
-  "e3720c4be0769d3f": "Ihre Skripte könnten alles auf der Seite nach außen senden. Dieser Computer und sein lokales Netzwerk bleiben unerreichbar. Die Seite startet neu, und die Erlaubnis endet mit dieser Ausführung.",
-  "44a92d9abde9e1ef": [
+  "6f051d0b62e5a77f": "Ihre Skripte könnten alles auf der Seite nach außen senden. Die Seite startet neu, und die Erlaubnis endet mit dieser Ausführung.",
+  "8b7d5e90e0fffff5": [
     "Ihre Skripte könnten alles nach außen senden, was sie lesen können, auch die Webdateien in ",
     {
       "i": 1,
       "v": "v"
     },
-    ". Dieser Computer und sein lokales Netzwerk bleiben unerreichbar. Die Seite startet neu, und die Erlaubnis endet mit dieser Ausführung."
+    ". Die Seite startet neu, und die Erlaubnis endet mit dieser Ausführung."
   ],
+  "adbae9abbe23b413": "Adressen dieses Computers und seines lokalen Netzwerks werden blockiert. Bei aktivem Proxy oder VPN kann Kupa Code nicht erkennen, wohin eine Website letztlich führt.",
   "eabb8b81ba33e6ae": "Für diese Ausführung erlauben",
   "963a9e04bf235303": "Beendet: Die Seite hat zu viel Arbeitsspeicher verbraucht.",
   "d5541eff1fe4c787": "Beendet: Die Seite hat eine Minute lang nicht reagiert.",
@@ -19256,6 +19257,7 @@
     }
   ],
   "cf97a46dcf853057": "Was die Seite nicht tun durfte",
+  "02dc38cff156cbe6": "An diesem Speicherort darf nur die Seite selbst geladen werden. Um die Dateien daneben zu laden, führen Sie sie aus einem Projektordner aus.",
   "db37fd7e46b00fc6": "Seite ausführen",
   "8492b85d97e88738": "Projektregeln",
   "882988e82e5ace6d": "Globale Regeln",

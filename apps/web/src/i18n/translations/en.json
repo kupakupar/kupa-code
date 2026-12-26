@@ -23993,16 +23993,17 @@
   "dc66597d182a13c8": "The file could not be read. Restart to try again.",
   "2e97cbecb7767d31": "This page cannot be run from where it is stored.",
   "31241414d25ede21": "Let this page use the internet?",
-  "e3720c4be0769d3f": "Its scripts could send out anything on the page. This computer and its local network stay out of reach. The page restarts, and the permission ends with this run.",
-  "44a92d9abde9e1ef": [
+  "6f051d0b62e5a77f": "Its scripts could send out anything on the page. The page restarts, and the permission ends with this run.",
+  "8b7d5e90e0fffff5": [
     "Its scripts could send out anything they can read, which includes the web files in",
     " ",
     {
       "i": 1,
       "v": "v"
     },
-    ". This computer and its local network stay out of reach. The page restarts, and the permission ends with this run."
+    ". The page restarts, and the permission ends with this run."
   ],
+  "adbae9abbe23b413": "Addresses that belong to this computer or its local network are blocked. With a proxy or VPN on, Kupa Code cannot see where a site finally leads.",
   "eabb8b81ba33e6ae": "Allow for this run",
   "963a9e04bf235303": "Stopped: the page used too much memory.",
   "d5541eff1fe4c787": "Stopped: the page did not respond for a minute.",
@@ -24031,6 +24032,7 @@
     }
   ],
   "cf97a46dcf853057": "What the page could not do",
+  "02dc38cff156cbe6": "Only the page itself may load from where it is stored. To load the files beside it, run it from a project folder.",
   "db37fd7e46b00fc6": "Run page",
   "8492b85d97e88738": "Project rules",
   "882988e82e5ace6d": "Global rules",

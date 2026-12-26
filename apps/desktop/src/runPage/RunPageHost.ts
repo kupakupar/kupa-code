@@ -17,6 +17,7 @@ import * as Electron from "electron";
 
 import {
   contentTypeOf,
+  findGitProject,
   findRunPageFile,
   isLocalAbsolutePath,
   isPublicAnswer,
@@ -27,6 +28,7 @@ import {
   RUN_PAGE_SCHEME,
   type RunPageFolder,
   runPageContentPolicy,
+  type RunPagePlaces,
 } from "./RunPagePolicy.ts";
 
 /** In memory only. The offline one can never be switched online, so a page cannot outlive its limits. */
@@ -89,7 +91,7 @@ async function mayReach(session: Electron.Session, url: string): Promise<boolean
     return false;
   }
   // A proxy app may answer every name with a made-up address, so the lookup below proves nothing
-  // there. A device in the local network still cannot show a trusted certificate for the name.
+  // there. A trusted certificate then rules out most local devices, though not all of them.
   if (!/^(?:https|wss):$/.test(parsed.protocol)) return false;
   const verdict = reachesPrivateNetwork(parsed.hostname);
   if (typeof verdict === "boolean") return !verdict;
@@ -286,12 +288,37 @@ const GATHERING = [
   "temp",
 ] as const;
 
-/** Where the system keeps unrelated files. A name the system does not know throws. */
-async function gatheringFolders(): Promise<string[]> {
-  const found = await Promise.allSettled(
-    GATHERING.map(async (name) => NodeFSP.realpath(Electron.app.getPath(name))),
-  );
+/** On every system at once. Those of another system are not there and drop out. */
+const SYSTEM_FOLDERS = [
+  ...["ProgramData", "ProgramFiles", "ProgramFiles(x86)", "SystemRoot"].flatMap(
+    (name) => process.env[name] ?? [],
+  ),
+  "/Library",
+  "/etc",
+  "/opt",
+  "/private",
+  "/usr",
+  "/var",
+];
+
+/** The real folders behind these. One the system does not have is left out. */
+async function realFolders(paths: ReadonlyArray<() => string>): Promise<string[]> {
+  const found = await Promise.allSettled(paths.map(async (path) => NodeFSP.realpath(path())));
   return found.flatMap((result) => (result.status === "fulfilled" ? [result.value] : []));
+}
+
+async function places(): Promise<RunPagePlaces> {
+  const home = await NodeFSP.realpath(NodeOS.homedir()).catch(() => NodeOS.homedir());
+  const [gathering, appData] = await Promise.all([
+    realFolders(GATHERING.map((name) => () => Electron.app.getPath(name))),
+    realFolders([
+      () => NodePath.join(home, "AppData"),
+      () => NodePath.join(home, "Library"),
+      () => Electron.app.getPath("appData"),
+      ...SYSTEM_FOLDERS.map((path) => () => path),
+    ]),
+  ]);
+  return { home, gathering, appData };
 }
 
 async function locate(
@@ -313,9 +340,9 @@ async function locate(
   const name = NodePath.basename(entry);
   if (!isLocalAbsolutePath(entry) || !isRunnableName(name)) return "unsupported";
   const folder = NodePath.dirname(entry);
-  const home = await NodeFSP.realpath(NodeOS.homedir()).catch(() => NodeOS.homedir());
   const isAlone =
-    !isSamePlace(source.path, entry) || isSharedFolder(folder, home, await gatheringFolders());
+    !isSamePlace(source.path, entry) ||
+    isSharedFolder(folder, await places(), await findGitProject(folder));
   return {
     page: { root: isAlone ? null : folder, entry },
     path: name.toLowerCase() === "index.html" ? "/" : `/${encodeURIComponent(name)}`,

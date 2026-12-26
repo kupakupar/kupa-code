@@ -6,6 +6,7 @@ import * as NodePath from "node:path";
 import { afterAll, beforeAll, describe, expect, it } from "vite-plus/test";
 
 import {
+  findGitProject,
   findRunPageFile,
   isLocalAbsolutePath,
   isPrivateAddress,
@@ -88,21 +89,47 @@ describe("findRunPageFile", () => {
 });
 
 it("runs pages alone where unrelated files gather", () => {
-  const home = NodePath.join(base, "home");
-  expect(isSharedFolder(NodePath.parse(base).root, home)).toBe(true);
-  expect(isSharedFolder(base, home)).toBe(true);
-  expect(isSharedFolder(home, home)).toBe(true);
-  expect(isSharedFolder(NodePath.join(home, "Downloads"), home)).toBe(true);
-  expect(isSharedFolder(NodePath.join(home, "code", "site"), home)).toBe(false);
+  const drive = NodePath.parse(base).root;
+  const home = NodePath.join(drive, "users", "me");
   const desktop = NodePath.join(home, "OneDrive", "Desktop");
-  expect(isSharedFolder(desktop, home, [desktop])).toBe(true);
-  expect(isSharedFolder(NodePath.join(desktop, "site"), home, [desktop])).toBe(false);
-  const at = (...path: string[]) => isSharedFolder(NodePath.join(home, ...path), home);
-  expect(at(".app")).toBe(true);
-  expect(at(".app", "userdata")).toBe(true);
-  expect(at(".app", "worktrees", "project", "branch")).toBe(false);
-  expect(at("AppData", "Roaming", "App")).toBe(true);
-  expect(at("code", "site", ".cache")).toBe(true);
+  const places = { home, gathering: [desktop], appData: [NodePath.join(home, "AppData")] };
+  const alone = (folder: string, project: string | null = null) =>
+    isSharedFolder(
+      NodePath.resolve(home, folder),
+      places,
+      project === null ? null : NodePath.resolve(home, project),
+    );
+  for (const folder of [drive, "..", ".", "Downloads", "OneDrive", "OneDrive/Desktop"]) {
+    expect([folder, alone(folder)]).toEqual([folder, true]);
+  }
+  expect(alone("code/site")).toBe(false);
+  expect(alone("OneDrive/Desktop/site")).toBe(false);
+
+  // What apps keep for themselves and hidden folders stay closed at any depth.
+  for (const folder of [
+    ".app",
+    ".app/history/export",
+    ".app/history/export/2026/12",
+    "AppData/Roaming/App",
+    "AppData/Local/App/WebCache/1/2",
+    "code/site/.cache/pages",
+    NodePath.join(drive, "data", ".cache", "pages"),
+  ]) {
+    expect([folder, alone(folder)]).toEqual([folder, true]);
+  }
+  // Unless they belong to a project, which an app's own settings folder never is.
+  expect(alone(".app/worktrees/project/branch/site", ".app/worktrees/project/branch")).toBe(false);
+  expect(alone("AppData/Local/Temp/demo/site", "AppData/Local/Temp/demo")).toBe(false);
+  expect(alone("code/site/.output/public", "code/site")).toBe(false);
+  expect(alone(".app/history/export", ".app")).toBe(true);
+  expect(alone("AppData/Roaming/App/pages/1", "AppData/Roaming/App")).toBe(true);
+  expect(alone(".app/history/export", ".")).toBe(true);
+  expect(alone("AppData/Local/App/WebCache", ".")).toBe(true);
+});
+
+it("finds the project a folder belongs to", async () => {
+  expect(await findGitProject(NodePath.join(root, "sub"))).toBe(root);
+  expect(await findGitProject(NodePath.join(base, "outside"))).not.toBe(root);
 });
 
 it("notices a page reached through a link, and refuses a hidden one", () => {
@@ -132,6 +159,12 @@ describe("an online page", () => {
     "http://192.168.1.1",
     "http://169.254.169.254",
     "http://100.100.1.1",
+    "https://192.0.2.1",
+    "https://198.18.0.1",
+    "https://198.19.255.255",
+    "https://203.0.113.7",
+    "https://[2001:db8::1]",
+    "https://[2002:c0a8:101::1]",
     "http://[::1]",
     "http://[::ffff:127.0.0.1]",
     "http://[fe80::1]",
@@ -148,6 +181,7 @@ describe("an online page", () => {
     expect(isPrivateAddress("::ffff:192.168.0.1")).toBe(true);
     expect(isPublicAnswer(["93.184.215.14"])).toBe(true);
     expect(isPublicAnswer(["93.184.215.14", "10.0.0.2"])).toBe(false);
+    expect(isPublicAnswer(["198.18.0.1"])).toBe(false);
     expect(isPublicAnswer([])).toBe(false);
     expect(isPrivateAddress("2606:2800:21f:cb07:6820:80da:af6b:8b2c")).toBe(false);
   });

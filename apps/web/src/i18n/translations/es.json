@@ -19168,15 +19168,16 @@
   "dc66597d182a13c8": "No se pudo leer el archivo. Reinicia para volver a intentarlo.",
   "2e97cbecb7767d31": "Esta página no se puede ejecutar desde donde está guardada.",
   "31241414d25ede21": "¿Permitir que esta página use internet?",
-  "e3720c4be0769d3f": "Sus scripts podrían enviar cualquier cosa de la página. Este equipo y su red local siguen fuera de su alcance. La página se reinicia y el permiso termina con esta ejecución.",
-  "44a92d9abde9e1ef": [
+  "6f051d0b62e5a77f": "Sus scripts podrían enviar cualquier cosa de la página. La página se reinicia y el permiso termina con esta ejecución.",
+  "8b7d5e90e0fffff5": [
     "Sus scripts podrían enviar todo lo que pueden leer, incluidos los archivos web de ",
     {
       "i": 1,
       "v": "v"
     },
-    ". Este equipo y su red local siguen fuera de su alcance. La página se reinicia y el permiso termina con esta ejecución."
+    ". La página se reinicia y el permiso termina con esta ejecución."
   ],
+  "adbae9abbe23b413": "Se bloquean las direcciones de este equipo y de su red local. Con un proxy o una VPN activos, Kupa Code no puede ver a dónde lleva finalmente un sitio.",
   "eabb8b81ba33e6ae": "Permitir en esta ejecución",
   "963a9e04bf235303": "Detenida: la página usó demasiada memoria.",
   "d5541eff1fe4c787": "Detenida: la página no respondió durante un minuto.",
@@ -19205,6 +19206,7 @@
     }
   ],
   "cf97a46dcf853057": "Lo que la página no pudo hacer",
+  "02dc38cff156cbe6": "Desde esta ubicación solo se puede cargar la propia página. Para cargar los archivos que la acompañan, ejecútela desde una carpeta de proyecto.",
   "db37fd7e46b00fc6": "Ejecutar página",
   "8492b85d97e88738": "Reglas del proyecto",
   "882988e82e5ace6d": "Reglas globales",

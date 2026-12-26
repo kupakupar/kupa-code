@@ -19191,15 +19191,16 @@
   "dc66597d182a13c8": "Não foi possível ler o arquivo. Reinicie para tentar de novo.",
   "2e97cbecb7767d31": "Esta página não pode ser executada de onde está armazenada.",
   "31241414d25ede21": "Permitir que esta página use a internet?",
-  "e3720c4be0769d3f": "Os scripts poderiam enviar qualquer coisa da página. Este computador e a rede local continuam fora de alcance. A página reinicia, e a permissão termina com esta execução.",
-  "44a92d9abde9e1ef": [
+  "6f051d0b62e5a77f": "Os scripts poderiam enviar qualquer coisa da página. A página reinicia, e a permissão termina com esta execução.",
+  "8b7d5e90e0fffff5": [
     "Os scripts poderiam enviar tudo o que conseguem ler, inclusive os arquivos web em ",
     {
       "i": 1,
       "v": "v"
     },
-    ". Este computador e a rede local continuam fora de alcance. A página reinicia, e a permissão termina com esta execução."
+    ". A página reinicia, e a permissão termina com esta execução."
   ],
+  "adbae9abbe23b413": "Os endereços deste computador e da rede local são bloqueados. Com um proxy ou VPN ativo, o Kupa Code não consegue ver aonde um site realmente leva.",
   "eabb8b81ba33e6ae": "Permitir nesta execução",
   "963a9e04bf235303": "Interrompida: a página usou memória demais.",
   "d5541eff1fe4c787": "Interrompida: a página não respondeu por um minuto.",
@@ -19228,6 +19229,7 @@
     }
   ],
   "cf97a46dcf853057": "O que a página não pôde fazer",
+  "02dc38cff156cbe6": "Neste local, só a própria página pode ser carregada. Para carregar os arquivos ao lado, execute-a de uma pasta de projeto.",
   "db37fd7e46b00fc6": "Executar página",
   "8492b85d97e88738": "Regras do projeto",
   "882988e82e5ace6d": "Regras globais",

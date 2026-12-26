@@ -20643,15 +20643,16 @@
   "dc66597d182a13c8": "Nie udało się odczytać pliku. Uruchom ponownie, aby spróbować jeszcze raz.",
   "2e97cbecb7767d31": "Tej strony nie można uruchomić z miejsca, w którym jest zapisana.",
   "31241414d25ede21": "Zezwolić tej stronie na korzystanie z internetu?",
-  "e3720c4be0769d3f": "Jej skrypty mogłyby wysłać wszystko, co jest na stronie. Ten komputer i jego sieć lokalna pozostają niedostępne. Strona uruchomi się ponownie, a zgoda wygaśnie wraz z tym uruchomieniem.",
-  "44a92d9abde9e1ef": [
+  "6f051d0b62e5a77f": "Jej skrypty mogłyby wysłać wszystko, co jest na stronie. Strona uruchomi się ponownie, a zgoda wygaśnie wraz z tym uruchomieniem.",
+  "8b7d5e90e0fffff5": [
     "Jej skrypty mogłyby wysłać wszystko, co potrafią odczytać, w tym pliki internetowe z folderu ",
     {
       "i": 1,
       "v": "v"
     },
-    ". Ten komputer i jego sieć lokalna pozostają niedostępne. Strona uruchomi się ponownie, a zgoda wygaśnie wraz z tym uruchomieniem."
+    ". Strona uruchomi się ponownie, a zgoda wygaśnie wraz z tym uruchomieniem."
   ],
+  "adbae9abbe23b413": "Adresy tego komputera i jego sieci lokalnej są blokowane. Przy włączonym proxy lub VPN Kupa Code nie widzi, dokąd ostatecznie prowadzi witryna.",
   "eabb8b81ba33e6ae": "Zezwól na to uruchomienie",
   "963a9e04bf235303": "Zatrzymano: strona zużyła za dużo pamięci.",
   "d5541eff1fe4c787": "Zatrzymano: strona nie odpowiadała przez minutę.",
@@ -20680,6 +20681,7 @@
     }
   ],
   "cf97a46dcf853057": "Czego strona nie mogła zrobić",
+  "02dc38cff156cbe6": "Z tej lokalizacji można wczytać tylko samą stronę. Aby wczytać pliki obok niej, uruchom ją z folderu projektu.",
   "db37fd7e46b00fc6": "Uruchom stronę",
   "8492b85d97e88738": "Reguły projektu",
   "882988e82e5ace6d": "Reguły globalne",

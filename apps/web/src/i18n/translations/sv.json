@@ -19054,15 +19054,16 @@
   "dc66597d182a13c8": "Filen kunde inte läsas. Starta om för att försöka igen.",
   "2e97cbecb7767d31": "Sidan kan inte köras där den är sparad.",
   "31241414d25ede21": "Låta sidan använda internet?",
-  "e3720c4be0769d3f": "Skripten kan skicka ut allt på sidan. Den här datorn och dess lokala nätverk förblir utom räckhåll. Sidan startas om och tillåtelsen upphör med den här körningen.",
-  "44a92d9abde9e1ef": [
+  "6f051d0b62e5a77f": "Skripten kan skicka ut allt på sidan. Sidan startas om och tillåtelsen upphör med den här körningen.",
+  "8b7d5e90e0fffff5": [
     "Skripten kan skicka ut allt de kan läsa, vilket omfattar webbfilerna i ",
     {
       "i": 1,
       "v": "v"
     },
-    ". Den här datorn och dess lokala nätverk förblir utom räckhåll. Sidan startas om och tillåtelsen upphör med den här körningen."
+    ". Sidan startas om och tillåtelsen upphör med den här körningen."
   ],
+  "adbae9abbe23b413": "Adresser som hör till den här datorn eller dess lokala nätverk blockeras. Med proxy eller VPN påslaget kan Kupa Code inte se vart en webbplats till slut leder.",
   "eabb8b81ba33e6ae": "Tillåt för den här körningen",
   "963a9e04bf235303": "Stoppad: sidan använde för mycket minne.",
   "d5541eff1fe4c787": "Stoppad: sidan svarade inte på en minut.",
@@ -19091,6 +19092,7 @@
     }
   ],
   "cf97a46dcf853057": "Vad sidan inte kunde göra",
+  "02dc38cff156cbe6": "Från den här platsen får bara själva sidan läsas in. Kör den från en projektmapp för att läsa in filerna bredvid.",
   "db37fd7e46b00fc6": "Kör sidan",
   "8492b85d97e88738": "Projektregler",
   "882988e82e5ace6d": "Globala regler",

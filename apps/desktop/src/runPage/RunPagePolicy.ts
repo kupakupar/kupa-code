@@ -76,23 +76,55 @@ const inside = (root: string, path: string) => {
 export const isLocalAbsolutePath = (path: string) =>
   NodePath.isAbsolute(path) && !/^[\\/]{2}/.test(path) && !path.includes("\0");
 
+export interface RunPagePlaces {
+  readonly home: string;
+  /** The desktop, documents, downloads and the like, wherever the system keeps them. */
+  readonly gathering: readonly string[];
+  /** Where apps and the system keep files for themselves. */
+  readonly appData: readonly string[];
+}
+
+/** The path from its first hidden folder on, empty when it has none. */
+const hiddenPart = (path: string) => {
+  const segments = path.split(NodePath.sep);
+  const first = segments.findIndex((segment) => segment.startsWith("."));
+  return first === -1 ? [] : segments.slice(first);
+};
+
 /**
  * Folders that hold far more than one page's files: a drive, the home folder and what is directly
- * in it, the desktop, documents or downloads wherever the system keeps them (OneDrive moves those
- * one level deeper), and what apps keep for themselves. Pages there run alone.
+ * in it, and the places where downloads and documents gather. What apps keep for themselves and
+ * everything in a hidden folder counts too, however deep, unless it belongs to a Git project, as
+ * worktrees do. Pages there run alone.
  */
 export function isSharedFolder(
   folder: string,
-  home: string,
-  gathering: readonly string[] = [],
+  { home, gathering, appData }: RunPagePlaces,
+  project: string | null,
 ): boolean {
-  if (NodePath.dirname(folder) === folder || NodePath.basename(folder).startsWith(".")) return true;
-  if ([home, ...gathering].some((path) => folder === path || inside(folder, path))) return true;
-  if (!inside(home, folder)) return false;
-  const [first = "", ...rest] = NodePath.relative(home, folder).split(NodePath.sep);
-  // Worktrees sit deeper in a dot folder than an app's own settings do.
-  if (first.startsWith(".")) return rest.length <= 1;
-  return rest.length === 0 || (/^(?:AppData|Library)$/i.test(first) && rest.length <= 2);
+  const holdsAll = (path: string) =>
+    NodePath.dirname(path) === path ||
+    [home, ...gathering].some((place) => path === place || inside(path, place));
+  if (holdsAll(folder) || NodePath.dirname(folder) === home) return true;
+  if (NodePath.basename(folder).startsWith(".")) return true;
+  const app = appData.find((place) => folder === place || inside(place, folder));
+  if (app === undefined && hiddenPart(folder).length === 0) return false;
+  if (project === null || holdsAll(project)) return true;
+  // An app may keep its settings in a repository. Projects and worktrees sit deeper than those.
+  if (app !== undefined) {
+    return !inside(app, project) || NodePath.relative(app, project).split(NodePath.sep).length <= 2;
+  }
+  const hidden = hiddenPart(project).length;
+  return hidden > 0 && hidden <= 2;
+}
+
+/** The nearest folder, from this one up, that Git tracks as a project or worktree. */
+export async function findGitProject(folder: string): Promise<string | null> {
+  for (let path = folder; ; path = NodePath.dirname(path)) {
+    const git = await NodeFSP.stat(NodePath.join(path, ".git")).catch(() => null);
+    if (git !== null) return path;
+    if (NodePath.dirname(path) === path) return null;
+  }
 }
 
 /** A link inside a project can lead to a folder the user never meant to open to the page. */
@@ -152,6 +184,7 @@ export async function findRunPageFile(
   return { status: "found", path: real, type };
 }
 
+/** Every range the public internet does not route, test and documentation networks included. */
 const privateAddresses = new NodeNet.BlockList();
 for (const [network, prefix] of [
   ["0.0.0.0", 8],
@@ -160,15 +193,27 @@ for (const [network, prefix] of [
   ["127.0.0.0", 8],
   ["169.254.0.0", 16],
   ["172.16.0.0", 12],
+  ["192.0.0.0", 24],
+  ["192.0.2.0", 24],
+  ["192.88.99.0", 24],
   ["192.168.0.0", 16],
+  ["198.18.0.0", 15],
+  ["198.51.100.0", 24],
+  ["203.0.113.0", 24],
   ["224.0.0.0", 3],
 ] as const) {
   privateAddresses.addSubnet(network, prefix, "ipv4");
 }
 for (const [network, prefix] of [
   ["::", 127],
+  ["100::", 64],
+  ["2001::", 23],
+  ["2001:db8::", 32],
+  ["2002::", 16],
+  ["3fff::", 20],
   ["fc00::", 7],
   ["fe80::", 10],
+  ["fec0::", 10],
   ["ff00::", 8],
 ] as const) {
   privateAddresses.addSubnet(network, prefix, "ipv6");
@@ -186,7 +231,10 @@ export function isPrivateAddress(address: string): boolean {
   return true;
 }
 
-/** A name without any address may still resolve behind a proxy, so it does not count as public. */
+/**
+ * A name without any address may still resolve behind a proxy, so it does not count as public.
+ * A proxy app may also make up a public address, which no check here can tell from a real one.
+ */
 export const isPublicAnswer = (addresses: readonly string[]) =>
   addresses.length > 0 && !addresses.some(isPrivateAddress);
 

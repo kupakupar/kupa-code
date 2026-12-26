@@ -19258,15 +19258,16 @@
   "dc66597d182a13c8": "Impossible de lire le fichier. Redémarrez pour réessayer.",
   "2e97cbecb7767d31": "Cette page ne peut pas être exécutée depuis son emplacement.",
   "31241414d25ede21": "Autoriser cette page à utiliser internet ?",
-  "e3720c4be0769d3f": "Ses scripts pourraient envoyer tout ce qui se trouve sur la page. Cet ordinateur et son réseau local restent hors de portée. La page redémarre et l’autorisation prend fin avec cette exécution.",
-  "44a92d9abde9e1ef": [
+  "6f051d0b62e5a77f": "Ses scripts pourraient envoyer tout ce qui se trouve sur la page. La page redémarre et l’autorisation prend fin avec cette exécution.",
+  "8b7d5e90e0fffff5": [
     "Ses scripts pourraient envoyer tout ce qu’ils peuvent lire, y compris les fichiers web de ",
     {
       "i": 1,
       "v": "v"
     },
-    ". Cet ordinateur et son réseau local restent hors de portée. La page redémarre et l’autorisation prend fin avec cette exécution."
+    ". La page redémarre et l’autorisation prend fin avec cette exécution."
   ],
+  "adbae9abbe23b413": "Les adresses de cet ordinateur et de son réseau local sont bloquées. Avec un proxy ou un VPN actif, Kupa Code ne peut pas voir où mène réellement un site.",
   "eabb8b81ba33e6ae": "Autoriser pour cette exécution",
   "963a9e04bf235303": "Arrêtée : la page utilisait trop de mémoire.",
   "d5541eff1fe4c787": "Arrêtée : la page n’a pas répondu pendant une minute.",
@@ -19295,6 +19296,7 @@
     }
   ],
   "cf97a46dcf853057": "Ce que la page n’a pas pu faire",
+  "02dc38cff156cbe6": "À cet emplacement, seule la page elle-même peut être chargée. Pour charger les fichiers voisins, exécutez-la depuis un dossier de projet.",
   "db37fd7e46b00fc6": "Exécuter la page",
   "8492b85d97e88738": "Règles du projet",
   "882988e82e5ace6d": "Règles globales",
