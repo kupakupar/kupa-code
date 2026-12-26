@@ -799,6 +799,13 @@ export const CodexSettings = makeProviderSettingsSchema(
         },
       }),
     ),
+    attachNewThreads: Schema.optionalKey(Schema.Boolean).pipe(
+      Schema.annotateKey({
+        title: "Keep new Kupa sessions out of Codex recents",
+        description:
+          "Uses persistent attached threads with the current login. Existing sessions stay unchanged. Requires Codex app-server support.",
+      }),
+    ),
     shadowHomePath: TrimmedString.pipe(
       Schema.withDecodingDefault(Effect.succeed("")),
       Schema.annotateKey({
@@ -824,7 +831,7 @@ export const CodexSettings = makeProviderSettingsSchema(
     ),
   },
   {
-    order: ["binaryPath", "homePath", "shadowHomePath", "launchArgs"],
+    order: ["binaryPath", "homePath", "attachNewThreads", "shadowHomePath", "launchArgs"],
   },
 );
 export type CodexSettings = typeof CodexSettings.Type;

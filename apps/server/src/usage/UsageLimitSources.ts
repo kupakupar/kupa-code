@@ -33,10 +33,12 @@ import * as SecretResolverLayer from "../secrets/SecretResolver.ts";
 import { resolveSettingsSecrets } from "../secrets/settingsSecretValue.ts";
 import * as Settings from "../serverSettings.ts";
 import { makeCliproxyApi } from "./cliproxyApi.ts";
+import { decodeMagpieQuota, magpieSubscriptions, MAGPIE_QUOTAS_URL } from "./magpieQuota.ts";
 
 const decodeHttpQuotaJson = Schema.decodeUnknownEffect(Schema.fromJsonString(HttpQuotaResponse));
 const decodeHttpQuotaResponse = Effect.fn("UsageLimitSources.decodeHttpQuotaResponse")(function* (
   response: HttpClientResponse.HttpClientResponse,
+  magpieCheckedAt?: string,
 ) {
   let bytes = 0;
   const text = yield* response.stream.pipe(
@@ -58,7 +60,9 @@ const decodeHttpQuotaResponse = Effect.fn("UsageLimitSources.decodeHttpQuotaResp
       (text, chunk) => text + chunk,
     ),
   );
-  return yield* decodeHttpQuotaJson(text);
+  return magpieCheckedAt
+    ? magpieSubscriptions(yield* decodeMagpieQuota(text), magpieCheckedAt)
+    : yield* decodeHttpQuotaJson(text);
 });
 
 export class UsageLimitSources extends Context.Service<
@@ -195,6 +199,7 @@ export const make = Effect.gen(function* () {
   ) {
     const checkedAt = DateTime.formatIso(yield* DateTime.now);
     const url = URL.parse(config.url);
+    const magpie = config.kind === "http" && url?.href === MAGPIE_QUOTAS_URL;
     const base = {
       id,
       kind: config.kind,
@@ -208,6 +213,7 @@ export const make = Effect.gen(function* () {
       // A token or query can scope the dataset, and neither may reach clients, so only an
       // anonymous bare URL names a source that environments share. Its path is kept as is.
       ...(config.kind === "http" &&
+      !magpie &&
       url &&
       /^https?:$/.test(url.protocol) &&
       !url.search &&
@@ -216,6 +222,8 @@ export const make = Effect.gen(function* () {
         : {}),
       checkedAt,
     } as const;
+    if (magpie && config.managementKey !== "")
+      return { ...base, accounts: [], error: "本机 Magpie 额度查询不使用密钥。" };
     const managementKey = yield* readManagementKey(config);
     if (config.kind === "http") {
       if (!url || !/^https?:$/.test(url.protocol) || url.username || url.password) {
@@ -235,11 +243,23 @@ export const make = Effect.gen(function* () {
         )
         .pipe(
           Effect.flatMap(HttpClientResponse.filterStatusOk),
-          Effect.flatMap(decodeHttpQuotaResponse),
+          Effect.flatMap((response) =>
+            decodeHttpQuotaResponse(response, magpie ? checkedAt : undefined),
+          ),
           Effect.provideService(FetchHttpClient.RequestInit, { redirect: "error" }),
           Effect.timeout("10 seconds"),
           Effect.result,
         );
+      if (magpie && (result._tag === "Failure" || result.success.accounts.length === 0)) {
+        return {
+          ...base,
+          accounts: [],
+          error:
+            result._tag === "Failure"
+              ? "无法读取本机 Magpie 的订阅额度。"
+              : "Magpie 未提供 Codex 订阅额度。",
+        };
+      }
       return result._tag === "Success"
         ? { ...base, accounts: [], quotaAccounts: result.success.accounts }
         : { ...base, accounts: [], error: "Could not read the HTTP quota source." };

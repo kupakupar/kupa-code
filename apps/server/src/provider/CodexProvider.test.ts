@@ -19,6 +19,7 @@ import {
   checkCodexProviderStatus,
   codexCustomEndpoint,
   codexRoutesSpendNativeQuota,
+  codexSubscriptionOnly,
   codexSupportedRuntimeModes,
   makeCodexSkillsProbe,
   mapCodexModelCapabilities,
@@ -346,6 +347,38 @@ it("marks the most preferred available model as default", () => {
       { slug: "gpt-5.4", isDefault: undefined },
     ],
   );
+});
+
+it("keeps a signed-in subscription separate from Magpie execution even at 100% or offline", () => {
+  const checkedAt = "2026-07-01T00:00:00Z";
+  const proxy = {
+    model_provider: "magpie",
+    model_providers: { magpie: { base_url: "http://127.0.0.1:3425/v1" } },
+  };
+  assert.isFalse(
+    codexRoutesSpendNativeQuota(
+      {
+        account: { type: "chatgpt", email: "fixture@example.invalid", planType: "pro" },
+        requiresOpenaiAuth: true,
+      },
+      proxy,
+    ),
+  );
+  const limits = codexSubscriptionOnly(checkedAt, {
+    snapshot: {
+      limitId: "codex",
+      primary: { usedPercent: 100, resetsAt: 1_784_000_000, windowDurationMins: 300 },
+    },
+    resetCredits: null,
+  });
+  assert.isEmpty(limits.windows);
+  assert.equal(limits.unavailable?.reason, "unsupported");
+  assert.equal(limits.subscription.windows[0]?.usedPercent, 100);
+  assert.equal(limits.subscription.checkedAt, checkedAt);
+  assert.isDefined(limits.subscription.windows[0]?.resetsAt);
+  const failed = codexSubscriptionOnly(checkedAt, { failure: "unreachable" });
+  assert.equal(failed.subscription.unavailable?.reason, "probeFailed");
+  assert.isEmpty(failed.subscription.windows);
 });
 
 it("reports native quota only for an OpenAI login on a native route", () => {

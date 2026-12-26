@@ -140,6 +140,19 @@ export const codexRoutesSpendNativeQuota = (
 ): boolean =>
   account.requiresOpenaiAuth && account.account?.type !== "apiKey" && routesToNativeOpenai(config);
 
+// Query through the signed-in app-server only. The subscription must never gate a routed turn.
+export function codexSubscriptionOnly(checkedAt: string, reading: CodexRateLimitsProbe) {
+  const subscription =
+    "failure" in reading
+      ? makeUnavailableUsageLimits({ checkedAt, reason: "probeFailed", message: reading.failure })
+      : codexRateLimitsToLimits({
+          checkedAt,
+          snapshot: reading.snapshot,
+          rateLimitsByLimitId: reading.rateLimitsByLimitId,
+        });
+  return { ...makeUnavailableUsageLimits({ checkedAt, reason: "unsupported" }), subscription };
+}
+
 const CODEX_APP_SERVER_PROBE_FORCE_KILL_AFTER = "2 seconds" as const;
 const CODEX_CATALOG_REFRESH_TIMEOUT_MS = 3_000;
 const CODEX_CONFIG_PROBE_TIMEOUT_MS = 3_000;
@@ -824,14 +837,18 @@ const probeCodexAppServerProvider = Effect.fn("probeCodexAppServerProvider")(fun
       ).pipe(
         Effect.catch(() => Effect.logDebug("Codex config read failed.").pipe(Effect.as(undefined))),
         Effect.flatMap((config) => {
-          // Only a confirmed native route may probe or publish the login's quota.
           const nativeUsage =
             !input.skipNativeUsage &&
             config !== undefined &&
             codexRoutesSpendNativeQuota(accountResponse, config.config);
-          const readUsage: Effect.Effect<CodexRateLimitsProbe | undefined> = nativeUsage
-            ? readCodexRateLimits(client, deadlineMs)
-            : Effect.undefined;
+          const subscription =
+            !input.skipNativeUsage &&
+            config !== undefined &&
+            accountResponse.account?.type === "chatgpt";
+          const readUsage: Effect.Effect<CodexRateLimitsProbe | undefined> =
+            nativeUsage || subscription
+              ? readCodexRateLimits(client, deadlineMs)
+              : Effect.undefined;
           return readUsage.pipe(
             Effect.map((rateLimits) => ({
               config: config?.config,
@@ -1068,7 +1085,10 @@ export const probeCodexUsageLimits = Effect.fn("probeCodexUsageLimits")(function
         }
         if (!codexRoutesSpendNativeQuota(accountResponse, configResponse.config)) {
           return {
-            usageLimits: makeUnavailableUsageLimits({ checkedAt, reason: "unsupported" }),
+            usageLimits:
+              accountResponse.account?.type === "chatgpt"
+                ? codexSubscriptionOnly(checkedAt, yield* readCodexRateLimits(client, deadlineMs))
+                : makeUnavailableUsageLimits({ checkedAt, reason: "unsupported" }),
             ...(baseAuth ? { auth: baseAuth } : {}),
           };
         }
@@ -1351,21 +1371,25 @@ export const checkCodexProviderStatus = Effect.fn("checkCodexProviderStatus")(fu
   // Sign-in guidance still applies when Codex itself says it needs an OpenAI login.
   const probeFailed = snapshot.rateLimits !== undefined && "failure" in snapshot.rateLimits;
   const usageLimits =
-    !snapshot.nativeUsage && !accountStatus.message && !probeFailed
-      ? makeUnavailableUsageLimits({ checkedAt, reason: "unsupported" })
-      : snapshot.rateLimits === undefined || "failure" in snapshot.rateLimits
-        ? makeUnavailableUsageLimits({
-            checkedAt,
-            reason: "probeFailed",
-            ...(accountStatus.message ? { message: accountStatus.message } : {}),
-            ...(snapshot.rateLimits ? { message: snapshot.rateLimits.failure } : {}),
-          })
-        : codexRateLimitsToLimits({
-            snapshot: snapshot.rateLimits.snapshot,
-            rateLimitsByLimitId: snapshot.rateLimits.rateLimitsByLimitId,
-            resetCredits: snapshot.rateLimits.resetCredits,
-            checkedAt,
-          });
+    !snapshot.nativeUsage &&
+    snapshot.account.account?.type === "chatgpt" &&
+    snapshot.rateLimits !== undefined
+      ? codexSubscriptionOnly(checkedAt, snapshot.rateLimits)
+      : !snapshot.nativeUsage && !accountStatus.message && !probeFailed
+        ? makeUnavailableUsageLimits({ checkedAt, reason: "unsupported" })
+        : snapshot.rateLimits === undefined || "failure" in snapshot.rateLimits
+          ? makeUnavailableUsageLimits({
+              checkedAt,
+              reason: "probeFailed",
+              ...(accountStatus.message ? { message: accountStatus.message } : {}),
+              ...(snapshot.rateLimits ? { message: snapshot.rateLimits.failure } : {}),
+            })
+          : codexRateLimitsToLimits({
+              snapshot: snapshot.rateLimits.snapshot,
+              rateLimitsByLimitId: snapshot.rateLimits.rateLimitsByLimitId,
+              resetCredits: snapshot.rateLimits.resetCredits,
+              checkedAt,
+            });
 
   return buildServerProvider({
     presentation: snapshot.supportedRuntimeModes

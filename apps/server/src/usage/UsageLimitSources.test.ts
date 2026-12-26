@@ -139,6 +139,89 @@ it.effect("keeps malformed source URLs encodable for config subscribers", () =>
   ),
 );
 
+it.effect(
+  "isolates local Magpie subscriptions from API balances, routing, and invalid or expired readings",
+  () => {
+    const url = "http://127.0.0.1:3425/v1/magpie/quotas";
+    const source = { kind: "http" as const, url, managementKey: "", enabled: true };
+    let fail = false;
+    const client = HttpClient.make((request, endpoint) =>
+      Effect.gen(function* () {
+        expect(endpoint.href).toBe(url);
+        expect(request.headers.authorization).toBeUndefined();
+        const now = DateTime.toEpochMillis(yield* DateTime.now);
+        const entry = {
+          provider: "codex",
+          kind: "subscription",
+          windows: [
+            {
+              name: "Weekly",
+              remaining: 76,
+              resetsAt: DateTime.formatIso(DateTime.makeUnsafe(now + 3600_000)),
+            },
+          ],
+        };
+        return HttpClientResponse.fromWeb(
+          request,
+          Response.json(
+            [
+              { ...entry, user: "first" },
+              { ...entry, user: "second", windows: [{ name: "5 hours", used: 100 }] },
+              { ...entry, kind: "balance" },
+              { ...entry, kind: "plan" },
+              { ...entry, provider: "another" },
+              { ...entry, error: "sensitive diagnostic" },
+              { ...entry, asOf: DateTime.formatIso(DateTime.makeUnsafe(now - 660_000)) },
+              {
+                ...entry,
+                windows: [
+                  {
+                    name: "Expired",
+                    used: 40,
+                    resetsAt: DateTime.formatIso(DateTime.makeUnsafe(now)),
+                  },
+                  { name: "Invalid", used: 101 },
+                ],
+              },
+            ],
+            { status: fail ? 503 : 200 },
+          ),
+        );
+      }),
+    );
+    return Effect.gen(function* () {
+      const sources = yield* UsageLimitSources.make;
+      yield* sources.refresh;
+      const [s] = yield* sources.current;
+      expect(s?.accounts).toEqual([]);
+      expect(s?.endpoint).toBeUndefined();
+      expect(s?.quotaAccounts?.map((a) => [a.status, a.windows.map((w) => w.usedPercent)])).toEqual(
+        [
+          ["available", [24]],
+          ["available", [100]],
+          ["unavailable", []],
+          ["stale", []],
+          ["unavailable", []],
+        ],
+      );
+      expect(JSON.stringify(s)).not.toMatch(/first|second|sensitive diagnostic/);
+      fail = true;
+      yield* sources.refresh;
+      const [failed] = yield* sources.current;
+      expect(failed?.error).toContain("Magpie");
+      expect(failed?.quotaAccounts).toBeUndefined();
+    }).pipe(
+      Effect.provide(
+        layerUsageTestEnv(
+          { usageLimitSources: { [UsageLimitSourceId.make("local")]: source } },
+          client,
+        ),
+      ),
+      Effect.scoped,
+    );
+  },
+);
+
 it.effect("publishes validated HTTP quotas as display-only accounts", () => {
   const window = { id: "monthly", kind: "monthly", label: "Monthly", usedPercent: 35 };
   const accounts = [

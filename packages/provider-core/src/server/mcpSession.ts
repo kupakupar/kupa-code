@@ -23,6 +23,24 @@ export const CODEX_DIRECT_ONLY_T3_TOOL_SET: ReadonlySet<string> = new Set(
 
 export type McpToolExposureMode = "deferred" | "deferred-proxy";
 
+// Keep pre-existing custom servers out of built-in allowlists. Rename only at the
+// provider boundary, after OAuth and gateway routing have used the stored name.
+export function providerMcpServers(
+  servers: ReadonlyArray<ResolvedMcpServer>,
+): ReadonlyArray<ResolvedMcpServer> {
+  const reserved = (name: string) => /^kupa[-_]code(?:[-_]direct)?$/iu.test(name);
+  if (!servers.some((server) => reserved(server.name))) return servers;
+  const taken = new Set(servers.map((server) => server.name));
+  return servers.map((server) => {
+    if (!reserved(server.name)) return server;
+    const base = `custom-${server.name}`;
+    let name = base;
+    for (let i = 2; taken.has(name); i++) name = `${base}-${i}`;
+    taken.add(name);
+    return { ...server, name };
+  });
+}
+
 export function parseMcpToolExposureMode(
   value: string | undefined,
 ): McpToolExposureMode | undefined {
