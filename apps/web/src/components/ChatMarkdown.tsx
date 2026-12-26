@@ -80,6 +80,7 @@ import * as Option from "effect/Option";
 import * as Schema from "effect/Schema";
 import { AsyncResult, Atom } from "effect/reactivity";
 import React, {
+  lazy,
   Suspense,
   type ComponentProps,
   type ClipboardEvent as ReactClipboardEvent,
@@ -262,6 +263,10 @@ import {
   nodeToPlainText,
 } from "./chat/MarkdownCodeBlock.logic";
 import { reportMarkdownActionFailure } from "./chat/markdownActionFailure";
+import { fencedPatch } from "~/kupa/model/diffFence";
+import { trackRequiredChunkLoad } from "../lib/chunkReloadGuard";
+
+const DiffFence = lazy(() => trackRequiredChunkLoad(() => import("~/kupa/design/DiffFence")));
 
 const isAssetNotFoundError = Schema.is(AssetWorkspaceAssetNotFoundError);
 
@@ -2230,9 +2235,13 @@ const CHAT_MARKDOWN_COMPONENTS = {
   pre: function MarkdownPre({ node, children, ...props }) {
     const gt = useGT();
     const {
+      cwd,
       resolvedTheme,
       diffThemeName,
       expandMedia,
+      fileLinkChip,
+      homeDirectory,
+      imageBaseDir,
       isStreaming,
       onRunShellCommand,
       previewMarkdownFences,
@@ -2266,6 +2275,46 @@ const CHAT_MARKDOWN_COMPONENTS = {
         </Suspense>
       </RenderErrorBoundary>
     );
+    const diff =
+      /^(?:diff|patch)$/i.test(language) && !isStreaming
+        ? fencedPatch(codeBlock.code, fenceTitle)
+        : null;
+    if (diff !== null) {
+      const place = diff.path === null ? null : `${diff.path}:${diff.line}`;
+      const link =
+        place === null
+          ? null
+          : resolveInlineCodeFileLinkMeta(place, cwd, imageBaseDir ?? cwd, homeDirectory);
+      return (
+        <MarkdownCodeBlock
+          code={codeBlock.code}
+          language={language}
+          fenceTitle={diff.path}
+          theme={resolvedTheme}
+          isStreaming={false}
+          title={
+            link === null || place === null ? undefined : (
+              <span className="min-w-0 truncate text-xs">
+                {fileLinkChip(link, `\`${place}\``, false)}
+              </span>
+            )
+          }
+        >
+          {(wrapped) => (
+            <RenderErrorBoundary resetKeys={[diff.patch]} fallback={highlightedCode}>
+              <Suspense fallback={highlightedCode}>
+                <DiffFence
+                  patch={diff.patch}
+                  theme={resolvedTheme}
+                  wrapped={wrapped}
+                  fallback={highlightedCode}
+                />
+              </Suspense>
+            </RenderErrorBoundary>
+          )}
+        </MarkdownCodeBlock>
+      );
+    }
     if (language === "mermaid") {
       return (
         <MarkdownMermaidCodeBlock

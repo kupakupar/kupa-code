@@ -1,5 +1,12 @@
 import { useGT } from "gt-react";
-import { PlayIcon, WrapTextIcon, CheckIcon, CopyIcon } from "lucide-react";
+import {
+  CheckIcon,
+  ChevronDownIcon,
+  ChevronRightIcon,
+  CopyIcon,
+  PlayIcon,
+  WrapTextIcon,
+} from "lucide-react";
 import { toHtml } from "hast-util-to-html";
 import React, { use, useEffect, useState, type ReactNode } from "react";
 
@@ -36,6 +43,11 @@ const highlightedCodeCache = new LRUCache<string>(
   MAX_HIGHLIGHT_CACHE_ENTRIES,
   MAX_HIGHLIGHT_CACHE_MEMORY_BYTES,
 );
+
+/** Shorter blocks cost less to read past than to fold. */
+const FOLDABLE_LINES = 12;
+/** Blocks the user folded, by their code, so scrolling away and back does not open them again. */
+const foldedBlocks = new Set<string>();
 
 const THREAD_FIND_IGNORE_PROPS = {
   "data-thread-find-ignore": "",
@@ -138,6 +150,7 @@ export function MarkdownCodeBlock({
   onRunShellCommand,
   isStreaming,
   viewToggle,
+  title,
   canWrap = true,
   diagram = false,
   children,
@@ -149,9 +162,11 @@ export function MarkdownCodeBlock({
   onRunShellCommand?: ((command: string) => void) | undefined;
   isStreaming: boolean;
   viewToggle?: ReactNode;
+  /** Replaces the file name or language. */
+  title?: ReactNode;
   canWrap?: boolean;
   diagram?: boolean;
-  children: ReactNode;
+  children: ReactNode | ((wrapped: boolean) => ReactNode);
 }) {
   const gt = useGT();
   const { copyToClipboard, isCopied: copied } = useCopyToClipboard({
@@ -171,6 +186,11 @@ export function MarkdownCodeBlock({
   const wrapped = wrapOverride ?? defaultWrapped;
   const wrapLabel = wrapped ? gt`Disable line wrap` : gt`Wrap lines`;
   const copyLabel = copied ? gt`Copied` : gt`Copy code`;
+  const lineCount = code.trimEnd().split("\n").length;
+  const [folded, setFolded] = useState(() => foldedBlocks.has(code));
+  const isFolded = folded && !isStreaming;
+  const foldLabel = isFolded ? gt`Expand code` : gt`Collapse code`;
+  const body = typeof children === "function" ? children(canWrap && wrapped) : children;
   const command = code.trim();
   const canRun =
     onRunShellCommand !== undefined &&
@@ -209,7 +229,7 @@ export function MarkdownCodeBlock({
           {viewToggle}
           {copyButton}
         </div>
-        {children}
+        {body}
       </div>
     );
   }
@@ -220,14 +240,45 @@ export function MarkdownCodeBlock({
       fenceTitle={fenceTitle}
       theme={theme}
       wrapped={canWrap && wrapped}
-      headerProps={THREAD_FIND_IGNORE_PROPS}
+      title={title}
+      headerProps={
+        isFolded ? { ...THREAD_FIND_IGNORE_PROPS, className: "pb-1.5" } : THREAD_FIND_IGNORE_PROPS
+      }
       actions={
         <span
-          className="flex items-center gap-0.5"
+          className="flex shrink-0 items-center gap-0.5"
           role="toolbar"
           aria-label={gt`Code block actions`}
         >
-          {canWrap ? (
+          {isFolded ? (
+            <span className="pe-1 text-2xs">{gt`Lines: ${{ count: lineCount }}`}</span>
+          ) : null}
+          {!isStreaming && lineCount > FOLDABLE_LINES ? (
+            <SharedTooltipTrigger
+              label={foldLabel}
+              render={
+                <Button
+                  type="button"
+                  variant="ghost-muted"
+                  size="icon-xs"
+                  aria-expanded={!isFolded}
+                  onClick={() => {
+                    if (isFolded) foldedBlocks.delete(code);
+                    else foldedBlocks.add(code);
+                    setFolded(!isFolded);
+                  }}
+                  aria-label={foldLabel}
+                />
+              }
+            >
+              {isFolded ? (
+                <ChevronRightIcon className="size-3" />
+              ) : (
+                <ChevronDownIcon className="size-3" />
+              )}
+            </SharedTooltipTrigger>
+          ) : null}
+          {canWrap && !isFolded ? (
             <SharedTooltipTrigger
               label={wrapLabel}
               render={
@@ -265,7 +316,7 @@ export function MarkdownCodeBlock({
         </span>
       }
     >
-      {children}
+      {isFolded ? null : body}
     </MarkdownCodeBlockFrame>
   );
 }

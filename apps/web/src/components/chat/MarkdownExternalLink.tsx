@@ -11,6 +11,7 @@ import { sourceControlIcon } from "../../sourceControlPresentation";
 const MARKDOWN_LINK_FAVICON_CLASS_NAME = "inline-block size-[14px] [vertical-align:-0.125em]";
 
 const failedFaviconHosts = new Set<string>();
+const loadedFaviconHosts = new Set<string>();
 
 function sourceControlHostIcon(host: string): ReactNode {
   const definition = sourceControlClients.findByPublicDomain(host);
@@ -21,6 +22,8 @@ function sourceControlHostIcon(host: string): ReactNode {
 
 const MarkdownLinkFavicon = memo(function MarkdownLinkFavicon({ host }: { host: string }) {
   const [failedHost, setFailedHost] = useState<string | null>(null);
+  const [loadedHost, setLoadedHost] = useState<string | null>(null);
+  const isLoaded = loadedHost === host || loadedFaviconHosts.has(host);
   const brandIcon = sourceControlHostIcon(host);
   const faviconUrl = brandIcon ? null : faviconUrlForOrigin(`https://${host}`);
   return (
@@ -30,17 +33,24 @@ const MarkdownLinkFavicon = memo(function MarkdownLinkFavicon({ host }: { host: 
       ) : faviconUrl === null || failedHost === host || failedFaviconHosts.has(host) ? (
         <GlobeIcon className={MARKDOWN_LINK_FAVICON_CLASS_NAME} />
       ) : (
-        <img
-          src={faviconUrl}
-          alt=""
-          loading="lazy"
-          draggable={false}
-          className={cn(MARKDOWN_LINK_FAVICON_CLASS_NAME, "rounded-sm")}
-          onError={() => {
-            failedFaviconHosts.add(host);
-            setFailedHost(host);
-          }}
-        />
+        <>
+          {/* Where the icon service cannot be reached, the request hangs rather than fails. */}
+          {isLoaded ? null : <GlobeIcon className={MARKDOWN_LINK_FAVICON_CLASS_NAME} />}
+          <img
+            src={faviconUrl}
+            alt=""
+            draggable={false}
+            className={cn(MARKDOWN_LINK_FAVICON_CLASS_NAME, "rounded-sm", !isLoaded && "hidden")}
+            onLoad={() => {
+              loadedFaviconHosts.add(host);
+              setLoadedHost(host);
+            }}
+            onError={() => {
+              failedFaviconHosts.add(host);
+              setFailedHost(host);
+            }}
+          />
+        </>
       )}
     </span>
   );
