@@ -2375,6 +2375,10 @@ it("shows an approval's characters that a screen would not draw, and the beginni
     .element(page.elementLocator(cut!).getByText("Scroll each part to read all of it."))
     .toBeVisible();
   expect(cut!.textContent).not.toContain("Scroll to read");
+
+  // What is left out can be read before it is approved.
+  await page.elementLocator(cut!).getByRole("button", { name: "Show more" }).click();
+  await expect.poll(() => beginning.querySelectorAll("span").length).toBe(4_000);
 });
 
 it("shows Kupa Code's push hooks approval as its own question and another server's as before", async () => {

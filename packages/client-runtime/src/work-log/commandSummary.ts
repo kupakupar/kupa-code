@@ -197,7 +197,6 @@ const testAction = (args: ReadonlyArray<string>): Action => {
 };
 
 const GIT: Readonly<Record<string, Kind>> = {
-  add: "commit",
   commit: "commit",
   push: "push",
   merge: "merge",
@@ -215,7 +214,7 @@ const GIT: Readonly<Record<string, Kind>> = {
   mv: "write",
   clone: "fetch",
   fetch: "fetch",
-  pull: "fetch",
+  pull: "merge",
   diff: "changes",
   log: "history",
   reflog: "history",
@@ -226,13 +225,26 @@ const GIT: Readonly<Record<string, Kind>> = {
   "ls-tree": "list",
 };
 
+const GIT_LOOKS = new Set(
+  "status describe rev-parse rev-list remote config help version ls-remote check-ignore merge-base var for-each-ref show-ref name-rev count-objects".split(
+    " ",
+  ),
+);
+/** Options before the Git command that take their value as the next word. */
+const GIT_VALUE_OPTION = /^(?:-C|-c|--(?:git-dir|work-tree|namespace|config-env|super-prefix))$/u;
+
 function gitAction(args: ReadonlyArray<string>): Action {
   let at = 0;
   while (at < args.length && args[at]!.startsWith("-")) {
-    at += args[at] === "-C" || args[at] === "-c" ? 2 : 1;
+    at += GIT_VALUE_OPTION.test(args[at]!) ? 2 : 1;
   }
   const command = args[at];
   const rest = args.slice(at + 1);
+  if (
+    rest.includes("--dry-run") ||
+    (command === "clean" && rest.some((arg) => /^-[a-z]*n/u.test(arg)))
+  )
+    return { kind: "status" };
   const [first, second] = values(rest);
   if (command === "show" || command === "cat-file") {
     const [commit, path] = first?.split(/:(?!\/\/)/u) ?? [];
@@ -252,7 +264,12 @@ function gitAction(args: ReadonlyArray<string>): Action {
             second !== undefined;
     return { kind: changes ? "worktree" : "status" };
   }
-  return { kind: GIT[command ?? ""] ?? "status" };
+  const kind = GIT[command ?? ""];
+  if (kind !== undefined) return { kind };
+  // One it does not know may well change something, so it is named and not called a look.
+  return command === undefined || GIT_LOOKS.has(command)
+    ? { kind: "status" }
+    : { kind: "run", target: shortTarget(`git ${command}`) };
 }
 
 const PACKAGE_MANAGERS = new Set(["npm", "pnpm", "yarn", "bun", "vp", "vpr", "npx", "vpx", "uv"]);
@@ -503,6 +520,9 @@ function programAction(
     };
   }
   const kind = PROGRAMS[program];
+  // PowerShell only says what it would do.
+  if (kind !== undefined && args.some((arg) => /^-whatif(?::\$true)?$/iu.test(arg)))
+    return { kind: "list" };
   if (kind === "request") {
     const url = args.map((arg) => /^https?:\/\/([^/:?#$]+)/iu.exec(arg)?.[1]).find(Boolean);
     return { kind, target: shortTarget(url) };
@@ -585,6 +605,8 @@ function commandActions(command: string): ReadonlyArray<Action> {
   collect(commandDisplayText(command).slice(0, MAX_SCRIPT), actions, new Map(), 0);
   // A pause between two things is not one of them.
   if (actions.size > 1) actions.delete("wait");
+  // Staging is a part of committing.
+  if (actions.has("commit") && actions.get("run")?.target === "git add") actions.delete("run");
   return [...actions.values()].sort((a, b) => RANK.indexOf(a.kind) - RANK.indexOf(b.kind));
 }
 

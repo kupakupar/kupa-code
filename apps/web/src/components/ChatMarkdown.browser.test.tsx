@@ -544,6 +544,7 @@ it("treats a thread link on the app's own origin as a thread, not a web page", a
       cwd={undefined}
       text={[
         "- [Hosted](https://app.t3.codes/threads/env-1/thread-1)",
+        "- [Desktop](kupacode://threads/env-1/thread-1)",
         `- [Short](${origin}/env-1/thread-1)`,
         `- [Canonical](${origin}/threads/env-1/thread-1)`,
         `- [Elsewhere](${otherPort.origin}/threads/env-1/thread-1)`,
@@ -555,6 +556,7 @@ it("treats a thread link on the app's own origin as a thread, not a web page", a
     (anchor) => anchor.textContent,
   );
   expect(webLinks).toEqual(["Elsewhere"]);
+  expect(screen.container.querySelector("a[href^='kupacode:']")).toBeNull();
 });
 
 it("keeps a relative workflow run link in the app instead of opening a new window", async () => {

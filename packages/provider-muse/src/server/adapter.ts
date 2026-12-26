@@ -25,7 +25,7 @@ import {
 } from "@t3tools/contracts";
 import type { MuseSettings } from "../settings.ts";
 import { imageMimeTypeFromBytes } from "@t3tools/shared/image";
-import { trackAgentProcess, AgentScope } from "@t3tools/shared/AgentScope";
+import { AgentScope, releaseRefusedSpawn, trackAgentProcess } from "@t3tools/shared/AgentScope";
 import { getModelSelectionStringOptionValue } from "@t3tools/shared/model";
 import { formatDuration } from "@t3tools/shared/orchestrationTiming";
 import * as Cause from "effect/Cause";
@@ -1760,6 +1760,7 @@ export const makeMuseAdapter = Effect.fn("makeMuseAdapter")(function* (
             },
             options.createHost,
           ).pipe(
+            Effect.tapError((error) => releaseRefusedSpawn(agentScope, scopeUnit, error)),
             Effect.mapError(
               (error) =>
                 new ProviderAdapter.ProviderAdapterOpenSessionError({

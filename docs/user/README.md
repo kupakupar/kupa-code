@@ -5,6 +5,8 @@ slug: index
 
 # T3 Code User Guide
 
+> Kupa Code is an independent project derived from T3 Code (MIT). These pages are T3 Code's own guide, kept as the reference for the features both share. Their addresses, commands, mobile apps and hosted services are T3 Code's, not Kupa Code's. For Kupa Code itself, start at the [project README](../../README.md).
+
 Welcome to T3 Code. This guide explains how T3 Code works, what you need before starting, what to expect, and where to find documentation for every feature.
 
 ## How T3 Code works

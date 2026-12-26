@@ -58,6 +58,8 @@ export interface AgentScopeShape {
   /** Synchronous SDK callbacks must reserve a slot before spawning, even before a PID exists. */
   readonly windowsLaunch?: {
     readonly reserve: (agent: string, threadId?: string) => string | undefined;
+    /** Only for a launch the system refused: with no process there is nothing to verify. */
+    readonly release: (unit: string) => void;
     /** One way, on a backend already committed to shutting down. */
     readonly seal: () => void;
   };
@@ -86,6 +88,27 @@ export interface AgentScopeShape {
    */
   readonly clear: (threadId: string) => Effect.Effect<void>;
 }
+
+/** Node names the `spawn` syscall only when no process was created. A lost launcher thread does not. */
+function spawnWasRefused(error: unknown): boolean {
+  for (let cause = error, depth = 0; depth < 4; depth += 1) {
+    if (typeof cause !== "object" || cause === null) return false;
+    const syscall: unknown = Reflect.get(cause, "syscall");
+    if (typeof syscall === "string" && syscall.startsWith("spawn")) return true;
+    cause = Reflect.get(cause, "reason") ?? Reflect.get(cause, "cause");
+  }
+  return false;
+}
+
+/** Drops the slot of a launch that never happened, so it is not reported as unverified forever. */
+export const releaseRefusedSpawn = (
+  { windowsLaunch }: AgentScopeShape,
+  unit: string | undefined,
+  error: unknown,
+) =>
+  Effect.sync(() => {
+    if (unit !== undefined && spawnWasRefused(error)) windowsLaunch?.release(unit);
+  });
 
 export function trackAgentProcess(
   { processes }: AgentScopeShape,

@@ -25,6 +25,14 @@ const MINUTE_MS = 60_000;
 export const workStartedAt = ({ thread }: GroupChatMember) =>
   thread.runtime?.activityStartedAt ?? thread.latestRun?.startedAt ?? null;
 
+/** Where its current run starts. A run that was woken shares its clock with the one before it. */
+const runStartedAt = (member: GroupChatMember) => {
+  const { latestRun, runtime } = member.thread;
+  return latestRun !== null && latestRun.runId === runtime?.activeRunId
+    ? latestRun.startedAt
+    : workStartedAt(member);
+};
+
 /** "12 min", or null within the first minute. */
 export function useElapsed() {
   const gt = useGT();
@@ -162,7 +170,8 @@ export function MemberWork({
   const titleOf = useStepTitle(member);
   const steps = useRunTaskList(member);
   const startedAt = workStartedAt(member);
-  const progress = workProgress(items, member.key, startedAt, titleOf);
+  const since = runStartedAt(member);
+  const progress = workProgress(items, member.key, since, titleOf);
   const { said } = progress;
   const translated = useTranslatedOpening(said?.text ?? "", false);
   const words = said === null ? "" : markdownPlainText((translated ?? said.text).slice(0, 1500));
@@ -174,7 +183,7 @@ export function MemberWork({
       : progress.now.kind === "step"
         ? titleOf(progress.now.entry)
         : m(progress.now.kind === "thinking" ? msg("Thinking") : msg("Writing a reply"));
-  const quietSince = progress.lastAt ?? startedAt;
+  const quietSince = progress.lastAt ?? since;
   const quiet =
     progress.now?.kind !== "step" && quietSince !== null && now - Date.parse(quietSince) >= QUIET_MS
       ? elapsed(quietSince)

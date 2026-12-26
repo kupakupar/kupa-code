@@ -465,13 +465,14 @@ function GroupConversation({
         deliveries.some(({ memberKey }) => memberKey === key),
       );
       if (recipients.length === 0) return null;
-      const blocked = tracking.blocked(recipients);
+      // Later changes need every member's server, so tracking does not start without them.
+      const blocked = tracking.blocked(group.members);
       return {
         tracked: false,
         toggle: (text) => void tracking.track(id, text, recipients),
         unavailable:
-          allowed(recipients).length < recipients.length
-            ? gt`You can only view some of the members this went to.`
+          allowed(group.members).length < group.members.length
+            ? gt`You can only view some of the members of this group.`
             : blocked === "outdated"
               ? gt`A server these members run on is too old for this. Update Kupa Code there first.`
               : blocked === "unreachable"

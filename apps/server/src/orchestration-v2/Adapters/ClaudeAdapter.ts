@@ -104,7 +104,7 @@ import {
   MCP_APP_OUTPUT_KEY,
   mcpAppToolResourceUri,
 } from "@t3tools/shared/mcpApp";
-import { AgentScope } from "@t3tools/shared/AgentScope";
+import { AgentScope, releaseRefusedSpawn } from "@t3tools/shared/AgentScope";
 import * as LaunchedChild from "../../process/launchedChild.ts";
 import * as ProviderProcesses from "../../process/providerProcesses.ts";
 import * as SpawnWorker from "../../process/SpawnWorker.ts";
@@ -1918,7 +1918,7 @@ export const makeClaudeQueryRunner = (
               windowsHide: true,
             });
           } catch (error) {
-            if (job !== undefined) runFork(agentScope.stop(job));
+            if (job !== undefined) agentScope.windowsLaunch?.release(job);
             throw error;
           }
           const hold = (pid: number) =>
@@ -1935,8 +1935,13 @@ export const makeClaudeQueryRunner = (
           if (child.pid !== undefined) hold(child.pid);
           else {
             child.once("spawn", () => child.pid !== undefined && hold(child.pid));
-            child.once("error", () => {
-              if (child.pid === undefined && job !== undefined) runFork(agentScope.stop(job));
+            child.once("error", (error) => {
+              if (child.pid !== undefined || job === undefined) return;
+              runFork(
+                releaseRefusedSpawn(agentScope, job, error).pipe(
+                  Effect.andThen(agentScope.stop(job)),
+                ),
+              );
             });
           }
           child.stderr.setEncoding("utf8").on("data", (chunk: string) => options.stderr?.(chunk));

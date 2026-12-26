@@ -33,6 +33,12 @@ describe("commandSummary", () => {
     ["for i in 1 2 3; do timeout 25 git push -q origin main && break; done", "Push commits"],
     ["cmd /c rmdir build", "Delete files"],
     ["git reset --hard HEAD~1", "Switch or restore the Git working tree"],
+    ["git --git-dir .git push origin demo", "Push commits"],
+    ["git pull --rebase", "Merge changes"],
+    ["git clean -nd", "Check Git status"],
+    ["git add -A", "Run git add"],
+    ["git bisect start", "Run git bisect"],
+    ["Remove-Item dist -Recurse -WhatIf", "List files"],
     [
       "git add -A; git commit -m x; git push; rm -rf dist; npm test",
       "Delete files, Push commits and 2 more",
@@ -49,5 +55,7 @@ describe("commandSummary", () => {
   it("tells work from looking", () => {
     expect(commandDoesWork("git status; rg foo; cat a.ts")).toBe(false);
     expect(commandDoesWork("git status; npm test")).toBe(true);
+    expect(commandDoesWork("git --git-dir .git push origin demo")).toBe(true);
+    expect(commandDoesWork("git clean -nd")).toBe(false);
   });
 });

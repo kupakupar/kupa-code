@@ -164,6 +164,13 @@ const APPROVAL_TEXT_LIMIT: ApprovalTextLimit = {
   tailNamedRuns: 200,
 };
 
+/** The limit doubled `steps` times, for a reader who asks to see more of the middle. */
+export const approvalTextLimit = (steps: number): ApprovalTextLimit => ({
+  ...APPROVAL_TEXT_LIMIT,
+  length: APPROVAL_TEXT_LIMIT.length * 2 ** steps,
+  namedRuns: APPROVAL_TEXT_LIMIT.namedRuns * 2 ** steps,
+});
+
 export interface ApprovalTextScan {
   /** The text, or its shown beginning when it is cut. A run of named characters is one part. */
   readonly parts: ReadonlyArray<ApprovalTextPart>;

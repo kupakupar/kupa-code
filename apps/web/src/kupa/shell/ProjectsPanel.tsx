@@ -442,7 +442,7 @@ export function ProjectsPanel() {
           isElectron && "drag-region",
         )}
       >
-        {overviews.length >= SEARCHABLE ? (
+        {overviews.length >= SEARCHABLE || query !== "" ? (
           <Input
             type="search"
             size="sm"

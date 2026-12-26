@@ -1,7 +1,7 @@
 import { imageMimeTypeFromBytes } from "@t3tools/shared/image";
 import * as HostProcess from "@t3tools/shared/HostProcess";
 import * as NodeUtil from "node:util";
-import { trackAgentProcess, AgentScope } from "@t3tools/shared/AgentScope";
+import { AgentScope, releaseRefusedSpawn, trackAgentProcess } from "@t3tools/shared/AgentScope";
 import { getModelSelectionStringOptionValue } from "@t3tools/shared/model";
 import { commandDescription } from "@t3tools/shared/toolActivity";
 import { readToolOutputImage } from "@t3tools/shared/toolOutput";
@@ -534,7 +534,7 @@ export const makePiAdapter = Effect.fn("makePiAdapter")(function* (options: PiAd
               scopeUnit === undefined
                 ? trackAgentProcess(agentScope, connectionScope, pid, "pi", input.threadId)
                 : agentScope.hold(scopeUnit, pid),
-          });
+          }).pipe(Effect.tapError((error) => releaseRefusedSpawn(agentScope, scopeUnit, error)));
           // Its tools carry T3CODE_THREAD_ID, so port discovery must scan while Pi runs.
           const trackAgent = host.trackAgent;
           if (trackAgent !== undefined) {

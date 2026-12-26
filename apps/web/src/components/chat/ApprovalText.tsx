@@ -1,9 +1,11 @@
 import {
   type ApprovalTextPart,
+  approvalTextLimit,
   approvalTextParts,
 } from "@t3tools/client-runtime/state/thread-requests";
 import { T, useGT, plural, part as gtPart } from "gt-react";
 import { useState } from "react";
+import { Button } from "~/components/ui/button";
 import { useFormattingLocale } from "~/i18n/I18nProvider";
 import { observeResize } from "~/lib/observeResize";
 import { cn } from "~/lib/utils";
@@ -26,7 +28,9 @@ export function ApprovalText({
   const locale = useFormattingLocale();
   const [clipped, setClipped] = useState(false);
   const [endClipped, setEndClipped] = useState(false);
-  const { parts, tail, hiddenLength } = approvalTextParts(text);
+  const [opened, setOpened] = useState({ text, steps: 0 });
+  const steps = opened.text === text ? opened.steps : 0;
+  const { parts, tail, hiddenLength } = approvalTextParts(text, approvalTextLimit(steps));
   const cut = hiddenLength > 0;
   return (
     <>
@@ -48,6 +52,9 @@ export function ApprovalText({
               },
             )} The text ends with:`}
           </span>
+          <Button size="xs" variant="outline" onClick={() => setOpened({ text, steps: steps + 1 })}>
+            <T>Show more</T>
+          </Button>
           <ApprovalTextBox
             parts={tail}
             className={className}

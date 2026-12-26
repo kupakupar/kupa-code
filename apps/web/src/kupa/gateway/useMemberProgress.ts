@@ -38,6 +38,18 @@ export function useRunTaskList({
     : [];
 }
 
+/** The last task list. A step that an earlier run left running is not running now. */
+function lastSteps(
+  projection: Parameters<typeof findLatestTaskList>[0],
+  activeRunId: string | null,
+): ReadonlyArray<OrchestrationV2PlanStep> {
+  const list = findLatestTaskList(projection);
+  if (list === null) return [];
+  return activeRunId === null || (list.reportedByRunId ?? list.runId) === activeRunId
+    ? list.steps
+    : list.steps.map((step) => (step.status === "running" ? { ...step, status: "pending" } : step));
+}
+
 /** What a member is in the middle of: its task list, what still runs, and the code it changed. */
 export function useMemberProgress(member: GroupChatMember): MemberProgress {
   const { thread, threadRef } = member;
@@ -52,7 +64,7 @@ export function useMemberProgress(member: GroupChatMember): MemberProgress {
         }),
   ).data;
   return {
-    steps: findLatestTaskList(projection)?.steps ?? [],
+    steps: lastSteps(projection, thread.runtime?.activeRunId ?? null),
     background: deriveThreadPendingBackgroundTasks(projection, thread).map((task) => ({
       id: task.taskId,
       text: task.description?.trim() || task.command?.trim() || null,

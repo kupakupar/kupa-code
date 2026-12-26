@@ -37,7 +37,7 @@ import {
   ServerSettingsError,
 } from "@t3tools/contracts";
 
-import { AgentScope } from "@t3tools/shared/AgentScope";
+import { AgentScope, releaseRefusedSpawn } from "@t3tools/shared/AgentScope";
 import { codexModelFamily, createModelCapabilities } from "@t3tools/shared/model";
 import { resolveSpawnCommand } from "@t3tools/shared/shell";
 import {
@@ -713,6 +713,7 @@ export const withCodexAppServerClient = Effect.fn("withCodexAppServerClient")(fu
       }),
     )
     .pipe(
+      Effect.tapError((error) => releaseRefusedSpawn(agents, unit, error)),
       Effect.mapError(
         (cause) =>
           new CodexErrors.CodexAppServerSpawnError({

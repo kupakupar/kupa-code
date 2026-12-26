@@ -37,7 +37,7 @@ import { isWindowsCommandNotFound } from "@t3tools/provider-core/server/snapshot
 import * as OpenCodeServerLedger from "./OpenCodeServerLedger.ts";
 import { collectStreamAsString } from "@t3tools/provider-core/server/snapshotProbe";
 import * as NetService from "@t3tools/shared/Net";
-import { trackAgentProcess, AgentScope } from "@t3tools/shared/AgentScope";
+import { AgentScope, releaseRefusedSpawn, trackAgentProcess } from "@t3tools/shared/AgentScope";
 import { imageMimeTypeFromBytes } from "@t3tools/shared/image";
 import * as HostProcess from "@t3tools/shared/HostProcess";
 import {
@@ -687,6 +687,7 @@ const makeOpenCodeRuntime = Effect.gen(function* () {
       )
       .pipe(
         Effect.provideService(Scope.Scope, runtimeScope),
+        Effect.tapError((error) => releaseRefusedSpawn(agentScope, launch.unit, error)),
         Effect.mapError(
           (cause) =>
             new OpenCodeRuntimeError({

@@ -6,7 +6,7 @@ import { useAgentPrograms } from "../gateway/agentPrograms";
 import { render, stubGlobal } from "../../../test/render";
 import { AgentPrograms } from "./AgentPrograms";
 
-const NONE_RUNNING = "None of the programs Kupa Code started is running.";
+const NONE_RUNNING = "No tracked agent program is running.";
 
 const report = (groups: DesktopAgentJobs["groups"]): DesktopAgentJobs => ({
   version: 1,

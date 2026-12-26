@@ -1,6 +1,6 @@
 import type { AgentMessage, InteractionUpdate, RunResult, SteerAckOutcome } from "@cursor/sdk";
 import * as ProviderEventLoggers from "@t3tools/provider-core/server/ProviderEventLoggers";
-import { trackAgentProcess, AgentScope } from "@t3tools/shared/AgentScope";
+import { AgentScope, releaseRefusedSpawn, trackAgentProcess } from "@t3tools/shared/AgentScope";
 import * as HostProcess from "@t3tools/shared/HostProcess";
 import * as Cause from "effect/Cause";
 import * as Deferred from "effect/Deferred";
@@ -184,16 +184,20 @@ export const makeCursorAgentSdkProcessRunner = Effect.fn("makeCursorAgentSdkProc
 
         const handle = yield* Scope.provide(
           Effect.acquireRelease(
-            spawner.spawn(
-              ChildProcess.make(wrapped.command, wrapped.args, {
-                stdin: { stream: "pipe", endOnDone: false },
-                stdout: "pipe",
-                stderr: "pipe",
-                env,
-                killSignal: "SIGTERM",
-                forceKillAfter: WORKER_EXIT_TIMEOUT,
-              }),
-            ),
+            spawner
+              .spawn(
+                ChildProcess.make(wrapped.command, wrapped.args, {
+                  stdin: { stream: "pipe", endOnDone: false },
+                  stdout: "pipe",
+                  stderr: "pipe",
+                  env,
+                  killSignal: "SIGTERM",
+                  forceKillAfter: WORKER_EXIT_TIMEOUT,
+                }),
+              )
+              .pipe(
+                Effect.tapError((error) => releaseRefusedSpawn(agentScope, wrapped.unit, error)),
+              ),
             (child) =>
               child
                 .kill()

@@ -550,7 +550,7 @@ export function useRequirements(group: GroupChat): GroupRequirements {
     },
     track: async (id, text, members) => {
       const scopes = requirementScopes(members);
-      if (!canSubmitToScopes(registry, gateway, group.id, scopes)) return;
+      if (!canSubmitToScopes(registry, gateway, group.id, expectedScopes)) return;
       await send(
         scopes.map((scope) => ({
           ...scope,

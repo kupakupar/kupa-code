@@ -22,6 +22,10 @@ describe("hostedPairing", () => {
     expect(hasHostedPairingRequest(url)).toBe(true);
   });
 
+  it("offers no hosted link in a build without a hosted app", () => {
+    expect(buildHostedPairingUrl({ host: "https://pc.example.com", token: "t" })).toBeNull();
+  });
+
   it("prefers hash tokens so generated hosted links do not put credentials in search params", () => {
     vi.stubEnv("VITE_HOSTED_APP_URL", "https://preview.t3.codes");
 
@@ -30,7 +34,7 @@ describe("hostedPairing", () => {
         host: "https://backend.example.com:3773",
         token: "pairing-token",
         label: "Workstation",
-      }),
+      })!,
     );
 
     expect(url.origin).toBe("https://preview.t3.codes");

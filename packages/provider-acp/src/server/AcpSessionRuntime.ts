@@ -30,6 +30,7 @@ import type * as EffectAcpSchema from "effect-acp/compat";
 import * as EffectAcpProtocol from "effect-acp/protocol";
 import { resolveSpawnCommand } from "@t3tools/shared/shell";
 import {
+  releaseRefusedSpawn,
   trackAgentProcess,
   AgentScope,
   AgentScopeThreadId,
@@ -1482,6 +1483,7 @@ export const make = Effect.fn("AcpSessionRuntime.make")(function* (
     )
     .pipe(
       Effect.provideService(Scope.Scope, runtimeScope),
+      Effect.tapError((error) => releaseRefusedSpawn(agentScope, scopeUnit, error)),
       Effect.mapError(
         (cause) =>
           new EffectAcpErrors.AcpSpawnError({

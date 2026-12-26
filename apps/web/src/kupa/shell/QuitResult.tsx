@@ -41,7 +41,7 @@ export function QuitResult({
         </DialogTitle>
         <DialogDescription>
           {verified
-            ? gt`Every program Kupa Code started on this computer has ended.`
+            ? gt`The agent programs this computer's main environment started have ended.`
             : gt`Something may still be running. Check before you switch networks.`}
         </DialogDescription>
       </DialogHeader>
@@ -88,8 +88,9 @@ export function QuitResult({
         ) : null}
         <p className="kupa-label text-muted-foreground">
           <T>
-            A command that was cut off may be half done, so look before you run it again. Tasks on
-            other computers are not stopped by this.
+            A command that was cut off may be half done, so look before you run it again. Terminals,
+            other environments and tasks on other computers were not checked, so something may still
+            use the network.
           </T>
         </p>
       </DialogPanel>

@@ -102,6 +102,11 @@ export const hostedAppUrlConfig = makePublicValueConfig(
   DEFAULT_HOSTED_APP_URL,
 ).pipe(Config.mapEffect(validateHostedAppUrl));
 
+/** Undefined unless this build has a hosted app of its own. */
+export const ownHostedAppUrlConfig = hostedAppUrlConfig.pipe(
+  Config.map((url) => (url === DEFAULT_HOSTED_APP_URL ? undefined : url)),
+);
+
 const NIGHTLY_HOSTED_APP_URL = "https://nightly.app.t3.codes";
 
 /**

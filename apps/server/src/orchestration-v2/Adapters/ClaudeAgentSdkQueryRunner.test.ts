@@ -193,6 +193,7 @@ it.live.skipIf(HostProcess.Platform.defaultValue() !== "win32")(
         ...AgentScope.defaultValue(),
         windowsLaunch: {
           reserve: () => String(++launches),
+          release: () => {},
           seal: () => {},
         },
         hold: (unit, pid) =>

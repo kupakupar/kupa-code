@@ -57,7 +57,7 @@ export interface McpClientCaller {
   readonly narrowedTo?: ClientModes | undefined;
   /** A linked environment's thread this request is made for (`T3-Sender-Thread`). */
   readonly senderThread?: OrchestrationV2LinkedSender | undefined;
-  /** An outside client's thread links go through this hosted app, as Copy thread's do. */
+  /** This build's hosted app, when it has one: an outside client's thread links go through it. */
   readonly hostedAppUrl?: string | undefined;
 }
 
@@ -190,7 +190,7 @@ export interface McpInvocationScope {
 
 /**
  * Kupa Code renders `kupa-thread://` links as thread chips. Other MCP clients cannot open them, so
- * they get the hosted link Copy thread copies, which opens the thread in either app or a browser.
+ * they get the link Copy thread copies, which opens the thread in the desktop app.
  * A known `title` labels the chip for clients that cannot load this environment's threads.
  */
 export const threadLinkFor = (
@@ -198,11 +198,11 @@ export const threadLinkFor = (
   threadId: ThreadId,
   title?: string,
 ): string => {
-  const hostedAppUrl = scope.client?.hostedAppUrl;
+  const { client } = scope;
   const ref = { environmentId: scope.environmentId, threadId };
-  return hostedAppUrl === undefined
+  return client === undefined || client.linked === true
     ? formatThreadLink(ref, title)
-    : hostedThreadLink(ref, hostedAppUrl);
+    : hostedThreadLink(ref, client.hostedAppUrl);
 };
 
 export class McpInvocationContext extends Context.Service<

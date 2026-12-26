@@ -94,13 +94,14 @@ export function AgentPrograms({ jobs, checking, refresh }: AgentProgramCheck) {
           </Warning>
         ) : live.length === 0 ? (
           <p className="text-sm">
-            <T>None of the programs Kupa Code started is running.</T>
+            <T>No tracked agent program is running.</T>
           </p>
         ) : null}
         <p className="kupa-label text-muted-foreground">
           <T>
-            Only programs Kupa Code started are counted. A Codex or Claude Code you opened yourself
-            is not listed here and is never stopped.
+            Only agent programs started by this computer's main environment are counted, not
+            terminals or other environments. A Codex or Claude Code you opened yourself is not
+            listed here and is never stopped.
           </T>
         </p>
       </div>

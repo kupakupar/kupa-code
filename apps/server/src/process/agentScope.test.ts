@@ -6,7 +6,7 @@ import * as NodePath from "node:path";
 
 import * as NodeServices from "@effect/platform-node/NodeServices";
 import { assert, describe, expect, it } from "@effect/vitest";
-import { AgentScope } from "@t3tools/shared/AgentScope";
+import { AgentScope, releaseRefusedSpawn } from "@t3tools/shared/AgentScope";
 import * as HostProcess from "@t3tools/shared/HostProcess";
 import * as Effect from "effect/Effect";
 import * as Fiber from "effect/Fiber";
@@ -221,6 +221,30 @@ describe("Windows agent ownership", () => {
         })).unit,
       ).toBeUndefined();
       expect((yield* scope.windowsJobs!).jobs).toEqual([]);
+    }),
+  );
+
+  it.effect("forgets a launch the system refused, and only that", () =>
+    Effect.gen(function* () {
+      const scope = makeWindows();
+      const launch = { command: "cli", args: [], name: "codex", threadId: "one" };
+      const refused = yield* scope.wrap(launch);
+      const missing = Object.assign(new Error("spawn cli ENOENT"), { syscall: "spawn cli" });
+      yield* releaseRefusedSpawn(scope, refused.unit, { reason: { cause: missing } });
+      yield* scope.stop(refused.unit!);
+      expect((yield* scope.windowsJobs!).jobs).toEqual([]);
+
+      // A launcher that died may have started the process before it could say so.
+      const lost = yield* scope.wrap(launch);
+      yield* releaseRefusedSpawn(
+        scope,
+        lost.unit,
+        new Error("The process launcher thread exited."),
+      );
+      yield* scope.stop(lost.unit!);
+      expect((yield* scope.windowsJobs!).jobs).toMatchObject([
+        { unit: lost.unit, state: { phase: "unverified", reason: "attachment" } },
+      ]);
     }),
   );
 

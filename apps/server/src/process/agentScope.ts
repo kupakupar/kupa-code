@@ -170,6 +170,9 @@ export function makeWindows(attach = windowsKillJob): AgentScopeShape {
     ...AgentScope.defaultValue(),
     windowsLaunch: {
       reserve,
+      release: (unit) => {
+        pending.delete(unit);
+      },
       seal: () => {
         sealed = true;
       },

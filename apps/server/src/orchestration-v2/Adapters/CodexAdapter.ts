@@ -67,7 +67,7 @@ import {
 } from "@t3tools/contracts";
 import { imageMimeTypeFromBytes } from "@t3tools/shared/image";
 import { SKILL_MENTION_PATTERN } from "@t3tools/shared/composerInlineTokens";
-import { trackAgentProcess, AgentScope } from "@t3tools/shared/AgentScope";
+import { AgentScope, releaseRefusedSpawn, trackAgentProcess } from "@t3tools/shared/AgentScope";
 import * as HostProcess from "@t3tools/shared/HostProcess";
 import {
   COMPUTER_USE_TOOL_SOURCE,
@@ -2338,6 +2338,7 @@ export const openCodexAppServerClient: (
   if (unit !== undefined) yield* Scope.addFinalizer(scope, agentScope.stop(unit));
   const handle = yield* spawner.spawn(command).pipe(
     Effect.provideService(Scope.Scope, scope),
+    Effect.tapError((error) => releaseRefusedSpawn(agentScope, unit, error)),
     Effect.mapError(
       (cause) =>
         new ProviderAdapter.ProviderAdapterOpenSessionError({
