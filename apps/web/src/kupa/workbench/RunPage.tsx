@@ -251,7 +251,8 @@ function InternetRefusal({
           <T>
             Kupa Code found a proxy or VPN, or could not rule one out. It cannot see where a site
             finally leads then, so no page may use the internet. Turn the proxy or VPN off and check
-            again. Everything on the page that works offline keeps working.
+            again. In the Windows proxy settings, automatic detection and the setup script have to
+            be off too. Everything on the page that works offline keeps working.
           </T>
         </AlertDialogDescription>
       </AlertDialogHeader>

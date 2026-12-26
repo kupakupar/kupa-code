@@ -24009,7 +24009,7 @@
   "0c771e42f7a1d469": "Addresses that belong to this computer or its local network are blocked. The page is stopped if a proxy or VPN is turned on.",
   "eabb8b81ba33e6ae": "Allow for this run",
   "67c3fe3088c2de02": "This page has to stay offline",
-  "98e769d31fe2609a": "Kupa Code found a proxy or VPN, or could not rule one out. It cannot see where a site finally leads then, so no page may use the internet. Turn the proxy or VPN off and check again. Everything on the page that works offline keeps working.",
+  "8b1f2894b1fe35b8": "Kupa Code found a proxy or VPN, or could not rule one out. It cannot see where a site finally leads then, so no page may use the internet. Turn the proxy or VPN off and check again. In the Windows proxy settings, automatic detection and the setup script have to be off too. Everything on the page that works offline keeps working.",
   "ba7e0139c6477dbd": "Stay offline",
   "963a9e04bf235303": "Stopped: the page used too much memory.",
   "d5541eff1fe4c787": "Stopped: the page did not respond for a minute.",

@@ -20656,7 +20656,7 @@
   "0c771e42f7a1d469": "Adresy tego komputera i jego sieci lokalnej są blokowane. Włączenie proxy lub VPN zatrzymuje stronę.",
   "eabb8b81ba33e6ae": "Zezwól na to uruchomienie",
   "67c3fe3088c2de02": "Ta strona musi pozostać offline",
-  "98e769d31fe2609a": "Kupa Code wykrył proxy lub VPN albo nie mógł ich wykluczyć. Nie widzi wtedy, dokąd ostatecznie prowadzi witryna, więc żadna strona nie może korzystać z internetu. Wyłącz proxy lub VPN i sprawdź ponownie. Wszystko, co działa offline, działa nadal.",
+  "8b1f2894b1fe35b8": "Kupa Code wykrył serwer proxy lub VPN albo nie mógł ich wykluczyć. Nie widać wtedy, dokąd naprawdę prowadzi witryna, więc żadna strona nie może korzystać z internetu. Wyłącz proxy lub VPN i sprawdź ponownie. W ustawieniach serwera proxy systemu Windows trzeba też wyłączyć automatyczne wykrywanie i skrypt konfiguracji. Wszystko, co na stronie działa offline, nadal działa.",
   "ba7e0139c6477dbd": "Pozostań offline",
   "963a9e04bf235303": "Zatrzymano: strona zużyła za dużo pamięci.",
   "d5541eff1fe4c787": "Zatrzymano: strona nie odpowiadała przez minutę.",

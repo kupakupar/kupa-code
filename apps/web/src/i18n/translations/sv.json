@@ -19067,7 +19067,7 @@
   "0c771e42f7a1d469": "Adresser som hör till den här datorn och dess lokala nätverk blockeras. Sidan stoppas om en proxy eller VPN slås på.",
   "eabb8b81ba33e6ae": "Tillåt för den här körningen",
   "67c3fe3088c2de02": "Den här sidan måste vara offline",
-  "98e769d31fe2609a": "Kupa Code hittade en proxy eller VPN, eller kunde inte utesluta en. Då syns det inte vart en webbplats till slut leder, så ingen sida får använda internet. Stäng av proxyn eller VPN:en och kontrollera igen. Allt som fungerar offline fortsätter att fungera.",
+  "8b1f2894b1fe35b8": "Kupa Code hittade en proxy eller VPN, eller kunde inte utesluta det. Då går det inte att se vart en webbplats till slut leder, så ingen sida får använda internet. Stäng av proxyn eller VPN och kontrollera igen. I Windows proxyinställningar måste även automatisk identifiering och installationsskriptet vara avstängda. Allt på sidan som fungerar offline fortsätter att fungera.",
   "ba7e0139c6477dbd": "Fortsätt offline",
   "963a9e04bf235303": "Stoppad: sidan använde för mycket minne.",
   "d5541eff1fe4c787": "Stoppad: sidan svarade inte på en minut.",

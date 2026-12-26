@@ -19181,7 +19181,7 @@
   "0c771e42f7a1d469": "Se bloquean las direcciones de este equipo y de su red local. Si se activa un proxy o una VPN, la página se detiene.",
   "eabb8b81ba33e6ae": "Permitir en esta ejecución",
   "67c3fe3088c2de02": "Esta página debe seguir sin conexión",
-  "98e769d31fe2609a": "Kupa Code ha encontrado un proxy o una VPN, o no ha podido descartarlo. En ese caso no puede ver adónde lleva finalmente un sitio, así que ninguna página puede usar Internet. Desactiva el proxy o la VPN y vuelve a comprobarlo. Todo lo que funciona sin conexión sigue funcionando.",
+  "8b1f2894b1fe35b8": "Kupa Code ha detectado un proxy o una VPN, o no ha podido descartarlos. En ese caso no puede ver adónde lleva realmente un sitio, así que ninguna página puede usar internet. Desactiva el proxy o la VPN y vuelve a comprobarlo. En la configuración de proxy de Windows, la detección automática y el script de configuración también deben estar desactivados. Todo lo que funciona sin conexión en la página sigue funcionando.",
   "ba7e0139c6477dbd": "Seguir sin conexión",
   "963a9e04bf235303": "Detenida: la página usó demasiada memoria.",
   "d5541eff1fe4c787": "Detenida: la página no respondió durante un minuto.",

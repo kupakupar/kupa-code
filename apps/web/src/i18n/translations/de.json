@@ -19232,7 +19232,7 @@
   "0c771e42f7a1d469": "Adressen dieses Computers und seines lokalen Netzwerks werden blockiert. Wird ein Proxy oder VPN eingeschaltet, wird die Seite gestoppt.",
   "eabb8b81ba33e6ae": "Für diese Ausführung erlauben",
   "67c3fe3088c2de02": "Diese Seite muss offline bleiben",
-  "98e769d31fe2609a": "Kupa Code hat einen Proxy oder ein VPN gefunden oder konnte keins ausschließen. Dann ist nicht erkennbar, wohin eine Website letztlich führt, deshalb darf keine Seite das Internet nutzen. Schalte Proxy oder VPN aus und prüfe erneut. Alles, was offline funktioniert, läuft weiter.",
+  "8b1f2894b1fe35b8": "Kupa Code hat einen Proxy oder ein VPN gefunden oder konnte beides nicht ausschließen. Dann ist nicht zu sehen, wohin eine Website am Ende führt, deshalb darf keine Seite ins Internet. Schalte den Proxy oder das VPN aus und prüfe erneut. In den Windows-Proxyeinstellungen müssen auch die automatische Erkennung und das Setupskript ausgeschaltet sein. Alles auf der Seite, was offline geht, funktioniert weiter.",
   "ba7e0139c6477dbd": "Offline bleiben",
   "963a9e04bf235303": "Beendet: Die Seite hat zu viel Arbeitsspeicher verbraucht.",
   "d5541eff1fe4c787": "Beendet: Die Seite hat eine Minute lang nicht reagiert.",

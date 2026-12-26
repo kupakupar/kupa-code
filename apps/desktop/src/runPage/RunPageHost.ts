@@ -61,6 +61,8 @@ interface Run {
   askedAt: number | null;
   isQuiet: boolean;
   memoryMb: number;
+  /** The last check could not rule a proxy out, so nothing more goes out until one does. */
+  isCutOff: boolean;
   stopped: StopReason | null;
 }
 
@@ -105,11 +107,13 @@ async function mayReach(session: Electron.Session, url: string): Promise<boolean
       verdict === false
         ? [parsed.hostname.replace(/^\[|\]$/g, "")]
         : (await session.resolveHost(verdict.resolve)).endpoints.map(({ address }) => address);
-    // A VPN or proxy script may take over this address alone.
-    if (!isPublicAnswer(addresses) || !(await isDirect(addresses)) || (await usesProxy([url]))) {
+    // A VPN may take over this address alone.
+    if (!isPublicAnswer(addresses) || !(await isDirect(addresses)) || (await usesProxy(url))) {
       return false;
     }
-    (await gate)?.admit(`${parsed.hostname}:${parsed.port || "443"}`, addresses);
+    const opened = await gate;
+    if (runIn(true)?.isCutOff !== false) return false;
+    opened?.admit(`${parsed.hostname}:${parsed.port || "443"}`, addresses);
     return true;
   } catch {
     return false;
@@ -377,8 +381,7 @@ async function locate(
 }
 
 /** A proxy or VPN decides where a site leads, and may lead to this computer or its network. */
-export const canRunPageOnline = async (): Promise<boolean> =>
-  (await findPageRoute(await sessionFor(true))) === "direct";
+export const canRunPageOnline = async (): Promise<boolean> => (await findPageRoute()) === "direct";
 
 export const openRunPage = (input: RunPageInput): Promise<RunPageResult> =>
   inTurn(async () => {
@@ -400,6 +403,7 @@ export const openRunPage = (input: RunPageInput): Promise<RunPageResult> =>
       askedAt: null,
       isQuiet: false,
       memoryMb: 0,
+      isCutOff: false,
       stopped: null,
     };
     current = run;
@@ -458,9 +462,12 @@ function watch(run: Run, contents: Electron.WebContents) {
     if (isOver(run) || contents.isDestroyed()) return clearInterval(timer);
     if (run.network && performance.now() - routeAskedAt > ROUTE_EVERY_MS) {
       routeAskedAt = performance.now();
-      // A moment without any network says nothing about a proxy, so the page may stay.
-      void findPageRoute(contents.session).then((route) => {
+      // A moment without any network says nothing about a proxy, so the page stays, cut off.
+      void findPageRoute().then(async (route) => {
         if (route === "proxied") halt(run, "proxied");
+        if (isOver(run)) return;
+        run.isCutOff = route !== "direct";
+        if (run.isCutOff) (await gate)?.shut();
       });
     }
     run.memoryMb = measure(contents);

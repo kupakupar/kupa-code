@@ -1,80 +1,62 @@
 // oxlint-disable effecttsgo/global-timers -- A stuck lookup must not hold up a request that has no fiber to interrupt.
-import * as NodeDgram from "node:dgram";
-import * as NodeNet from "node:net";
-import * as NodeOS from "node:os";
-
 import * as Electron from "electron";
 
-import { isTunnel, type NetworkCard } from "./RunPagePolicy.ts";
+import { openWindowsNetwork, type SystemNetwork } from "./RunPageWindows.ts";
 
 /** How traffic leaves this computer. Only "direct" lets a page go online. */
 export type PageRoute = "direct" | "proxied" | "unknown";
 
 const PROXY_VARIABLE = /^(?:https?|all)_proxy$/i;
-/** A proxy script may send only some sites through, so ask about different ones. Nothing is sent. */
-const SITES = ["https://example.com/", "https://www.google.com/", "https://www.baidu.com/"];
 const ANYWHERE = ["1.1.1.1", "2606:4700:4700::1111"];
 /** Reserved, so it has no address. An answer means something on the way makes addresses up. */
-const NO_SUCH_NAME = "kupa-run-page.invalid";
+const NO_SUCH_NAME = "kupa-run-page.invalid.";
 const GIVE_UP_AFTER_MS = 4_000;
-const CARDS_FRESH_MS = 1_000;
 
-let cards: { readonly readAt: number; readonly list: readonly NetworkCard[] } | null = null;
-
-/** Reading these stops the main process for a moment, and a page can ask hundreds of times. */
-function networkCards() {
-  const now = performance.now();
-  if (cards === null || now - cards.readAt > CARDS_FRESH_MS) {
-    const list = Object.entries(NodeOS.networkInterfaces()).flatMap(([name, found = []]) =>
-      found.map(({ address, mac, internal }) => ({ name, address, mac, internal })),
-    );
-    cards = { readAt: now, list };
-  }
-  return cards.list;
-}
-
-/** The address traffic would leave from. Connecting a UDP socket picks a route and sends nothing. */
-const leavingFrom = (address: string) =>
-  new Promise<string | null>((resolve) => {
-    const socket = NodeDgram.createSocket(NodeNet.isIPv6(address) ? "udp6" : "udp4");
-    const finish = (local: string | null) => {
-      socket.close();
-      resolve(local);
-    };
-    socket.once("error", () => finish(null));
-    socket.connect(443, address, () => finish(socket.address().address));
-  });
+let system: Promise<SystemNetwork> | null = null;
+/** Fails on macOS and Linux, where nothing here can tell yet, so pages stay offline there. */
+const systemNetwork = () => (system ??= openWindowsNetwork());
 
 /** A family this network lacks has no route and does not count, as long as the other one has. */
-export async function routeTo(addresses: readonly string[]): Promise<PageRoute> {
-  const found = (await Promise.all(addresses.map(leavingFrom))).filter((local) => local !== null);
-  const used = found.map((local) => networkCards().find(({ address }) => address === local));
-  if (used.some((card) => card !== undefined && isTunnel(card))) return "proxied";
-  return used.length === 0 || used.includes(undefined) ? "unknown" : "direct";
+function routeThrough(
+  { leavesThrough }: Pick<SystemNetwork, "leavesThrough">,
+  addresses: readonly string[],
+): PageRoute {
+  const ways = addresses.map(leavesThrough).filter((way) => way !== null);
+  if (ways.includes("software")) return "proxied";
+  return ways.length === 0 || ways.includes("unknown") ? "unknown" : "direct";
 }
 
-export async function usesProxy(urls: readonly string[]): Promise<boolean> {
-  const rules = await Promise.all(urls.map((url) => Electron.app.resolveProxy(url)));
-  return rules.some((rule) => rule.trim() !== "DIRECT");
+export const routeTo = async (addresses: readonly string[]): Promise<PageRoute> =>
+  routeThrough(await systemNetwork(), addresses);
+
+/** Asks the system's own settings, never those of the page's session, which point at the gate. */
+export const usesProxy = async (url: string): Promise<boolean> =>
+  (await Electron.app.resolveProxy(url)).trim() !== "DIRECT";
+
+/** One sign of a proxy is enough to refuse. To allow, every check has to come back clean. */
+export async function judgeRoute(network: SystemNetwork): Promise<PageRoute> {
+  const setting = network.proxySetting();
+  const route = routeThrough(network, ANYWHERE);
+  if (setting === "on" || route === "proxied") return "proxied";
+  const madeUp = await network.lookUp(NO_SUCH_NAME);
+  if (madeUp === "found") return "proxied";
+  return setting === "off" && madeUp === "absent" ? route : "unknown";
 }
 
 /**
- * The system's proxy settings miss tunnels, which take over the whole network instead, and those
- * are not always the default route's card. So this also looks at the card and at made-up names.
+ * A proxy script may answer "direct" for any one site, and tunnels take over the whole network
+ * without any setting. So this asks whether a proxy is set at all, which card traffic leaves
+ * through, and whether names get made-up addresses.
  */
-export async function findPageRoute(session: Electron.Session): Promise<PageRoute> {
+export async function findPageRoute(): Promise<PageRoute> {
   const isSet = ([name, value]: [string, string | undefined]) =>
     PROXY_VARIABLE.test(name) && value !== undefined && value !== "";
   if (Object.entries(process.env).some(isSet)) return "proxied";
   let timer: ReturnType<typeof setTimeout> | undefined;
   const asked = Promise.all([
-    routeTo(ANYWHERE),
-    usesProxy(SITES),
-    session.resolveHost(NO_SUCH_NAME, { cacheUsage: "disallowed" }).then(
-      () => true,
-      () => false,
-    ),
-  ]).then(([route, isProxied, isMadeUp]) => (isProxied || isMadeUp ? "proxied" : route));
+    systemNetwork().then(judgeRoute),
+    usesProxy("https://example.com/"),
+  ]).then(([route, isProxied]) => (isProxied ? "proxied" : route));
   const gaveUp = new Promise<PageRoute>((resolve) => {
     timer = setTimeout(() => resolve("unknown"), GIVE_UP_AFTER_MS);
   });

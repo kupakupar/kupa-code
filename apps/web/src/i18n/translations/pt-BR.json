@@ -19204,7 +19204,7 @@
   "0c771e42f7a1d469": "Os endereços deste computador e da rede local são bloqueados. A página é parada se um proxy ou VPN for ligado.",
   "eabb8b81ba33e6ae": "Permitir nesta execução",
   "67c3fe3088c2de02": "Esta página precisa ficar offline",
-  "98e769d31fe2609a": "O Kupa Code encontrou um proxy ou VPN, ou não conseguiu descartar isso. Assim não dá para ver aonde um site realmente leva, então nenhuma página pode usar a internet. Desligue o proxy ou a VPN e verifique de novo. Tudo o que funciona offline continua funcionando.",
+  "8b1f2894b1fe35b8": "O Kupa Code encontrou um proxy ou uma VPN, ou não conseguiu descartá-los. Nesse caso, não é possível ver para onde um site realmente leva, então nenhuma página pode usar a internet. Desative o proxy ou a VPN e verifique de novo. Nas configurações de proxy do Windows, a detecção automática e o script de configuração também precisam estar desativados. Tudo o que funciona offline na página continua funcionando.",
   "ba7e0139c6477dbd": "Continuar offline",
   "963a9e04bf235303": "Interrompida: a página usou memória demais.",
   "d5541eff1fe4c787": "Interrompida: a página não respondeu por um minuto.",

@@ -19271,7 +19271,7 @@
   "0c771e42f7a1d469": "Les adresses de cet ordinateur et de son réseau local sont bloquées. La page est arrêtée si un proxy ou un VPN est activé.",
   "eabb8b81ba33e6ae": "Autoriser pour cette exécution",
   "67c3fe3088c2de02": "Cette page doit rester hors ligne",
-  "98e769d31fe2609a": "Kupa Code a détecté un proxy ou un VPN, ou n’a pas pu l’exclure. Il ne peut alors pas voir où mène réellement un site, donc aucune page ne peut utiliser Internet. Désactivez le proxy ou le VPN, puis vérifiez à nouveau. Tout ce qui fonctionne hors ligne reste disponible.",
+  "8b1f2894b1fe35b8": "Kupa Code a détecté un proxy ou un VPN, ou n’a pas pu exclure leur présence. Il ne peut alors pas voir où mène réellement un site, donc aucune page ne peut utiliser Internet. Désactivez le proxy ou le VPN, puis vérifiez à nouveau. Dans les paramètres de proxy de Windows, la détection automatique et le script d’installation doivent aussi être désactivés. Tout ce qui fonctionne hors ligne sur la page continue de fonctionner.",
   "ba7e0139c6477dbd": "Rester hors ligne",
   "963a9e04bf235303": "Arrêtée : la page utilisait trop de mémoire.",
   "d5541eff1fe4c787": "Arrêtée : la page n’a pas répondu pendant une minute.",

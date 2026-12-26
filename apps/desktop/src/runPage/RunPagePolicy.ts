@@ -220,22 +220,6 @@ export function isPrivateAddress(address: string): boolean {
 export const isPublicAnswer = (addresses: readonly string[]) =>
   addresses.length > 0 && !addresses.some(isPrivateAddress);
 
-export interface NetworkCard {
-  readonly name: string;
-  readonly address: string;
-  readonly mac: string;
-  readonly internal: boolean;
-}
-
-/**
- * Proxy and VPN apps that take over the network do it through a card of their own. It has no
- * hardware address, one that OpenVPN or Cisco makes up, or a name that says what it is.
- */
-export const isTunnel = ({ name, mac, internal }: NetworkCard) =>
-  internal ||
-  /^(?:00:00:00:00:00:00$|00:ff:|00:05:9a:3c:)/i.test(mac) ||
-  /\b(?:u?tun|tap|ppp|wg|ipsec|zt)\d*\b|vpn|tunnel|wireguard|zerotier|tailscale/i.test(name);
-
 /** True, false, or the name to resolve before deciding. */
 export function reachesPrivateNetwork(hostname: string): boolean | { readonly resolve: string } {
   const host = hostname.replace(/^\[|\]$/g, "").replace(/\.$/, "");

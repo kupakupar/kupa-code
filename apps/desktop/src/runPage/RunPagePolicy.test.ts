@@ -7,6 +7,7 @@ import * as NodePath from "node:path";
 import { afterAll, beforeAll, describe, expect, it } from "vite-plus/test";
 
 import { openRunPageGate } from "./RunPageGate.ts";
+import { judgeRoute } from "./RunPageNetwork.ts";
 import {
   findRunPageFile,
   isLocalAbsolutePath,
@@ -15,10 +16,10 @@ import {
   isRunnableName,
   isSamePlace,
   isSharedFolder,
-  isTunnel,
   reachesPrivateNetwork,
   runPageContentPolicy,
 } from "./RunPagePolicy.ts";
+import type { SystemNetwork } from "./RunPageWindows.ts";
 
 let base = "";
 let root = "";
@@ -145,18 +146,26 @@ it("never opens a network path", () => {
   expect(isLocalAbsolutePath("site/page.html")).toBe(false);
 });
 
-it("tells a proxy's or VPN's network card from a real one", () => {
-  const card = (name: string, mac: string, internal = false) =>
-    isTunnel({ name, mac, internal, address: "192.0.2.1" });
-  expect(card("Some App Network Adapter", "00:00:00:00:00:00")).toBe(true);
-  expect(card("Ethernet 3", "00:ff:12:34:56:78")).toBe(true);
-  expect(card("Ethernet 4", "00:05:9a:3c:7a:00")).toBe(true);
-  expect(card("Company VPN", "3c:52:82:11:22:33")).toBe(true);
-  expect(card("utun4", "3c:52:82:11:22:33")).toBe(true);
-  expect(card("lo", "00:00:00:00:00:00", true)).toBe(true);
-  for (const name of ["以太网 2", "Wi-Fi", "WLAN", "en0", "eth0", "wlp3s0"]) {
-    expect([name, card(name, "3c:52:82:11:22:33")]).toEqual([name, false]);
-  }
+it("lets a page online only when every sign of a proxy is ruled out", async () => {
+  const clean: SystemNetwork = {
+    leavesThrough: () => "hardware",
+    proxySetting: () => "off",
+    lookUp: async () => "absent",
+  };
+  const judge = (change: Partial<SystemNetwork>) => judgeRoute({ ...clean, ...change });
+  expect(await judge({})).toBe("direct");
+  expect(await judge({ proxySetting: () => "on" })).toBe("proxied");
+  expect(await judge({ leavesThrough: () => "software" })).toBe("proxied");
+  expect(await judge({ lookUp: async () => "found" })).toBe("proxied");
+  expect(await judge({ proxySetting: () => "unknown" })).toBe("unknown");
+  expect(await judge({ lookUp: async () => "unknown" })).toBe("unknown");
+  expect(await judge({ leavesThrough: () => "unknown" })).toBe("unknown");
+  expect(await judge({ leavesThrough: () => null })).toBe("unknown");
+  const onlyV6 = (way: "hardware" | "software") => ({
+    leavesThrough: (address: string) => (address.includes(":") ? way : null),
+  });
+  expect(await judge(onlyV6("hardware"))).toBe("direct");
+  expect(await judge(onlyV6("software"))).toBe("proxied");
 });
 
 it("lets an online page out only to the address that was checked, until it ends", async () => {
