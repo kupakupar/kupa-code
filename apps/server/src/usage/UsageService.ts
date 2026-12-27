@@ -1218,6 +1218,8 @@ export const make = Effect.gen(function* () {
     // Atomic writes share the state dir with settings saves; the idle threshold spares live ones.
     const tempPrefixes = [
       ATOMIC_WRITE_TEMP_PREFIX,
+      // What a version from before the rename left behind.
+      "t3-write-",
       ...[SCAN_CACHE_FILE_NAME, ...LEGACY_SCAN_CACHE_FILE_NAMES].map((fileName) => `${fileName}.`),
     ];
     const staleBeforeMs = (yield* Clock.currentTimeMillis) - STALE_TEMP_DIRECTORY_MS;
