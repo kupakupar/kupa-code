@@ -81,7 +81,10 @@ import { ContextMenuRegion } from "../design/ContextMenu";
 import { FailureNotice } from "../design/Failure";
 import { Foldable } from "../design/Foldable";
 import { createNearbyObserver, isInUse, NEAR_PX, type ObserveNearby } from "../design/nearby";
-import { getQuestionAnswerHistory } from "../gateway/upstream";
+import {
+  getQuestionAnswerHistory,
+  workEntryDisplayIndicatesToolFailure,
+} from "../gateway/upstream";
 import { useHandoffStage } from "../gateway/useMemberRuns";
 import { useStepRows } from "../gateway/useStepRows";
 import { useStreamedReply } from "../gateway/useStreamedReply";
@@ -606,7 +609,9 @@ function Activity({ item, member }: { item: ItemOf<"activity">; member: GroupCha
     ({ itemType, toolLifecycleStatus }) =>
       toolLifecycleStatus === "inProgress" && itemType !== "approval_request",
   );
-  const failed = entries.filter((entry) => entry.tone === "error").length;
+  const failed = entries.filter(
+    (entry) => entry.tone === "error" || workEntryDisplayIndicatesToolFailure(entry),
+  ).length;
   const folder = useMemberFolders()(member);
   return (
     <Collapsible

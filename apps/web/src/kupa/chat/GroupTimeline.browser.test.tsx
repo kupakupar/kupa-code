@@ -1,4 +1,9 @@
-import { EnvironmentId, MessageId, ThreadId } from "@t3tools/contracts";
+import {
+  EnvironmentId,
+  MessageId,
+  type OrchestrationV2TurnItem,
+  ThreadId,
+} from "@t3tools/contracts";
 import { withQuote } from "@t3tools/shared/groupQuote";
 import { expect, it, vi } from "vite-plus/test";
 import { page, userEvent } from "vite-plus/test/browser";
@@ -7,6 +12,7 @@ import "~/index.css";
 import { ToastProvider } from "~/components/ui/toast";
 import { makeThreadFixture } from "~/test-fixtures";
 import { render } from "../../../test/render";
+import type { WorkLogEntry } from "../gateway/upstream";
 import { deriveGroupChats } from "../model/rooms";
 import type { GroupChat, GroupTimelineItem, LoadBackResult } from "../model/types";
 import { GroupTimeline } from "./GroupTimeline";
@@ -154,4 +160,41 @@ it("says why the original cannot be shown, and offers to go on when there is mor
   await expect.element(page.getByText("Looking for the original…")).toBeVisible();
   // The offer covers the top of the chat, which may be where the original turns up.
   await expect.element(further).not.toBeInTheDocument();
+});
+
+it("folds finished steps to their count and says when one failed", async () => {
+  const group = groupNamed("steps");
+  const step = (
+    id: string,
+    toolLifecycleStatus: "completed" | "failed",
+    item: Partial<OrchestrationV2TurnItem>,
+    detail?: string,
+  ) =>
+    ({
+      id,
+      createdAt: "2026-01-01T00:00:01.000Z",
+      label: id,
+      detail,
+      tone: item.type === "reasoning" ? "thinking" : "tool",
+      itemType: item.type,
+      toolLifecycleStatus,
+      structuredPayload: item,
+    }) as WorkLogEntry;
+  const thought = "Weighing whether the other way is safer. ".repeat(12).trim();
+  const steps: GroupTimelineItem = {
+    kind: "activity",
+    id: "steps:1",
+    createdAt: "2026-01-01T00:00:01.000Z",
+    memberKey: group.members[0]!.key,
+    entries: [
+      step("run", "failed", { type: "command_execution", input: "npm test", exitCode: 1 }),
+      step("think", "completed", { type: "reasoning" }, thought),
+    ],
+  };
+  await using screen = await render(view(group, [steps], async () => "absent"));
+  const row = screen.getByRole("button", { name: /2 steps/ });
+  await expect.element(row).toHaveTextContent("Claude: 2 steps1 failed");
+  await expect.element(row).not.toHaveTextContent("Weighing");
+  await userEvent.click(row);
+  await expect.element(page.getByText(/^Weighing whether the other way/).first()).toBeVisible();
 });
