@@ -11,7 +11,7 @@ Links **never** auto-send or change your permission mode, branch, or worktree. T
 - **By hand** (URL-encode the prompt, e.g. with `encodeURIComponent`):
 
 ```text
-kupacode://new?prompt=Rate%20my%20swearing
+kupacode://new?prompt=Review%20this%20diff
 kupacode://new?prompt=Fix%20the%20build&repo=owner/name&provider=codex&model=gpt-5.5
 kupacode://new?pr=owner/name/123&prompt=Fix%20the%20failing%20check
 ```
@@ -26,7 +26,7 @@ kupacode://new?pr=owner/name/123&prompt=Fix%20the%20failing%20check
 
 ## How links open
 
-Links open the desktop app on the computer you click them on. Links to `app.t3.codes` that were copied from older versions still work when you paste or click them inside Kupa Code.
+Links open the desktop app on the computer you click them on.
 
 - **No `repo`**: Opens a no-project draft on your last-used machine.
 - **`repo`**: Opens in your most recent project for that repo (or offers **Clone** / **Use without project**).
