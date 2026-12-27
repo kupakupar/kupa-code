@@ -885,8 +885,8 @@ it.effect("a launch into a new worktree creates nothing when its base ref has no
 it.effect("a launch that omits its workspace follows the new-threads-in-a-worktree default", () =>
   Effect.gen(function* () {
     const fileSystem = yield* FileSystem.FileSystem;
-    for (const source of ["setting", "kupa.json"] as const) {
-      const repo = yield* fileSystem.makeTempDirectoryScoped({ prefix: "t3-launch-env-mode-" });
+    for (const source of ["setting", "t3.json", "kupa.json"] as const) {
+      const repo = yield* fileSystem.makeTempDirectoryScoped({ prefix: "kupa-launch-env-mode-" });
       const launched: Array<ThreadLaunch.ThreadLaunchInput> = [];
       const { projectId, built, call } = yield* clientLaunchHarness({
         runtimeModeCeiling: "auto",
@@ -901,11 +901,18 @@ it.effect("a launch that omits its workspace follows the new-threads-in-a-worktr
       ]) {
         yield* git.execute({ operation: "test.setupRepo", cwd: repo, args });
       }
-      if (source === "kupa.json")
+      if (source !== "setting") {
+        if (source === "kupa.json") {
+          yield* fileSystem.writeFileString(
+            `${repo}/t3.json`,
+            JSON.stringify({ defaultThreadEnvMode: "local" }),
+          );
+        }
         yield* fileSystem.writeFileString(
-          `${repo}/t3.json`,
+          `${repo}/${source}`,
           JSON.stringify({ defaultThreadEnvMode: "worktree" }),
         );
+      }
       for (const workspaceStrategy of [undefined, { type: "root" as const }]) {
         yield* call("t3_thread_launch", {
           title: "Fix",
