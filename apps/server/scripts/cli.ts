@@ -93,6 +93,8 @@ const buildCmd = Command.make(
 
       if (yield* fs.exists(webDist)) {
         yield* fs.copy(webDist, clientTarget);
+        // Phone app links belong to a hosted domain; a client served from this computer has none.
+        yield* fs.remove(path.join(clientTarget, ".well-known"), { recursive: true, force: true });
         yield* applyDevelopmentIconOverrides(repoRoot, serverDir);
         yield* Effect.log("[cli] Bundled web app into dist/client");
       } else {
