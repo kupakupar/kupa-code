@@ -137,6 +137,27 @@ it("goes back to a quoted message that was not loaded yet", async () => {
   await expect.element(page.getByText("Looking for the original…")).not.toBeInTheDocument();
 });
 
+it("shows the peer's words a member's reply is about, and goes back to them", async () => {
+  const group = groupNamed("acknowledged");
+  const [claude, codex] = group.members.map(({ key }) => key);
+  const original = reply(codex!, "Count the failed commands too", 1);
+  const between = Array.from({ length: 30 }, (_, index) =>
+    reply(claude!, `Step ${index}`, index + 2),
+  );
+  const answer = {
+    ...reply(claude!, "Codex is right.", 40),
+    peerQuote: { itemId: original.id, author: "Codex", text: "Count the failed commands too" },
+  } as GroupTimelineItem;
+  await using screen = await render(
+    view(group, [original, ...between, answer], async () => "absent"),
+  );
+
+  await userEvent.click(screen.getByRole("button", { name: /^Codex: Count the failed/ }));
+  await expect
+    .element(page.getByText("Count the failed commands too", { exact: true }))
+    .toBeInViewport();
+});
+
 it("says why the original cannot be shown, and offers to go on when there is more", async () => {
   const group = groupNamed("missing");
   const gone = answerTo(group, "local\u0000left-the-group:1");

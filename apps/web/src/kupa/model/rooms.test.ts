@@ -491,6 +491,51 @@ describe("mergeGroupTimeline", () => {
     expect(items.some((item) => item.kind === "reply" && item.peerQuote !== undefined)).toBe(false);
   });
 
+  it("quotes what a peer had said last when the run read its chat", () => {
+    const [receiver, codex] = groupOf("Claude", "Codex").members;
+    const runId = RunId.make("run-c");
+    const readBy = (input: object, answer: string) => {
+      const item = { type: "dynamic_tool", toolName: "mcp__kupa-code__t3_thread_read", input };
+      const items = mergeGroupTimeline([
+        {
+          member: codex!,
+          entries: [
+            message("first", 1, { role: "assistant", text: "先查日志" }),
+            message("report", 3, { role: "assistant", text: "测试漏了失败的命令" }),
+            message("later", 6, { role: "assistant", text: "又想到一点" }),
+          ],
+          queued: [],
+        },
+        {
+          member: receiver!,
+          entries: [
+            message("message:mcp:1", 2, {
+              runId,
+              createdBy: "agent",
+              senderThreadId: codex!.threadRef.threadId,
+            }),
+            {
+              id: "read",
+              kind: "work",
+              createdAt: "2026-01-01T00:00:04.000Z",
+              entry: { id: "read", runId, structuredPayload: item },
+            } as unknown as TimelineEntry,
+            message("answer", 7, { runId, role: "assistant", text: answer }),
+          ],
+          queued: [],
+        },
+      ]);
+      const reply = items.find(({ id }) => id === `${receiver!.key}:answer`);
+      return reply?.kind === "reply" ? reply.peerQuote?.itemId : null;
+    };
+    const { threadId } = codex!.threadRef;
+    expect(readBy({ threadId }, "Codex 说得对")).toBe(`${codex!.key}:report`);
+    expect(readBy({ threadId }, "已读完，接着修")).toBeUndefined();
+    // Another chat, or the same id on another machine, says nothing about this member.
+    for (const input of [{ threadId: "other" }, { threadId, environmentId: "elsewhere" }])
+      expect(readBy(input, "Codex 说得对")).toBe(`${receiver!.key}:message:mcp:1`);
+  });
+
   it("does not pull a quote across group or project boundaries", () => {
     const [receiver, sender] = groupOf("Claude", "Codex").members;
     const runId = RunId.make("shared");

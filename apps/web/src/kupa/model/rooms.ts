@@ -5,6 +5,7 @@ import {
   MessageId,
   type OrchestrationV2TurnItem,
   type RunId,
+  ThreadId,
 } from "@t3tools/contracts";
 import {
   GROUP_REPLY_ID,
@@ -13,6 +14,8 @@ import {
   splitQuote,
   withQuote,
 } from "@t3tools/shared/groupQuote";
+import { resolveT3McpToolId } from "@t3tools/shared/t3McpToolPresentation";
+import * as Predicate from "effect/Predicate";
 
 import type { ChatAttachment, ChatMessage } from "~/types";
 import {
@@ -613,25 +616,67 @@ function addressedPeer(text: string, targets: ReadonlyArray<MentionTarget>) {
   return first.key;
 }
 
-interface PeerSource {
-  readonly author: string;
-  readonly message: ChatMessage;
+/** What one run has had from a peer so far: a message it was sent, a look at the peer's chat. */
+interface HeardFrom {
+  readonly message?: ChatMessage;
+  readonly readAt?: string;
 }
+
+/** The chat a step read, by its input alone: this runs for every step on every update. */
+function readChat(item: WorkLogEntry["structuredPayload"], environmentId: EnvironmentId) {
+  if (item?.type !== "dynamic_tool" || resolveT3McpToolId(item.toolName) !== "t3_thread_read")
+    return null;
+  const input = Predicate.isObject(item.input) ? item.input : {};
+  const args = "args" in input && Predicate.isObject(input.args) ? input.args : input;
+  if (!("threadId" in args) || typeof args.threadId !== "string") return null;
+  const elsewhere =
+    "environmentId" in args && args.environmentId ? args.environmentId : environmentId;
+  return elsewhere === environmentId
+    ? threadKey({ environmentId, threadId: ThreadId.make(args.threadId.trim()) })
+    : null;
+}
+
+const sharesRoom = (member: GroupChatMember, other: GroupChatMember | undefined) =>
+  other !== undefined &&
+  other.key !== member.key &&
+  other.thread.group?.id !== undefined &&
+  other.thread.group.id === member.thread.group?.id &&
+  other.thread.projectId === member.thread.projectId;
 
 function peerQuoteFor(
   reply: ChatMessage,
   recipient: GroupMemberKey,
-  peers: ReadonlyMap<GroupMemberKey, PeerSource>,
+  heard: ReadonlyMap<GroupMemberKey, HeardFrom>,
   targets: ReadonlyArray<MentionTarget>,
+  timelines: ReadonlyMap<GroupMemberKey, GroupMemberTimeline>,
 ): Quote | undefined {
   const key = addressedPeer(reply.text, targets);
-  const source = key === undefined ? undefined : peers.get(key);
-  if (!source) return;
-  const { id, text } = source.message;
-  // Quote the peer's own words, not a nested quote they received from the server.
-  const excerpt = quoteExcerpt(id.startsWith(GROUP_REPLY_ID) ? splitQuote(text).text : text);
-  if (!excerpt) return;
-  return { itemId: messageItemId(recipient, id), author: source.author, text: excerpt };
+  const { message, readAt } = (key !== undefined && heard.get(key)) || {};
+  const peer = key === undefined ? undefined : timelines.get(key);
+  if (peer === undefined) return;
+  // A look at the peer's chat shows the last thing said by then.
+  const seen =
+    readAt === undefined
+      ? undefined
+      : peer.entries.findLast(
+          (entry) =>
+            entry.kind === "message" &&
+            entry.message.role === "assistant" &&
+            entry.message.text !== "" &&
+            entry.createdAt <= readAt,
+        );
+  const said =
+    seen?.kind === "message" && (message === undefined || seen.createdAt > message.createdAt)
+      ? { itemId: `${peer.member.key}:${seen.id}`, text: seen.message.text }
+      : message && {
+          itemId: messageItemId(recipient, message.id),
+          // The peer's own words, not a nested quote they received from the server.
+          text: message.id.startsWith(GROUP_REPLY_ID)
+            ? splitQuote(message.text).text
+            : message.text,
+        };
+  const text = said && quoteExcerpt(said.text);
+  return text ? { itemId: said.itemId, author: peer.member.name, text } : undefined;
 }
 
 /**
@@ -646,6 +691,7 @@ export function mergeGroupTimeline(
   } = { outgoing: [], recalled: [] },
 ): GroupTimelineItem[] {
   const members = new Map(timelines.map(({ member }) => [member.key, member]));
+  const timelineOf = new Map(timelines.map((timeline) => [timeline.member.key, timeline]));
   const targets = mentionTargets([...members.values()]);
   const placed: PlacedItem[] = [];
   const messageIndex = new Map<string, number>();
@@ -709,7 +755,12 @@ export function mergeGroupTimeline(
 
   for (const { member, entries, queued } of timelines) {
     const memberKey = member.key;
-    const received = new Map<RunId, Map<GroupMemberKey, PeerSource>>();
+    const heard = new Map<RunId, Map<GroupMemberKey, HeardFrom>>();
+    const hear = (runId: RunId, from: GroupMemberKey, what: HeardFrom) => {
+      const peers = heard.get(runId) ?? new Map<GroupMemberKey, HeardFrom>();
+      peers.set(from, { ...peers.get(from), ...what });
+      heard.set(runId, peers);
+    };
     const progress = progressReplies(entries);
     const latestPlan = entries.findLast((entry) => entry.kind === "proposed-plan");
     let sortAt = "";
@@ -766,6 +817,10 @@ export function mergeGroupTimeline(
         continue;
       }
       if (entry.kind === "work") {
+        const { runId, structuredPayload } = entry.entry;
+        const readKey = runId ? readChat(structuredPayload, member.threadRef.environmentId) : null;
+        if (runId && readKey !== null && sharesRoom(member, members.get(readKey)))
+          hear(runId, readKey, { readAt: createdAt });
         if (work !== null) {
           work.push(entry.entry);
           continue;
@@ -815,21 +870,15 @@ export function mergeGroupTimeline(
         const sender = senderOf(member, message);
         const author = sender.kind === "member" ? members.get(sender.memberKey) : undefined;
         if (
-          author &&
-          author.key !== memberKey &&
-          author.thread.group?.id !== undefined &&
-          author.thread.group.id === member.thread.group?.id &&
-          author.thread.projectId === member.thread.projectId &&
+          author !== undefined &&
+          sharesRoom(member, author) &&
           message.runId !== null &&
           message.createdBy === "agent" &&
           message.scheduledTaskId === undefined &&
           message.outsideSender === undefined &&
           message.linkedSender === undefined
-        ) {
-          const peers = received.get(message.runId) ?? new Map<GroupMemberKey, PeerSource>();
-          peers.set(author.key, { author: author.name, message });
-          received.set(message.runId, peers);
-        }
+        )
+          hear(message.runId, author.key, { message });
         placeMessage(sortAt, sender, message, {
           memberKey,
           messageId: message.id,
@@ -841,9 +890,9 @@ export function mergeGroupTimeline(
       }
       const peers =
         message.role === "assistant" && message.runId !== null
-          ? received.get(message.runId)
+          ? heard.get(message.runId)
           : undefined;
-      const peerQuote = peers && peerQuoteFor(message, memberKey, peers, targets);
+      const peerQuote = peers && peerQuoteFor(message, memberKey, peers, targets, timelineOf);
       placed.push({
         sortAt,
         item: {

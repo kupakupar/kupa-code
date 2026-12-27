@@ -489,6 +489,7 @@ function Reply({
           </ProcessText>
         </ChatBubble>
       )}
+      {item.peerQuote === undefined ? null : <QuotedMessage quote={item.peerQuote} />}
       <Attachments member={member} attachments={item.attachments} />
     </MemberRow>
   );
