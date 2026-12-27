@@ -176,6 +176,26 @@ function readRemoteAddressFromSource(source: unknown): string | undefined {
 const isLoopbackIpAddress = (address: string): boolean =>
   (NodeNet.isIPv4(address) && address.startsWith("127.")) || address === "::1";
 
+/** A local-only grant must not follow the environment onto a tunnel or tailnet. */
+export function isLocalMcpRequest(request: HttpServerRequest.HttpServerRequest): boolean {
+  const peer = readRemoteAddressFromSource(request.source);
+  const { host } = request.headers;
+  if (!peer || !isLoopbackIpAddress(peer) || !host) return false;
+  if (
+    Object.keys(request.headers).some(
+      (name) =>
+        name === "cf-ray" ||
+        name === "forwarded" ||
+        name === "via" ||
+        name === "x-real-ip" ||
+        name.startsWith("x-forwarded-"),
+    )
+  )
+    return false;
+  const authority = /^(localhost|127\.0\.0\.1|\[::1\])(?::\d{1,5})?$/i;
+  return authority.test(host);
+}
+
 // A loopback peer is a local reverse proxy (Tailscale Serve); trust only the entry it appended.
 function resolveClientIpAddress(request: HttpServerRequest.HttpServerRequest): string | undefined {
   const peer = readRemoteAddressFromSource(request.source);

@@ -1,11 +1,17 @@
 import {
   isDeliveredProviderTurn,
   SESSION_OPEN_UNSENT_CODE,
+  type RunId,
+  type OrchestrationV2ThreadShell,
   type OrchestrationV2Run,
   type OrchestrationV2ThreadProjection,
 } from "@t3tools/contracts";
 
-import { latestRootProviderFailureItem } from "./orchestrationV2ThreadError.ts";
+import {
+  latestRootProviderFailureItem,
+  latestExecutedRun,
+  latestRootProviderFailure,
+} from "./orchestrationV2ThreadError.ts";
 
 export function unsentSessionOpenFailure(
   run: OrchestrationV2Run,
@@ -71,4 +77,57 @@ export function unsentManualContinuationSource(
     sourceId = source.manualContinuationOfRunId;
   }
   return undefined;
+}
+
+/** The run a manual continuation resumes; the server holds the queue until it does. */
+export function deriveResumableRunId(
+  projection: Pick<
+    OrchestrationV2ThreadProjection,
+    "runs" | "attempts" | "providerTurns" | "providerThreads" | "providerSessions"
+  > & { readonly turnItems: Parameters<typeof latestRootProviderFailureItem>[1] },
+  runtime: Pick<OrchestrationV2ThreadShell, "lastErrorClass"> | null,
+): RunId | null {
+  const run = latestExecutedRun(projection.runs);
+  const resumable =
+    run?.status === "interrupted" ||
+    (run?.status === "failed" &&
+      ((runtime?.lastErrorClass === "usage_limit" &&
+        latestRootProviderFailure(run, projection.turnItems)?.class === "usage_limit") ||
+        unsentSessionOpenFailure(run, projection) !== undefined));
+  if (!resumable) return null;
+  // Without native resume the server can only resend a message the provider never received.
+  if (
+    runProviderSession(projection, run)?.capabilities.turns.supportsNativeResume === false &&
+    unsentManualContinuationSource({ manualContinuationOfRunId: run.id }, projection) === undefined
+  ) {
+    return null;
+  }
+  return run.id;
+}
+
+function runProviderSession(
+  projection: Pick<OrchestrationV2ThreadProjection, "providerThreads" | "providerSessions">,
+  run: OrchestrationV2ThreadProjection["runs"][number],
+) {
+  const sessionId = projection.providerThreads.find(
+    (thread) => thread.id === run.providerThreadId,
+  )?.providerSessionId;
+  return sessionId == null
+    ? projection.providerSessions.findLast(
+        (session) => session.providerInstanceId === run.providerInstanceId,
+      )
+    : projection.providerSessions.find((session) => session.id === sessionId);
+}
+
+/**
+ * Whether Resume can start: the run's continuation, else the held queue. The server refuses that
+ * continuation while any request is pending, so the queue must not be released in its place.
+ */
+export function canResumeThread(
+  projection: Pick<OrchestrationV2ThreadProjection, "runtimeRequests">,
+  resumableRunId: RunId | null,
+  queueHeld: boolean,
+): boolean {
+  if (resumableRunId === null) return queueHeld;
+  return !projection.runtimeRequests.some((request) => request.status === "pending");
 }

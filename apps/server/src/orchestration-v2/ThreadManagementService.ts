@@ -116,7 +116,10 @@ export function withCreationProvenance(
       } = command;
       return { ...rest, ...provenance };
     }
-    case "message.dispatch":
+    case "message.dispatch": {
+      const { outsideSender: _sender, ...rest } = command;
+      return { ...rest, ...provenance };
+    }
     case "runtime-request.respond":
     case "thread.fork":
     case "thread.merge_back":
@@ -179,6 +182,7 @@ export interface ThreadManagementSendInput {
   readonly senderThreadId?: ThreadId;
   readonly linkedSender?: OrchestrationV2LinkedSender;
   readonly outsideSender?: OrchestrationV2OutsideSender;
+  readonly groupId?: string;
   readonly text: string;
   readonly attachments: ReadonlyArray<ChatAttachment>;
   readonly modelSelection?: ModelSelection;
@@ -220,9 +224,11 @@ export interface ThreadManagementWaitInput {
   readonly untilOutput?: boolean;
   /** Return as soon as the run leaves the queue: it started, or Send now moved its message. */
   readonly untilStarted?: boolean;
+  readonly untilHumanInput?: boolean;
 }
 
 export interface ThreadManagementWaitResult {
+  readonly needsHumanInput?: boolean;
   readonly pendingQuestionRequestIds?: ReadonlyArray<RuntimeRequestId>;
   readonly threadId: ThreadId;
   readonly run: OrchestrationV2Run | null;
@@ -1087,6 +1093,7 @@ const make = Effect.gen(function* () {
       ...(input.scheduledTaskId === undefined ? {} : { scheduledTaskId: input.scheduledTaskId }),
       ...(input.senderThreadId === undefined ? {} : { senderThreadId: input.senderThreadId }),
       ...(input.linkedSender === undefined ? {} : { linkedSender: input.linkedSender }),
+      ...(input.groupId === undefined ? {} : { groupId: input.groupId }),
       ...(input.outsideSender === undefined ? {} : { outsideSender: input.outsideSender }),
       text: input.text,
       attachments: input.attachments,
@@ -1488,6 +1495,16 @@ const make = Effect.gen(function* () {
         current.settled && untilDelegatedWorkSettled
           ? yield* delegatedWorkResult(current.run)
           : undefined;
+      if (input.untilHumanInput) {
+        const { runtimeRequests } = yield* getProjectThreadRecords(input, ["runtimeRequests"], {
+          runtimeRequestStatuses: ["pending"],
+        });
+        if (
+          runtimeRequests.some((r) => r.kind !== "dynamic_tool_call" && r.kind !== "auth_refresh")
+        ) {
+          return { ...current, settled: true, resultRun: undefined, needsHumanInput: true };
+        }
+      }
       if (input.questionCursor !== undefined) {
         const pendingQuestionRequestIds = yield* blockingQuestions(
           delegated?.runs ?? [current.run],
@@ -1507,6 +1524,7 @@ const make = Effect.gen(function* () {
       threadId: input.threadId,
       run: current.run,
       timedOut: !current.settled,
+      ...("needsHumanInput" in current ? { needsHumanInput: true } : {}),
       ...("pendingQuestionRequestIds" in current
         ? { pendingQuestionRequestIds: current.pendingQuestionRequestIds }
         : {}),
@@ -1523,7 +1541,9 @@ const make = Effect.gen(function* () {
           [
             "run.updated",
             "thread.deleted",
-            ...(input.questionCursor === undefined ? [] : (["runtime-request.updated"] as const)),
+            ...(input.questionCursor === undefined && !input.untilHumanInput
+              ? []
+              : (["runtime-request.updated"] as const)),
             ...(input.untilOutput === true ? (["run.output-submitted"] as const) : []),
             // What delegated work reads besides runs: tasks and their
             // deliveries, and a provider thread's background tasks.

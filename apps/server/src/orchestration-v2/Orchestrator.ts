@@ -18837,6 +18837,19 @@ const makeOrchestrator = Effect.fn("orchestrationV2.Orchestrator.layer")(functio
             cause: `Thread ${command.threadId} is not active.`,
           });
         }
+        const continuationId = (yield* DispatchModeLimit)?.continuationId;
+        if (continuationId) {
+          const current = latestExecutedRun(runs);
+          if (
+            current?.id !== continuationId ||
+            ["interrupted", "failed", "cancelled", "rolled_back"].includes(current.status)
+          )
+            return yield* new OrchestratorDispatchError({
+              commandId: command.commandId,
+              commandType: command.type,
+              cause: "Continuation no longer current.",
+            });
+        }
         const queued = runs.filter((run) => run.status === "queued");
         const { messages } = yield* loadProjectionForCommand(command, ["messages"], {
           messageIds: queued.map((run) => run.userMessageId),
@@ -19183,6 +19196,20 @@ const makeOrchestrator = Effect.fn("orchestrationV2.Orchestrator.layer")(functio
       const shell = yield* projectionStore
         .getThreadShell(threadId)
         .pipe(Effect.mapError((cause) => new OrchestratorProjectionError({ threadId, cause })));
+      if (
+        limit.projectId &&
+        (shell
+          ? shell.projectId !== limit.projectId ||
+            shell.archivedAt !== null ||
+            shell.deletedAt !== null
+          : command.type !== "thread.create" || command.projectId !== limit.projectId)
+      ) {
+        return yield* new OrchestratorDispatchError({
+          commandId: command.commandId,
+          commandType: command.type,
+          cause: "Target no longer available.",
+        });
+      }
       if (shell !== null) yield* refuseAboveDispatchModeLimit(command, threadId, shell);
     }
 

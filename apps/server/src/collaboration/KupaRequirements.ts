@@ -19,6 +19,10 @@ import { batchId } from "./UserGroupDelivery.ts";
 export class KupaRequirements extends Context.Service<
   KupaRequirements,
   {
+    readonly outsideDelivery: (
+      scope: KupaRequirementsScope,
+      id: string,
+    ) => Effect.Effect<readonly KupaRequirementDelivery[], KupaRequirementError>;
     readonly list: (
       scope: KupaRequirementsScope,
     ) => Effect.Effect<readonly KupaRequirement[], KupaRequirementError>;
@@ -51,6 +55,7 @@ const make = Effect.gen(function* () {
   const deliveries = Effect.fn("KupaRequirements.deliveries")(function* (
     scope: KupaRequirementsScope,
     id?: string,
+    outside = false,
   ) {
     const source =
       id === undefined
@@ -74,10 +79,11 @@ const make = Effect.gen(function* () {
         WHERE m.message_id >= 'gm_' || q.batch_id || '.' AND m.message_id < 'gm_' || q.batch_id || '/'
           AND t.project_id = ${scope.projectId} AND p.deleted_at IS NULL
           AND t.deleted_at IS NULL AND t.archived_at IS NULL
-          AND m.role = 'user' AND json_extract(m.payload_json, '$.createdBy') = 'user'
+          AND m.role = 'user' AND json_extract(m.payload_json, '$.createdBy') = ${outside ? "agent" : "user"}
+          ${outside ? sql`AND json_extract(m.payload_json, '$.outsideSender.name') IS NOT NULL` : sql``}
           AND json_extract(m.payload_json, '$.groupId') = ${scope.groupId}
           AND (
-            m.run_id IS NULL
+            ${outside ? 1 : 0} OR m.run_id IS NULL
             OR r.status NOT IN ('cancelled', 'rolled_back')
             -- Cut short after it started, not taken back before anyone read it.
             OR (r.status = 'cancelled' AND json_extract(r.payload_json, '$.startedAt') IS NOT NULL)
@@ -123,7 +129,7 @@ const make = Effect.gen(function* () {
       SELECT l.id, l.messageId, l.threadId, l.run_id AS runId, l.status, l.held,
         coalesce(files.fileCount, 0) AS fileCount, coalesce(files.paths, '[]') AS paths
       FROM latest l LEFT JOIN files USING(messageId, threadId)
-      WHERE l.status IS NULL OR l.status <> 'rolled_back'
+      WHERE ${outside ? 1 : 0} OR l.status IS NULL OR l.status <> 'rolled_back'
       ORDER BY l.messageId
     `;
     const visible = new Map<KupaRequirementDelivery["threadId"], boolean>();
@@ -223,7 +229,14 @@ const make = Effect.gen(function* () {
     Effect.mapError(storageError),
   );
 
-  return KupaRequirements.of({ list, update });
+  const outsideDelivery = Effect.fn("KupaRequirements.outsideDelivery")(
+    function* (scope: KupaRequirementsScope, id: string) {
+      return (yield* deliveries(scope, id, true)).get(id) ?? [];
+    },
+    sql.withTransaction,
+    Effect.mapError(storageError),
+  );
+  return KupaRequirements.of({ list, update, outsideDelivery });
 });
 
 export const layer = Layer.effect(KupaRequirements, make);

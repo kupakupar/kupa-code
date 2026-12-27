@@ -45,6 +45,7 @@ import * as HtmlRender from "../htmlRender/HtmlRender.ts";
 import * as MilestoneEvents from "../milestones/MilestoneEvents.ts";
 import * as ThreadCommandExecutor from "../orchestration-v2/ThreadCommandExecutor.ts";
 import * as ThreadManagementService from "../orchestration-v2/ThreadManagementService.ts";
+import * as KupaRequirements from "../collaboration/KupaRequirements.ts";
 import * as ProjectionStore from "../orchestration-v2/ProjectionStore.ts";
 import * as PullRequestService from "../pullRequest/PullRequestService.ts";
 import * as PullRequestWatchService from "../pullRequest/PullRequestWatchService.ts";
@@ -110,6 +111,8 @@ import {
   PreviewStandardToolkit,
 } from "./toolkits/preview/tools.ts";
 import * as WorktreeHandlers from "./toolkits/worktree/handlers.ts";
+import { OutsideToolkit } from "./toolkits/outside/tools.ts";
+import * as OutsideHandlers from "./toolkits/outside/handlers.ts";
 import { WorktreeToolkit } from "./toolkits/worktree/tools.ts";
 import * as WorktreeMcpService from "./WorktreeMcpService.ts";
 import * as PullRequestsHandlers from "./toolkits/pullRequests/handlers.ts";
@@ -1727,6 +1730,18 @@ export const layerInProcessMcpServer = McpServer.middleware<{
   { global: true },
 ).pipe(Layer.provideMerge(McpServer.McpServer.layer));
 
+const layerProjectAccess = McpServer.visibility(
+  ({ method, target }) =>
+    Effect.map(
+      Effect.serviceOption(McpInvocationContext.McpInvocationContext),
+      (scope) =>
+        Option.getOrUndefined(scope)?.client?.grant === undefined ||
+        ((method === "tools/list" || method === "tools/call") &&
+          Object.hasOwn(OutsideToolkit.tools, target)),
+    ),
+  { global: true },
+);
+
 export const layerMcpTransport = <RA, RE, RR>(registrations: Layer.Layer<RA, RE, RR>) =>
   McpServer.layerHttp({
     name: "Kupa Code",
@@ -1734,11 +1749,16 @@ export const layerMcpTransport = <RA, RE, RR>(registrations: Layer.Layer<RA, RE,
     path: MCP_HTTP_PATH,
     protocols: mcpProtocols,
     allowSessionTermination: true,
-    registrations,
+    registrations: Layer.merge(registrations, layerProjectAccess),
   }).pipe(Layer.provide(layerMcpAuthMiddleware));
 
 /** Every tool the T3 MCP server advertises. AgentContextBudget.test.ts measures this set. */
+export const layerOutsideToolkit = servedToolkitRegistration(
+  OutsideToolkit,
+  OutsideHandlers.layer,
+).pipe(Layer.provide(KupaRequirements.layer));
 export const layerTools = Layer.mergeAll(
+  layerOutsideToolkit,
   layerPreviewToolkit,
   layerOrchestratorToolkit,
   layerThreadToolkit,
@@ -1989,7 +2009,7 @@ export const layerToolSearch = Layer.mergeAll(
 const webhookPrincipal = Effect.serviceOption(McpInvocationContext.McpInvocationContext).pipe(
   Effect.flatMap((scope) => {
     const client = Option.getOrUndefined(scope)?.client;
-    return client === undefined
+    return client === undefined || client.grant !== undefined
       ? Effect.fail(
           new McpSchema.Forbidden({
             message: "Webhook delivery needs an outside client's sign-in",

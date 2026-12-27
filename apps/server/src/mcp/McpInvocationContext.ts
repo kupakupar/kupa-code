@@ -1,6 +1,7 @@
 import {
   type AgentFeedbackMode,
   type AuthMcpClientAccess,
+  type KupaOutsideGrant,
   type EnvironmentId,
   McpCapabilityUnavailableError,
   OrchestratorMcpFailure,
@@ -16,9 +17,16 @@ import type * as DateTime from "effect/DateTime";
 import * as Effect from "effect/Effect";
 import * as Fiber from "effect/Fiber";
 import * as Schema from "effect/Schema";
+
 import { GroupDeliveryRefused } from "../orchestration-v2/threadGroups.ts";
 import type { McpToolExposureMode } from "@t3tools/provider-core/server/mcpSession";
 import { formatThreadLink, hostedThreadLink } from "@t3tools/shared/threadLinks";
+
+export const outsideClientOnly = (): boolean => {
+  const fiber = Fiber.getCurrent();
+  const scope = fiber && Context.getOrUndefined(fiber.context, McpInvocationContext);
+  return !!scope?.client && !scope.client.linked && !scope.thread && scope.threadGroups === true;
+};
 
 const ALL_MCP_CAPABILITIES = [
   "preview",
@@ -43,6 +51,8 @@ export interface McpClientCaller {
   readonly sessionId: string;
   readonly label: string;
   readonly access: AuthMcpClientAccess;
+  readonly grant?: KupaOutsideGrant;
+  readonly expiresAt?: DateTime.Utc;
   /**
    * Another T3 Code environment's peer link. What it starts here carries its
    * session as `linkOrigin`, and it changes only that work (`linkOrigin.ts`).
@@ -247,7 +257,7 @@ export const hiddenWithoutBackgroundWait = (): boolean => {
 export const hiddenFromThreads = (): boolean => {
   const fiber = Fiber.getCurrent();
   const scope = fiber && Context.getOrUndefined(fiber.context, McpInvocationContext);
-  return scope?.thread === undefined;
+  return scope?.thread === undefined && scope?.client?.grant === undefined;
 };
 
 /**
@@ -336,7 +346,12 @@ export const hiddenWhileFeedbackOff = (): boolean => {
 export const hiddenUnlessWorkflowEvents = (): boolean => {
   const fiber = Fiber.getCurrent();
   const scope = fiber && Context.getOrUndefined(fiber.context, McpInvocationContext);
-  return scope !== undefined && scope.thread === undefined && scope.workflows === true;
+  return (
+    scope !== undefined &&
+    scope.thread === undefined &&
+    scope.client?.grant === undefined &&
+    scope.workflows === true
+  );
 };
 
 /** `McpSchema.EnabledWhen` for tools that act on the thread's forge, hidden where it has none. */

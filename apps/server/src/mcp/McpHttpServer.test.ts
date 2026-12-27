@@ -990,6 +990,7 @@ it.effect("admits provider and OAuth client credentials and points only clients 
       });
       const providerToken = providerIssued.config.authorizationHeader.slice("Bearer ".length);
       const clientToken = "client-payload.client-signature";
+      const limitedToken = "project-payload.project-signature";
       const clientScope: McpInvocationContext.McpInvocationScope = {
         environmentId,
         requestNamespace: "client:session-1",
@@ -1000,6 +1001,13 @@ it.effect("admits provider and OAuth client credentials and points only clients 
       };
       const seen: Array<McpInvocationContext.McpInvocationScope> = [];
       const ProbeToolkit = Toolkit.make(
+        Tool.make("kupa_projects", {
+          description: "Only outside clients may discover this tool.",
+          success: Schema.Struct({ ok: Schema.Boolean }),
+          failure: OrchestratorMcpFailure,
+          failureMode: "return",
+          dependencies: [McpInvocationContext.McpInvocationContext],
+        }).annotate(McpSchema.EnabledWhen, McpInvocationContext.outsideClientOnly),
         Tool.make("probe", {
           description: "Reports the caller.",
           success: Schema.Struct({ ok: Schema.Boolean }),
@@ -1012,6 +1020,7 @@ it.effect("admits provider and OAuth client credentials and points only clients 
         McpHttpServer.toolkitRegistration(
           ProbeToolkit,
           McpToolAccess.toLayer(ProbeToolkit, {
+            kupa_projects: McpToolAccess.reads(() => Effect.succeed({ ok: true })),
             probe: McpToolAccess.reads(() =>
               McpInvocationContext.McpInvocationContext.pipe(
                 Effect.tap((scope) => Effect.sync(() => seen.push(scope))),
@@ -1021,13 +1030,26 @@ it.effect("admits provider and OAuth client credentials and points only clients 
           }),
         ),
       ).pipe(
-        Layer.provide(ServerSettings.layerTest()),
+        Layer.provide(ServerSettings.layerTest({ threadGroupsEnabled: true })),
         Layer.provide(Layer.succeedContext(registryContext)),
         Layer.provide(
           Layer.succeed(McpHttpServer.McpClientAuthenticator, {
             authenticate: (request) =>
               Effect.succeed(
-                request.headers.authorization === `Bearer ${clientToken}` ? clientScope : undefined,
+                request.headers.authorization === `Bearer ${limitedToken}`
+                  ? {
+                      ...clientScope,
+                      requestNamespace: "client:local",
+                      client: {
+                        sessionId: "local",
+                        label: "Local client",
+                        access: "read-only",
+                        grant: { projectIds: [ProjectId.make("sample")], actions: [] },
+                      },
+                    }
+                  : request.headers.authorization === `Bearer ${clientToken}`
+                    ? clientScope
+                    : undefined,
               ),
           }),
         ),
@@ -1044,7 +1066,7 @@ it.effect("admits provider and OAuth client credentials and points only clients 
         Effect.withTracer(traced.tracer),
       );
       const httpClient = yield* HttpClient.HttpClient;
-      const call = (token: string | undefined) =>
+      const call = (token: string | undefined, list = false, name = "probe") =>
         Effect.gen(function* () {
           const headers = {
             accept: "application/json, text/event-stream",
@@ -1065,7 +1087,9 @@ it.effect("admits provider and OAuth client credentials and points only clients 
               "mcp-protocol-version": "2025-06-18",
             },
             body: HttpBody.text(
-              `{"jsonrpc":"2.0","id":2,"method":"tools/call","params":{"name":"probe","arguments":{}}}`,
+              list
+                ? `{"jsonrpc":"2.0","id":2,"method":"tools/list","params":{}}`
+                : `{"jsonrpc":"2.0","id":2,"method":"tools/call","params":{"name":"${name}","arguments":{}}}`,
               "application/json",
             ),
           });
@@ -1088,6 +1112,18 @@ it.effect("admits provider and OAuth client credentials and points only clients 
         `end ${authSpan?.spanId}`,
       );
       expect((yield* call(clientToken)).status).toBe(200);
+      expect(yield* (yield* call(clientToken, true)).text).toContain('"name":"probe"');
+      const listing = yield* (yield* call(limitedToken, true)).text;
+      expect(listing).toContain('"name":"kupa_projects"');
+      expect(listing).not.toContain('"name":"probe"');
+      expect(yield* (yield* call(providerToken, true)).text).not.toContain(
+        '"name":"kupa_projects"',
+      );
+      expect(yield* (yield* call(limitedToken, false, "kupa_projects")).text).toContain(
+        '"ok":true',
+      );
+      const refused = yield* call(limitedToken);
+      expect(yield* refused.text).toContain('"error":');
       expect(seen.map((scope) => scope.requestNamespace)).toEqual([
         providerIssued.config.providerSessionId,
         "client:session-1",

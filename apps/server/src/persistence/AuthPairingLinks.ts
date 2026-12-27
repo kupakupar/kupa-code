@@ -7,7 +7,12 @@ import * as Schema from "effect/Schema";
 import * as SqlClient from "effect/sql/SqlClient";
 import * as SqlSchema from "effect/sql/SqlSchema";
 
-import { AuthClientMetadata, AuthEnvironmentScopes } from "@t3tools/contracts";
+import {
+  KupaOutsideGrant,
+  AuthMcpClientAccess,
+  AuthClientMetadata,
+  AuthEnvironmentScopes,
+} from "@t3tools/contracts";
 
 import {
   type AuthPairingLinkRepositoryError,
@@ -23,6 +28,12 @@ import {
 export const MCP_APPROVAL_SUBJECT_PREFIX = "mcp-approval:";
 export const PEER_LINK_PAIRING_SUBJECT_PREFIX = `${MCP_APPROVAL_SUBJECT_PREFIX}peer-link:`;
 
+export const OUTSIDE_APPROVAL_SUBJECT = `${MCP_APPROVAL_SUBJECT_PREFIX}outside`;
+export const OutsideApproval = Schema.Struct({
+  grant: KupaOutsideGrant,
+  access: AuthMcpClientAccess,
+});
+export type OutsideApproval = typeof OutsideApproval.Type;
 const SqliteFlag = Schema.Literals([0, 1]);
 
 export const AuthPairingLinkRecord = Schema.Struct({
@@ -40,6 +51,7 @@ export const AuthPairingLinkRecord = Schema.Struct({
   /** Spendable only once `proofKeyThumbprint` is a trusted T3 Connect device. */
   requiresConnectApproval: SqliteFlag,
   connectApproved: SqliteFlag,
+  outside: Schema.NullOr(Schema.fromJsonString(OutsideApproval)),
   requestedClient: Schema.NullOr(Schema.fromJsonString(AuthClientMetadata)),
 });
 export type AuthPairingLinkRecord = typeof AuthPairingLinkRecord.Type;
@@ -52,6 +64,7 @@ export const CreateAuthPairingLinkInput = Schema.Struct({
   subject: Schema.String,
   label: Schema.NullOr(Schema.String),
   proofKeyThumbprint: Schema.NullOr(Schema.String),
+  outside: Schema.optionalKey(OutsideApproval),
   requiresConnectApproval: Schema.optionalKey(Schema.Boolean),
   createdAt: Schema.DateTimeUtcFromString,
   expiresAt: Schema.DateTimeUtcFromString,
@@ -130,6 +143,7 @@ const AuthPairingLinkRawDbRow = Schema.Struct({
   revokedAt: Schema.Unknown,
   requiresConnectApproval: Schema.Unknown,
   connectApproved: Schema.Unknown,
+  outside: Schema.Unknown,
   requestedClient: Schema.Unknown,
 });
 
@@ -198,7 +212,7 @@ export const make = Effect.gen(function* () {
           credential,
           method,
           scopes,
-          subject,
+          outside_json, subject,
           label,
           proof_key_thumbprint,
           requires_connect_approval,
@@ -212,7 +226,7 @@ export const make = Effect.gen(function* () {
           ${input.credential},
           ${input.method},
           ${JSON.stringify(input.scopes)},
-          ${input.subject},
+          ${input.outside ? JSON.stringify(input.outside) : null}, ${input.subject},
           ${input.label},
           ${input.proofKeyThumbprint},
           ${input.requiresConnectApproval ? 1 : 0},
@@ -274,7 +288,7 @@ export const make = Effect.gen(function* () {
           credential AS "credential",
           method AS "method",
           scopes AS "scopes",
-          subject AS "subject",
+          outside_json AS "outside", subject AS "subject",
           label AS "label",
           proof_key_thumbprint AS "proofKeyThumbprint",
           created_at AS "createdAt",
@@ -300,7 +314,7 @@ export const make = Effect.gen(function* () {
           credential AS "credential",
           method AS "method",
           scopes AS "scopes",
-          subject AS "subject",
+          outside_json AS "outside", subject AS "subject",
           label AS "label",
           proof_key_thumbprint AS "proofKeyThumbprint",
           created_at AS "createdAt",
@@ -352,7 +366,7 @@ export const make = Effect.gen(function* () {
           credential AS "credential",
           method AS "method",
           scopes AS "scopes",
-          subject AS "subject",
+          outside_json AS "outside", subject AS "subject",
           label AS "label",
           proof_key_thumbprint AS "proofKeyThumbprint",
           created_at AS "createdAt",
@@ -376,7 +390,7 @@ export const make = Effect.gen(function* () {
       credential AS "credential",
       method AS "method",
       scopes AS "scopes",
-      subject AS "subject",
+      outside_json AS "outside", subject AS "subject",
       label AS "label",
       proof_key_thumbprint AS "proofKeyThumbprint",
       created_at AS "createdAt",

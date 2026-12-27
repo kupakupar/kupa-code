@@ -1,6 +1,10 @@
 import * as NodePlatformCrypto from "@effect/platform-node/NodeCrypto";
 import * as NodeServices from "@effect/platform-node/NodeServices";
-import { AuthAdministrativeClientScopes, connectDeviceVerificationCode } from "@t3tools/contracts";
+import {
+  AuthAdministrativeClientScopes,
+  ProjectId,
+  connectDeviceVerificationCode,
+} from "@t3tools/contracts";
 import { expect, it } from "@effect/vitest";
 import * as DateTime from "effect/DateTime";
 import * as Effect from "effect/Effect";
@@ -419,6 +423,54 @@ it.layer(Layer.mergeAll(NodeServices.layer, NodePlatformCrypto.layer))(
           .pipe(Effect.flip);
         expect(refused._tag).toBe("ServerAuthInvalidCredentialError");
       }).pipe(Effect.provide(layerEnvironmentAuth({ mode: "web", host: "192.168.1.50" }))),
+    );
+
+    it.effect("keeps a project grant on the local MCP audience until revoked", () =>
+      Effect.gen(function* () {
+        const auth = yield* EnvironmentAuth.EnvironmentAuth;
+        const grant = { projectIds: [ProjectId.make("sample")], actions: ["send"] } as const;
+        yield* auth.issuePairingCredential({ grant, access: "read-only" }).pipe(Effect.flip);
+        yield* auth
+          .issuePairingCredential({ grant: { ...grant, actions: [] }, access: "auto" })
+          .pipe(Effect.flip);
+        const code = yield* auth.issuePairingCredential({
+          grant,
+          access: "approval-required",
+          label: "Sample client",
+        });
+        expect(code.credential).toMatch(/^GROUP-/);
+        yield* auth.consumeMcpApprovalCode(code.credential, "auto", true).pipe(Effect.flip);
+        expect(
+          yield* auth.consumeMcpApprovalCode(code.credential.toLowerCase(), "full-access"),
+        ).toEqual({ grant, access: "approval-required", label: "Sample client" });
+        yield* auth.consumeMcpApprovalCode(code.credential, "auto").pipe(Effect.flip);
+        const issued = yield* auth.issueMcpClientSession({
+          label: "Sample client",
+          access: "approval-required",
+          grant,
+          peerLink: false,
+          client: requestMetadata,
+        });
+        const request = makeBearerRequest(issued.token);
+        const local = {
+          ...request,
+          source: { socket: { remoteAddress: "127.0.0.1" } },
+          headers: { ...request.headers, host: "localhost:5775" },
+        } as typeof request;
+        expect(yield* auth.authenticateMcpClient(local)).toMatchObject({
+          sessionId: issued.sessionId,
+          label: "Sample client",
+          access: "approval-required",
+          grant,
+        });
+        expect(
+          (yield* auth.listSessions()).find((s) => s.sessionId === issued.sessionId)?.outsideApp,
+        ).toEqual({ grant, access: "approval-required" });
+        yield* auth.authenticateMcpClient(request).pipe(Effect.flip);
+        yield* auth.authenticateHttpRequest(local).pipe(Effect.flip);
+        yield* auth.revokeMcpClientToken(issued.token);
+        yield* auth.authenticateMcpClient(local).pipe(Effect.flip);
+      }).pipe(Effect.provide(layerEnvironmentAuth({ mode: "web", host: "127.0.0.1" }))),
     );
 
     it.effect("renews a peer link's session while it is used, and no other MCP client's", () =>
