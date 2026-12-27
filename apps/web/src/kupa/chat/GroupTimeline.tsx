@@ -16,6 +16,7 @@ import {
   type LucideIcon,
   MessageCircleQuestionMarkIcon,
   PencilIcon,
+  PlugIcon,
   RotateCwIcon,
 } from "lucide-react";
 import {
@@ -881,6 +882,7 @@ function Message({
 }) {
   const { quote, text } = quoteOf(item);
   const recipient = members.get(item.deliveries[0]?.memberKey ?? "");
+  const gt = useGT();
   const own = item.sender.kind === "you";
   const { requirementOf, openRequirements, unfolded } = useCommands();
   const requirement = requirementOf(item.id);
@@ -953,6 +955,8 @@ function Message({
   }
   const sender = item.sender.kind === "member" ? members.get(item.sender.memberKey) : undefined;
   if (sender !== undefined) return <MemberRow member={sender}>{content}</MemberRow>;
+  const app = item.sender.kind === "app" ? item.sender.name : null;
+  const Icon = app === null ? BotIcon : PlugIcon;
   return (
     <SenderRow
       avatar={
@@ -960,10 +964,16 @@ function Message({
           aria-hidden
           className="flex size-9 shrink-0 items-center justify-center kupa-corner bg-(--group-avatar)"
         >
-          <BotIcon className="size-5 text-muted-foreground" />
+          <Icon className="size-5 text-muted-foreground" />
         </span>
       }
-      name={<T context="sender of a message no person wrote">Automation</T>}
+      name={
+        app === null ? (
+          <T context="sender of a message no person wrote">Automation</T>
+        ) : (
+          gt({ context: "sender of a message from another program" })`${{ app }} · outside app`
+        )
+      }
     >
       {content}
     </SenderRow>

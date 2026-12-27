@@ -300,6 +300,32 @@ describe("mergeGroupTimeline", () => {
     });
   });
 
+  it("joins what an outside app sent the group into one message under the app's name", () => {
+    const [first, second] = groupOf("Claude", "Codex").members;
+    const outsideSender = { name: "Relay" };
+    const items = mergeGroupTimeline(
+      [first!, second!].map((member, index) => ({
+        member,
+        entries: [message(groupMessageId(shared, index), 1, { createdBy: "agent", outsideSender })],
+        queued: [],
+      })),
+    );
+    expect(items).toHaveLength(1);
+    expect(items[0]).toMatchObject({
+      sender: { kind: "app", name: "Relay" },
+      deliveries: [{ memberKey: first!.key }, { memberKey: second!.key }],
+    });
+    // Only the server names an app, and never on the user's own words.
+    const claimed = mergeGroupTimeline([
+      {
+        member: first!,
+        entries: [message("typed", 1, { createdBy: "user", outsideSender })],
+        queued: [],
+      },
+    ]);
+    expect(claimed[0]).toMatchObject({ sender: { kind: "you" } });
+  });
+
   it("leaves open who else got a message while a member's older history is not loaded", () => {
     const [first, second] = groupOf("Claude", "Codex").members;
     const older = message(groupMessageId(shared, 0), 1);

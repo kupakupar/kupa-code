@@ -702,7 +702,8 @@ function UserTimelineRow({
   const [expanded, setExpanded] = useState(false);
   const revealFoldRef = findRevealRef(() => setExpanded(true));
   const senderShellTitle = useQuietThreadShellSelector(folded ? senderRef : null, selectShellTitle);
-  const senderTitle = senderShellTitle || row.message.linkedSender?.title.trim();
+  const senderTitle =
+    senderShellTitle || row.message.linkedSender?.title.trim() || row.message.outsideSender?.name;
   const senderLabel =
     senderTitle || gt({ context: "sender of a message from another agent" })`Agent`;
   // Only an environment this client is connected to can open the sender's thread there.

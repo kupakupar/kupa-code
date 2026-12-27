@@ -90,6 +90,8 @@ export function useMessageActions({
         : "memberKey" in current
           ? (members.get(current.memberKey) ?? null)
           : null;
+    const app =
+      current.kind === "message" && current.sender.kind === "app" ? current.sender.name : null;
     const said = quoteOf(current).text;
     const whole = (splitPeerReviewDisplay(said)?.task ?? said).trim();
     const text = selection || whole;
@@ -114,7 +116,7 @@ export function useMessageActions({
           commands.quote(
             {
               itemId: current.id,
-              author: own ? gt`User` : (author?.name ?? gt`Automation`),
+              author: own ? gt`User` : (author?.name ?? app ?? gt`Automation`),
               text: quoteExcerpt(quotedSource(whole, text)),
             },
             author,

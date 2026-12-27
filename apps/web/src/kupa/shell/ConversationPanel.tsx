@@ -85,7 +85,9 @@ function previewText(group: GroupChat, preview: GroupMessagePreview): string {
   const name =
     sender.kind === "member"
       ? group.members.find((member) => member.key === sender.memberKey)?.name
-      : undefined;
+      : sender.kind === "app"
+        ? sender.name
+        : undefined;
   return name === undefined ? text : `${name}: ${text}`;
 }
 

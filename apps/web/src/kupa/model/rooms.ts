@@ -469,9 +469,9 @@ export function insertMention(text: string, start: number, end: number, name: st
 }
 
 type MessageAttribution = {
-  readonly [K in "createdBy" | "senderThreadId" | "linkedSender" | "scheduledTaskId"]?:
-    | ChatMessage[K]
-    | undefined;
+  readonly [
+    K in "createdBy" | "senderThreadId" | "linkedSender" | "outsideSender" | "scheduledTaskId"
+  ]?: ChatMessage[K] | undefined;
 };
 
 export interface GroupQueuedMessage {
@@ -611,6 +611,9 @@ export function mergeGroupTimeline(
       return memberKeys.has(memberKey) ? { kind: "member", memberKey } : { kind: "automation" };
     }
     const written = message.createdBy === undefined || message.createdBy === "user";
+    if (!written && message.outsideSender !== undefined) {
+      return { kind: "app", name: message.outsideSender.name };
+    }
     return written && message.linkedSender === undefined && message.scheduledTaskId === undefined
       ? { kind: "you" }
       : { kind: "automation" };
@@ -622,7 +625,10 @@ export function mergeGroupTimeline(
     message: Pick<ChatMessage, "text" | "attachments" | "createdAt" | "context">,
     delivery: GroupMessageDelivery,
   ) => {
-    const shared = sender.kind === "you" ? sharedGroupMessage(delivery.messageId) : null;
+    const shared =
+      sender.kind === "you" || sender.kind === "app"
+        ? sharedGroupMessage(delivery.messageId)
+        : null;
     const id = shared ?? `${delivery.memberKey}:${delivery.messageId}`;
     const index = messageIndex.get(id);
     const earlier = index === undefined ? undefined : placed[index];

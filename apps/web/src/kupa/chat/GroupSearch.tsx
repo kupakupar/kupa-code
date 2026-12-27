@@ -48,7 +48,8 @@ export function GroupSearch({
           ? item.memberKey
           : null;
     if (key !== null) return group.members.find((member) => member.key === key)?.name ?? "";
-    return item.kind === "message" && item.sender.kind === "automation" ? gt`Automation` : gt`Me`;
+    if (item.kind !== "message" || item.sender.kind === "you") return gt`Me`;
+    return item.sender.kind === "app" ? item.sender.name : gt`Automation`;
   };
   return (
     <div

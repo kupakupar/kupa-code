@@ -94,6 +94,8 @@ export interface GroupMessageDelivery {
 export type GroupMessageSender =
   | { readonly kind: "you" }
   | { readonly kind: "member"; readonly memberKey: GroupMemberKey }
+  /** An outside app the user connected, by the name they gave it. */
+  | { readonly kind: "app"; readonly name: string }
   /** A scheduled task, a subagent, or an agent outside the group. */
   | { readonly kind: "automation" };
 
