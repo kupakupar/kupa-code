@@ -1,6 +1,7 @@
 import {
   EnvironmentId,
   MessageId,
+  ProjectId,
   ProviderDriverKind,
   ProviderInstanceId,
   RunId,
@@ -403,6 +404,117 @@ describe("mergeGroupTimeline", () => {
       "可以发布",
       null,
     ]);
+  });
+
+  it("links consecutive acknowledgements to the last delivered message from the named peer in that run", () => {
+    const [receiver, codex, gemini] = groupOf("Claude", "Codex", "Gemini").members;
+    const runId = RunId.make("run-a");
+    const fromCodex = {
+      createdBy: "agent",
+      creationSource: "mcp",
+      senderThreadId: codex!.threadRef.threadId,
+      runId,
+    } as const;
+    const reply = (at: number, text: string) =>
+      message(`answer-${at}`, at, { role: "assistant", runId, text });
+    const items = mergeGroupTimeline([
+      { member: codex!, entries: [], queued: [] },
+      { member: gemini!, entries: [], queued: [] },
+      {
+        member: receiver!,
+        entries: [
+          reply(1, "Codex 说得对"),
+          message(`${GROUP_MESSAGE_ID}1`, 2, fromCodex),
+          message("message:mcp:2", 3, { ...fromCodex, text: "检查失败状态", inputIntent: "steer" }),
+          message("message:mcp:3", 4, { ...fromCodex, senderThreadId: gemini!.threadRef.threadId }),
+          reply(5, "**Codex** 提的建议可行"),
+          reply(6, "Codex 说得对，已修复"),
+          reply(7, "接下来跑测试"),
+          reply(8, "Thanks, @Gemini!"),
+          message(`${GROUP_REPLY_ID}4`, 9, {
+            ...fromCodex,
+            text: "> 引用 用户（#x）\n> 原话\n\n补个测试",
+          }),
+          reply(10, "按照 @Codex 的建议做了"),
+        ],
+        queued: [],
+      },
+    ]);
+    const replies = items.filter((item) => item.kind === "reply");
+    const source = {
+      itemId: `${receiver!.key}:message:mcp:2`,
+      author: "Codex",
+      text: "检查失败状态",
+    };
+    expect(replies.map((item) => item.peerQuote)).toEqual([
+      undefined,
+      source,
+      source,
+      undefined,
+      { itemId: `${receiver!.key}:message:mcp:3`, author: "Gemini", text: "message:mcp:3" },
+      { itemId: `${receiver!.key}:${GROUP_REPLY_ID}4`, author: "Codex", text: "补个测试" },
+    ]);
+    expect(quoteOf(replies[2]!)).toEqual({ quote: null, text: "Codex 说得对，已修复" });
+  });
+
+  it("never guesses a source from a name alone, another run or a mention in passing", () => {
+    const [receiver, sender, other] = groupOf("Claude", "Codex", "Gemini").members;
+    const runId = RunId.make("run-b");
+    const peer = { createdBy: "agent", senderThreadId: sender!.threadRef.threadId, runId } as const;
+    const answers = [
+      "已通知 Codex",
+      "等 Codex 跑完",
+      "Codex2 说得对",
+      "Codex 和 Gemini 都提过",
+      "**@Codex**、@Gemini",
+      "Codex 提到\n> 已有引用",
+      "Codex and Gemini agree",
+      "> 引用 用户（#x）\n> 原话\n\nCodex 说得对",
+    ];
+    const items = mergeGroupTimeline([
+      { member: sender!, entries: [], queued: [] },
+      { member: other!, entries: [], queued: [] },
+      {
+        member: receiver!,
+        entries: [
+          message("other-run", 1, { ...peer, runId: RunId.make("run-a") }),
+          message("outside", 2, { ...peer, senderThreadId: ThreadId.make("outside") }),
+          message("user", 3, { ...peer, createdBy: "user", text: "Codex" }),
+          message("before", 4, { role: "assistant", text: "同意 Codex", runId }),
+          message("message:mcp:5", 5, peer),
+          ...answers.map((text, i) => message(`a${i}`, i + 6, { text, role: "assistant", runId })),
+          message("no-run", 15, { role: "assistant", text: "Codex 说得对" }),
+        ],
+        queued: [],
+      },
+    ]);
+    expect(items.some((item) => item.kind === "reply" && item.peerQuote !== undefined)).toBe(false);
+  });
+
+  it("does not pull a quote across group or project boundaries", () => {
+    const [receiver, sender] = groupOf("Claude", "Codex").members;
+    const runId = RunId.make("shared");
+    for (const thread of [
+      { ...sender!.thread, group: { id: "elsewhere", name: "Other" } },
+      { ...sender!.thread, projectId: ProjectId.make("another-project") },
+    ]) {
+      const items = mergeGroupTimeline([
+        { member: { ...sender!, thread }, entries: [], queued: [] },
+        {
+          member: receiver!,
+          entries: [
+            message("message:mcp:1", 1, {
+              runId,
+              createdBy: "agent",
+              senderThreadId: sender!.threadRef.threadId,
+            }),
+            message("response", 2, { runId, role: "assistant", text: "同意 Codex" }),
+          ],
+          queued: [],
+        },
+      ]);
+      expect(items.at(-1)).not.toHaveProperty("peerQuote");
+    }
   });
 });
 

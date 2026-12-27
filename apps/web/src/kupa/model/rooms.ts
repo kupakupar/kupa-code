@@ -6,7 +6,13 @@ import {
   type OrchestrationV2TurnItem,
   type RunId,
 } from "@t3tools/contracts";
-import { GROUP_REPLY_ID, type Quote, splitQuote, withQuote } from "@t3tools/shared/groupQuote";
+import {
+  GROUP_REPLY_ID,
+  type Quote,
+  quoteExcerpt,
+  splitQuote,
+  withQuote,
+} from "@t3tools/shared/groupQuote";
 
 import type { ChatAttachment, ChatMessage } from "~/types";
 import {
@@ -405,10 +411,10 @@ const mentionTargets = (members: ReadonlyArray<GroupChatMember>): ReadonlyArray<
     { name: EVERYONE_MENTION, key: null },
   ].toSorted((a, b) => b.name.length - a.name.length);
 
-const mentionAt = (lower: string, at: number, targets: ReadonlyArray<MentionTarget>) =>
+const nameAt = (lower: string, start: number, targets: ReadonlyArray<MentionTarget>) =>
   targets.find(({ name }) => {
-    if (name === "" || !lower.startsWith(name, at + 1)) return false;
-    const next = lower[at + 1 + name.length];
+    if (name === "" || !lower.startsWith(name, start)) return false;
+    const next = lower[start + name.length];
     return next === undefined || !MENTION_WORD.test(next);
   });
 
@@ -422,7 +428,7 @@ export function resolveRecipients(
   const mentioned = new Set<GroupMemberKey>();
   for (let at = lower.indexOf("@"); at >= 0; at = lower.indexOf("@", at + 1)) {
     if (at > 0 && BEFORE_EMAIL_AT.test(lower[at - 1]!)) continue;
-    const target = mentionAt(lower, at, targets);
+    const target = nameAt(lower, at + 1, targets);
     if (target === undefined) continue;
     if (target.key === null) return { everyone: true, members };
     mentioned.add(target.key);
@@ -439,7 +445,7 @@ export function afterMentions(text: string, members: ReadonlyArray<GroupChatMemb
   let at = 0;
   for (;;) {
     while (at < text.length && /\s/.test(text[at]!)) at += 1;
-    const target = lower[at] === "@" ? mentionAt(lower, at, targets) : undefined;
+    const target = lower[at] === "@" ? nameAt(lower, at + 1, targets) : undefined;
     if (target === undefined) return at;
     at += 1 + target.name.length;
   }
@@ -587,6 +593,47 @@ function progressReplies(entries: ReadonlyArray<TimelineEntry>): ReadonlySet<str
   return progress;
 }
 
+// Only an opening acknowledgement can choose between actual messages in this run.
+// A name in the body, a list of addressees or quoted prose has no single reliable source.
+function addressedPeer(text: string, targets: ReadonlyArray<MentionTarget>) {
+  const head = text.slice(0, 256).trimStart().toLowerCase();
+  if (head.startsWith("~~~") || head.startsWith("```")) return;
+  const opening = head
+    .replace(/^(?:#{1,6}\s+|[-+]\s+)?[*~`@\s]*/, "")
+    .replace(
+      /^(?:同意|按照?|根据|采纳|谢谢|感谢|收到|(?:agree with|per|thanks)\b)[,，:：\s*@~`]*/,
+      "",
+    );
+  const first = nameAt(opening, 0, targets);
+  if (!first?.key) return;
+  const rest = opening
+    .slice(first.name.length)
+    .replace(/^[\s*~`]*(?:[、，,和与及跟&/+]|and\b)?[\s*@~`]*/, "");
+  if (nameAt(rest, 0, targets) || /^[ \t]*>/m.test(text)) return;
+  return first.key;
+}
+
+interface PeerSource {
+  readonly author: string;
+  readonly message: ChatMessage;
+}
+
+function peerQuoteFor(
+  reply: ChatMessage,
+  recipient: GroupMemberKey,
+  peers: ReadonlyMap<GroupMemberKey, PeerSource>,
+  targets: ReadonlyArray<MentionTarget>,
+): Quote | undefined {
+  const key = addressedPeer(reply.text, targets);
+  const source = key === undefined ? undefined : peers.get(key);
+  if (!source) return;
+  const { id, text } = source.message;
+  // Quote the peer's own words, not a nested quote they received from the server.
+  const excerpt = quoteExcerpt(id.startsWith(GROUP_REPLY_ID) ? splitQuote(text).text : text);
+  if (!excerpt) return;
+  return { itemId: messageItemId(recipient, id), author: source.author, text: excerpt };
+}
+
 /**
  * The members' own timelines as one, in time order. Copies of one group message become a single
  * bubble, and a member's consecutive tool calls a single row.
@@ -598,7 +645,8 @@ export function mergeGroupTimeline(
     readonly recalled: ReadonlyArray<RecalledMessage>;
   } = { outgoing: [], recalled: [] },
 ): GroupTimelineItem[] {
-  const memberKeys = new Set(timelines.map(({ member }) => member.key));
+  const members = new Map(timelines.map(({ member }) => [member.key, member]));
+  const targets = mentionTargets([...members.values()]);
   const placed: PlacedItem[] = [];
   const messageIndex = new Map<string, number>();
 
@@ -608,7 +656,7 @@ export function mergeGroupTimeline(
         environmentId: member.threadRef.environmentId,
         threadId: message.senderThreadId,
       });
-      return memberKeys.has(memberKey) ? { kind: "member", memberKey } : { kind: "automation" };
+      return members.has(memberKey) ? { kind: "member", memberKey } : { kind: "automation" };
     }
     const written = message.createdBy === undefined || message.createdBy === "user";
     if (!written && message.outsideSender !== undefined) {
@@ -661,6 +709,7 @@ export function mergeGroupTimeline(
 
   for (const { member, entries, queued } of timelines) {
     const memberKey = member.key;
+    const received = new Map<RunId, Map<GroupMemberKey, PeerSource>>();
     const progress = progressReplies(entries);
     const latestPlan = entries.findLast((entry) => entry.kind === "proposed-plan");
     let sortAt = "";
@@ -763,7 +812,25 @@ export function mergeGroupTimeline(
       // Typed in the member's own chat, it is a command. The divider it leads to says enough.
       if (isCompactionCommandMessage(message) && sharedGroupMessage(message.id) === null) continue;
       if (message.role === "user") {
-        placeMessage(sortAt, senderOf(member, message), message, {
+        const sender = senderOf(member, message);
+        const author = sender.kind === "member" ? members.get(sender.memberKey) : undefined;
+        if (
+          author &&
+          author.key !== memberKey &&
+          author.thread.group?.id !== undefined &&
+          author.thread.group.id === member.thread.group?.id &&
+          author.thread.projectId === member.thread.projectId &&
+          message.runId !== null &&
+          message.createdBy === "agent" &&
+          message.scheduledTaskId === undefined &&
+          message.outsideSender === undefined &&
+          message.linkedSender === undefined
+        ) {
+          const peers = received.get(message.runId) ?? new Map<GroupMemberKey, PeerSource>();
+          peers.set(author.key, { author: author.name, message });
+          received.set(message.runId, peers);
+        }
+        placeMessage(sortAt, sender, message, {
           memberKey,
           messageId: message.id,
           runId: message.runId,
@@ -772,10 +839,16 @@ export function mergeGroupTimeline(
         });
         continue;
       }
+      const peers =
+        message.role === "assistant" && message.runId !== null
+          ? received.get(message.runId)
+          : undefined;
+      const peerQuote = peers && peerQuoteFor(message, memberKey, peers, targets);
       placed.push({
         sortAt,
         item: {
           kind: "reply",
+          ...(peerQuote && { peerQuote }),
           id,
           createdAt,
           memberKey,

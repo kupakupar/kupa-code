@@ -134,6 +134,8 @@ export type GroupTimelineItem =
       readonly memberKey: GroupMemberKey;
       /** Reads the live text while the reply streams. */
       readonly itemId: string | undefined;
+      /** Display only. The reply text and what the agent received stay unchanged. */
+      readonly peerQuote?: Quote;
       readonly text: string;
       readonly streaming: boolean;
       /** Said on the way to the answer, not as the answer. */
