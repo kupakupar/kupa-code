@@ -11,9 +11,11 @@ import {
   hasDesktopNotifications,
   hasNotificationSound,
   hashNotificationTag,
+  noteGroupResultAlert,
   playNotificationSound,
   setActionableDesktopNotificationsOwned,
   setNotificationBadge,
+  showDesktopNotification,
   unlockNotificationAudio,
 } from "~/threadNotifications";
 import {
@@ -82,6 +84,10 @@ function navigateToNotificationTarget(router: AnyRouter, target: DesktopNotifica
         to: "/settings/providers",
         search: { environmentId: target.environmentId, instanceId: target.instanceId },
       });
+      return;
+    }
+    case "notification-settings": {
+      void router.navigate({ to: "/settings/general" });
       return;
     }
   }
@@ -218,20 +224,23 @@ export function useTodoNotifications(router: AnyRouter) {
 
     const soundEnabled = hasNotificationSound(notificationMode);
     if (plan.toNotify.length > 0 && hasDesktopNotifications(notificationMode)) {
+      for (const item of plan.toNotify) {
+        if (item.kind === "deliverable-ready" && item.groupId !== null) {
+          noteGroupResultAlert(item.groupId);
+        }
+      }
       if (desktopBridge?.showSystemNotification !== undefined) {
         for (const item of plan.toNotify) {
           const { title, body } = formatCopy(item);
           // Native OS notification handles sound under Windows Focus Assist / DND settings.
-          void desktopBridge
-            .showSystemNotification({
-              tag: item.tag,
-              title,
-              body,
-              silent: !soundEnabled,
-              urgency: item.urgency,
-              target: item.target,
-            })
-            .catch(() => undefined);
+          void showDesktopNotification({
+            tag: item.tag,
+            title,
+            body,
+            silent: !soundEnabled,
+            urgency: item.urgency,
+            target: item.target,
+          });
         }
       } else if (typeof Notification !== "undefined" && Notification.permission === "granted") {
         const windows = isWindowsPlatform(navigator.platform);

@@ -1325,6 +1325,9 @@ export const DesktopNotificationTargetSchema = Schema.Union([
     environmentId: EnvironmentId,
     instanceId: ProviderInstanceId,
   }),
+  Schema.Struct({
+    kind: Schema.Literal("notification-settings"),
+  }),
 ]);
 export type DesktopNotificationTarget = typeof DesktopNotificationTargetSchema.Type;
 
@@ -1339,6 +1342,7 @@ export const DesktopSystemNotificationRequestSchema = Schema.Struct({
 export type DesktopSystemNotificationRequest = typeof DesktopSystemNotificationRequestSchema.Type;
 
 export const DesktopSystemNotificationResultSchema = Schema.Struct({
+  /** The system accepted it. Do Not Disturb can still keep it out of sight. */
   shown: Schema.Boolean,
 });
 export type DesktopSystemNotificationResult = typeof DesktopSystemNotificationResultSchema.Type;

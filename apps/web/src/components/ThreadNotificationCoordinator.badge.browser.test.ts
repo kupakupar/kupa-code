@@ -17,7 +17,7 @@ const state = vi.hoisted(() => ({
   inApp: false,
   mutedProjects: [] as string[],
   categories: undefined as
-    | { needsAction: boolean; blockers: boolean; deliverables: boolean; completions: boolean }
+    | { needsAction: boolean; blockers: boolean; deliverables: boolean; finished: boolean }
     | undefined,
   toast: vi.fn(),
   closeToast: vi.fn(),
@@ -109,7 +109,10 @@ vi.mock(import("../threadNotifications"), async (original) => ({
   setNotificationBadge: state.badge,
 }));
 
-import { setActionableDesktopNotificationsOwned } from "../threadNotifications";
+import {
+  noteGroupResultAlert,
+  setActionableDesktopNotificationsOwned,
+} from "../threadNotifications";
 import { useUiStateStore } from "../uiStateStore";
 import { startThreadNotifications } from "./ThreadNotificationCoordinator";
 
@@ -546,44 +549,62 @@ it("notifies like the sidebar when the filtered project has not loaded", async (
   expect(TestNotification.sent.map(({ title }) => title)).toEqual(["Thread completed"]);
 });
 
-it("never alerts on grouped member completions, respects muted projects, and defers owned actionable alerts", async () => {
+it("announces a group once, when its last member stops and nobody took over", async () => {
   await using app = setup();
+  using _timers = fakeTimers();
+  // Each member runs somewhere else, and `null` is a run still going.
+  const members = (first: string | null, second: string | null) => {
+    for (const [environmentId, completedAt] of [
+      ["one", first],
+      ["two", second],
+    ] as const) {
+      const member = toV2ThreadShell({
+        ...thread,
+        latestTurn: {
+          turnId: `${environmentId}-${completedAt}`,
+          state: completedAt === null ? "running" : "completed",
+          completedAt,
+        },
+      });
+      state.shells.set(environmentId, {
+        status: "live",
+        snapshot: Option.some({
+          threads: [{ ...member, group: { id: "group-1", name: "Kupa Trio" } }],
+        }),
+      });
+    }
+    vi.advanceTimersByTime(RELEASED_COMPLETION_GRACE_MS - 1);
+  };
+  const sent = () => TestNotification.sent.map(({ title, options }) => [title, options.body]);
+  members(null, null);
   app.start();
 
-  // Ordinary completion of a grouped member thread never notifies; a direct completion on "two"
-  // serves as the deterministic sentinel proving async message loading finished.
-  state.shells.set("one", {
-    status: "live",
-    snapshot: Option.some({
-      threads: [
-        {
-          ...toV2ThreadShell({
-            ...thread,
-            title: "Grouped member",
-            latestTurn: {
-              turnId: "group-turn",
-              state: "completed",
-              completedAt: "2026-09-13T07:01:00.000Z",
-            },
-          }),
-          group: { id: "group-1", name: "Kupa Trio" },
-        },
-      ],
-    }),
+  members("2026-09-13T07:01:00.000Z", null);
+  // The second hands over to the first before the grace ends.
+  members("2026-09-13T07:01:00.000Z", "2026-09-13T07:02:00.000Z");
+  members(null, "2026-09-13T07:02:00.000Z");
+  vi.advanceTimersByTime(RELEASED_COMPLETION_GRACE_MS);
+  members("2026-09-13T07:03:00.000Z", "2026-09-13T07:02:00.000Z");
+  vi.advanceTimersByTime(1);
+  await vi.waitFor(() => expect(sent()).toEqual([["Group finished", "Kupa Trio"]]));
+  TestNotification.sent[0]!.dispatchEvent(new Event("click"));
+  expect(state.navigate).toHaveBeenLastCalledWith({
+    to: "/groups",
+    search: { group: "group-1" },
   });
-  state.shells.set(
-    "two",
-    shell({
-      title: "Sentinel 1",
-      latestTurn: {
-        turnId: "sentinel-1",
-        state: "completed",
-        completedAt: "2026-09-13T07:01:05.000Z",
-      },
-    }),
-  );
-  await vi.waitFor(() => expect(TestNotification.sent).toHaveLength(1));
-  expect(TestNotification.sent[0]!.options.body).toBe("Sentinel 1");
+
+  // The alert for a tracked result already said so.
+  noteGroupResultAlert("group-1");
+  members("2026-09-13T07:04:00.000Z", "2026-09-13T07:02:00.000Z");
+  vi.advanceTimersByTime(4 * RELEASED_COMPLETION_GRACE_MS);
+  members("2026-09-13T07:05:00.000Z", "2026-09-13T07:02:00.000Z");
+  vi.advanceTimersByTime(1);
+  await vi.waitFor(() => expect(sent()).toHaveLength(2));
+});
+
+it("respects muted projects and defers owned actionable alerts", async () => {
+  await using app = setup();
+  app.start();
 
   // Muted project suppresses direct-chat completions too.
   TestNotification.sent = [];
@@ -614,14 +635,14 @@ it("never alerts on grouped member completions, respects muted projects, and def
   expect(TestNotification.sent[0]!.options.body).toBe("Sentinel 2");
 
   // When the unified To do bridge owns actionable notifications, approval does not double-fire here,
-  // while opt-in direct-chat completions still deliver cleanly.
+  // while direct-chat completions still deliver cleanly.
   TestNotification.sent = [];
   state.mutedProjects = [];
   state.categories = {
     needsAction: true,
     blockers: true,
     deliverables: true,
-    completions: true,
+    finished: true,
   };
   setActionableDesktopNotificationsOwned(true);
   state.badge.mockClear();

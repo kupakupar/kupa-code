@@ -171,16 +171,22 @@ describe("DesktopClientSettings", () => {
           environment.clientSettingsPath,
           `{
             "settings": {
-              "timestampFormat": "12-hour"
+              "timestampFormat": "12-hour",
+              "notificationMode": "off",
+              "inAppNotificationsEnabled": false,
+              "notificationCategories": { "completions": false }
             }
           }\n`,
         );
 
-        const persisted = yield* settings.get;
-        assert.isTrue(Option.isSome(persisted));
-        if (Option.isSome(persisted)) {
-          assert.equal(persisted.value.timestampFormat, "12-hour");
-        }
+        const persisted = Option.getOrThrow(yield* settings.get);
+        assert.equal(persisted.timestampFormat, "12-hour");
+        // That "off" was the old default, not a choice. One made since then is kept.
+        assert.equal(persisted.notificationMode, "notifications");
+        assert.isTrue(persisted.inAppNotificationsEnabled);
+        assert.isTrue(persisted.notificationCategories.finished);
+        yield* settings.set({ ...persisted, notificationMode: "off" });
+        assert.equal(Option.getOrThrow(yield* settings.get).notificationMode, "off");
       }),
     ),
   );

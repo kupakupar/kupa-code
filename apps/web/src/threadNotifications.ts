@@ -1,4 +1,4 @@
-import type { EnvironmentId, ThreadId } from "@t3tools/contracts";
+import type { DesktopSystemNotificationRequest } from "@t3tools/contracts";
 import type { ClientSettings } from "@t3tools/contracts/settings";
 import { msg, type Msg } from "gt-react";
 
@@ -32,6 +32,36 @@ export function isActionableDesktopNotificationsOwned(): boolean {
   return actionableDesktopNotificationsOwned;
 }
 
+/**
+ * Shows a native notification when the desktop app is there, else returns null. The desktop refuses
+ * longer text outright, so names are clipped here rather than losing the alert.
+ */
+export function showDesktopNotification(
+  request: DesktopSystemNotificationRequest,
+): Promise<boolean> | null {
+  const show = window.desktopBridge?.showSystemNotification;
+  if (show === undefined) return null;
+  return show({
+    ...request,
+    title: request.title.slice(0, 160),
+    body: request.body.slice(0, 240),
+  }).then(
+    ({ shown }) => shown,
+    () => false,
+  );
+}
+
+const groupResultAlerts = new Map<string, number>();
+
+/** A tracked result alert already says that the group finished. */
+export function noteGroupResultAlert(groupId: string) {
+  groupResultAlerts.set(groupId, Date.now());
+}
+
+export function hadGroupResultAlertWithin(groupId: string, milliseconds: number): boolean {
+  return Date.now() - (groupResultAlerts.get(groupId) ?? -Infinity) <= milliseconds;
+}
+
 const TAG_HASH_OFFSET_BASIS = 0xcbf29ce484222325n;
 const TAG_HASH_PRIME = 0x100000001b3n;
 const TAG_HASH_MASK = 0xffffffffffffffffn;
@@ -44,11 +74,6 @@ export function hashNotificationTag(key: string): string {
     hash = (hash * TAG_HASH_PRIME) & TAG_HASH_MASK;
   }
   return hash.toString(16).padStart(16, "0");
-}
-
-/** Windows drops toast notifications with the 73-character environment/thread tag. */
-export function threadNotificationTag(environmentId: EnvironmentId, threadId: ThreadId): string {
-  return hashNotificationTag(`${environmentId}:${threadId}`);
 }
 
 let originalFavicon: HTMLLinkElement | undefined;

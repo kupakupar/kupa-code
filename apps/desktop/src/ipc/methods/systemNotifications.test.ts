@@ -23,23 +23,25 @@ import {
   type SystemNotificationInstance,
 } from "./systemNotifications.ts";
 
+type NotificationEvent = "click" | "close" | "show" | "failed";
+
 class FakeNotification implements SystemNotificationInstance {
   readonly options: Electron.NotificationConstructorOptions;
-  readonly listeners = new Map<"click" | "close", Array<() => void>>();
-  readonly show = vi.fn();
-  readonly close = vi.fn(() => {
-    const callbacks = this.listeners.get("close");
-    if (callbacks === undefined) return;
-    for (const listener of callbacks.slice()) {
-      listener();
-    }
-  });
+  readonly listeners = new Map<NotificationEvent, Array<(...args: Array<any>) => void>>();
+  readonly show = vi.fn(() =>
+    this.options.body === "refused" ? this.emit("failed", {}, "disabled") : this.emit("show"),
+  );
+  readonly close = vi.fn(() => this.emit("close"));
 
   constructor(options: Electron.NotificationConstructorOptions) {
     this.options = options;
   }
 
-  on(event: "click" | "close", listener: () => void) {
+  emit(event: NotificationEvent, ...args: ReadonlyArray<unknown>) {
+    for (const listener of this.listeners.get(event) ?? []) listener(...args);
+  }
+
+  on(event: NotificationEvent, listener: (...args: Array<any>) => void) {
     this.listeners.set(event, [...(this.listeners.get(event) ?? []), listener]);
     return this;
   }
@@ -48,14 +50,6 @@ class FakeNotification implements SystemNotificationInstance {
     if (event === undefined) this.listeners.clear();
     else this.listeners.delete(event);
     return this;
-  }
-
-  triggerClick() {
-    const callbacks = this.listeners.get("click");
-    if (callbacks === undefined) return;
-    for (const listener of callbacks.slice()) {
-      listener();
-    }
   }
 }
 
@@ -225,7 +219,7 @@ it.effect(
           expect(harness.created[1]!.options.silent).toBe(true);
 
           // Clicking the toast reveals the window, stops taskbar flash, and sends exact deep-link target.
-          harness.created[1]!.triggerClick();
+          harness.created[1]!.emit("click");
           yield* Effect.promise(() =>
             vi.waitFor(() => expect(harness.send).toHaveBeenCalledTimes(1)),
           );
@@ -237,7 +231,7 @@ it.effect(
             focusMemberKey: "env:thread",
           });
 
-          // Showing a deliverable toast and closing it on server receipt closes the active OS toast.
+          // A toast that timed out sits in the notification center until its item is dealt with.
           yield* Effect.promise(() =>
             Promise.resolve(
               show(event, {
@@ -249,6 +243,7 @@ it.effect(
               }),
             ),
           );
+          harness.created[2]!.emit("close", { reason: "timedOut" });
           yield* Effect.promise(() => Promise.resolve(close(event, "todo:req:group-1:req-1")));
           expect(harness.created[2]!.close).toHaveBeenCalledTimes(1);
 
@@ -301,7 +296,7 @@ it.effect("ignores toast clicks once desktop shutdown has started", () =>
           ),
         );
         yield* Ref.set(state.quitting, true);
-        harness.created[0]!.triggerClick();
+        harness.created[0]!.emit("click");
         yield* Effect.yieldNow;
         expect(harness.reveal).not.toHaveBeenCalled();
         expect(harness.send).not.toHaveBeenCalled();
@@ -310,9 +305,12 @@ it.effect("ignores toast clicks once desktop shutdown has started", () =>
   }),
 );
 
-it.effect("returns shown: false when OS notifications are unsupported", () =>
+it.effect.each([
+  { label: "are unsupported", supported: false },
+  { label: "were refused by the system", supported: true },
+])("returns shown: false when OS notifications $label", ({ supported }) =>
   Effect.gen(function* () {
-    const harness = makeHarness("win32", false);
+    const harness = makeHarness("win32", supported);
     const event = { sender: { id: 1 } };
 
     yield* Effect.scoped(
@@ -324,14 +322,14 @@ it.effect("returns shown: false when OS notifications are unsupported", () =>
             show(event, {
               tag: "todo:agent:env:codex:limit",
               title: "Usage limit",
-              body: "Codex",
+              body: "refused",
               silent: true,
               target: { kind: "usage" },
             }),
           ),
         );
         expect(result).toEqual({ shown: false });
-        expect(harness.created).toHaveLength(0);
+        expect(harness.created).toHaveLength(supported ? 1 : 0);
       }),
     ).pipe(Effect.provide(harness.layers));
   }),

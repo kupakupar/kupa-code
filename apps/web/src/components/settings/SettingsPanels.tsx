@@ -875,8 +875,8 @@ export function GeneralSettingsPanel() {
           {...setting("in-app-notifications")}
           description={
             <T>
-              Show a toast when another thread finishes, fails, or needs input or approval while
-              this app has focus.
+              Show a message inside Kupa Code when a chat you are not looking at finishes, fails, or
+              needs you.
             </T>
           }
           control={

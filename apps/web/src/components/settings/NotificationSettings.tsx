@@ -10,6 +10,7 @@ import {
   hasDesktopNotifications,
   hasNotificationSound,
   NOTIFICATION_MODE_LABELS,
+  showDesktopNotification,
   unlockNotificationAudio,
 } from "../../threadNotifications";
 import { Button } from "../ui/button";
@@ -29,7 +30,7 @@ export function NotificationSettings() {
   const mutedProjectKeys = useScopedSettings((settings) => settings.mutedNotificationProjectKeys);
   const updateSettings = useUpdateScopedSettings();
   const projects = useProjects();
-  const [permissionMessage, setPermissionMessage] = useState<string | null>(null);
+  const [statusMessage, setStatusMessage] = useState<string | null>(null);
   const [requesting, setRequesting] = useState(false);
 
   const hasNativeDesktopNotifications = window.desktopBridge?.showSystemNotification !== undefined;
@@ -45,7 +46,7 @@ export function NotificationSettings() {
 
   const requestBrowserPermission = async (): Promise<boolean> => {
     if (typeof Notification === "undefined" || !window.isSecureContext) {
-      setPermissionMessage(
+      setStatusMessage(
         gt`Notifications need a supported browser over HTTPS, or the desktop app. Sound only is still available.`,
       );
       return false;
@@ -54,19 +55,34 @@ export function NotificationSettings() {
     const permission = await settlePromise(() => Notification.requestPermission());
     setRequesting(false);
     if (permission._tag === "Failure") {
-      setPermissionMessage(
+      setStatusMessage(
         gt`Notifications are unavailable in this browser. Sound only is still available.`,
       );
       return false;
     }
     if (permission.value !== "granted") {
-      setPermissionMessage(
+      setStatusMessage(
         gt`Allow notifications in your browser or system settings, then choose this option again. Sound only is still available.`,
       );
       return false;
     }
-    setPermissionMessage(null);
+    setStatusMessage(null);
     return true;
+  };
+
+  const sendTest = async () => {
+    const shown = await showDesktopNotification({
+      tag: "notification-test",
+      title: gt`Notifications work`,
+      body: gt`Kupa Code alerts you here when something needs you or work finishes.`,
+      silent: !hasNotificationSound(mode),
+      target: { kind: "notification-settings" },
+    });
+    setStatusMessage(
+      shown === true
+        ? gt`Test sent. If you did not see it, check Do Not Disturb and the notification settings of your system.`
+        : gt`Your system did not show the test. Turn on notifications for Kupa Code in your system settings, then try again.`,
+    );
   };
 
   const updateCategory = (key: keyof NotificationCategories, checked: boolean) => {
@@ -94,12 +110,12 @@ export function NotificationSettings() {
       <SettingsRow
         {...searchableSetting("thread-notifications")}
         description={
-          permissionMessage ??
+          statusMessage ??
           (hasNativeDesktopNotifications
-            ? gt`Native system alerts for items waiting on you while Kupa Code is running. Sound follows your system notification and Do Not Disturb settings.`
+            ? gt`System alerts when something needs you or work finishes, while Kupa Code is running in the background. Sound follows your system notification and Do Not Disturb settings.`
             : needsBrowserPermission
               ? gt`Browser notification permission is not granted yet. Allow notifications below or use the desktop app.`
-              : gt`System alerts for items waiting on you while Kupa Code is open.`)
+              : gt`System alerts when something needs you or work finishes, while Kupa Code is open in the background.`)
         }
         control={
           <div className="flex flex-wrap items-center justify-end gap-2">
@@ -113,6 +129,11 @@ export function NotificationSettings() {
                 <T>Allow in browser</T>
               </Button>
             ) : null}
+            {hasNativeDesktopNotifications && hasDesktopNotifications(mode) ? (
+              <Button size="sm" variant="outline" onClick={() => void sendTest()}>
+                <T>Send a test</T>
+              </Button>
+            ) : null}
             <Select
               value={mode}
               disabled={requesting}
@@ -124,7 +145,7 @@ export function NotificationSettings() {
                   value !== "notifications-and-sound"
                 )
                   return;
-                setPermissionMessage(null);
+                setStatusMessage(null);
                 if (hasNotificationSound(value) && !hasNativeDesktopNotifications) {
                   unlockNotificationAudio();
                 } else if (value === "sound") {
@@ -199,18 +220,18 @@ export function NotificationSettings() {
       />
 
       <SettingsRow
-        {...searchableSetting("notification-category-completions")}
+        {...searchableSetting("notification-category-finished")}
         description={
           <T>
-            Alert when a single chat finishes replying. Individual replies in a group chat never
-            alert.
+            Alert when a single chat finishes, or once every member of a group has stopped. Group
+            members never alert one by one.
           </T>
         }
         control={
           <Switch
-            checked={categories.completions}
-            onCheckedChange={(checked) => updateCategory("completions", checked)}
-            aria-label={gt`Direct chat replies`}
+            checked={categories.finished}
+            onCheckedChange={(checked) => updateCategory("finished", checked)}
+            aria-label={gt`Finished work`}
           />
         }
       />

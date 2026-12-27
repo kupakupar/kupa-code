@@ -26,12 +26,14 @@ import { environmentSummaries } from "../state/presentation";
 import { environmentShell } from "../state/shell";
 import { environmentThreadShells } from "../state/threads";
 import {
+  hadGroupResultAlertWithin,
   hasDesktopNotifications,
+  hashNotificationTag,
   hasNotificationSound,
   isActionableDesktopNotificationsOwned,
   playNotificationSound,
   setNotificationBadge,
-  threadNotificationTag,
+  showDesktopNotification,
   unlockNotificationAudio,
 } from "../threadNotifications";
 import { resolveBackgroundThreadRequest } from "./backgroundThreadAnnouncement";
@@ -42,6 +44,7 @@ import {
 import {
   createThreadNotificationGate,
   isSnoozedForNotification,
+  RELEASED_COMPLETION_GRACE_MS,
   type ThreadNotificationKind,
   type ThreadNotificationObservation,
 } from "./ThreadNotificationCoordinator.logic";
@@ -65,6 +68,13 @@ interface NotificationState extends ThreadNotificationObservation {
 
 type ToastId = ReturnType<typeof toastManager.add>;
 
+/** A member that failed or ran out of usage has stopped too, and has its own alert. */
+const STOPPED_STATUSES: ReadonlySet<ThreadListStatus> = new Set(["ready", "failed", "limited"]);
+
+/** A group finishing is one event, whichever member was last. */
+const notificationTag = (environmentId: EnvironmentId, raw: OrchestrationV2ThreadShell) =>
+  raw.group == null ? `thread:${environmentId}:${raw.id}` : `group:${raw.group.id}`;
+
 interface WatchedEnvironment {
   unsubscribe: () => void;
   previous: Map<ThreadId, NotificationState>;
@@ -85,7 +95,7 @@ export function startThreadNotifications(
     {
       environmentId: EnvironmentId;
       threadId: ThreadId;
-      notification: Notification;
+      notification: Pick<Notification, "close">;
       visitedAtMs: number;
     }
   >();
@@ -102,10 +112,10 @@ export function startThreadNotifications(
     thread.lastVisitedAt ? Date.parse(thread.lastVisitedAt) : Number.NEGATIVE_INFINITY;
   const trackNotification = (
     environmentId: EnvironmentId,
-    thread: EnvironmentThreadShell,
-    notification: Notification,
+    { raw, thread }: NotificationState,
+    notification: Pick<Notification, "close">,
   ) => {
-    const tag = threadNotificationTag(environmentId, thread.id);
+    const tag = notificationTag(environmentId, raw);
     pending.get(tag)?.notification.close();
     pending.set(tag, {
       environmentId,
@@ -116,10 +126,13 @@ export function startThreadNotifications(
     syncLegacyBadge(pending.size);
   };
   // Visits are only recorded while a window is focused, so a later visit means another client read it.
-  const closeVisitedPending = (environmentId: EnvironmentId, thread: EnvironmentThreadShell) => {
-    const tag = threadNotificationTag(environmentId, thread.id);
+  const closeVisitedPending = (
+    environmentId: EnvironmentId,
+    { raw, thread }: Pick<NotificationState, "raw" | "thread">,
+  ) => {
+    const tag = notificationTag(environmentId, raw);
     const entry = pending.get(tag);
-    if (entry === undefined || !(visitedAtMs(thread) > entry.visitedAtMs)) return;
+    if (entry?.threadId !== thread.id || !(visitedAtMs(thread) > entry.visitedAtMs)) return;
     entry.notification.close();
     pending.delete(tag);
     syncLegacyBadge(pending.size);
@@ -138,16 +151,37 @@ export function startThreadNotifications(
       openToasts.delete(key);
     }
   };
-  const activeThread = () =>
-    (router.state.matches.at(-1)?.params ?? {}) as {
-      environmentId?: EnvironmentId;
-      threadId?: ThreadId;
-    };
-  const closeOpenedThreadToasts = () => {
-    const { environmentId, threadId } = activeThread();
-    if (environmentId === undefined || threadId === undefined) return;
-    const opened = threadKey({ environmentId, threadId });
-    closeToasts((key) => key === opened);
+  /** Whether the main window shows this thread, on its own or as a member of the open group. */
+  const isOpen = (environmentId: EnvironmentId, threadId: ThreadId) => {
+    const match = router.state.matches.at(-1);
+    const params = (match?.params ?? {}) as { environmentId?: EnvironmentId; threadId?: ThreadId };
+    if (params.environmentId === environmentId && params.threadId === threadId) return true;
+    const openGroup = (match?.search as { group?: string } | undefined)?.group;
+    return (
+      openGroup !== undefined &&
+      watched.get(environmentId)?.previous.get(threadId)?.raw.group?.id === openGroup
+    );
+  };
+  const closeOpenedThreadToasts = () =>
+    closeToasts((key) => {
+      const { environmentId, threadId } = parseThreadKey(key);
+      return isOpen(environmentId, threadId);
+    });
+  const isGroupBusy = (groupId: string) => {
+    for (const { previous } of watched.values()) {
+      for (const { raw, status } of previous.values()) {
+        if (raw.group?.id !== groupId || raw.archivedAt !== null) continue;
+        // `handoffBlocked` also covers a paused queue, which waits on the user.
+        if (
+          raw.handoffBlocked === true ||
+          !STOPPED_STATUSES.has(status) ||
+          monitorHoldsWakeCompletion(raw)
+        ) {
+          return true;
+        }
+      }
+    }
+    return false;
   };
   // A notification shown before the tag filter turned on must not stay on screen. While hiding,
   // one whose thread left the live list (archived) cannot be judged, so it closes too.
@@ -202,22 +236,22 @@ export function startThreadNotifications(
     ) {
       return;
     }
-    // Never treat a single group member finishing an ordinary reply as a project delivery.
-    if (kind === "completion" && state.raw.group != null) return;
+    const group = state.raw.group ?? null;
     const owned = isActionableDesktopNotificationsOwned();
     const categories = settings.notificationCategories;
     if (kind === "completion") {
-      const completionsEnabled = categories !== undefined ? categories.completions : !owned;
-      if (!completionsEnabled) return;
+      const finishedEnabled = categories !== undefined ? categories.finished : !owned;
+      if (!finishedEnabled) return;
     } else if (categories !== undefined) {
       const category = status === "failed" || status === "limited" ? "blockers" : "needsAction";
       if (!categories[category]) return;
     }
     const { notificationMode: mode, inAppNotificationsEnabled } = settings;
-    const active = activeThread();
     const title =
       kind === "completion"
-        ? m(msg("Thread completed"))
+        ? group === null
+          ? m(msg("Thread completed"))
+          : m(msg("Group finished"))
         : status === "approval"
           ? m(msg("Approval needed"))
           : status === "limited"
@@ -240,6 +274,23 @@ export function startThreadNotifications(
       );
     }
     const threadRef = { environmentId, threadId: thread.id };
+    const body =
+      group === null
+        ? thread.title
+        : kind === "completion"
+          ? group.name
+          : `${thread.title} · ${group.name}`;
+    const open = () => {
+      if (group !== null) {
+        void router.navigate({ to: "/groups", search: { group: group.id } });
+        return;
+      }
+      if (revealThreadPopout(threadRef)) return;
+      void router.navigate({
+        to: "/$environmentId/$threadId",
+        params: { environmentId, threadId: thread.id },
+      });
+    };
     // A thread watched in its own focused window needs no toast or OS notification.
     if (isThreadPopoutFocused(threadRef)) return;
     if (
@@ -247,16 +298,14 @@ export function startThreadNotifications(
       document.visibilityState === "visible" &&
       document.hasFocus() &&
       // The main window has only a placeholder for a popped-out thread.
-      (active.environmentId !== environmentId ||
-        active.threadId !== thread.id ||
-        isThreadPoppedOut(threadRef))
+      (!isOpen(environmentId, thread.id) || isThreadPoppedOut(threadRef))
     ) {
       const toastKey = threadKey({ environmentId, threadId: thread.id });
       const toastId: ToastId = toastManager.add({
         onRemove: (): void => forgetToast(toastKey, toastId),
         type: kind === "completion" ? "success" : status === "failed" ? "error" : "warning",
         title,
-        description: thread.title,
+        description: body,
         data: {
           hideCopyButton: true,
           leadingIcon:
@@ -273,14 +322,10 @@ export function startThreadNotifications(
             ),
         },
         actionProps: {
-          children: m(msg("Open thread")),
+          children: group === null ? m(msg("Open thread")) : m(msg("Open group")),
           onClick: () => {
             toastManager.close(toastId);
-            if (revealThreadPopout(threadRef)) return;
-            void router.navigate({
-              to: "/$environmentId/$threadId",
-              params: { environmentId, threadId: thread.id },
-            });
+            open();
           },
         },
       });
@@ -294,42 +339,46 @@ export function startThreadNotifications(
       (document.visibilityState === "visible" && document.hasFocus())
     )
       return;
-    if (desktopNative && window.desktopBridge?.showSystemNotification) {
-      void window.desktopBridge
-        .showSystemNotification({
-          tag: `thread:${environmentId}:${thread.id}`,
-          title,
-          body: thread.title,
-          silent: !hasNotificationSound(mode),
-          urgency: kind === "completion" ? "low" : "normal",
-          target: { kind: "thread", environmentId, threadId: thread.id },
-        })
-        .catch(() => undefined);
+    const tag = notificationTag(environmentId, state.raw);
+    if (desktopNative) {
+      // Tracked before it shows: tracking closes the notification that held this tag.
+      trackNotification(environmentId, state, {
+        close: () =>
+          void window.desktopBridge?.closeSystemNotification?.(tag).catch(() => undefined),
+      });
+      void showDesktopNotification({
+        tag,
+        title,
+        body,
+        silent: !hasNotificationSound(mode),
+        urgency: kind === "completion" ? "low" : "normal",
+        target:
+          group === null
+            ? { kind: "thread", environmentId, threadId: thread.id }
+            : { kind: "group", groupId: group.id },
+      });
       return;
     }
     if (typeof Notification === "undefined" || Notification.permission !== "granted") return;
     const windows = isWindowsPlatform(navigator.platform);
-    const tag = threadNotificationTag(environmentId, thread.id);
+    const browserTag = hashNotificationTag(tag);
     try {
       const notification = new Notification(title, {
-        body: thread.title,
+        body,
         // Windows closes a toast that reuses a tag as soon as it shows, so its click never fires;
         // trackNotification closes the thread's previous one instead.
-        tag: windows ? `${tag}-${(notificationSequence += 1)}` : tag,
+        tag: windows ? `${browserTag}-${(notificationSequence += 1)}` : browserTag,
         silent: true,
         // Windows drops clicks after a toast moves into Notification Center.
         requireInteraction: kind === "completion" && windows,
       });
-      trackNotification(environmentId, thread, notification);
+      trackNotification(environmentId, state, notification);
       notification.addEventListener("click", () => {
         notification.close();
-        if (revealThreadPopout(threadRef)) return;
+        if (group === null && revealThreadPopout(threadRef)) return;
         window.focus();
         void window.desktopBridge?.revealWindow().catch(() => undefined);
-        void router.navigate({
-          to: "/$environmentId/$threadId",
-          params: { environmentId, threadId: thread.id },
-        });
+        open();
       });
     } catch {
       // Some browsers expose Notification but reject desktop presentation.
@@ -404,7 +453,7 @@ export function startThreadNotifications(
       };
       next.set(thread.id, state);
       changed.push([prior, state]);
-      closeVisitedPending(environmentId, thread);
+      closeVisitedPending(environmentId, state);
     }
     entry.reconnecting = false;
     entry.previous = next;
@@ -422,6 +471,24 @@ export function startThreadNotifications(
     }
   };
 
+  const groupChecks = new Map<string, ReturnType<typeof setTimeout>>();
+  /**
+   * A member handing over to the next one can leave the whole group idle for a moment, so the
+   * group counts as finished once nobody has started again within the grace.
+   */
+  const whenGroupStops = (groupId: string, announce: () => void) => {
+    clearTimeout(groupChecks.get(groupId));
+    groupChecks.set(
+      groupId,
+      setTimeout(() => {
+        groupChecks.delete(groupId);
+        if (isGroupBusy(groupId)) return;
+        if (hadGroupResultAlertWithin(groupId, 4 * RELEASED_COMPLETION_GRACE_MS)) return;
+        announce();
+      }, RELEASED_COMPLETION_GRACE_MS),
+    );
+  };
+
   const watchEnvironment = (environmentId: EnvironmentId): WatchedEnvironment => {
     const entry: WatchedEnvironment = {
       previous: new Map(),
@@ -430,13 +497,19 @@ export function startThreadNotifications(
       gate: createThreadNotificationGate<ThreadId>((threadId, kind) => {
         const state = entry.previous.get(threadId);
         if (!state) return;
-        void getMessages().then((m) => {
-          if (watched.get(environmentId) !== entry) return;
-          const current = entry.previous.get(threadId);
-          if (current && visitedAtMs(current.thread) <= visitedAtMs(state.thread)) {
-            present(environmentId, state, kind, m);
-          }
-        });
+        const announce = () =>
+          void getMessages().then((m) => {
+            if (watched.get(environmentId) !== entry) return;
+            const current = entry.previous.get(threadId);
+            if (current && visitedAtMs(current.thread) <= visitedAtMs(state.thread)) {
+              present(environmentId, state, kind, m);
+            }
+          });
+        if (kind === "completion" && state.raw.group != null) {
+          whenGroupStops(state.raw.group.id, announce);
+          return;
+        }
+        announce();
       }),
     };
     let threads: ReadonlyArray<OrchestrationV2ThreadShell> | null = null;
@@ -601,6 +674,8 @@ export function startThreadNotifications(
     unsubscribeRoute();
     for (const entry of watched.values()) entry.unsubscribe();
     watched.clear();
+    for (const timer of groupChecks.values()) clearTimeout(timer);
+    groupChecks.clear();
     stopModeListeners();
     closeToasts(() => true);
   };

@@ -303,8 +303,11 @@ export const NotificationCategoriesSchema = Schema.Struct({
   blockers: Schema.Boolean.pipe(Schema.withDecodingDefault(Effect.succeed(true))),
   /** Tracked group deliverables whose runs all finished and await acceptance. */
   deliverables: Schema.Boolean.pipe(Schema.withDecodingDefault(Effect.succeed(true))),
-  /** Ordinary direct-chat completions; individual group member replies never notify. */
-  completions: Schema.Boolean.pipe(Schema.withDecodingDefault(Effect.succeed(false))),
+  /**
+   * A direct chat that finished, or a group once every member has stopped. Files written before
+   * 0.1.22 hold a `completions` key instead, saved as off by default, so it is not read.
+   */
+  finished: Schema.Boolean.pipe(Schema.withDecodingDefault(Effect.succeed(true))),
 });
 export type NotificationCategories = typeof NotificationCategoriesSchema.Type;
 export const DEFAULT_NOTIFICATION_CATEGORIES: NotificationCategories = Schema.decodeSync(
@@ -458,7 +461,7 @@ export const ClientSettingsSchema = Schema.Struct({
   mutedNotificationProjectKeys: Schema.Array(Schema.String).pipe(
     Schema.withDecodingDefault(Effect.succeed([])),
   ),
-  inAppNotificationsEnabled: Schema.Boolean.pipe(Schema.withDecodingDefault(Effect.succeed(false))),
+  inAppNotificationsEnabled: Schema.Boolean.pipe(Schema.withDecodingDefault(Effect.succeed(true))),
   diffColorScheme: DiffColorScheme.pipe(
     Schema.withDecodingDefault(Effect.succeed("red-green" as const)),
   ),

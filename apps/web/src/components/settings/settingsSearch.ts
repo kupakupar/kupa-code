@@ -909,10 +909,10 @@ const SETTINGS_SEARCH_ITEMS = [
     searchTerms: [msg("notification category deliverable tracked result group ready accept")],
   },
   {
-    id: "notification-category-completions",
-    title: msg("Direct chat replies"),
+    id: "notification-category-finished",
+    title: msg("Finished work"),
     to: "/settings/general",
-    searchTerms: [msg("notification category completion direct chat reply quiet group")],
+    searchTerms: [msg("notification category completion finished done direct chat reply group")],
   },
   {
     id: "notification-taskbar-flash",

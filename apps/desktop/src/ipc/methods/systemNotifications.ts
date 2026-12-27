@@ -22,7 +22,12 @@ import {
 } from "../channels.ts";
 
 export interface SystemNotificationInstance {
-  on(event: "click" | "close", listener: () => void): unknown;
+  on(event: "click" | "show", listener: () => void): unknown;
+  on(
+    event: "close",
+    listener: (details?: { readonly reason?: string | undefined }) => void,
+  ): unknown;
+  on(event: "failed", listener: (event: unknown, error: string) => void): unknown;
   removeAllListeners(event?: "click" | "close"): unknown;
   show(): void;
   close(): void;
@@ -37,6 +42,9 @@ const defaultSystemNotificationFactory: SystemNotificationFactory = {
   isSupported: () => Electron.Notification.isSupported(),
   create: (options) => new Electron.Notification(options),
 };
+
+/** Electron reports `show` or `failed` right away; this only bounds a system that reports neither. */
+const SHOW_REPORT_TIMEOUT = "3 seconds";
 
 const CloseTagSchema = TrimmedNonEmptyString.check(Schema.isMaxLength(128));
 
@@ -83,9 +91,11 @@ export const installSystemNotifications = Effect.fn("desktop.ipc.installSystemNo
         payload: DesktopSystemNotificationRequestSchema,
         result: DesktopSystemNotificationResultSchema,
         handler: (request) =>
-          Effect.sync(() => {
+          Effect.callback<{ readonly shown: boolean }>((resume) => {
+            const report = (shown: boolean) => resume(Effect.succeed({ shown }));
             if (!factory.isSupported()) {
-              return { shown: false };
+              report(false);
+              return;
             }
             closeOne(request.tag);
             const options: Electron.NotificationConstructorOptions = {
@@ -101,7 +111,18 @@ export const installSystemNotifications = Effect.fn("desktop.ipc.installSystemNo
             try {
               const notification = factory.create(options);
               active.set(request.tag, notification);
-              notification.on("close", () => {
+              notification.on("show", () => report(true));
+              notification.on("failed", (_event, error) => {
+                if (active.get(request.tag) === notification) {
+                  active.delete(request.tag);
+                }
+                runLog(Effect.logWarning("Could not show system notification", error));
+                report(false);
+              });
+              notification.on("close", (details) => {
+                // Timing out only moves it to the Windows notification center, where it must
+                // still answer a click and still be removed once it is dealt with.
+                if (details?.reason === "timedOut") return;
                 if (active.get(request.tag) === notification) {
                   active.delete(request.tag);
                 }
@@ -134,13 +155,17 @@ export const installSystemNotifications = Effect.fn("desktop.ipc.installSystemNo
                 );
               });
               notification.show();
-              return { shown: true };
             } catch (error) {
               active.delete(request.tag);
               runLog(Effect.logWarning("Could not show system notification", error));
-              return { shown: false };
+              report(false);
             }
-          }),
+          }).pipe(
+            Effect.timeoutOrElse({
+              duration: SHOW_REPORT_TIMEOUT,
+              orElse: () => Effect.succeed({ shown: false }),
+            }),
+          ),
       }),
     );
 
