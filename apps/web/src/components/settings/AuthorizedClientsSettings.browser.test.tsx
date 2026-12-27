@@ -1,8 +1,10 @@
 import { RegistryContext } from "@effect/atom-react";
 import {
+  AuthSessionId,
   AuthStandardClientScopes,
   EnvironmentId,
   managedCapabilityDenial,
+  ProjectId,
   type ManagedPolicySummary,
 } from "@t3tools/contracts";
 import type { Atom } from "effect/reactivity";
@@ -188,5 +190,77 @@ describe("PairingClientsList", () => {
 
     await expect.element(screen.getByRole("button", { name: "Copied" })).toBeVisible();
     expect(execCommand).toHaveBeenCalledWith("copy");
+  });
+
+  it("renders scoped and whole-environment outside app sessions with projects, actions, expiry, and revoke", async () => {
+    const projectA = ProjectId.make("proj-alpha");
+    const projectB = ProjectId.make("proj-beta");
+    const onRevokeClientSession = vi.fn();
+    const scopedSession = {
+      sessionId: AuthSessionId.make("sess-laifu"),
+      subject: "mcp-client",
+      scopes: [...AuthStandardClientScopes],
+      method: "bearer-access-token" as const,
+      client: { label: "Laifu", deviceType: "bot" as const },
+      issuedAt: "2026-12-27T01:00:00.000Z",
+      expiresAt: "2999-01-26T01:00:00.000Z",
+      lastConnectedAt: "2026-12-27T02:00:00.000Z",
+      connected: true,
+      current: false,
+      outsideApp: {
+        access: "auto" as const,
+        grant: {
+          projectIds: [projectA, projectB],
+          actions: ["organize" as const, "send" as const],
+        },
+      },
+    };
+    const wholeEnvSession = {
+      ...scopedSession,
+      sessionId: AuthSessionId.make("sess-whole"),
+      client: { label: "Legacy Bot", deviceType: "bot" as const },
+      outsideApp: {
+        access: "full-access" as const,
+      },
+    };
+
+    await using screen = await render(
+      <PairingClientsList
+        servedByEnvironment
+        endpointUrl="http://127.0.0.1:3773"
+        endpoints={[]}
+        defaultEndpointKey={null}
+        isLoading={false}
+        pairingLinks={[]}
+        createdPairingCredentials={new Map()}
+        sharedPairingLinkId={null}
+        clientSessions={[scopedSession, wholeEnvSession]}
+        revokingPairingLinkId={null}
+        revokingClientSessionId={null}
+        onRevokePairingLink={() => {}}
+        onRevokeClientSession={onRevokeClientSession}
+        canRevoke
+        projectNamesById={
+          new Map([
+            [projectA, "Alpha"],
+            [projectB, "Beta"],
+          ])
+        }
+        projectsLoaded
+      />,
+    );
+
+    await expect.element(screen.getByText("Laifu")).toBeVisible();
+    await expect.element(screen.getByText("Alpha, Beta")).toBeVisible();
+    await expect
+      .element(screen.getByText("Create groups & invite, Send messages · up to Auto"))
+      .toBeVisible();
+    await expect.element(screen.getByText("Legacy Bot")).toBeVisible();
+    await expect.element(screen.getByText("Entire Kupa Code")).toBeVisible();
+    await expect.element(screen.getByText("Full access")).toBeVisible();
+    expect(screen.getByText(/Expires /).all().length).toBe(2);
+
+    await screen.getByRole("button", { name: "Revoke" }).first().click();
+    expect(onRevokeClientSession).toHaveBeenCalledWith(scopedSession.sessionId);
   });
 });

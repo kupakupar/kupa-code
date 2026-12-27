@@ -8,6 +8,8 @@ import {
   type AuthCreatePairingCredentialInput,
   type AuthMcpClientAccess,
   type AuthPairingCredentialResult,
+  type KupaOutsideGrant,
+  parseKupaOutsideCode,
 } from "@t3tools/contracts";
 import * as Schema from "effect/Schema";
 import * as Effect from "effect/Effect";
@@ -95,6 +97,16 @@ const mintOnEnvironment = Effect.fnUntraced(function* (payload: AuthCreatePairin
       cause: "The environment does not support peer-link pairing codes.",
     });
   }
+  if (
+    "grant" in payload &&
+    payload.grant !== undefined &&
+    prepared.value.descriptor?.capabilities.outsideProjectGrants !== true
+  ) {
+    return yield* new PeerPairingCodeError({
+      reason: "unavailable",
+      cause: "The environment does not support project-limited app codes.",
+    });
+  }
   return yield* mintPairingCredential(prepared.value, payload);
 });
 
@@ -137,5 +149,63 @@ export function createMcpApprovalCodeCommand<R, E>(
     label: "environment-data:mcp-approval-code:mint",
     execute: (access: AuthMcpClientAccess) =>
       mintOnEnvironment({ label: MCP_APPROVAL_CODE_LABEL, access }),
+  });
+}
+
+function sameOutsideGrant(actual: KupaOutsideGrant, expected: KupaOutsideGrant): boolean {
+  if (
+    actual.projectIds.length !== expected.projectIds.length ||
+    actual.actions.length !== expected.actions.length
+  ) {
+    return false;
+  }
+  const actualProjects = new Set(actual.projectIds);
+  const actualActions = new Set(actual.actions);
+  return (
+    expected.projectIds.every((id) => actualProjects.has(id)) &&
+    expected.actions.every((action) => actualActions.has(action))
+  );
+}
+
+export interface OutsideAppCodeRequest {
+  readonly label: string;
+  readonly access: AuthMcpClientAccess;
+  readonly grant: KupaOutsideGrant;
+}
+
+/**
+ * Mints a `GROUP-…` code limited to chosen projects and actions. Fails if the server omits or
+ * alters `grant`, so an unscoped whole-environment code is never handed back to the caller.
+ */
+export function createOutsideAppApprovalCodeCommand<R, E>(
+  runtime: Atom.AtomRuntime<EnvironmentRegistry | HttpClient.HttpClient | R, E>,
+) {
+  return createEnvironmentCommand(runtime, {
+    label: "environment-data:outside-app-code:mint",
+    execute: ({ label, access, grant }: OutsideAppCodeRequest) => {
+      const readOnlyMismatch = (grant.actions.length === 0) !== (access === "read-only");
+      if (readOnlyMismatch) {
+        return Effect.fail(
+          new PeerPairingCodeError({
+            reason: "unavailable",
+            cause: "Read-only access must match an empty action list.",
+          }),
+        );
+      }
+      return mintOnEnvironment({ label, access, grant }).pipe(
+        Effect.filterOrFail(
+          (minted) =>
+            minted.grant !== undefined &&
+            parseKupaOutsideCode(minted.credential) !== undefined &&
+            minted.access === access &&
+            sameOutsideGrant(minted.grant, grant),
+          () =>
+            new PeerPairingCodeError({
+              reason: "unavailable",
+              cause: "The environment did not return a project-limited code.",
+            }),
+        ),
+      );
+    },
   });
 }

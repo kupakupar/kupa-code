@@ -2,22 +2,13 @@ import { thrownErrorMessage } from "@t3tools/client-runtime/errors";
 import { APP_BASE_NAME } from "../../branding";
 import { useAuth } from "@clerk/react";
 import { useAtomValue } from "@effect/atom-react";
-import {
-  managedCapabilityDenial,
-  managedRuntimeModeDenial,
-} from "@t3tools/client-runtime/contract-labels";
 import { offersLinkedEnvironments } from "@t3tools/client-runtime/link-request";
 import {
-  AuthAccessWriteScope,
   AuthMcpClientAccess,
   AuthRelayReadScope,
   type EnvironmentConnectReachability,
   type EnvironmentId,
-  mcpClientScopes,
-  sessionGrantsScope,
 } from "@t3tools/contracts";
-import { useNavigate } from "@tanstack/react-router";
-import { CheckIcon, CopyIcon } from "lucide-react";
 import * as Option from "effect/Option";
 import * as Result from "effect/Result";
 import { type M, msg, T, useGT, useMessages, Var } from "gt-react";
@@ -31,11 +22,7 @@ import { useCloudLinkController } from "~/cloud/useCloudLinkController";
 import { isDesktopLocalConnectionTarget } from "~/connection/desktopLocal";
 import { isElectron } from "~/env";
 import { useT3ConnectTurnOn } from "~/cloud/useT3ConnectTurnOn";
-import {
-  namedClipboardTarget,
-  useCopyToClipboard,
-  writeTextToClipboard,
-} from "~/hooks/useCopyToClipboard";
+import { namedClipboardTarget, writeTextToClipboard } from "~/hooks/useCopyToClipboard";
 import { useNowSecond } from "~/hooks/useNowSecond";
 import { readLocalApi } from "~/localApi";
 import {
@@ -43,12 +30,11 @@ import {
   useEnvironmentIdentities,
   usePrimaryEnvironmentId,
 } from "~/state/environments";
-import { useManagedPolicy } from "~/state/managedPolicy";
 import { mintMcpApprovalCodeOn } from "~/state/peerPairingCode";
 import { peerLinkEnvironment } from "~/state/peerLinks";
 import { useEnvironmentQuery } from "~/state/query";
 import { relayEnvironmentDiscovery } from "~/state/relay";
-import { useEnvironmentScope, useEnvironmentSessionState } from "~/state/session";
+import { useEnvironmentScope } from "~/state/session";
 import { useAtomCommand } from "~/state/use-atom-command";
 import { useT3ConnectAuthPrompt } from "../clerk/useT3ConnectAuthPrompt";
 import { CommandBlock } from "../CommandBlock";
@@ -62,17 +48,48 @@ import { toastManager } from "../ui/toast";
 import { WizardFooter, WizardHeader, WizardPanel, WizardPopup, WizardSteps } from "../ui/wizard";
 import { afterFailedCheck, resolveMcpGate } from "./mcpGate";
 import { MCP_APPS, type McpApp, mcpHandoffAction, OTHER_MCP_APP_STEPS } from "./mcpApps";
+import { canOfferLocalOutsideApp, isLocalMachineEnvironment } from "./localOutsideApp.logic";
+import { LocalOutsideAppWizard } from "./LocalOutsideAppWizard";
+import { CopyRow, ManageAccessButton, useGrantableLevels } from "./mcpWizardParts";
 import { closeUseInAnotherApp } from "./useInAnotherAppDialogStore";
 
 export function UseInAnotherAppDialog({ requested }: { readonly requested: EnvironmentId | null }) {
   const { environment, label } = useAccessEnvironment(requested);
+  const primaryEnvironmentId = usePrimaryEnvironmentId();
   const gt = useGT();
   const title = `${gt`Use Kupa Code in another app (MCP)`} · ${label ?? APP_BASE_NAME}`;
+  const cloudAvailable = hasCloudPublicConfig();
+  const localOutside = canOfferLocalOutsideApp({ environment, primaryEnvironmentId });
+  const [preferLocal, setPreferLocal] = useState(false);
+  const showLocalWizard = localOutside !== null && (!cloudAvailable || preferLocal);
+  const thisMachine =
+    environment !== null && isLocalMachineEnvironment({ environment, primaryEnvironmentId });
+  const disconnectedLocal = environment !== null && environment.connection.phase !== "connected";
+  const outdatedLocal =
+    environment !== null &&
+    thisMachine &&
+    environment.connection.phase === "connected" &&
+    environment.serverConfig !== null &&
+    environment.serverConfig.environment.capabilities.outsideProjectGrants !== true;
+
   return (
     <Dialog open onOpenChange={(open) => (open ? undefined : closeUseInAnotherApp())}>
       <WizardPopup>
-        {environment !== null && hasCloudPublicConfig() ? (
-          <Wizard key={environment.environmentId} environment={environment} title={title} />
+        {showLocalWizard && environment !== null ? (
+          <LocalOutsideAppWizard
+            key={`local:${environment.environmentId}`}
+            environment={environment}
+            mcpUrl={localOutside.mcpUrl}
+            title={title}
+            onBackToCloud={cloudAvailable ? () => setPreferLocal(false) : undefined}
+          />
+        ) : environment !== null && cloudAvailable ? (
+          <Wizard
+            key={environment.environmentId}
+            environment={environment}
+            title={title}
+            onUseLocalApp={localOutside !== null ? () => setPreferLocal(true) : undefined}
+          />
         ) : (
           <>
             <WizardHeader title={title} />
@@ -81,7 +98,11 @@ export function UseInAnotherAppDialog({ requested }: { readonly requested: Envir
                 title={
                   environment === null
                     ? gt`Connect to an environment first.`
-                    : gt`Kupa Connect is not available in this build.`
+                    : disconnectedLocal
+                      ? gt`Connect to ${{ environment: environment.label }} first.`
+                      : outdatedLocal
+                        ? gt`Update Kupa Code on ${{ environment: environment.label }}`
+                        : gt`Kupa Connect is not available in this build.`
                 }
               />
             </WizardPanel>
@@ -104,9 +125,11 @@ type Choice = McpApp | "other";
 function Wizard({
   environment,
   title,
+  onUseLocalApp,
 }: {
   readonly environment: EnvironmentPresentation;
   readonly title: string;
+  readonly onUseLocalApp?: (() => void) | undefined;
 }) {
   const gt = useGT();
   const m = useMessages();
@@ -141,9 +164,12 @@ function Wizard({
       </WizardHeader>
       <WizardPanel>
         {gate.gate.kind !== "open" ? (
-          <GateScreen environment={environment} gate={gate} />
+          <div className="space-y-5">
+            {onUseLocalApp !== undefined ? <LocalAppChoiceCard onChoose={onUseLocalApp} /> : null}
+            <GateScreen environment={environment} gate={gate} />
+          </div>
         ) : step === 0 ? (
-          <AppStep choice={choice} onChoose={setChoice} />
+          <AppStep choice={choice} onChoose={setChoice} onUseLocalApp={onUseLocalApp} />
         ) : step === 1 ? (
           <section className="space-y-3">
             <h3 className="text-sm font-medium">{levelsHeading}</h3>
@@ -207,33 +233,6 @@ const DEFAULT_LEVELS: readonly AuthMcpClientAccess[] = [
   "approval-required",
   "read-only",
 ];
-
-/** Why each level cannot be granted on this environment; absent when it can. */
-function useGrantableLevels(environment: EnvironmentPresentation) {
-  const environmentId = environment.environmentId;
-  const session = useEnvironmentSessionState(environmentId).data;
-  const canMint = useEnvironmentScope(environmentId, AuthAccessWriteScope);
-  const policy = useManagedPolicy(environmentId);
-  const gt = useGT();
-  const messages = useMessages();
-  // The server refuses codes for any level when its policy keeps remote clients out.
-  const remoteDenial = managedCapabilityDenial(policy, "remoteClients", messages);
-  return new Map(
-    AuthMcpClientAccess.literals.flatMap((level) => {
-      const reason =
-        remoteDenial ??
-        (!canMint
-          ? gt`This device needs the Manage access permission on ${{ environment: environment.label }}.`
-          : session === null ||
-              !mcpClientScopes(level).every((scope) => sessionGrantsScope(session, scope))
-            ? gt`This device cannot grant this on ${{ environment: environment.label }}.`
-            : level === "read-only"
-              ? undefined
-              : managedRuntimeModeDenial(policy, level, messages));
-      return reason === undefined ? [] : [[level, reason] as const];
-    }),
-  );
-}
 
 function useGate(environment: EnvironmentPresentation) {
   const environmentId = environment.environmentId;
@@ -521,15 +520,37 @@ function GateMessage({
   );
 }
 
+function LocalAppChoiceCard({ onChoose }: { readonly onChoose: () => void }) {
+  return (
+    <button
+      type="button"
+      onClick={onChoose}
+      className="w-full rounded-lg border border-border bg-card/60 px-3.5 py-3 text-left outline-none hover:bg-accent focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring"
+    >
+      <span className="block text-sm font-medium text-foreground">
+        <T>An app on this computer</T>
+      </span>
+      <span className="mt-0.5 block text-xs text-muted-foreground">
+        <T>
+          Connect directly over localhost with chosen projects and actions. No Kupa Connect needed.
+        </T>
+      </span>
+    </button>
+  );
+}
+
 function AppStep({
   choice,
   onChoose,
+  onUseLocalApp,
 }: {
   readonly choice: Choice | null;
   readonly onChoose: (choice: Choice) => void;
+  readonly onUseLocalApp?: (() => void) | undefined;
 }) {
   return (
     <section className="space-y-3">
+      {onUseLocalApp !== undefined ? <LocalAppChoiceCard onChoose={onUseLocalApp} /> : null}
       <h3 className="text-sm font-medium">
         <T>Which app?</T>
       </h3>
@@ -814,28 +835,6 @@ function ApprovalCode({
   );
 }
 
-function CopyRow({ label, value }: { readonly label: string; readonly value: string }) {
-  const { copyToClipboard, isCopied } = useCopyToClipboard({
-    timeout: 1500,
-    target: namedClipboardTarget(label),
-  });
-  const gt = useGT();
-  return (
-    <div className="flex min-w-0 items-center gap-2 rounded-lg border border-border bg-muted/50 px-3 py-2">
-      <span className="shrink-0 text-xs text-muted-foreground">{label}</span>
-      <span className="min-w-0 flex-1 truncate font-mono text-sm">{value}</span>
-      <Button
-        size="icon-xs"
-        variant="ghost"
-        aria-label={gt`Copy ${{ label }}`}
-        onClick={() => copyToClipboard(value, undefined)}
-      >
-        {isCopied ? <CheckIcon className="size-3.5" /> : <CopyIcon className="size-3.5" />}
-      </Button>
-    </div>
-  );
-}
-
 const levelRank = (level: AuthMcpClientAccess) => AuthMcpClientAccess.literals.indexOf(level);
 
 /** Machines this environment links to, at the level a call forwarded there gets. */
@@ -870,28 +869,5 @@ function LinkedLine({
     <p className="text-xs text-muted-foreground">
       {gt`Linked: ${{ environments: named.join(", ") }}`}
     </p>
-  );
-}
-
-/** Opens Sharing & access on this environment, where its clients and Kupa Connect tunnels live. */
-function ManageAccessButton({
-  environment,
-  label,
-}: {
-  readonly environment: EnvironmentPresentation;
-  readonly label?: string;
-}) {
-  const navigate = useNavigate();
-  const gt = useGT();
-  return (
-    <Button
-      variant="ghost"
-      onClick={() => {
-        closeUseInAnotherApp();
-        void navigate({ to: "/settings/access", search: { machine: environment.environmentId } });
-      }}
-    >
-      {label ?? gt`Manage access`}
-    </Button>
   );
 }
