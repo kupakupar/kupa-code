@@ -31,13 +31,12 @@ it.effect("root help stubs describe each subcommand like the subcommand itself",
     const loaded = describe(yield* makeCli({ cloudEnabled: true }));
     assert.deepStrictEqual(stubs, loaded);
     for (const { name, description, shortDescription } of loaded) {
-      assert.notMatch(
-        `${description} ${shortDescription}`,
-        /\bT3 Code\b|T3's browser|\bt3 (?:pair|install|service|connect|update|up)\b/,
-        name,
-      );
+      assert.notMatch(`${description} ${shortDescription}`, /\bt3\b|\bt3(?:code)?[_-]/i, name);
     }
-    assert.include(loaded.find(({ name }) => name === "feedback")?.description ?? "", "T3 team");
+    assert.notInclude(
+      loaded.map(({ name }) => name),
+      "feedback",
+    );
   }),
 );
 
