@@ -1727,6 +1727,15 @@ export type OrchestrationV2MessageMediaSizes = typeof OrchestrationV2MessageMedi
 
 export const OrchestrationV2ConversationMessage = Schema.Struct({
   groupId: Schema.optional(ThreadGroup.fields.id),
+  /** Captured by the server at enqueue. Older messages without this scope stay separate. */
+  queuedPeer: Schema.optional(
+    Schema.Struct({
+      projectId: ProjectId,
+      groupId: ThreadGroup.fields.id,
+      runtimeMode: RuntimeMode,
+      interactionMode: ProviderInteractionMode,
+    }),
+  ),
   notification: Schema.optional(OrchestrationV2Notification),
   ...OrchestrationV2CreationFields,
   scheduledTaskId: Schema.optional(ScheduledTaskId),

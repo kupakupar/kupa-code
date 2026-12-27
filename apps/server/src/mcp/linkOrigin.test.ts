@@ -1224,13 +1224,16 @@ it.layer(makeTestLayer())("work a link starts", (it) => {
         assert.equal(retried.isError, false, JSON.stringify(retried.content));
         const other = retried.structuredContent as OrchestratorMcpThreadSendResult;
         assert.notEqual(other.messageId, receipt.messageId);
+        const active = yield* threads.getThreadProjection(higher);
         assert.deepEqual(
-          (yield* threads.getThreadProjection(higher)).messages.map((message) => message.id),
+          active.messages.map((message) => message.id),
           [other.messageId],
         );
-        const itemId = (yield* threads.getThreadProjection(higher)).turnItems.find(
+        const prompt = active.turnItems.find(
           (item) => item.type === "user_message" && item.messageId === other.messageId,
-        )!.id;
+        );
+        if (prompt?.type !== "user_message") return assert.fail("Missing peer prompt");
+        const itemId = prompt.id;
         const read = yield* call(agent, "t3_thread_read", { threadId: higher, itemId });
         assert.isFalse(read.isError, JSON.stringify(read.content));
         const items = (read.structuredContent as OrchestratorMcpThreadReadResult).items;
@@ -1242,9 +1245,7 @@ it.layer(makeTestLayer())("work a link starts", (it) => {
 
         // A targeted read has no recent runs. Keep the original receipt and follow only its work.
         const store = yield* ProjectionStore.ProjectionStoreV2;
-        const original = (yield* threads.getThreadProjection(higher)).runs.find(
-          (run) => run.id === other.runId,
-        )!;
+        const original = active.runs.find((run) => run.id === other.runId)!;
         const now = DateTime.add(yield* DateTime.now, { seconds: 30 });
         const record = (run: OrchestrationV2Run) =>
           store.apply({
@@ -1298,6 +1299,45 @@ it.layer(makeTestLayer())("work a link starts", (it) => {
           startedAt: DateTime.formatIso(now),
           completedAt: DateTime.formatIso(now),
         });
+        // A second queued group prompt shares the run and its recovery chain, not the receipt time.
+        const messageId = MessageId.make(`${other.messageId}:second`);
+        const secondId = TurnItemId.make(`${itemId}:second`);
+        yield* store.apply({
+          type: "message.updated",
+          id: EventId.make("peer:second-message"),
+          threadId: higher,
+          occurredAt: now,
+          payload: {
+            ...active.messages[0]!,
+            id: messageId,
+            createdAt: now,
+            updatedAt: now,
+            queuedPeer: { projectId, groupId, runtimeMode: "auto", interactionMode: "default" },
+          },
+        });
+        yield* store.apply({
+          type: "turn-item.updated",
+          id: EventId.make("peer:second-item"),
+          threadId: higher,
+          occurredAt: now,
+          payload: {
+            ...prompt,
+            id: secondId,
+            messageId,
+            ordinal: prompt.ordinal + 1,
+            inputIntent: "queued_turn",
+          },
+        });
+        const secondRead = yield* call(agent, "t3_thread_read", {
+          threadId: higher,
+          itemId: secondId,
+        });
+        assert.deepEqual(
+          (secondRead.structuredContent as OrchestratorMcpThreadReadResult).items.find(
+            (item) => item.messageId === messageId,
+          )?.handoff,
+          { ...receiptItem?.handoff, receivedAt: DateTime.formatIso(now) },
+        );
         const sql = yield* SqlClient.SqlClient;
         assert.lengthOf(queries, 1);
         const [query, params] = queries[0]!;

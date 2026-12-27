@@ -1,5 +1,7 @@
 import { assert, describe, it } from "@effect/vitest";
 import {
+  ChatAttachmentId,
+  ChatFileAttachment,
   PROVIDER_SEND_TURN_MAX_INPUT_CHARS,
   ProviderInstanceId,
   ScheduledTaskId,
@@ -12,6 +14,220 @@ const altModel = { instanceId: ProviderInstanceId.make("codex_alt"), model: "gpt
 const claudeModel = { instanceId: ProviderInstanceId.make("claude"), model: "claude-sonnet-4-6" };
 
 describe("Spec: Queue and Holds", () => {
+  it.effect(
+    "starts consecutive peer messages together without crossing a user or model boundary",
+    () => {
+      const story = Story.make({ name: "queue-peer-batch", defaultModel: codexModel });
+      const group = { id: "review", name: "Review" };
+      const a = Thread.ref("peer-a");
+      const b = Thread.ref("peer-b");
+      const t = Thread.ref("recipient");
+      const notes = ChatFileAttachment.make({
+        type: "file",
+        id: ChatAttachmentId.make("review-file-12345678-1234-1234-1234-123456789abc"),
+        name: "review.txt",
+        mimeType: "text/plain",
+        sizeBytes: 10,
+      });
+      const peer = (senderThreadId: typeof a) =>
+        ({
+          createdBy: "agent",
+          creationSource: "mcp",
+          senderThreadId,
+          explicitQueue: true,
+        }) as const;
+      return story(
+        Story.when(
+          Thread.create(a, { group }),
+          Thread.create(b, { group }),
+          Thread.create(t, { group }),
+        ),
+        Story.when(Thread.send(t, "busy")),
+        Story.turnStarts(t, "busy"),
+        Story.when(
+          Thread.queue(t, "first review", peer(a)),
+          Thread.queue(t, "recalled", peer(a)),
+          Thread.queue(t, "draft", peer(b)),
+          Thread.queue(t, "user instruction"),
+          Thread.queue(t, "third review", peer(a)),
+          Thread.queue(t, "pinned", { ...peer(b), modelSelection: codexModel }),
+        ),
+        Story.when(Thread.cancelQueued(t, 1)),
+        Story.when(Thread.editQueued(t, 1, { text: "second review", attachments: [notes] })),
+        Story.emit(Provider.turnCompleted(t)),
+        Story.turnStarts(t, /peer-a[\s\S]*first review[\s\S]*peer-b[\s\S]*second review$/),
+        Story.projection(t, (p) => {
+          const active = p.runs.find((run) => run.status === "running")!;
+          const prompts = p.turnItems.filter(
+            (item) => item.runId === active.id && item.type === "user_message",
+          );
+          const messages = p.messages.filter((m) => m.runId === active.id && m.role === "user");
+          assert.lengthOf(messages, 2);
+          assert.deepEqual(
+            prompts.map((item) => item.type === "user_message" && item.attachments),
+            [[], [notes]],
+          );
+          assert.sameMembers(
+            messages.map((m) => m.senderThreadId),
+            [a, b],
+          );
+          assert.deepEqual(
+            prompts.map((item) => item.type === "user_message" && item.messageId),
+            [
+              messages.find((m) => m.senderThreadId === a)!.id,
+              messages.find((m) => m.senderThreadId === b)!.id,
+            ],
+          );
+        }),
+        Story.emit(Provider.turnCompleted(t)),
+        Story.turnStarts(t, "user instruction"),
+        Story.emit(Provider.turnCompleted(t)),
+        Story.turnStarts(t, /third review$/),
+        Story.emit(Provider.turnCompleted(t)),
+        Story.turnStarts(t, /pinned$/),
+        Story.emit(Provider.turnCompleted(t)),
+      );
+    },
+  );
+
+  it.effect.each([true, false])(
+    "resumes the entire peer batch only when not delivered (accepted = %s)",
+    (accepted) => {
+      const story = Story.make({
+        name: "peer-resume",
+        providers: { codex: { supportsResumeTurn: true } },
+      });
+      const group = { id: "resume", name: "Resume" };
+      const senderThreadId = Thread.ref("author");
+      const t = Thread.ref("waiting");
+      const peer = { createdBy: "agent", creationSource: "mcp", senderThreadId } as const;
+      const both = /one finding[\s\S]*another finding$/;
+      return story(
+        Story.when(Thread.create(senderThreadId, { group }), Thread.create(t, { group })),
+        Story.when(Thread.send(t, "busy")),
+        Story.turnStarts(t, "busy"),
+        Story.when(Thread.queue(t, "one finding", peer), Thread.queue(t, "another finding", peer)),
+        Story.emit(Provider.turnCompleted(t)),
+        Story.turnStarts(t, both),
+        Story.emit(Provider.turnInterrupted(t, accepted ? {} : { promptDropped: true })),
+        Story.when(Thread.continue(t)),
+        accepted
+          ? [
+              Story.call(Provider.resumeTurn, { threadId: t }),
+              Story.succeed(Provider.resumeTurn),
+              Story.emit(Provider.turnRunning(t)),
+            ]
+          : Story.turnStarts(t, both),
+        Story.emit(Provider.turnCompleted(t)),
+        Story.runs(t, ["completed", "interrupted", "cancelled", "completed"]),
+      );
+    },
+  );
+
+  it.effect(
+    "recovers a bounded peer batch without draining past an uncertain network failure",
+    () => {
+      const story = Story.make({ name: "batch-recovery", continueThreadsAfterServerUpdate: true });
+      const group = { id: "build", name: "Build" };
+      const senderThreadId = Thread.ref("builder");
+      const t = Thread.ref("tester");
+      const queue = (text: string) =>
+        Thread.queue(t, text, { createdBy: "agent", creationSource: "mcp", senderThreadId });
+      return story(
+        Story.when(Thread.create(t, { group }), Thread.create(senderThreadId, { group })),
+        Story.when(Thread.send(t, "busy")),
+        Story.turnStarts(t),
+        Story.when(queue("first"), queue("second"), queue("x".repeat(16_000))),
+        Story.emit(Provider.turnCompleted(t)),
+        Story.turnStarts(t, /first[\s\S]*second$/),
+        Story.reconcile("startup"),
+        Story.turnStarts(t, /^(?![\s\S]*(first|second))/),
+        Story.emit(Provider.turnFailed(t, { message: "ECONNRESET after upstream 502" })),
+        Story.advance("1 minute"),
+        Story.resumeQueuedRuns(),
+        Story.runs(t, ["completed", "cancelled", "cancelled", "queued:held", "failed"]),
+      );
+    },
+  );
+
+  it.effect("leaves the seventh peer message queued across a usage limit", () => {
+    const story = Story.make({
+      name: "peer-limit",
+      defaultModel: claudeModel,
+      providers: { claude: { driver: "claude", supportsResumeTurn: true } },
+    });
+    const group = { id: "quota", name: "Quota" };
+    const senderThreadId = Thread.ref("reviewer");
+    const t = Thread.ref("worker");
+    const queue = (text: string) =>
+      Thread.queue(t, text, { createdBy: "agent", creationSource: "mcp", senderThreadId });
+    return story(
+      Story.when(Thread.create(t, { group }), Thread.create(senderThreadId, { group })),
+      Story.when(Thread.send(t, "busy")),
+      Story.turnStarts(t),
+      Story.when(
+        queue("first"),
+        queue("second"),
+        queue("third"),
+        queue("fourth"),
+        queue("fifth"),
+        queue("sixth"),
+        queue("seventh"),
+      ),
+      Story.emit(Provider.turnCompleted(t)),
+      Story.turnStarts(t, /first[\s\S]*second[\s\S]*third[\s\S]*fourth[\s\S]*fifth[\s\S]*sixth$/),
+      Story.emit(
+        Provider.turnFailed(t, { message: "Usage limit", class: "usage_limit", resetInMs: 60_000 }),
+      ),
+      Story.resumeQueuedRuns(),
+      Story.runs(t, [
+        "completed",
+        "failed",
+        "cancelled",
+        "cancelled",
+        "cancelled",
+        "cancelled",
+        "cancelled",
+        "queued",
+      ]),
+      Story.advance("2 minutes"),
+      Story.resumeQueuedRuns(),
+      Story.when(Thread.continue(t)),
+      Story.call(Provider.resumeTurn, { threadId: t }),
+      Story.succeed(Provider.resumeTurn),
+      Story.emit(Provider.turnRunning(t)),
+      Story.emit(Provider.turnCompleted(t)),
+      Story.turnStarts(t, /^(?![\s\S]*first)[\s\S]*seventh$/),
+      Story.emit(Provider.turnCompleted(t)),
+    );
+  });
+
+  it.effect("keeps peer prompts together when the provider refuses a turn before delivery", () => {
+    const story = Story.make({ name: "peer-start-failure" });
+    const group = { id: "recover", name: "Recover" };
+    const senderThreadId = Thread.ref("reviewer");
+    const t = Thread.ref("worker");
+    const peer = { createdBy: "agent", creationSource: "mcp", senderThreadId } as const;
+    return story(
+      Story.when(Thread.create(t, { group }), Thread.create(senderThreadId, { group })),
+      Story.when(Thread.send(t, "active")),
+      Story.turnStarts(t),
+      Story.when(Thread.queue(t, "alpha", peer), Thread.queue(t, "beta", peer)),
+      Story.emit(Provider.turnCompleted(t)),
+      Story.call(Provider.startTurn, { threadId: t, text: /alpha[\s\S]*beta$/ }),
+      Story.fail(Provider.startTurn, Provider.startError("502", { refusedBeforePrompt: true })),
+      Story.advance("1 minute"),
+      Story.runs(t, ["completed", "failed", "cancelled"]),
+      Story.projection(t, (p) => {
+        const failed = p.runs.find((run) => run.status === "failed")!;
+        assert.sameMembers(
+          p.messages.filter((m) => m.runId === failed.id && m.role === "user").map((m) => m.text),
+          ["alpha", "beta"],
+        );
+      }),
+    );
+  });
+
   it.effect.each(["provider_error", "usage_limit"] as const)(
     "holds a queued message after a %s failure until resumed or reset passes",
     (failureClass) => {

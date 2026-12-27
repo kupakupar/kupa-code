@@ -15,6 +15,7 @@ import {
   type ProviderUserInputAnswers,
   type RunId,
   type ScheduledTaskId,
+  type ThreadGroup,
   type RuntimeMode,
   RuntimeRequestId,
   ThreadId,
@@ -155,6 +156,7 @@ export const Thread = {
     threadId: ThreadId,
     options: {
       readonly title?: string;
+      readonly group?: ThreadGroup;
       readonly modelSelection?: ModelSelection;
       readonly runtimeMode?: RuntimeMode;
       readonly interactionMode?: ProviderInteractionMode;
@@ -172,6 +174,7 @@ export const Thread = {
         threadId: tid,
         projectId: ctx.defaultProjectId,
         title: options.title ?? tid,
+        ...(options.group === undefined ? {} : { group: options.group }),
         modelSelection: options.modelSelection ?? ctx.defaultModel,
         runtimeMode: options.runtimeMode ?? "full-access",
         interactionMode: options.interactionMode ?? "default",
@@ -194,13 +197,13 @@ export const Thread = {
 
   continue: (threadId: ThreadId): CommandBuilder => ({
     _tag: "CommandBuilder",
-    label: "resume last interrupted run",
+    label: "resume last interrupted or limited run",
     threadId,
     build: Effect.fn("Story.Thread.continue")(function* (ctx, tid) {
       const { runs } = yield* projectionOf(ctx.orchestrator, tid);
       const source = yield* orFail(
-        runs.findLast((run) => run.status === "interrupted"),
-        `Thread.continue: ${tid} has no interrupted run`,
+        runs.findLast((run) => run.status === "interrupted" || run.status === "failed"),
+        `Thread.continue: ${tid} has no interrupted or failed run`,
       );
       return {
         ...dispatchMessage(ctx, tid, "continue", "", { type: "start_immediately" }, {}),
