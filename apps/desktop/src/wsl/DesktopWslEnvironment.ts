@@ -269,8 +269,9 @@ const runWslShell = (
 
 const shellQuote = (value: string): string => `'${value.replaceAll("'", "'\\''")}'`;
 
-const WSL_RUNTIME_READY_MARKER = ".t3code-wsl-runtime-ready";
-const WSL_RUNTIME_SELECTED_MARKER = ".t3code-wsl-runtime-selected";
+const WSL_RUNTIME_READY_MARKER = ".kupacode-wsl-runtime-ready";
+const LEGACY_WSL_RUNTIME_READY_MARKER = ".t3code-wsl-runtime-ready";
+const WSL_RUNTIME_SELECTED_MARKER = ".kupacode-wsl-runtime-selected";
 const WSL_RUNTIME_SELECTION_GRACE_MINUTES = 5;
 /** Under the runtime parent: a link to the runtime the backend last started, for the t3 command. */
 export const WSL_RUNTIME_CURRENT_LINK = "current";
@@ -414,7 +415,7 @@ export const buildWslRuntimePruneScript = (runtimeId: string, t3Home: string | n
     'for candidate in "$runtime_parent"/sha256-*; do',
     '  [ -d "$candidate" ] || continue',
     '  [ "$candidate" != "$current_runtime" ] || continue',
-    `  [ -f "$candidate/${WSL_RUNTIME_READY_MARKER}" ] || continue`,
+    `  [ -f "$candidate/${WSL_RUNTIME_READY_MARKER}" ] || [ -f "$candidate/${LEGACY_WSL_RUNTIME_READY_MARKER}" ] || continue`,
     '  if [ -z "$previous_runtime" ] || [ "$candidate" -nt "$previous_runtime" ]; then',
     '    previous_runtime="$candidate"',
     "  fi",
