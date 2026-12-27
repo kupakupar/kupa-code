@@ -12188,6 +12188,8 @@
   "77dfbefcf82a7a2e": "Prośba o uprawnienie",
   "d59f43c16eeb635a": "Zatwierdzenie dostępu aplikacji",
   "bc19acf16bc1916c": "Prośba o dostęp aplikacji",
+  "1ad8f6acf232072b": ["Zezwolić ", ["server"], " na użycie narzędzia ", ["tool"], "?"],
+  "6b6f3cfdbb81ed3c": ["Zezwolić na „", ["action"], "”?"],
   "b7419ed1c775db7e": "Proces dostawcy nie istnieje. Przerwij lub zrestartuj uruchomienie, aby odpowiedzieć.",
   "d7dd8bda8962c48f": "Wklejony tekst",
   "799ec087e40f686e": "Plik",

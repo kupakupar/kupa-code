@@ -11285,6 +11285,8 @@
   "77dfbefcf82a7a2e": "Berechtigungsanfrage",
   "d59f43c16eeb635a": "Genehmigung des App-Zugriffs",
   "bc19acf16bc1916c": "Anfrage für App-Zugriff",
+  "1ad8f6acf232072b": [["server"], " die Verwendung des Tools ", ["tool"], " erlauben?"],
+  "6b6f3cfdbb81ed3c": ["„", ["action"], "“ erlauben?"],
   "b7419ed1c775db7e": "Der Anbieterprozess ist beendet. Unterbrich den Lauf oder starte ihn neu, um zu antworten.",
   "d7dd8bda8962c48f": "Eingefügter Text",
   "799ec087e40f686e": "Datei",

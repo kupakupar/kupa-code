@@ -10,7 +10,7 @@ import { memo, use } from "react";
 import { type PendingApproval } from "../../session-logic";
 import { InlineButton } from "../ui/button";
 import { Popover, PopoverPopup, PopoverTrigger } from "../ui/popover";
-import { APPROVAL_PRESENTATION } from "./approvalPresentation";
+import { APPROVAL_PRESENTATION, approvalQuestion } from "./approvalPresentation";
 import { ApprovalText } from "./ApprovalText";
 import { ComposerPendingApprovalActions } from "./ComposerPendingApprovalActions";
 import { PushHooksApprovalDetails } from "./PushHooksApprovalDetails";
@@ -77,7 +77,7 @@ export const TimelinePendingApprovalRow = memo(function TimelinePendingApprovalR
           </>
         ) : (
           <ApprovalText
-            text={approval.detail || m(presentation.label)}
+            text={approval.detail ? approvalQuestion(approval.detail, m) : m(presentation.label)}
             label={m(presentation.detailLabel)}
             {...(approval.requestKind === "command"
               ? {}

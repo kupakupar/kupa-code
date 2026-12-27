@@ -14,7 +14,7 @@ import { useState } from "react";
 import { useEnvironmentScope } from "../../state/session";
 import { childThreadApprovalsAtom, threadEnvironment } from "../../state/threads";
 import { useAtomCommand } from "../../state/use-atom-command";
-import { APPROVAL_PRESENTATION } from "./approvalPresentation";
+import { APPROVAL_PRESENTATION, approvalQuestion } from "./approvalPresentation";
 import { ApprovalText } from "./ApprovalText";
 import { ComposerPendingApprovalActions } from "./ComposerPendingApprovalActions";
 import { PushHooksApprovalDetails } from "./PushHooksApprovalDetails";
@@ -47,7 +47,12 @@ export function ChildApproval({ entry }: { entry: ChildThreadApproval }) {
           <p className="mb-1 text-muted-foreground">
             {messages(APPROVAL_PRESENTATION[approval.requestKind].detailLabel)}
           </p>
-          {approval.detail ? <ApprovalText text={approval.detail} /> : null}
+          {approval.detail ? (
+            <ApprovalText
+              text={approvalQuestion(approval.detail, messages)}
+              {...(approval.requestKind === "command" ? {} : { className: "font-sans" })}
+            />
+          ) : null}
         </>
       )}
       {approval.appName ? <p className="mt-2 text-muted-foreground">{approval.appName}</p> : null}

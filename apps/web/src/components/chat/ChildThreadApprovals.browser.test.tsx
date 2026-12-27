@@ -55,6 +55,28 @@ it("shows a failed decision and clears the error when the user retries", async (
   await expect.element(screen.getByRole("alert")).not.toBeInTheDocument();
 });
 
+it("names an app tool by what it does, and only for the app's own server", async () => {
+  const thread = setup();
+  const ask = (server: string) => ({
+    thread,
+    title: server,
+    approval: {
+      requestId: RuntimeRequestId.make(server),
+      requestKind: "mcp-elicitation" as const,
+      detail: `Allow the ${server} MCP server to run tool "kupa_thread_read"?`,
+      createdAt: "2026-11-01T00:00:00.000Z",
+      responseCapability: "live" as const,
+    },
+  });
+  state.approvalsAtom = Atom.make<ReadonlyArray<ChildThreadApproval>>([
+    ask("kupa-code"),
+    ask("other"),
+  ]);
+  await using screen = await render(<ChildThreadApprovals threadRef={thread} />, { locale: "zh" });
+  await expect.element(screen.getByText("允许“读取 Kupa 会话”吗？")).toBeVisible();
+  await expect.element(screen.getByText("允许 other 使用工具 kupa_thread_read 吗？")).toBeVisible();
+});
+
 it("localizes exact provider approval labels without changing custom semantics", async () => {
   const respond = vi.fn().mockResolvedValue(undefined);
   await using screen = await render(

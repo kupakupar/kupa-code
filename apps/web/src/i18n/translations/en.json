@@ -10996,6 +10996,8 @@
   "77dfbefcf82a7a2e": "Permission request",
   "d59f43c16eeb635a": "App access approval",
   "bc19acf16bc1916c": "App access request",
+  "1ad8f6acf232072b": ["Allow ", ["server"], " to use its tool ", ["tool"], "?"],
+  "6b6f3cfdbb81ed3c": ["Allow “", ["action"], "”?"],
   "b7419ed1c775db7e": "Provider process is gone. Interrupt or restart the run to respond.",
   "d7dd8bda8962c48f": "Pasted text",
   "799ec087e40f686e": "File",
