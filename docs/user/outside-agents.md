@@ -29,10 +29,12 @@ Open the command palette (`Cmd/Ctrl+K`) and run **Use T3 Code in another app (MC
 
 An app on the same computer can create a group, invite members, message them and follow the results while Kupa Code stays in the background. It needs no Kupa Connect, and it reaches only the projects you pick.
 
-1. Open **Settings → Sharing & access**, choose the app on this computer, and give it a name. Its messages show in the group under that name.
-2. Pick the projects and what it may do. Reading is always included. **Make groups and invite members**, **send messages**, and **pause and resume** are separate choices.
+1. Open **Settings → Sharing & access → Use in another app (MCP)**, choose **An app on this computer** if asked, and give it a name. Its messages show in the group under that name.
+2. Pick the projects and what it may do. Reading is always included. **Create groups and invite members**, **Send messages**, and **Pause and resume** are separate choices.
 3. If it may do more than read, pick the highest permission mode it may reach. It cannot message a member that runs above that mode.
-4. Add the address to the app as an MCP server with OAuth, and paste the one-time `GROUP-…` code when it asks you to sign in. This is the only step that needs a browser window.
+4. Add the address to the app as an MCP server with OAuth, or choose **Copy setup note** and give it to an AI assistant. Enter the one-time `GROUP-…` code on the sign-in page. This is the only step that needs a browser window.
+
+The app must support MCP over HTTP with OAuth sign-in and receive the sign-in on this computer.
 
 What such an app cannot do:
 

@@ -13252,6 +13252,7 @@
   "3086b6040d9dca6a": "Que peut faire l’app ?",
   "b3ef59c48894e675": ["Que peut faire ", ["app"], " ?"],
   "d3be0244005cb3ff": "Exécute des commandes et modifie des fichiers sans demander",
+  "63e44153c6438bec": ["Membres du groupe hors de portée : ", ["count"]],
   "57cce1c43276033e": [["group"], " · ", ["member"], " (", ["level"], ")"],
   "25ddc5d39f412af5": ["Et ", ["count"], " de plus."],
   "832bf164aa82a72b": [

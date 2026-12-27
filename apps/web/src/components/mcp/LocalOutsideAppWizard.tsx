@@ -170,13 +170,15 @@ export function LocalOutsideAppWizardView({
     disabledLevels: levels,
   });
 
-  const unreachableMembers = findUnreachableGroupMembers({
-    threads: allThreads,
-    environmentId: environment.environmentId,
-    selectedProjectIds,
-    actions,
-    access,
-  });
+  const unreachableAt = (level: AuthMcpClientAccess | null) =>
+    findUnreachableGroupMembers({
+      threads: allThreads,
+      environmentId: environment.environmentId,
+      selectedProjectIds,
+      actions,
+      access: level,
+    });
+  const unreachableMembers = unreachableAt(access);
 
   const trimmedName = appName.trim();
   const readOnlyDenial = levels.get("read-only");
@@ -423,19 +425,24 @@ export function LocalOutsideAppWizardView({
                     invalidateMinted();
                   }}
                 >
-                  {OUTSIDE_WRITE_LEVELS.map((level) => (
-                    <AccessOption
-                      key={level}
-                      access={level}
-                      selected={level === access}
-                      disabledReason={levels.get(level)}
-                      description={
-                        level === "full-access"
-                          ? gt`Runs commands and edits files without asking`
-                          : null
-                      }
-                    />
-                  ))}
+                  {OUTSIDE_WRITE_LEVELS.map((level) => {
+                    const missed = unreachableAt(level).length;
+                    return (
+                      <AccessOption
+                        key={level}
+                        access={level}
+                        selected={level === access}
+                        disabledReason={levels.get(level)}
+                        description={
+                          level === "full-access"
+                            ? gt`Runs commands and edits files without asking`
+                            : missed > 0
+                              ? gt`Group members out of reach: ${{ count: missed }}`
+                              : null
+                        }
+                      />
+                    );
+                  })}
                 </RadioGroup>
 
                 {unreachableMembers.length > 0 ? (

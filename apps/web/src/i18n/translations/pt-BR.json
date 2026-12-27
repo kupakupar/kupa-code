@@ -13214,6 +13214,7 @@
   "3086b6040d9dca6a": "O que o app pode fazer?",
   "b3ef59c48894e675": ["O que ", ["app"], " pode fazer?"],
   "d3be0244005cb3ff": "Executa comandos e edita arquivos sem perguntar",
+  "63e44153c6438bec": ["Membros do grupo fora de alcance: ", ["count"]],
   "57cce1c43276033e": [["group"], " · ", ["member"], " (", ["level"], ")"],
   "25ddc5d39f412af5": ["E mais ", ["count"], "."],
   "832bf164aa82a72b": [

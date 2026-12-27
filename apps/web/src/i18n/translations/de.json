@@ -13299,6 +13299,7 @@
   "3086b6040d9dca6a": "Was kann die App?",
   "b3ef59c48894e675": ["Was darf ", ["app"], " tun?"],
   "d3be0244005cb3ff": "Führt Befehle aus und bearbeitet Dateien, ohne zu fragen",
+  "63e44153c6438bec": ["Nicht erreichbare Gruppenmitglieder: ", ["count"]],
   "57cce1c43276033e": [["group"], " · ", ["member"], " (", ["level"], ")"],
   "25ddc5d39f412af5": ["Und ", ["count"], " weitere."],
   "832bf164aa82a72b": [

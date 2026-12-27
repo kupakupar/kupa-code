@@ -115,6 +115,9 @@ describe("LocalOutsideAppWizard and GROUP- approval page", () => {
     // Checking Send messages reveals the lowest write level and flags higher-mode members upfront.
     await page.getByText("Send messages").click();
     await expect.element(page.getByText("Some group members cannot be reached")).toBeVisible();
+    await expect
+      .element(page.getByRole("radio", { name: /Supervised.*Group members out of reach: 1/ }))
+      .toBeVisible();
     await expect.element(page.getByText(/Core Trio · Codex \(Full access\)/)).toBeVisible();
 
     // If the server returns a code without `grant`, treat it as a failure and never show the code.

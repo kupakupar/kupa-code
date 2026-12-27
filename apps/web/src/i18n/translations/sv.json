@@ -13120,6 +13120,7 @@
   "3086b6040d9dca6a": "Vad får appen göra?",
   "b3ef59c48894e675": ["Vad kan ", ["app"], " göra?"],
   "d3be0244005cb3ff": "Kör kommandon och redigerar filer utan att fråga",
+  "63e44153c6438bec": ["Gruppmedlemmar som inte kan nås: ", ["count"]],
   "57cce1c43276033e": [["group"], " · ", ["member"], " (", ["level"], ")"],
   "25ddc5d39f412af5": ["Och ", ["count"], " till."],
   "832bf164aa82a72b": [
