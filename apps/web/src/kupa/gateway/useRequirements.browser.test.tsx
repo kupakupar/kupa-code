@@ -6,6 +6,7 @@ import {
   type KupaRequirement,
   MessageId,
   ProjectId,
+  RunId,
   ThreadId,
   type UpdateKupaRequirementInput,
 } from "@t3tools/contracts";
@@ -13,7 +14,7 @@ import * as Cause from "effect/Cause";
 import * as Option from "effect/Option";
 import { AsyncResult, Atom, AtomRegistry } from "effect/reactivity";
 import { setLocale } from "gt-react";
-import { describe, expect, it } from "vite-plus/test";
+import { describe, expect, it, vi } from "vite-plus/test";
 import { page } from "vite-plus/test/browser";
 
 import { DEFAULT_LOCALE } from "~/i18n/locales";
@@ -87,20 +88,44 @@ function makeRequirement(
   };
 }
 
-function makeCrossEnvGroup(): GroupChat {
+function makeCrossEnvGroup(
+  options: {
+    readonly groupId?: string;
+    readonly runId?: string;
+    readonly status?: "running" | "completed";
+    readonly completedAt?: string | null;
+    readonly updatedAt?: string;
+  } = {},
+): GroupChat {
+  const groupId = options.groupId ?? "group-1";
+  const latestRun =
+    options.runId === undefined
+      ? undefined
+      : {
+          runId: RunId.make(options.runId),
+          status: options.status ?? "running",
+          requestedAt: "2026-12-27T01:00:00.000Z",
+          startedAt: "2026-12-27T01:00:00.000Z",
+          completedAt: options.completedAt ?? null,
+          assistantMessageId: null,
+        };
+  const threadPrefix = groupId === "group-1" ? "" : `${groupId}-`;
   const threadA = makeThreadFixture({
     environmentId: ENV_A,
     projectId: PROJ_A,
-    id: ThreadId.make("thread-a"),
+    id: ThreadId.make(`${threadPrefix}thread-a`),
     title: "Member A",
-    group: { id: "group-1", name: "Cross-env group" },
+    group: { id: groupId, name: "Cross-env group" },
+    ...(options.updatedAt === undefined ? {} : { updatedAt: options.updatedAt }),
+    ...(latestRun === undefined ? {} : { latestRun }),
   });
   const threadB = makeThreadFixture({
     environmentId: ENV_B,
     projectId: PROJ_B,
-    id: ThreadId.make("thread-b"),
+    id: ThreadId.make(`${threadPrefix}thread-b`),
     title: "Member B",
-    group: { id: "group-1", name: "Cross-env group" },
+    group: { id: groupId, name: "Cross-env group" },
+    ...(options.updatedAt === undefined ? {} : { updatedAt: options.updatedAt }),
   });
   return deriveGroupChats([threadA, threadB], [ENV_A, ENV_B])[0]!;
 }
@@ -455,5 +480,155 @@ describe("useRequirements & useActionableRequirements cross-environment guards",
       expect(blocked).toBe(false);
     });
     expect(env.sentUpdates).toEqual([]);
+  });
+
+  it("deduplicates progress refreshes across mounted consumers while keeping post-write, reconnect, and group-switch refreshes fresh", async () => {
+    const reqA = makeRequirement(ThreadId.make("thread-a"));
+    const reqB = makeRequirement(ThreadId.make("thread-b"));
+    using env = makeEnv({
+      connected: [ENV_A, ENV_B],
+      listA: AsyncResult.success([reqA]),
+      listB: AsyncResult.success([reqB]),
+    });
+
+    const listAtom2A = Atom.make<AsyncResult.AsyncResult<ReadonlyArray<KupaRequirement>, unknown>>(
+      AsyncResult.success([]),
+    );
+    const listAtom2B = Atom.make<AsyncResult.AsyncResult<ReadonlyArray<KupaRequirement>, unknown>>(
+      AsyncResult.success([]),
+    );
+    const gateway: RequirementsGateway = {
+      ...env.gateway,
+      listAtom: ({ environmentId }, groupId) => {
+        if (groupId === "group-2") return environmentId === ENV_A ? listAtom2A : listAtom2B;
+        return environmentId === ENV_A ? env.listAtomA : env.listAtomB;
+      },
+    };
+
+    let actionable!: ActionableRequirements;
+    function MultiConsumerHarness(props: { readonly group: GroupChat }) {
+      actionable = useActionableRequirements([props.group]);
+      useActionableRequirements([props.group]);
+      useRequirements(props.group);
+      return null;
+    }
+
+    const group1Run1 = makeCrossEnvGroup({
+      groupId: "group-1",
+      runId: "run-1",
+      status: "running",
+      updatedAt: "2026-12-27T01:01:00.000Z",
+    });
+
+    await using screen = await render(
+      <RegistryContext value={env.registry}>
+        <RequirementsGatewayContext value={gateway}>
+          <MultiConsumerHarness group={group1Run1} />
+        </RequirementsGatewayContext>
+      </RegistryContext>,
+    );
+
+    using refreshSpy = vi.spyOn(env.registry, "refresh");
+    const countRefreshes = (atom: Atom.Atom<unknown>) =>
+      refreshSpy.mock.calls.filter(([target]) => target === atom).length;
+
+    // 1. One member progress change across 3 mounted consumers refreshes each scope exactly once.
+    const group1Run1Done = makeCrossEnvGroup({
+      groupId: "group-1",
+      runId: "run-1",
+      status: "completed",
+      completedAt: "2026-12-27T01:02:00.000Z",
+      updatedAt: "2026-12-27T01:02:00.000Z",
+    });
+    await screen.rerender(
+      <RegistryContext value={env.registry}>
+        <RequirementsGatewayContext value={gateway}>
+          <MultiConsumerHarness group={group1Run1Done} />
+        </RequirementsGatewayContext>
+      </RegistryContext>,
+    );
+    expect(countRefreshes(env.listAtomA)).toBe(1);
+    expect(countRefreshes(env.listAtomB)).toBe(1);
+
+    // 2. Explicit mutation refreshes each scope exactly once (not suppressed, not doubled).
+    refreshSpy.mockClear();
+    await act(async () => {
+      const ok = await actionable.accept(actionable.items[0]!);
+      expect(ok).toBe(true);
+    });
+    expect(countRefreshes(env.listAtomA)).toBe(1);
+    expect(countRefreshes(env.listAtomB)).toBe(1);
+
+    // 3. Disconnect ENV_B while progress advances, then reconnect: ENV_B catches up once on reconnect.
+    refreshSpy.mockClear();
+    const group1Run2 = makeCrossEnvGroup({
+      groupId: "group-1",
+      runId: "run-2",
+      status: "running",
+      updatedAt: "2026-12-27T01:03:00.000Z",
+    });
+    await act(async () => {
+      env.registry.set(env.connectedAtom, [ENV_A]);
+    });
+    await screen.rerender(
+      <RegistryContext value={env.registry}>
+        <RequirementsGatewayContext value={gateway}>
+          <MultiConsumerHarness group={group1Run2} />
+        </RequirementsGatewayContext>
+      </RegistryContext>,
+    );
+    expect(countRefreshes(env.listAtomA)).toBe(1);
+    expect(countRefreshes(env.listAtomB)).toBe(0);
+
+    refreshSpy.mockClear();
+    await act(async () => {
+      env.registry.set(env.connectedAtom, [ENV_A, ENV_B]);
+    });
+    expect(countRefreshes(env.listAtomA)).toBe(0);
+    expect(countRefreshes(env.listAtomB)).toBe(1);
+
+    // 4. Switching away to another group and back clears stale progress without cancelling mount fetch,
+    //    and subsequent progress changes still refresh once.
+    refreshSpy.mockClear();
+    const group2 = makeCrossEnvGroup({ groupId: "group-2", runId: "run-g2", status: "running" });
+    await screen.rerender(
+      <RegistryContext value={env.registry}>
+        <RequirementsGatewayContext value={gateway}>
+          <MultiConsumerHarness group={group2} />
+        </RequirementsGatewayContext>
+      </RegistryContext>,
+    );
+    const group1Run3 = makeCrossEnvGroup({
+      groupId: "group-1",
+      runId: "run-3",
+      status: "running",
+      updatedAt: "2026-12-27T01:04:00.000Z",
+    });
+    await screen.rerender(
+      <RegistryContext value={env.registry}>
+        <RequirementsGatewayContext value={gateway}>
+          <MultiConsumerHarness group={group1Run3} />
+        </RequirementsGatewayContext>
+      </RegistryContext>,
+    );
+    expect(countRefreshes(env.listAtomA)).toBe(0);
+    expect(countRefreshes(env.listAtomB)).toBe(0);
+
+    const group1Run3Done = makeCrossEnvGroup({
+      groupId: "group-1",
+      runId: "run-3",
+      status: "completed",
+      completedAt: "2026-12-27T01:05:00.000Z",
+      updatedAt: "2026-12-27T01:05:00.000Z",
+    });
+    await screen.rerender(
+      <RegistryContext value={env.registry}>
+        <RequirementsGatewayContext value={gateway}>
+          <MultiConsumerHarness group={group1Run3Done} />
+        </RequirementsGatewayContext>
+      </RegistryContext>,
+    );
+    expect(countRefreshes(env.listAtomA)).toBe(1);
+    expect(countRefreshes(env.listAtomB)).toBe(1);
   });
 });

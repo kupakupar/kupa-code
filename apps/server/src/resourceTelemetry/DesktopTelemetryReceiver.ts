@@ -323,9 +323,8 @@ function initialDesktopTelemetryContactAt(
   return desktopTelemetryFd === undefined ? Option.none() : Option.some(nowMs);
 }
 
-const recordDesktopTelemetrySampleHealth = Effect.fn(
-  "resourceTelemetry.desktopTelemetryReceiver.recordSampleHealth",
-)(function* (
+// Untraced: runs on every periodic telemetry sample; stream and control failures trace on error paths.
+const recordDesktopTelemetrySampleHealth = Effect.fnUntraced(function* (
   health: Ref.Ref<DesktopTelemetryReceiverHealth>,
   healthChanges: PubSub.PubSub<DesktopTelemetryReceiverHealth>,
   sampledAt: DateTime.Utc,

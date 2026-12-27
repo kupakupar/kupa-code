@@ -328,4 +328,74 @@ it.layer(NodeServices.layer)("EventNdjsonLogger", (it) => {
       }
     }),
   );
+
+  it.effect(
+    "drops transient rate-limit pushes and Claude stream shell frames while keeping errors and completed items",
+    () =>
+      Effect.gen(function* () {
+        const fs = yield* FileSystem.FileSystem;
+        const basePath = NodePath.join(yield* fs.makeTempDirectoryScoped(), "events.log");
+        const store = yield* makeEventNdjsonLogStore(basePath, { batchWindowMs: 0 });
+        const native = store.logger("native");
+        const threadId = ThreadId.make("filter-noise");
+
+        const decoded = (provider: string, payload: unknown) => ({
+          provider,
+          kind: "protocol",
+          event: { direction: "incoming", stage: "decoded", payload },
+        });
+
+        for (const streamType of [
+          "message_start",
+          "content_block_start",
+          "content_block_delta",
+          "content_block_stop",
+          "message_delta",
+          "message_stop",
+          "ping",
+        ]) {
+          yield* native.write(
+            decoded("claudeAgent", { type: "stream_event", event: { type: streamType } }),
+            threadId,
+          );
+        }
+        yield* native.write(
+          decoded("codex", { method: "account/rateLimits/updated", params: { rateLimits: {} } }),
+          threadId,
+        );
+        yield* native.write(
+          decoded("claudeAgent", {
+            type: "stream_event",
+            event: { type: "error", error: { type: "overloaded_error" } },
+          }),
+          threadId,
+        );
+        yield* native.write(
+          decoded("claudeAgent", { type: "assistant", message: { id: "msg-1" } }),
+          threadId,
+        );
+        yield* native.write(
+          decoded("codex", { method: "item/completed", params: { item: { id: "item-1" } } }),
+          threadId,
+        );
+        yield* store.close();
+
+        const payloads = NodeFS.readFileSync(ownedLogPath(basePath, "filter-noise"), "utf8")
+          .trim()
+          .split("\n")
+          .map(
+            (line) =>
+              (
+                decodeUnknownJson(parseLogLine(line).payload) as {
+                  event: { payload: { type?: string; method?: string; event?: { type?: string } } };
+                }
+              ).event.payload,
+          );
+
+        assert.deepEqual(
+          payloads.map((item) => item.method ?? `${item.type}:${item.event?.type ?? ""}`),
+          ["stream_event:error", "assistant:", "item/completed"],
+        );
+      }),
+  );
 });

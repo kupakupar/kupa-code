@@ -56,6 +56,7 @@ const transientCanonicalEventTypes = new Set([
   "turn.proposed.delta",
 ]);
 const transientNativeMethods = new Set([
+  "account/rateLimits/updated",
   "item/agentMessage/delta",
   "item/commandExecution/outputDelta",
   "item/fileChange/outputDelta",
@@ -65,6 +66,15 @@ const transientNativeMethods = new Set([
   "thread/realtime/outputAudio/delta",
   "thread/realtime/transcript/delta",
   "turn/diff/updated",
+]);
+const transientClaudeStreamEventTypes = new Set([
+  "content_block_delta",
+  "content_block_start",
+  "content_block_stop",
+  "message_delta",
+  "message_start",
+  "message_stop",
+  "ping",
 ]);
 const transientAcpUpdates = new Set(["agent_message_chunk", "agent_thought_chunk"]);
 const transientCursorUpdates = new Set([
@@ -192,6 +202,14 @@ export function providerThreadLogPath(providerEventLogPath: string, threadId: st
   );
 }
 
+function isTransientClaudeStreamMethod(method: string): boolean {
+  if (!method.startsWith("claude/stream_event/")) return false;
+  const rest = method.slice("claude/stream_event/".length);
+  const slash = rest.indexOf("/");
+  const eventType = slash === -1 ? rest : rest.slice(0, slash);
+  return transientClaudeStreamEventTypes.has(eventType);
+}
+
 export function shouldPersistProviderEvent(stream: EventNdjsonStream, event: unknown): boolean {
   if (stream === "orchestration" || typeof event !== "object" || event === null) {
     return true;
@@ -217,8 +235,7 @@ export function shouldPersistProviderEvent(stream: EventNdjsonStream, event: unk
     const method = Reflect.get(nativeEvent, "method");
     if (
       typeof method === "string" &&
-      (transientNativeMethods.has(method) ||
-        method.startsWith("claude/stream_event/content_block_delta/"))
+      (transientNativeMethods.has(method) || isTransientClaudeStreamMethod(method))
     ) {
       return false;
     }
@@ -230,10 +247,13 @@ export function shouldPersistProviderEvent(stream: EventNdjsonStream, event: unk
     if (nativeType === "message.part.delta") return false;
     if (nativeType === "stream_event") {
       const streamEvent = Reflect.get(nativeEvent, "event");
+      const streamEventType =
+        typeof streamEvent === "object" && streamEvent !== null
+          ? Reflect.get(streamEvent, "type")
+          : undefined;
       if (
-        typeof streamEvent === "object" &&
-        streamEvent !== null &&
-        Reflect.get(streamEvent, "type") === "content_block_delta"
+        typeof streamEventType === "string" &&
+        transientClaudeStreamEventTypes.has(streamEventType)
       ) {
         return false;
       }

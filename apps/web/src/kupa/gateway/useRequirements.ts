@@ -15,7 +15,7 @@ import * as Option from "effect/Option";
 import { AsyncResult, Atom, type AtomRegistry } from "effect/reactivity";
 import * as Schema from "effect/Schema";
 import { useGT } from "gt-react";
-import { createContext, useContext, useEffect, useRef } from "react";
+import { createContext, useContext, useEffect } from "react";
 
 import { toastManager } from "~/components/ui/toast";
 import { environmentIdsKey } from "~/state/environmentAtomList";
@@ -217,12 +217,43 @@ function canSubmitToScopes(
   return true;
 }
 
+interface ScopeProgressEntry {
+  progress: string | undefined;
+  subscribers: number;
+}
+
+const progressByRegistry = new WeakMap<
+  AtomRegistry.AtomRegistry,
+  WeakMap<RequirementsGateway, Map<string, ScopeProgressEntry>>
+>();
+
+function getProgressMap(
+  registry: AtomRegistry.AtomRegistry,
+  gateway: RequirementsGateway,
+): Map<string, ScopeProgressEntry> {
+  let byGateway = progressByRegistry.get(registry);
+  if (byGateway === undefined) {
+    byGateway = new WeakMap();
+    progressByRegistry.set(registry, byGateway);
+  }
+  let map = byGateway.get(gateway);
+  if (map === undefined) {
+    map = new Map();
+    byGateway.set(gateway, map);
+  }
+  return map;
+}
+
+const groupScopeKey = (groupId: string, scope: RequirementScope) =>
+  `${groupId}\0${scopeKey(scope)}`;
+
 // The files of a run are recorded just after it ends, which moves the thread once more.
 const progressOf = (group: GroupChat) =>
   group.members
     .map(({ key, thread: { latestRun, updatedAt } }) =>
       [key, latestRun?.runId, latestRun?.status, latestRun?.completedAt ? updatedAt : ""].join(),
     )
+    .toSorted()
     .join("|");
 
 /**
@@ -274,21 +305,63 @@ function useRequirementLists(groups: ReadonlyArray<GroupChat>) {
       });
     },
   );
-  const refresh = (groupId: string) => {
-    for (const scope of asked.find((entry) => entry.groupId === groupId)?.scopes ?? []) {
+  const refresh = (groupId: string, extraScopes: ReadonlyArray<RequirementScope> = []) => {
+    const groupScopes = asked.find((entry) => entry.groupId === groupId)?.scopes ?? [];
+    for (const scope of dedupeScopes([...groupScopes, ...extraScopes])) {
       registry.refresh(gateway.listAtom(scope, groupId));
     }
   };
 
-  const seen = useRef<Readonly<Record<string, string>>>({});
+  const askedScopeKeysSignature = [
+    ...new Set(
+      asked.flatMap(({ groupId, scopes }) => scopes.map((scope) => groupScopeKey(groupId, scope))),
+    ),
+  ]
+    .toSorted()
+    .join("\n");
+
+  // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- shared per-(registry, gateway) refcount clears cached progress once the last reader unmounts
+  useEffect(() => {
+    const progressMap = getProgressMap(registry, gateway);
+    const keys = askedScopeKeysSignature === "" ? [] : askedScopeKeysSignature.split("\n");
+    for (const key of keys) {
+      const existing = progressMap.get(key);
+      if (existing === undefined) {
+        progressMap.set(key, { progress: undefined, subscribers: 1 });
+      } else {
+        existing.subscribers += 1;
+      }
+    }
+    return () => {
+      for (const key of keys) {
+        const existing = progressMap.get(key);
+        if (existing === undefined) continue;
+        existing.subscribers -= 1;
+        if (existing.subscribers <= 0) progressMap.delete(key);
+      }
+    };
+  }, [registry, gateway, askedScopeKeysSignature]);
+
   // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- the server does not push requirement changes, so a member's progress is what asks for them again
   useEffect(() => {
-    const progress = Object.fromEntries(groups.map((group) => [group.id, progressOf(group)]));
-    for (const [groupId, now] of Object.entries(progress)) {
-      const before = seen.current[groupId];
-      if (before !== undefined && before !== now) refresh(groupId);
+    const progressMap = getProgressMap(registry, gateway);
+    for (let index = 0; index < groups.length; index += 1) {
+      const group = groups[index]!;
+      const now = progressOf(group);
+      const scopes = asked[index]?.scopes ?? [];
+      for (const scope of scopes) {
+        if (!connectedSet.has(scope.environmentId)) continue;
+        const key = groupScopeKey(group.id, scope);
+        const entry = progressMap.get(key);
+        if (entry === undefined) continue;
+        if (entry.progress === undefined) {
+          entry.progress = now;
+        } else if (entry.progress !== now) {
+          entry.progress = now;
+          registry.refresh(gateway.listAtom(scope, group.id));
+        }
+      }
     }
-    seen.current = progress;
   });
   return { registry, gateway, lists, refresh, outdated };
 }
@@ -371,10 +444,7 @@ export function useActionableRequirements(
   );
 
   const refreshCopies = (groupId: string, copies: Requirement["copies"]) => {
-    refresh(groupId);
-    for (const copy of copies) {
-      registry.refresh(gateway.listAtom(copy, groupId));
-    }
+    refresh(groupId, copies);
   };
 
   const requiredScopesOf = (group: GroupChat, copies: Requirement["copies"]) =>
@@ -582,10 +652,7 @@ export function useRequirements(group: GroupChat): GroupRequirements {
           expectedRevision: revision,
         })),
         () => {
-          refresh(group.id);
-          for (const copy of copies) {
-            registry.refresh(gateway.listAtom(copy, group.id));
-          }
+          refresh(group.id, copies);
         },
       );
     },
