@@ -209,17 +209,18 @@ it.effect("only preparing, starting, and running runs keep the machine awake", (
   Effect.gen(function* () {
     const sql = yield* SqlClient.SqlClient;
     const at = "2026-09-01T00:00:00.000Z";
-    const insertRun = (id: string, ordinal: number, status: string) =>
+    const insertRun = (id: string, ordinal: number, status: string, payload = "{}") =>
       sql`
         INSERT INTO orchestration_v2_projection_runs (
           run_id, thread_id, ordinal, provider, status, requested_at, payload_json
         ) VALUES (
-          ${id}, 'thread-1', ${ordinal}, 'codex', ${status}, ${at}, '{}'
+          ${id}, 'thread-1', ${ordinal}, 'codex', ${status}, ${at}, ${payload}
         )
       `;
 
     const openWork = yield* KeepAwake.desktopOpenWorkQuery;
     yield* insertRun("run-completed", 1, "completed");
+    yield* insertRun("run-held", 9, "queued", '{"queueHeld":true}');
     // A question left unanswered after its run ended survives a restart, so it must not
     // make every quit ask.
     yield* sql`INSERT INTO orchestration_v2_projection_runtime_requests (
