@@ -1425,7 +1425,7 @@ const ConversationTimeline = memo(function ConversationTimeline({
     });
   };
   const pinEndOnResize = useStableCallback((previousHeight?: number) => {
-    if (maintainScrollAtEnd !== TIMELINE_MAINTAIN_SCROLL_AT_END_SMOOTH) return;
+    if (!maintainScrollAtEnd || (!maintainScrollAtEnd.animated && !insetSettling)) return;
     const list = listRef.current;
     if (!list) return;
     const state = list.getState();
@@ -1456,7 +1456,8 @@ const ConversationTimeline = memo(function ConversationTimeline({
   );
   const handleItemSizeChanged = useStableCallback(() => {
     scheduleMinimapRefresh();
-    if (layoutResizedRef.current) pinEndOnResize();
+    // An animated end pin queued before the inset shrank still animates, so pin over it.
+    if (layoutResizedRef.current || insetSettling) pinEndOnResize();
   });
   // The content lane only moves or changes width with the viewport, the chat
   // width setting or the canvas insets (which resize its row frame), never with

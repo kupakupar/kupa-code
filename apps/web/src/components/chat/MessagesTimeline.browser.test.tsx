@@ -389,24 +389,23 @@ describe("MessagesTimeline work rows", () => {
       expect(viewport.scrollTop).toBeGreaterThan(0);
       expect(distance()).toBeLessThanOrEqual(1);
     });
-    const shortfalls: number[] = [];
-    // Scroll events dispatch a frame late, so one can read the content after the revealed reply
-    // grew it but before Legend pins the end. Skip the two positions that were the end when set:
-    // the initial pin, and the browser's clamp when the shrinking inset shortens the content.
-    const settledScrollTop = viewport.scrollTop;
-    const clampedScrollTop = settledScrollTop - (initialInset - shrunkInset);
-    viewport.addEventListener("scroll", () => {
-      const top = viewport.scrollTop;
-      if (top !== settledScrollTop && top !== clampedScrollTop) shortfalls.push(distance());
-    });
+    // A scroll event runs before the list measures and pins in that frame, so only a task queued
+    // from it reads the position the user was shown.
+    const painted: Array<{ height: number; distance: number }> = [];
+    const afterPaint = new MessageChannel();
+    afterPaint.port1.onmessage = () =>
+      painted.push({ height: viewport.scrollHeight, distance: distance() });
+    viewport.addEventListener("scroll", () => afterPaint.port2.postMessage(null));
 
     await screen.rerender(timeline(shrunkInset));
     await vi.waitFor(() => {
       expect(viewport.textContent).toContain("Previous result.");
-      expect(shortfalls.length).toBeGreaterThan(0);
+      // The revealed reply is far taller than its estimate; wait until that height was painted.
+      expect(painted.at(-1)?.height).toBeGreaterThan(2_000);
       expect(distance()).toBeLessThanOrEqual(1);
     });
-    expect(Math.max(...shortfalls)).toBeLessThanOrEqual(1);
+    afterPaint.port1.close();
+    expect(Math.max(...painted.map((sample) => sample.distance))).toBeLessThanOrEqual(1);
   });
 
   it.each([
