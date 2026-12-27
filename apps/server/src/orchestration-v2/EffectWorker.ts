@@ -459,6 +459,9 @@ export const layerExecutor: Layer.Layer<
                         ...(message.linkedSender === undefined
                           ? {}
                           : { linkedSender: message.linkedSender }),
+                        ...(message.outsideSender === undefined
+                          ? {}
+                          : { outsideSender: message.outsideSender }),
                         ...(message.groupId === undefined ? {} : { groupId: message.groupId }),
                       })
                       .pipe(

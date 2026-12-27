@@ -169,6 +169,13 @@ export const OrchestrationV2LinkedSender = Schema.Struct({
 export type OrchestrationV2LinkedSender = typeof OrchestrationV2LinkedSender.Type;
 
 /**
+ * The outside app that wrote a message, named as the person approved it. Only the server sets it,
+ * so a client's message can never carry it.
+ */
+export const OrchestrationV2OutsideSender = Schema.Struct({ name: TrimmedNonEmptyString });
+export type OrchestrationV2OutsideSender = typeof OrchestrationV2OutsideSender.Type;
+
+/**
  * The workflow run a thread is an agent step of, with the step's name. `environmentId` is where
  * the run lives, which is another environment for a step that runs through a link.
  */
@@ -767,6 +774,7 @@ export function withMessageSenderNote(
     readonly scheduledTaskId?: ScheduledTaskId | undefined;
     readonly senderThreadId?: ThreadId | undefined;
     readonly linkedSender?: OrchestrationV2LinkedSender | undefined;
+    readonly outsideSender?: OrchestrationV2OutsideSender | undefined;
   },
   text: string,
 ): string {
@@ -778,9 +786,11 @@ export function withMessageSenderNote(
         ? `[Kupa Code: the agent in Kupa thread ${JSON.stringify(message.senderThreadId)} sent this message, not the user.]`
         : message.scheduledTaskId !== undefined
           ? `[Kupa Code: scheduled task ${JSON.stringify(message.scheduledTaskId)} sent this prompt, not the user typing in this chat.]`
-          : agent && message.creationSource === "mcp"
-            ? "[Kupa Code: this message came through Kupa Code's tools, not from the user typing in this chat.]"
-            : undefined;
+          : agent && message.outsideSender !== undefined
+            ? `[Kupa Code: ${JSON.stringify(message.outsideSender.name)}, an outside app the user connected, sent this message, not the user.]`
+            : agent && message.creationSource === "mcp"
+              ? "[Kupa Code: this message came through Kupa Code's tools, not from the user typing in this chat.]"
+              : undefined;
   if (note === undefined || LEADING_COMMAND.test(text)) return text;
   return text === "" ? note : `${note}\n\n${text}`;
 }
@@ -1724,6 +1734,7 @@ export const OrchestrationV2ConversationMessage = Schema.Struct({
   followsThreadSelection: Schema.optional(Schema.Literal(true)),
   senderThreadId: Schema.optional(ThreadId),
   linkedSender: Schema.optional(OrchestrationV2LinkedSender),
+  outsideSender: Schema.optional(OrchestrationV2OutsideSender),
   idleCompaction: Schema.optional(OrchestrationV2IdleCompaction),
   /**
    * The message is the script a provider-native workflow run executes, not prose. Clients show
@@ -2207,6 +2218,7 @@ function turnItemSchema<T extends Schema.DateTimeUtc | Schema.DateTimeUtcFromStr
       scheduledTaskId: Schema.optional(ScheduledTaskId),
       senderThreadId: Schema.optional(ThreadId),
       linkedSender: Schema.optional(OrchestrationV2LinkedSender),
+      outsideSender: Schema.optional(OrchestrationV2OutsideSender),
       idleCompaction: Schema.optional(OrchestrationV2IdleCompaction),
       workflowScript: OrchestrationV2ConversationMessage.fields.workflowScript,
       freshContext: OrchestrationV2Run.fields.freshContext,
@@ -3880,6 +3892,8 @@ export const OrchestrationV2Command = Schema.Union([
     scheduledTaskId: Schema.optional(ScheduledTaskId),
     senderThreadId: Schema.optional(ThreadId),
     linkedSender: Schema.optional(OrchestrationV2LinkedSender),
+    /** Only the server sets this, on a group message an outside app sent. */
+    outsideSender: Schema.optional(OrchestrationV2OutsideSender),
     idleCompaction: Schema.optional(OrchestrationV2IdleCompaction),
     /** Start a new provider session without the thread's earlier context. Never steers. */
     freshContext: Schema.optional(Schema.Boolean),

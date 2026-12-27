@@ -14,6 +14,7 @@ import type {
   RunId,
   RuntimeMode,
   OrchestrationV2LinkedSender,
+  OrchestrationV2OutsideSender,
   ScheduledTaskId,
   ThreadId,
 } from "@t3tools/contracts";
@@ -86,6 +87,7 @@ export interface ChatMessage {
   readonly scheduledTaskId?: ScheduledTaskId;
   readonly senderThreadId?: ThreadId;
   readonly linkedSender?: OrchestrationV2LinkedSender;
+  readonly outsideSender?: OrchestrationV2OutsideSender;
   readonly idleCompaction?: import("@t3tools/contracts").OrchestrationV2IdleCompaction;
   readonly createdAt: string;
   readonly updatedAt: string;

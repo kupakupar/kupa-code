@@ -55,7 +55,9 @@ const permitsBatch = Effect.fn("UserGroupDelivery.permitsBatch")(function* (
 ) {
   const batch = batchId(message.id);
   const group = message.groupId;
-  if (!group || !batch || message.createdBy !== "user" || message.role !== "user") return false;
+  // Clients' own commands are always the user's, so only the server can name an outside app here.
+  const written = message.createdBy === "user" || message.outsideSender !== undefined;
+  if (!group || !batch || !written || message.role !== "user") return false;
 
   // An attempt can change after a refusal. A successful delivery survives recall and projection cleanup.
   const prefix = `gm_${batch}.`;
@@ -175,8 +177,8 @@ export const groupReplyText = Effect.fn("UserGroupDelivery.groupReplyText")(func
         ? sender.title
         : user
           ? "用户"
-          : "自动消息";
-  const batch = user ? batchId(messageId) : undefined;
+          : (original.outsideSender?.name ?? "自动消息");
+  const batch = user || original.outsideSender ? batchId(messageId) : undefined;
   const itemId = batch ?? `${environmentId}\u0000${row.thread_id}:${messageId}`;
   const text = quoteExcerpt(splitQuote(original.text).text, 200);
   if (!text || !itemId.isWellFormed()) return undefined;

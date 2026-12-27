@@ -6,6 +6,7 @@ import {
   ForwardCompatibleArray,
   ClientSurface,
   ClientWebDeployment,
+  ProjectId,
   TrimmedNonEmptyString,
 } from "./baseSchemas.ts";
 import { RuntimeMode } from "./providerPolicy.ts";
@@ -276,6 +277,27 @@ export const AuthMcpClientAccess = Schema.Literals([
 ]);
 export type AuthMcpClientAccess = typeof AuthMcpClientAccess.Type;
 
+/** What an outside app may do besides reading: make and fill groups, message them, pause and resume. */
+export const KupaOutsideAction = Schema.Literals(["organize", "send", "control"]);
+export type KupaOutsideAction = typeof KupaOutsideAction.Type;
+
+export const KUPA_OUTSIDE_PROJECTS_MAX = 16;
+
+/**
+ * Limits an outside app to the projects a person picked, from this computer only, through the
+ * `kupa_*` tools alone. The access level still caps the modes it may start or message, and is
+ * `read-only` exactly when `actions` is empty.
+ */
+export const KupaOutsideGrant = Schema.Struct({
+  projectIds: Schema.Array(ProjectId).check(
+    Schema.isMinLength(1),
+    Schema.isMaxLength(KUPA_OUTSIDE_PROJECTS_MAX),
+    Schema.isUnique(),
+  ),
+  actions: Schema.Array(KupaOutsideAction).check(Schema.isUnique()),
+});
+export type KupaOutsideGrant = typeof KupaOutsideGrant.Type;
+
 /** The scopes an agent session gets for an access level, and a pairing code must carry. */
 export const mcpClientScopes = (access: AuthMcpClientAccess): ReadonlyArray<AuthGrantScope> =>
   access === "read-only"
@@ -310,6 +332,23 @@ const MCP_APPROVAL_CODE_PATTERN = new RegExp(
 export const mcpApprovalCode = (access: AuthMcpClientAccess, token: string): string =>
   `${MCP_APPROVAL_CODE_PREFIXES[access]}-${token}`;
 
+const KUPA_OUTSIDE_CODE_PATTERN = new RegExp(
+  `^GROUP-([${PAIRING_CODE_ALPHABET}]{${PAIRING_CODE_LENGTH}})$`,
+  "i",
+);
+
+/** A pairing code that carries a `KupaOutsideGrant`, such as `GROUP-Q8RZ3NWD5KTC`. */
+export const kupaOutsideCode = (token: string): string => `GROUP-${token}`;
+
+/**
+ * The code as issued, or undefined for any other code. Its projects, actions and level stay on the
+ * server: the page that redeems it may be open in a browser that never signed in.
+ */
+export const parseKupaOutsideCode = (code: string): string | undefined => {
+  const token = KUPA_OUTSIDE_CODE_PATTERN.exec(code.trim())?.[1];
+  return token && kupaOutsideCode(token.toUpperCase());
+};
+
 /** The level a code approves and the code as issued, or undefined for any other code. */
 export function parseMcpApprovalCode(
   code: string,
@@ -331,6 +370,8 @@ export const AuthPairingCredentialResult = Schema.Struct({
   purpose: Schema.optionalKey(Schema.Literal("peer-link")),
   /** Set when the code approves one agent sign-in at this level. Older servers omit it. */
   access: Schema.optionalKey(AuthMcpClientAccess),
+  /** Set when the code limits that sign-in. A server that ignored the limit omits it. */
+  grant: Schema.optionalKey(KupaOutsideGrant),
 });
 export type AuthPairingCredentialResult = typeof AuthPairingCredentialResult.Type;
 
@@ -399,6 +440,14 @@ export const AuthClientSession = Schema.Struct({
   lastConnectedAt: Schema.NullOr(Schema.DateTimeUtc),
   connected: Schema.Boolean,
   current: Schema.Boolean,
+  /** An outside app's sign-in. Absent on one approved before servers recorded it. */
+  outsideApp: Schema.optionalKey(
+    Schema.Struct({
+      access: AuthMcpClientAccess,
+      /** Absent when it was approved for the whole environment. */
+      grant: Schema.optionalKey(KupaOutsideGrant),
+    }),
+  ),
 });
 export type AuthClientSession = typeof AuthClientSession.Type;
 
@@ -520,6 +569,12 @@ export const AuthCreatePairingCredentialInput = Schema.Union([
   Schema.Struct({
     ...pairingCredentialFields,
     access: Schema.optionalKey(AuthMcpClientAccess),
+    /**
+     * Limits the app that redeems the code; needs `access`. `label` then names the app instead of
+     * the name it declares. Ask only a server with the `outsideProjectGrants` capability: an older
+     * one issues a code for the whole environment.
+     */
+    grant: Schema.optionalKey(KupaOutsideGrant),
     purpose: Schema.optionalKey(Schema.Undefined),
     /**
      * Only a proof from the requesting session's own DPoP key can redeem the code, so a code
@@ -647,6 +702,7 @@ export type AuthMcpApprovalRedirect = typeof AuthMcpApprovalRedirect.Type;
 export const AuthMcpApprovalDecision = Schema.Union([
   Schema.TaggedStruct("deny", {}),
   Schema.TaggedStruct("pairing-code", {
+    /** Ignored for a `parseKupaOutsideCode` code, which carries its own level. */
     access: AuthMcpClientAccess,
     code: TrimmedNonEmptyString,
   }),
