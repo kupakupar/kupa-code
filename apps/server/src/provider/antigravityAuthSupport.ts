@@ -884,19 +884,31 @@ export function makeAntigravityStdoutTransform(
     ) => Effect.Effect<void, AcpErrors.AcpError>;
   } = {},
 ) {
-  const handleLine = Effect.fn("antigravityAuthSupport.handleStdoutLine")(function* (
-    line: Uint8Array,
-  ) {
+  const handleAuthorizationLine = Effect.fn("antigravityAuthSupport.handleAuthorizationLine")(
+    function* (line: Uint8Array) {
+      const message = new TextDecoder().decode(line).replace(/\r?\n$/, "");
+      const request = yield* parseAntigravityAuthorizationUrl(
+        message.slice(ANTIGRAVITY_AUTH_STDOUT_PREFIX.length),
+      );
+      if (!input.onAuthorizationUrl) {
+        return yield* authSupportError(ANTIGRAVITY_SIGN_IN_REQUIRED_MESSAGE);
+      }
+      yield* input.onAuthorizationUrl(request.authorizationUrl);
+      return [];
+    },
+  );
+
+  // Untraced: this runs for every stdout line; auth URL lines and failures still trace.
+  const handleLine = Effect.fnUntraced(function* (line: Uint8Array) {
     if (!authPrefixBytes.every((byte, index) => line[index] === byte)) return [line];
-    const message = new TextDecoder().decode(line).replace(/\r?\n$/, "");
-    const request = yield* parseAntigravityAuthorizationUrl(
-      message.slice(ANTIGRAVITY_AUTH_STDOUT_PREFIX.length),
-    );
-    if (!input.onAuthorizationUrl) {
-      return yield* authSupportError(ANTIGRAVITY_SIGN_IN_REQUIRED_MESSAGE);
-    }
-    yield* input.onAuthorizationUrl(request.authorizationUrl);
-    return [];
+    return yield* handleAuthorizationLine(line);
+  });
+
+  const failOversizedLine = Effect.fn("antigravityAuthSupport.splitStdoutLines")(function* (
+    lineBytes: number,
+  ) {
+    yield* Effect.annotateCurrentSpan({ lineBytes, maxBytes: maxStdoutLineBytes });
+    return yield* authSupportError("Antigravity sent a protocol line that is too large.");
   });
 
   return (
@@ -913,7 +925,8 @@ export function makeAntigravityStdoutTransform(
       };
       return stdout.pipe(
         Stream.mapEffect(
-          Effect.fn("antigravityAuthSupport.splitStdoutLines")(function* (chunk: Uint8Array) {
+          // Untraced: this runs for every stdout chunk; oversized-line failures still trace.
+          Effect.fnUntraced(function* (chunk: Uint8Array) {
             const lines: Uint8Array[] = [];
             let offset = 0;
             while (offset < chunk.byteLength) {
@@ -921,9 +934,7 @@ export function makeAntigravityStdoutTransform(
               const end = newline === -1 ? chunk.byteLength : newline + 1;
               const part = chunk.subarray(offset, end);
               if (pendingBytes + part.byteLength > maxStdoutLineBytes) {
-                return yield* authSupportError(
-                  "Antigravity sent a protocol line that is too large.",
-                );
+                return yield* failOversizedLine(pendingBytes + part.byteLength);
               }
               pending.push(part);
               pendingBytes += part.byteLength;
