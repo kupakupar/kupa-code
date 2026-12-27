@@ -100,7 +100,9 @@ function LicenseNoticeRow({
             <span className="flex min-w-0 flex-1 items-baseline gap-2">
               <span className="truncate font-medium text-foreground">{entry.name}</span>
               {entry.version ? (
-                <code className="shrink-0 text-xs text-muted-foreground">{entry.version}</code>
+                <code className="shrink-0 text-xs text-muted-foreground">
+                  {entry.version.replace(/-t3\.\d+$/, "")}
+                </code>
               ) : null}
             </span>
             <span className="max-w-[42%] shrink-0 truncate text-xs text-muted-foreground">

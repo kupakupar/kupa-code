@@ -1606,10 +1606,11 @@ export const toolkitRegistration = <Tools extends Record<string, Tool.Any>, EX, 
   handlers: McpToolAccess.HandlersLayer<Tools, EX, RX>,
 ) =>
   Layer.effectDiscard(
-    withPublicToolNames(
-      withToolAnalytics(
-        withToolResultCapture(
-          withToolSpans(
+    // Outermost, so Diagnostics names a call as the agent made it.
+    withToolSpans(
+      withPublicToolNames(
+        withToolAnalytics(
+          withToolResultCapture(
             withClientInput(
               withAdvertisedSchemas(
                 toolkit,
