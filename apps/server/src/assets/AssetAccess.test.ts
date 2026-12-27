@@ -344,20 +344,8 @@ it.layer(layerOrchestrator, { excludeTestServices: true })("AssetAccess", (it) =
           resource: { _tag, threadId, path: file },
         });
       const outside = path.join(second, "page.png");
-      expect(yield* issue("workspace-file", outside).pipe(Effect.flip)).toBeDefined();
-      for (const kind of ["media-file", "workspace-file"] as const) {
-        expect(yield* issue(kind, "../second/page.png").pipe(Effect.flip)).toBeDefined();
-      }
-      for (const target of [
-        { path: outside, hostOnly: true },
-        { path: path.join(second, "page.css"), disposition: "attachment" },
-      ] as const) {
-        const denied = yield* issueAssetUrl({
-          member,
-          workspaceRoot: first,
-          resource: { _tag: "media-file", threadId, ...target },
-        }).pipe(Effect.flip);
-        expect(denied._tag).toBe("AssetWorkspaceAssetNotFoundError");
+      for (const file of ["../second/page.png", outside]) {
+        expect(yield* issue("workspace-file", file).pipe(Effect.flip)).toBeDefined();
       }
       const page = yield* issue("workspace-file", "page.html");
       const image = yield* issue("media-file", path.join(first, "page.png"));
@@ -372,7 +360,6 @@ it.layer(layerOrchestrator, { excludeTestServices: true })("AssetAccess", (it) =
         ),
       );
       expect(yield* issue("workspace-file", "linked/page.html").pipe(Effect.flip)).toBeDefined();
-      expect(yield* issue("media-file", "linked/page.png").pipe(Effect.flip)).toBeDefined();
       expect(yield* open(page.relativeUrl, "linked/page.css")).toBeNull();
       const preview = yield* issue("media-file", outside);
       expect(preview.imageDimensions).toEqual({ width: 390, height: 844 });
