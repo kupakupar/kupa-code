@@ -548,6 +548,7 @@ jobs:
           restore-keys: vitest-modules-server-${{ matrix.shard }}-${{ runner.os }}-${{ hashFiles('pnpm-lock.yaml') }}-
 
       - name: Test
+        id: test
         if: steps.changes.outputs.test_server != 'false'
         env:
           T3CODE_TRANSFER_BUDGET_REPORT_PATH: ${{ runner.temp }}/t3code-transfer-budget.md
@@ -561,6 +562,12 @@ jobs:
           --uncached apps/server/benchmarks/transferBudgetV2.integration.test.ts
           --uncached apps/server/benchmarks/wireTransferBenchmark.integration.test.ts
           --verify-hits 1 apps/server
+
+      # The cached run stops at the first file that fails, so one push would show one failure.
+      - name: Name every failing test
+        if: ${{ failure() && steps.test.outcome == 'failure' }}
+        working-directory: apps/server
+        run: vp test run --shard ${{ matrix.shard }}/${{ strategy.job-total }}
 
       - name: Save Vitest module cache
         if: github.event_name == 'push' && steps.changes.outputs.test_server != 'false'

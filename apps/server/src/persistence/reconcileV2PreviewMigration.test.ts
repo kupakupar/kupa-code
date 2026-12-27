@@ -145,6 +145,7 @@ describe("V2 preview upgrade", () => {
         [164, "ProviderThreadNativeIdIndex"],
         [165, "KupaRequirements"],
         [166, "KupaRunContinuationIndex"],
+        [167, "KupaOutside"],
       ]);
       assert.deepStrictEqual(yield* runMigrations(), []);
       assert.deepStrictEqual(yield* sql`SELECT * FROM orchestration_v2_legacy_imports`, imports);

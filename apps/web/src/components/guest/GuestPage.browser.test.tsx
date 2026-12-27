@@ -225,9 +225,9 @@ describe("GuestPage", () => {
     ).toEqual(["Owner", "Kupa Code", "Kupa Code"]);
     // A finished turn folds its work, as it does for the owner; the command is inside.
     await userEvent.click(screen.getByRole("button", { name: /Worked for/ }));
-    await expect.element(screen.getByText("vp run check:changed")).toBeVisible();
+    await expect.element(screen.getByText("Check the code")).toBeVisible();
     // Expanding the command shows its output, read through the guest route.
-    await userEvent.click(screen.getByText("vp run check:changed"));
+    await userEvent.click(screen.getByText("Check the code"));
     await expect.element(screen.getByText("4 files checked")).toBeVisible();
     await expect
       .element(screen.getByTitle("Chart"))

@@ -815,6 +815,8 @@ it.effect("launches in a linked environment with the caller's modes, retry-safe"
   Effect.scoped(
     Effect.gen(function* () {
       const { a, b, seen } = yield* setupLinked("full-access");
+      // Above every caller here, so a launch shows the mode its caller held it to.
+      yield* b.settings.updateSettings({ defaultRuntimeMode: "full-access" });
       const codex = { instanceId: ProviderInstanceId.make("codex"), model: "gpt-5" };
       const launch = (caller: string, args: Record<string, unknown> = {}) =>
         a.call(caller, "t3_thread_launch", {

@@ -106,8 +106,13 @@ try {
   const page =
     context.pages()[0] ?? (await context.waitForEvent("page", { timeout: STEP_TIMEOUT_MS }));
   try {
-    step = `finding "${THREAD_TITLE}" in the sidebar`;
-    const thread = page.locator("li[data-thread-item]", { hasText: THREAD_TITLE });
+    step = `finding "${THREAD_TITLE}" in the conversation list`;
+    // The all-sessions sidebar stays mounted out of sight and lists the thread too.
+    const thread = page
+      .getByRole("listitem")
+      .filter({ hasText: THREAD_TITLE, visible: true })
+      .getByRole("button")
+      .first();
     await thread.waitFor({ timeout: STEP_TIMEOUT_MS });
     step = "opening the thread";
     await thread.click();
