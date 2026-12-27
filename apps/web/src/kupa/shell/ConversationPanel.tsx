@@ -4,9 +4,11 @@ import type { EnvironmentProject } from "@t3tools/client-runtime/state/shell";
 import { resolveListedAncestorThreadRef } from "@t3tools/client-runtime/state/threads";
 import type { ContextMenuSource } from "@t3tools/contracts";
 import { splitQuote } from "@t3tools/shared/groupQuote";
-import { useLocation, useNavigate } from "@tanstack/react-router";
+import { Link, useLocation, useNavigate } from "@tanstack/react-router";
 import { part, plural, useGT, useMessages } from "gt-react";
 import {
+  ChartNoAxesColumnIcon,
+  CircleGaugeIcon,
   FileSearchIcon,
   XIcon,
   FolderIcon,
@@ -51,7 +53,8 @@ import {
 } from "~/kupa/design/Avatar";
 import { useConversationMenus } from "~/kupa/gateway/useConversationMenus";
 import { useGroupLatestMessage } from "~/kupa/gateway/useRooms";
-import { useConversations } from "~/kupa/gateway/useInbox";
+import { useRunningTaskNames } from "~/kupa/gateway/runningTasks";
+import { useConversations, useInboxCounts } from "~/kupa/gateway/useInbox";
 import { AwayBanner } from "~/kupa/shell/InboxPanel";
 import { RenameChatDialog } from "~/kupa/shell/RenameChatDialog";
 import { useDraftTerminalLabels, useSidebarDrafts } from "~/components/sidebar/SidebarDraftBlock";
@@ -68,7 +71,11 @@ import { Input } from "~/components/ui/input";
 import { Menu, MenuItem, MenuPopup, MenuTrigger } from "~/components/ui/menu";
 import { SidebarMenu, useSidebarMobile } from "~/components/ui/sidebar";
 import { Toggle, ToggleGroup } from "~/components/ui/toggle-group";
-import { setCreatingGroup, showWorkbenchView } from "~/kupa/shell/workbenchStore";
+import {
+  setCreatingGroup,
+  setShowingRunStatus,
+  showWorkbenchView,
+} from "~/kupa/shell/workbenchStore";
 import { useNameList } from "~/kupa/gateway/useNameList";
 
 /** Each preview follows one thread for as long as the list shows, so only the top groups have one. */
@@ -193,6 +200,82 @@ function UnreadBadge({ count }: { count: number }) {
     >
       {count}
     </Badge>
+  );
+}
+
+/** The places the rail holds, for a window too narrow to show it. */
+function NarrowNav({ onLeave }: { onLeave: () => void }) {
+  const gt = useGT();
+  const navigate = useNavigate();
+  const { setOpenMobile } = useSidebarMobile();
+  const { waiting } = useInboxCounts();
+  const busy = useRunningTaskNames().length > 0;
+  const showList = (view: "inbox" | "projects") => {
+    showWorkbenchView(view);
+    // Only the drawer holds these lists, and the group page shows the chat list outside it.
+    setOpenMobile(true);
+  };
+  const todo = gt`To do`;
+  const running = gt`What is running`;
+  const usage = gt`Usage`;
+  return (
+    <div className="flex shrink-0 flex-wrap items-center gap-1 border-t p-2">
+      <Button
+        size="sm"
+        variant="ghost"
+        aria-label={waiting > 0 ? `${todo} (${waiting})` : todo}
+        onClick={() => showList("inbox")}
+      >
+        <InboxIcon />
+        {todo}
+        {waiting > 0 ? (
+          <Badge size="sm" variant="destructive">
+            {waiting > 99 ? "99+" : waiting}
+          </Badge>
+        ) : null}
+      </Button>
+      <Button size="sm" variant="ghost" onClick={() => showList("projects")}>
+        <FolderIcon />
+        {gt`Projects`}
+      </Button>
+      <Button
+        size="sm"
+        variant="ghost"
+        onClick={() => {
+          onLeave();
+          void navigate({ to: "/settings" });
+        }}
+      >
+        <SettingsIcon />
+        {gt`Settings`}
+      </Button>
+      <div className="ms-auto flex items-center gap-1">
+        <Button
+          size="icon-sm"
+          variant="ghost"
+          aria-label={usage}
+          title={usage}
+          render={<Link to="/usage" onClick={onLeave} />}
+        >
+          <ChartNoAxesColumnIcon />
+        </Button>
+        <Button
+          size="icon-sm"
+          variant="ghost"
+          aria-label={running}
+          title={running}
+          onClick={() => {
+            onLeave();
+            setShowingRunStatus(true);
+          }}
+        >
+          <CircleGaugeIcon />
+          {busy ? (
+            <span aria-hidden className="absolute top-0.5 right-0.5 size-2 rounded-full bg-info" />
+          ) : null}
+        </Button>
+      </div>
+    </div>
   );
 }
 
@@ -697,43 +780,7 @@ export function ConversationPanel() {
         <RenameChatDialog chat={renaming} onClose={() => setRenaming(null)} />
       )}
       <PanelNotices />
-      {/* The rail holds these wherever it is wide enough to show. */}
-      <div className="flex shrink-0 items-center gap-1 border-t p-2 md:hidden">
-        <Button
-          size="sm"
-          variant="ghost"
-          onClick={() => {
-            showWorkbenchView("inbox");
-            setOpenMobile(true);
-          }}
-        >
-          <InboxIcon />
-          {gt`To do`}
-        </Button>
-        <Button
-          size="sm"
-          variant="ghost"
-          onClick={() => {
-            showWorkbenchView("projects");
-            // Only the drawer holds the project view, and the group page shows this list outside it.
-            setOpenMobile(true);
-          }}
-        >
-          <FolderIcon />
-          {gt`Projects`}
-        </Button>
-        <Button
-          size="sm"
-          variant="ghost"
-          onClick={() => {
-            leavePanel();
-            void navigate({ to: "/settings" });
-          }}
-        >
-          <SettingsIcon />
-          {gt`Settings`}
-        </Button>
-      </div>
+      {isMobile ? <NarrowNav onLeave={leavePanel} /> : null}
     </div>
   );
 }

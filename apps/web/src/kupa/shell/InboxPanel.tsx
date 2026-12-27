@@ -45,7 +45,7 @@ import { GroupChatAvatar, GroupMemberAvatar } from "../design/Avatar";
 import { type ContextMenuAction, ContextMenuRegion } from "../design/ContextMenu";
 import { useFailureCopy } from "../design/Failure";
 import { dismissAway } from "../gateway/awayStore";
-import { showGroupPanel } from "../gateway/chatStore";
+import { focusGroupQuestion, showGroupPanel } from "../gateway/chatStore";
 import { useInbox } from "../gateway/useInbox";
 import { failureKind } from "../model/failures";
 import type { AgentTask, AwayDigest, ChatPlace, ChatTask, RequirementTask } from "../model/inbox";
@@ -373,6 +373,8 @@ export function InboxPanelView({
       onOpenChatThread(task.chat);
       return;
     }
+    // Several members can ask at once, so the question clicked is the one that unfolds.
+    if (task.kind === "question") focusGroupQuestion(task.group.id, task.chat.key);
     onOpenGroup(task.group.id);
   };
 

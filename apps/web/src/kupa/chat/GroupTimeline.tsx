@@ -1017,12 +1017,17 @@ function CompactionNotice({
 }
 
 /** What only the agent's own settings can put right. */
-const SETTINGS_HELP: ReadonlySet<FailureKind> = new Set(["unsent", "start", "sign-in"]);
+const SETTINGS_HELP: ReadonlySet<FailureKind> = new Set([
+  "unsent",
+  "start",
+  "sign-in",
+  "unanswered",
+]);
 
 function Notice({ item, member }: { item: ItemOf<"notice">; member: GroupChatMember }) {
   const { notice, runId } = item;
   const gt = useGT();
-  const { continueRun } = useCommands();
+  const { continueRun, openMember } = useCommands();
   const again =
     runId === null ? null : <ContinueRun member={member} runId={runId} onContinue={continueRun} />;
   if (notice.type === "error") {
@@ -1036,6 +1041,16 @@ function Notice({ item, member }: { item: ItemOf<"notice">; member: GroupChatMem
             <>
               {again}
               {SETTINGS_HELP.has(notice.failure) ? <AgentSettingsLink member={member} /> : null}
+              {notice.failure === "limit" ? (
+                <Button size="xs" variant="outline" render={<Link to="/usage" />}>
+                  <T>View usage</T>
+                </Button>
+              ) : null}
+              {notice.failure === "permission" ? (
+                <Button size="xs" variant="outline" onClick={() => openMember(member.key)}>
+                  <T>Check permissions</T>
+                </Button>
+              ) : null}
             </>
           }
         />
