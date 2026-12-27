@@ -1,8 +1,7 @@
 # Open source licenses
 
-View third-party license and attribution notices (including optional on-demand device tools) inside T3 Code:
+View third-party license and attribution notices (including optional on-demand device tools) inside Kupa Code:
 
-- **Web and desktop**: **Settings → About → Legal → Open source licenses → View licenses**.
-- **Mobile**: **Settings → About T3 Code → Open source licenses**.
+- **Desktop and web**: **Settings → About → Legal → Open source licenses → View licenses**.
 
-Search by package name, version, license, or component, and select any entry to read its full notice.
+Search by package name, version, license, or component, and select any entry to read its full notice. The MIT license and original attribution notice are also included in `LICENSE.txt` in the installation folder.

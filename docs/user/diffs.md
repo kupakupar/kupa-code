@@ -4,7 +4,7 @@ Inspect changes, browse or edit workspace files, and send line-specific feedback
 
 ## Diff pane
 
-Open the Diff pane in the right panel (web and desktop) and choose a source from the source picker:
+Open the Diff pane in the right panel and choose a source from the source picker:
 
 - **Turn changes**: Files edited, committed, or conflict-resolved by a specific turn (excludes unrelated files brought in by `git pull`/`merge`/`rebase`).
 - **Uncommitted**: Current working-tree changes.
@@ -35,4 +35,4 @@ Configure defaults in **Settings → Diffs & pull requests**:
 - **Hide whitespace changes**: Ignore whitespace-only edits.
 - **Default diff file state**: Expanded or collapsed by default.
 - **Open pull requests and changes panels proactively**: Automatically open relevant panels when turns finish.
-- **Open pull requests in T3 Code**: Open PR and local commit links inside T3 Code instead of an external browser (`Cmd/Ctrl+Click` always opens in your external browser).
+- **Open pull requests in Kupa Code**: Open PR and local commit links inside Kupa Code instead of an external browser (`Cmd/Ctrl+Click` always opens in your external browser).
