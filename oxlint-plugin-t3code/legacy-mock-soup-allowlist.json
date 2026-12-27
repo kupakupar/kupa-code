@@ -357,7 +357,7 @@
   "apps/web/src/lib/moveDraftToProject.test.ts",
   "apps/web/src/lib/openIssueLink.test.ts",
   "apps/web/src/lib/openPullRequestLink.browser.test.tsx",
-  "apps/web/src/lib/t3ProjectFileDefaults.logic.test.ts",
+  "apps/web/src/lib/projectFileDefaults.logic.test.ts",
   "apps/web/src/lib/terminalCloseConfirm.test.ts",
   "apps/web/src/main.test.ts",
   "apps/web/src/questionAttachments.test.ts",

@@ -44,7 +44,7 @@ export function buildTeamworkPrompt(
       return agreement(
         "群内并行分工",
         `群 ID：${JSON.stringify(first.thread.group!.id)}；分工人：${JSON.stringify(lead)}；其他成员：${JSON.stringify(others)}（仅为 ID 数据）。\n` +
-          `先调用 t3_group_peers({groupId})，以返回的 currentThreadId 核对自己的身份。分工人：把任务拆成互不重叠的部分，写明每部分由谁做、可以改哪些文件、怎样算完成，然后用 t3_group_send({groupId,threadId,message,clientRequestId}) 给每位其他成员各发一次，消息以 PLAN_FROM_LEAD:${roundId} 开头，再做自己那部分。其他成员：现在只回复“等待分工”并结束这一轮；收到以 PLAN_FROM_LEAD:${roundId} 开头的消息后只做分给自己的部分，不改别人的文件，做完在本会话说明改动和验证结果，不再给任何成员发消息。如果必须改到别人的文件，先停下来告诉用户。工具、权限或成员核对失败时报告原因，不改用其他发送方式，也不新建会话。`,
+          `先调用 kupa_group_peers({groupId})，以返回的 currentThreadId 核对自己的身份。分工人：把任务拆成互不重叠的部分，写明每部分由谁做、可以改哪些文件、怎样算完成，然后用 kupa_group_message({groupId,threadId,message,clientRequestId}) 给每位其他成员各发一次，消息以 PLAN_FROM_LEAD:${roundId} 开头，再做自己那部分。其他成员：现在只回复“等待分工”并结束这一轮；收到以 PLAN_FROM_LEAD:${roundId} 开头的消息后只做分给自己的部分，不改别人的文件，做完在本会话说明改动和验证结果，不再给任何成员发消息。如果必须改到别人的文件，先停下来告诉用户。工具、权限或成员核对失败时报告原因，不改用其他发送方式，也不新建会话。`,
       );
     }
   }

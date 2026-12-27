@@ -3081,15 +3081,6 @@
     ["reason"],
     ")."
   ],
-  "2e8ff015ccd32630": [
-    "Das Relay hat die Verknüpfung abgelehnt: Dieses Konto hat bereits das Maximum von ",
-    ["maxTunnels"],
-    " verwalteten Tunneln. Löse eine Umgebung oder verknüpfe ein kostenpflichtiges T3-Chat-Konto in deinen Kupa-Connect-Kontoeinstellungen im Web oder auf dem Desktop. Pro hebt das Standardlimit auf ",
-    ["pro"],
-    " an, Premier auf ",
-    ["premier"],
-    "."
-  ],
   "393dd3ea657c1ffd": [
     "Das Relay hat die Verknüpfung abgelehnt: Dieses Konto hat bereits das Maximum von ",
     ["maxTunnels"],
@@ -3118,9 +3109,7 @@
   "fb761922741fe1c4": "Zeitüberschreitung beim Abmelden des Mobilgeräts vom Relay.",
   "3f2f592f75954336": "Zeitüberschreitung bei der Registrierung der Live-Aktivität beim Relay.",
   "0cf612f686bb2491": "Zeitüberschreitung beim Abruf des Agentenaktivitäts-Snapshots vom Relay.",
-  "aac81e62cf8cd19b": "Zeitüberschreitung bei der Suche nach der T3-Chat-Verknüpfung über das Relay.",
-  "fd16edb8e14be650": "Zeitüberschreitung bei der T3-Chat-Verknüpfungsanfrage über das Relay.",
-  "3757a7e7e6614061": "Zeitüberschreitung beim Trennen von T3 Chat über das Relay.",
+  "ce6381a644818d03": "Das Abrufen des Tunnel-Limits hat zu lange gedauert.",
   "3972e190f347696f": "Die Relay-URL muss ein sicherer, absoluter HTTPS-Origin sein.",
   "ea5ada135b0ccf17": "Das DPoP-Zugriffstoken des Relays konnte nicht ausgetauscht werden.",
   "737d3906ffff5cc6": "Das DPoP-Zugriffstoken des Relays konnte nicht ausgetauscht werden:",
@@ -3146,12 +3135,8 @@
   "ec24a20f52d9a3a9": "Die Live-Aktivität konnte nicht beim Relay registriert werden:",
   "3b970dd08cd01ad7": "Der Agentenaktivitäts-Snapshot des Relays konnte nicht gelesen werden.",
   "07e22f29bc10acdc": "Der Agentenaktivitäts-Snapshot des Relays konnte nicht gelesen werden:",
-  "63e5559bcec057a3": "Das verknüpfte T3-Chat-Konto konnte nicht gelesen werden.",
-  "023665709a4a8cce": "Das verknüpfte T3-Chat-Konto konnte nicht gelesen werden:",
-  "95d4efeeb910db27": "Die Verknüpfung mit T3 Chat konnte nicht gestartet werden.",
-  "2a84feba2a5a0f50": "Die Verknüpfung mit T3 Chat konnte nicht gestartet werden:",
-  "2574c185a04794cc": "Das T3-Chat-Konto konnte nicht getrennt werden.",
-  "9aede2e3f482a399": "Das T3-Chat-Konto konnte nicht getrennt werden:",
+  "352bd110662c9e2a": "Das Tunnel-Limit konnte nicht gelesen werden.",
+  "6205642a68fbb864": "Das Tunnel-Limit konnte nicht gelesen werden:",
   "732a89aba392f0e2": "Das Relay hat unerwartete Berechtigungen für das DPoP-Zugriffstoken gewährt.",
   "5f452876d6f22e93": "Der DPoP-Nachweis für das Relay-Token konnte nicht erstellt werden.",
   "5ccb5d6ac62fb4c4": "Der DPoP-Nachweis für die Relay-Anfrage konnte nicht erstellt werden.",
@@ -3159,8 +3144,6 @@
   "9eb9048033fc0a99": "Zeitüberschreitung beim Abrufen des Sitzungstokens für Kupa Connect.",
   "db9b5c7568154659": "Das Sitzungstoken für Kupa Connect ist nicht verfügbar.",
   "05926015a99ece91": "Melde dich bei Kupa Connect an, bevor du eine Umgebung abmeldest.",
-  "9746d5644d55462f": "Melde dich bei Kupa Connect an, bevor du T3 Chat verknüpfst.",
-  "eadc0ce71e4d2885": "Melde dich bei Kupa Connect an, bevor du T3 Chat trennst.",
   "593850a749dd3d19": "Melde dich bei Kupa Connect an, bevor du einen Rechner hinzufügst oder ablehnst.",
   "a1e179ad322bcb42": "Melde dich bei Kupa Connect an, bevor du Relay-Daten lädst.",
   "32f3120caae6f6a5": "Kupa-Connect-Daten konnten nicht geladen werden.",
@@ -12129,69 +12112,6 @@
     "."
   ],
   "3bd17825c03a079e": "Von diesem Gerät entfernen",
-  "7f945074790aa1bc": [
-    "Verknüpfe ein kostenpflichtiges T3-Chat-Konto für mehr Kupa-Connect-Tunnel: bis zu ",
-    ["pro"],
-    " mit Pro, ",
-    ["premier"],
-    " mit Premier."
-  ],
-  "b585750ca136f35d": "Nicht verknüpft",
-  "9a17753b519411c1": "Du bestätigst die Verknüpfung auf t3.chat.",
-  "1cfb37b6d2f91c9e": "Verknüpfung wird gelöst…",
-  "924e0352121dc0b3": "Verknüpfung lösen",
-  "e544353b2d8a5979": "Wird geöffnet…",
-  "7a4db055ee56bc24": "T3 Chat verknüpfen",
-  "047c980f665d118c": [
-    "Premier · bis zu ",
-    {
-      "i": 1,
-      "v": "v"
-    },
-    " Tunnel"
-  ],
-  "4b8588ed7561704f": [
-    "Pro · bis zu ",
-    {
-      "i": 1,
-      "v": "v"
-    },
-    " Tunnel.",
-    " ",
-    {
-      "t": "a",
-      "i": 2,
-      "c": "Auf T3 Chat upgraden"
-    },
-    " ",
-    "auf Premier für ",
-    {
-      "i": 3,
-      "v": "v"
-    },
-    "."
-  ],
-  "b50f44cd6c5c9bfa": [
-    {
-      "t": "a",
-      "i": 1,
-      "c": "Auf T3 Chat upgraden"
-    },
-    " ",
-    "für mehr Tunnel"
-  ],
-  "c62b030942233a2e": "T3-Chat-Verknüpfung konnte nicht geladen werden",
-  "48b0b63e9ab7d839": "Dieser Kupa-Connect-Server unterstützt keine T3-Chat-Verknüpfung.",
-  "ac298836b1483a1a": [
-    "Bestätige auf",
-    " ",
-    {
-      "t": "a",
-      "i": 1,
-      "c": "t3.chat"
-    },
-    " und wähle dann „Aktualisieren“."
-  ],
   "788a7ceef9e9f5c8": "Kupa Connect erneut versuchen",
   "631052010afa9ac6": "Bei Kupa Connect anmelden",
   "e6c774f715d65012": "Verknüpfungsdatum nicht verfügbar",
@@ -12217,13 +12137,10 @@
     "“ wird aus diesem Konto entfernt."
   ],
   "5555ac122e738392": "Der Kupa-Connect-Zugriff wird widerrufen, ein verwalteter Tunnel wird entfernt, und ein Host-Platz wird frei. Lokale Verbindungen auf deinen Geräten bleiben unverändert.",
-  "7364ee75aca1673d": "Auf T3 Chat upgraden",
   "7d6df9abc55bcc3c": "Kupa-Connect-Umgebungen konnten nicht geladen werden",
   "6e9c36110fff2893": "Umgebungen werden geladen…",
   "c6e96bc7587c4fd5": "Keine Kupa-Connect-Umgebungen",
   "26bc5945ee7d1772": "Verknüpfe eine Umgebung in ihren lokalen Einstellungen, um sie über Kupa Connect verfügbar zu machen.",
-  "48beca36dbecf6fa": "Verknüpfung konnte nicht gestartet werden",
-  "242daa80a976a113": "Verknüpfung mit T3 Chat konnte nicht gelöst werden",
   "3012aa4f77a3c1cb": "Umgebung hinzugefügt",
   "032507e792e5c857": [
     ["environment"],
@@ -12294,29 +12211,11 @@
     " herunter und installiert sie lokal."
   ],
   "f042fc0f38af7e57": "Herunterladen und installieren",
-  "07aba5247a9f1d38": [
-    "Verknüpfe T3 Chat Pro für bis zu ",
-    ["pro"],
-    " Tunnel oder Premier für bis zu ",
-    ["premier"],
-    "."
-  ],
-  "7904c3b668421c07": [
-    "Upgrade auf T3 Chat Pro für bis zu ",
-    ["pro"],
-    " Tunnel oder Premier für bis zu ",
-    ["premier"],
-    "."
-  ],
-  "7fec460e56c58317": ["Upgrade auf T3 Chat Premier für bis zu ", ["premier"], " Tunnel."],
   "72ed38b42795f9db": [["used"], " von ", ["limit"], " Tunneln in Gebrauch"],
   "433ca827018a0b53": "Kupa-Connect-Tunnel in Gebrauch",
-  "be7772d0ebb06b2d": "Wechsle zu Tailscale oder hol dir mehr Tunnel, indem du dein T3-Chat-Abo verknüpfst (sorry!)",
-  "a774184c3c531c9b": "Wechsle zu Tailscale oder hol dir mehr Tunnel mit einem Upgrade deines T3-Chat-Abos (sorry!)",
-  "a9a310f1ecb28055": "Wechsle zu Tailscale oder melde eine Umgebung ab, die du nicht mehr nutzt (sorry!)",
-  "2e8204f5adb9ab51": "T3 Chat verknüpfen",
   "15d0b952ce2b6cf7": "Tunnel verwalten",
   "2851d4a61427a90d": "Du hast keine Tunnel mehr (sie kosten uns Geld).",
+  "549b57b33a2159a5": "Wechsle zu Tailscale oder melde eine nicht mehr genutzte Umgebung ab (sorry!)",
   "923433741e1c10a2": "Verbunden",
   "55deb73d09aefc3a": "Warte auf Genehmigung…",
   "54749e4dbf685fcb": "Verbinde neu…",
@@ -19162,7 +19061,6 @@
   "579a261154e2db62": "MCP-URL kopieren",
   "4a1e6124e121d54f": "Trace-ID kopieren",
   "ffd3cdd328e21c9d": "Kopieren",
-  "8693499e957364d1": "Mehr Tunnel erhalten",
   "903d91cbbe864b52": "Keine gespeicherten Remote-Umgebungen",
   "b7ea7dfbb8ca647c": "So",
   "eaa3e59bdbab5a0c": "Mo",
@@ -20166,15 +20064,7 @@
   "797e1de9bb2deae5": "Sieh dir deine Agenten an und importiere Projekte.",
   "4caaafb5bd6e5556": "Rechtliches",
   "1f75eeb14f53ef63": "Quelle und Namensnennung",
-  "61c69bf70c9e6519": [
-    "Kupa Code ist ein unabhängiges, inoffizielles Projekt. Teile davon basieren auf dem MIT-lizenzierten Quellcode von ",
-    ["project"],
-    " von ",
-    ["owner"],
-    ". ",
-    ["owner"],
-    " entwickelt, empfiehlt oder unterstützt Kupa Code nicht."
-  ],
+  "b6c5d3ab9a4679e8": "Kupa Code ist ein unabhängiges Projekt. Teile davon stammen aus Open-Source-Code unter der MIT-Lizenz; der ursprüngliche Urheberrechtshinweis steht in LICENSE.txt im Installationsordner.",
   "1e524203f7cec990": "Hinweise zu Abhängigkeiten, Assets und optionalen Tools, die Kupa Code verwendet.",
   "e39a57514be028e9": "Review",
   "7c0512387c3a42ea": "Stable",

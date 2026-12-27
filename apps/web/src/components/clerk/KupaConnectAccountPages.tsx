@@ -1,14 +1,13 @@
 import { useAuth, useClerk } from "@clerk/react";
-import { MessageSquareIcon, ServerIcon, SmartphoneIcon } from "lucide-react";
+import { ServerIcon, SmartphoneIcon } from "lucide-react";
 import { msg, useMessages } from "gt-react";
 import { type ReactNode, useState } from "react";
 import { createPortal } from "react-dom";
 
 import { MobileClientsUserProfilePage } from "./MobileClientsUserProfilePage";
-import { T3ChatUserProfilePage } from "./T3ChatUserProfilePage";
-import { T3ConnectUserProfilePage } from "./T3ConnectUserProfilePage";
+import { KupaConnectUserProfilePage } from "./KupaConnectUserProfilePage";
 
-export const T3_CONNECT_ACCOUNT_PAGES = [
+export const KUPA_CONNECT_ACCOUNT_PAGES = [
   {
     label: msg("Mobile clients"),
     url: "mobile-clients",
@@ -19,23 +18,17 @@ export const T3_CONNECT_ACCOUNT_PAGES = [
     label: "Kupa Connect",
     url: "kupa-connect",
     icon: <ServerIcon className="size-4" />,
-    content: <T3ConnectUserProfilePage />,
-  },
-  {
-    label: "T3 Chat",
-    url: "t3-chat",
-    icon: <MessageSquareIcon className="size-4" />,
-    content: <T3ChatUserProfilePage />,
+    content: <KupaConnectUserProfilePage />,
   },
 ] as const;
 
-export type T3ConnectAccountPageUrl = (typeof T3_CONNECT_ACCOUNT_PAGES)[number]["url"];
+export type KupaConnectAccountPageUrl = (typeof KUPA_CONNECT_ACCOUNT_PAGES)[number]["url"];
 
 type PortalTargets = Readonly<Record<string, HTMLDivElement | undefined>>;
 
 /** Keep portals rendered while the modal can open; Clerk owns the custom-page DOM nodes. */
-export function useT3ConnectAccountPage(): {
-  readonly open: ((page?: T3ConnectAccountPageUrl) => void) | null;
+export function useKupaConnectAccountPage(): {
+  readonly open: ((page?: KupaConnectAccountPageUrl) => void) | null;
   readonly portals: ReactNode;
 } {
   const clerk = useClerk();
@@ -43,12 +36,12 @@ export function useT3ConnectAccountPage(): {
   const m = useMessages();
   const [targets, setTargets] = useState<PortalTargets>({});
 
-  const open = (page: T3ConnectAccountPageUrl = "kupa-connect") => {
+  const open = (page: KupaConnectAccountPageUrl = "kupa-connect") => {
     const setTarget = (key: string, element: HTMLDivElement | undefined) =>
       setTargets((current) => ({ ...current, [key]: element }));
     clerk.openUserProfile({
       __experimental_startPath: `/${page}`,
-      customPages: T3_CONNECT_ACCOUNT_PAGES.map((page) => ({
+      customPages: KUPA_CONNECT_ACCOUNT_PAGES.map((page) => ({
         label: m(page.label),
         url: page.url,
         mount: (element: HTMLDivElement) => setTarget(`content:${page.url}`, element),
@@ -59,7 +52,7 @@ export function useT3ConnectAccountPage(): {
     });
   };
 
-  const portals = T3_CONNECT_ACCOUNT_PAGES.flatMap((page) => {
+  const portals = KUPA_CONNECT_ACCOUNT_PAGES.flatMap((page) => {
     const content = targets[`content:${page.url}`];
     const icon = targets[`icon:${page.url}`];
     return [

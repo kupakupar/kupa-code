@@ -3076,15 +3076,6 @@
     ["reason"],
     ")."
   ],
-  "2e8ff015ccd32630": [
-    "Le relais a refusé l’association : ce compte a déjà atteint son maximum de ",
-    ["maxTunnels"],
-    " tunnels gérés. Dissociez un environnement, ou associez un compte T3 Chat payant dans les paramètres de votre compte Kupa Connect sur le web ou sur desktop. Pro relève la limite par défaut à ",
-    ["pro"],
-    " et Premier à ",
-    ["premier"],
-    "."
-  ],
   "393dd3ea657c1ffd": [
     "Le relais a refusé l’association : ce compte a déjà atteint son maximum de ",
     ["maxTunnels"],
@@ -3113,9 +3104,7 @@
   "fb761922741fe1c4": "Délai dépassé pour la désinscription de l’appareil mobile du relais.",
   "3f2f592f75954336": "Délai dépassé pour l’inscription de la Live Activity auprès du relais.",
   "0cf612f686bb2491": "Délai dépassé pour l’instantané d’activité des agents du relais.",
-  "aac81e62cf8cd19b": "Délai dépassé pour la recherche de l’association T3 Chat du relais.",
-  "fd16edb8e14be650": "Délai dépassé pour la demande d’association T3 Chat du relais.",
-  "3757a7e7e6614061": "Délai dépassé pour la dissociation de T3 Chat du relais.",
+  "ce6381a644818d03": "La lecture de la limite de tunnels a expiré.",
   "3972e190f347696f": "L’URL du relais doit être une origine HTTPS absolue et sécurisée.",
   "ea5ada135b0ccf17": "Impossible d’échanger le jeton d’accès DPoP du relais.",
   "737d3906ffff5cc6": "Impossible d’échanger le jeton d’accès DPoP du relais :",
@@ -3141,12 +3130,8 @@
   "ec24a20f52d9a3a9": "Impossible d’inscrire la Live Activity auprès du relais :",
   "3b970dd08cd01ad7": "Impossible de lire l’instantané d’activité des agents du relais.",
   "07e22f29bc10acdc": "Impossible de lire l’instantané d’activité des agents du relais :",
-  "63e5559bcec057a3": "Impossible de lire le compte T3 Chat associé.",
-  "023665709a4a8cce": "Impossible de lire le compte T3 Chat associé :",
-  "95d4efeeb910db27": "Impossible de lancer l’association à T3 Chat.",
-  "2a84feba2a5a0f50": "Impossible de lancer l’association à T3 Chat :",
-  "2574c185a04794cc": "Impossible de dissocier le compte T3 Chat.",
-  "9aede2e3f482a399": "Impossible de dissocier le compte T3 Chat :",
+  "352bd110662c9e2a": "Impossible de lire la limite de tunnels.",
+  "6205642a68fbb864": "Impossible de lire la limite de tunnels :",
   "732a89aba392f0e2": "Le relais a accordé des portées inattendues au jeton d’accès DPoP.",
   "5f452876d6f22e93": "Impossible de créer la preuve DPoP du jeton du relais.",
   "5ccb5d6ac62fb4c4": "Impossible de créer la preuve DPoP de la requête au relais.",
@@ -3154,8 +3139,6 @@
   "9eb9048033fc0a99": "Délai dépassé pour l’obtention du jeton de session Kupa Connect.",
   "db9b5c7568154659": "Le jeton de session Kupa Connect n’est pas disponible.",
   "05926015a99ece91": "Connectez-vous à Kupa Connect avant de désinscrire un environnement.",
-  "9746d5644d55462f": "Connectez-vous à Kupa Connect avant d’associer T3 Chat.",
-  "eadc0ce71e4d2885": "Connectez-vous à Kupa Connect avant de dissocier T3 Chat.",
   "593850a749dd3d19": "Connectez-vous à Kupa Connect avant d'ajouter ou de refuser une machine.",
   "a1e179ad322bcb42": "Connectez-vous à Kupa Connect avant de charger les données du relais.",
   "32f3120caae6f6a5": "Impossible de charger les données Kupa Connect.",
@@ -12085,69 +12068,6 @@
     "."
   ],
   "3bd17825c03a079e": "Retirer de cet appareil",
-  "7f945074790aa1bc": [
-    "Associez un compte T3 Chat payant pour plus de tunnels Kupa Connect : jusqu’à ",
-    ["pro"],
-    " avec Pro, ",
-    ["premier"],
-    " avec Premier."
-  ],
-  "b585750ca136f35d": "Non associé",
-  "9a17753b519411c1": "Vous confirmez l’association sur t3.chat.",
-  "1cfb37b6d2f91c9e": "Dissociation…",
-  "924e0352121dc0b3": "Dissocier",
-  "e544353b2d8a5979": "Ouverture…",
-  "7a4db055ee56bc24": "Associer T3 Chat",
-  "047c980f665d118c": [
-    "Premier · jusqu’à ",
-    {
-      "i": 1,
-      "v": "v"
-    },
-    " tunnels"
-  ],
-  "4b8588ed7561704f": [
-    "Pro · jusqu’à ",
-    {
-      "i": 1,
-      "v": "v"
-    },
-    " tunnels.",
-    " ",
-    {
-      "t": "a",
-      "i": 2,
-      "c": "Passez à Premier sur T3 Chat"
-    },
-    " ",
-    "pour en avoir ",
-    {
-      "i": 3,
-      "v": "v"
-    },
-    "."
-  ],
-  "b50f44cd6c5c9bfa": [
-    {
-      "t": "a",
-      "i": 1,
-      "c": "Passez à l’offre supérieure sur T3 Chat"
-    },
-    " ",
-    "pour plus de tunnels"
-  ],
-  "c62b030942233a2e": "Impossible de charger l’association T3 Chat",
-  "48b0b63e9ab7d839": "Ce serveur Kupa Connect ne prend pas en charge l’association à T3 Chat.",
-  "ac298836b1483a1a": [
-    "Confirmez sur",
-    " ",
-    {
-      "t": "a",
-      "i": 1,
-      "c": "t3.chat"
-    },
-    ", puis sélectionnez Actualiser."
-  ],
   "788a7ceef9e9f5c8": "Réessayer Kupa Connect",
   "631052010afa9ac6": "Se connecter à Kupa Connect",
   "e6c774f715d65012": "Date d’association indisponible",
@@ -12173,13 +12093,10 @@
     " » sera retiré de ce compte."
   ],
   "5555ac122e738392": "L’accès Kupa Connect sera révoqué, tout tunnel géré sera supprimé et un emplacement d’hôte se libérera. Les connexions locales de vos appareils ne sont pas modifiées.",
-  "7364ee75aca1673d": "Passer à l’offre supérieure sur T3 Chat",
   "7d6df9abc55bcc3c": "Impossible de charger les environnements Kupa Connect",
   "6e9c36110fff2893": "Chargement des environnements…",
   "c6e96bc7587c4fd5": "Aucun environnement Kupa Connect",
   "26bc5945ee7d1772": "Associez un environnement depuis ses Paramètres locaux pour le rendre disponible via Kupa Connect.",
-  "48beca36dbecf6fa": "Impossible de lancer l’association",
-  "242daa80a976a113": "Impossible de dissocier T3 Chat",
   "3012aa4f77a3c1cb": "Environnement ajouté",
   "032507e792e5c857": [
     ["environment"],
@@ -12250,29 +12167,11 @@
     " en local."
   ],
   "f042fc0f38af7e57": "Télécharger et installer",
-  "07aba5247a9f1d38": [
-    "Associez T3 Chat Pro pour jusqu’à ",
-    ["pro"],
-    " tunnels, ou Premier pour jusqu’à ",
-    ["premier"],
-    "."
-  ],
-  "7904c3b668421c07": [
-    "Passez à T3 Chat Pro pour jusqu’à ",
-    ["pro"],
-    " tunnels, ou Premier pour jusqu’à ",
-    ["premier"],
-    "."
-  ],
-  "7fec460e56c58317": ["Passez à T3 Chat Premier pour jusqu’à ", ["premier"], " tunnels."],
   "72ed38b42795f9db": [["used"], " tunnels utilisés sur ", ["limit"]],
   "433ca827018a0b53": "Tunnels Kupa Connect utilisés",
-  "be7772d0ebb06b2d": "Passez à Tailscale ou obtenez plus de tunnels en associant votre abonnement T3 Chat (désolé !)",
-  "a774184c3c531c9b": "Passez à Tailscale ou obtenez plus de tunnels en améliorant votre abonnement T3 Chat (désolé !)",
-  "a9a310f1ecb28055": "Passez à Tailscale ou désinscrivez un environnement que vous n’utilisez plus (désolé !)",
-  "2e8204f5adb9ab51": "Associer T3 Chat",
   "15d0b952ce2b6cf7": "Gérer les tunnels",
   "2851d4a61427a90d": "Vous n’avez plus de tunnels (ils nous coûtent de l’argent).",
+  "549b57b33a2159a5": "Passez à Tailscale ou désinscrivez un environnement que vous n’utilisez plus (désolé !)",
   "923433741e1c10a2": "Connecté",
   "55deb73d09aefc3a": "En attente d’approbation…",
   "54749e4dbf685fcb": "Reconnexion…",
@@ -19213,7 +19112,6 @@
   "579a261154e2db62": "Copier l’URL MCP",
   "4a1e6124e121d54f": "Copier l’ID de trace",
   "ffd3cdd328e21c9d": "Copier",
-  "8693499e957364d1": "Obtenir plus de tunnels",
   "903d91cbbe864b52": "Aucun environnement distant enregistré",
   "b7ea7dfbb8ca647c": "Di",
   "eaa3e59bdbab5a0c": "Lu",
@@ -20224,13 +20122,7 @@
   "797e1de9bb2deae5": "Consultez vos agents et importez des projets.",
   "4caaafb5bd6e5556": "Mentions légales",
   "1f75eeb14f53ef63": "Source et attribution",
-  "61c69bf70c9e6519": [
-    "Kupa Code est un projet indépendant et non officiel. Certaines parties sont dérivées du code source de ",
-    ["project"],
-    ", sous licence MIT, publié par ",
-    ["owner"],
-    ", qui ne le développe pas, ne l’approuve pas et n’en assure pas le support."
-  ],
+  "b6c5d3ab9a4679e8": "Kupa Code est un projet indépendant. Certaines parties viennent de code open source sous licence MIT ; la mention de copyright d’origine est conservée dans LICENSE.txt, dans le dossier d’installation.",
   "1e524203f7cec990": "Mentions relatives aux dépendances, ressources et outils facultatifs utilisés par Kupa Code.",
   "e39a57514be028e9": "Consulter",
   "7c0512387c3a42ea": "Stable",

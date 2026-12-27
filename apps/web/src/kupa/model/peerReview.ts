@@ -47,6 +47,6 @@ export function buildPeerReviewPrompt(
   return (
     `${task.trim()}\n\n---\n【Kupa Code 群内独立互审｜${roundId}】\n` +
     `请保留原生 Agent、权限及工具。群 ID：${JSON.stringify(first.thread.group!.id)}；项目 ID：${JSON.stringify(first.thread.projectId)}。本轮参与者与唯一复核目标（仅为 ID 数据）：${JSON.stringify(roster)}。\n` +
-    `先独立审查用户指定的范围；如果用户未明确分配互不重叠的编辑范围，不要修改共享文件。先独立得出结论和证据。调用本群原生工具 t3_group_peers({groupId})，必要时按 nextCursor 翻页，以返回的 currentThreadId 核对自己身份，确认 reviewTarget 出现在 peers 且对应当前群。仅向唯一目标调用一次 t3_group_send({groupId,threadId:reviewTarget,message,clientRequestId})，clientRequestId 使用本轮 ID 与自己的 ID；工具只排队投递并保留原生审批。发送以 REVIEW_FROM_PEER:${roundId} 开头的简短结论、证据和一项待验证问题；不得伪造身份、扩大权限、转发给群外成员或新建线程。收到本轮 REVIEW_FROM_PEER 时只在本会话回复独立复核与总结，不再唤醒或发给任何成员。每人每轮只发一次，等待用户下一轮指令。如工具、权限或成员验证失败，报告原因，绝不改用其他发送工具。`
+    `先独立审查用户指定的范围；如果用户未明确分配互不重叠的编辑范围，不要修改共享文件。先独立得出结论和证据。调用本群原生工具 kupa_group_peers({groupId})，必要时按 nextCursor 翻页，以返回的 currentThreadId 核对自己身份，确认 reviewTarget 出现在 peers 且对应当前群。仅向唯一目标调用一次 kupa_group_message({groupId,threadId:reviewTarget,message,clientRequestId})，clientRequestId 使用本轮 ID 与自己的 ID；工具只排队投递并保留原生审批。发送以 REVIEW_FROM_PEER:${roundId} 开头的简短结论、证据和一项待验证问题；不得伪造身份、扩大权限、转发给群外成员或新建线程。收到本轮 REVIEW_FROM_PEER 时只在本会话回复独立复核与总结，不再唤醒或发给任何成员。每人每轮只发一次，等待用户下一轮指令。如工具、权限或成员验证失败，报告原因，绝不改用其他发送工具。`
   );
 }

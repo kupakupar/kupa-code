@@ -18,9 +18,9 @@ import {
 import { relayFailureReason } from "../../cloud/relayFailureReason";
 import { relayEnvironmentDiscovery } from "../../state/relay";
 import { useAtomCommand } from "../../state/use-atom-command";
-import { T3ConnectHostRequests } from "../cloud/HostRequests";
-import { T3CHAT_SUBSCRIPTION_URL, TunnelUsageMeter, tunnelUpgradeCopy } from "../cloud/TunnelUsage";
-import { Button, InlineButton } from "../ui/button";
+import { KupaConnectHostRequests } from "../cloud/HostRequests";
+import { TunnelUsageMeter } from "../cloud/TunnelUsage";
+import { Button } from "../ui/button";
 import { Collapsible, CollapsiblePanel, CollapsibleTrigger } from "../ui/collapsible";
 import { Empty, EmptyDescription, EmptyHeader, EmptyMedia, EmptyTitle } from "../ui/empty";
 import { toastManager } from "../ui/toast";
@@ -32,7 +32,6 @@ import {
 } from "./ClerkUserProfilePage";
 import { type MessageResolver } from "../../i18n/messages";
 import { useFormattingLocale } from "../../i18n/I18nProvider";
-import { useT3ChatLink } from "./useT3ChatLink";
 
 function linkedAtLabel(
   value: string,
@@ -56,7 +55,7 @@ function endpointLabel(
     : resolve(msg("Activity publishing only"));
 }
 
-function T3ConnectEnvironmentRow(props: {
+function KupaConnectEnvironmentRow(props: {
   readonly environment: RelayClientEnvironmentRecord;
   readonly confirmationOpen: boolean;
   readonly mutationPending: boolean;
@@ -136,56 +135,17 @@ function T3ConnectEnvironmentRow(props: {
   );
 }
 
-function T3ConnectTunnelUsage() {
+function KupaConnectTunnelUsage() {
   const usage = useManagedTunnelUsage();
-  const t3Chat = useT3ChatLink();
-  const gt = useGT();
-  const m = useMessages();
   if (usage.used === null || usage.limit === null) return null;
   return (
     <div className="border-t py-4">
       <TunnelUsageMeter used={usage.used} limit={usage.limit} />
-      {usage.upgrade ? (
-        <p className="mt-2 text-xs leading-4.5 text-muted-foreground">
-          {usage.upgrade === "link" && t3Chat.linkUrl ? (
-            <T>
-              Confirm on{" "}
-              <a
-                className="underline"
-                href={t3Chat.linkUrl}
-                target="_blank"
-                rel="noopener noreferrer"
-              >
-                t3.chat
-              </a>
-              , then select Refresh.
-            </T>
-          ) : (
-            <>
-              {tunnelUpgradeCopy(usage.upgrade, m)}{" "}
-              {usage.upgrade === "link" ? (
-                <InlineButton disabled={t3Chat.pending !== null} onClick={() => void t3Chat.link()}>
-                  {t3Chat.pending === "link" ? gt`Opening…` : gt`Link T3 Chat`}
-                </InlineButton>
-              ) : (
-                <a
-                  className="underline"
-                  href={T3CHAT_SUBSCRIPTION_URL}
-                  target="_blank"
-                  rel="noopener noreferrer"
-                >
-                  <T>Upgrade on T3 Chat</T>
-                </a>
-              )}
-            </>
-          )}
-        </p>
-      ) : null}
     </div>
   );
 }
 
-export function T3ConnectUserProfilePage() {
+export function KupaConnectUserProfilePage() {
   const m = useMessages();
   const environmentsState = useManagedRelayEnvironments();
   const gt = useGT();
@@ -297,8 +257,8 @@ export function T3ConnectUserProfilePage() {
       }
     >
       <div>
-        <T3ConnectHostRequests />
-        <T3ConnectTunnelUsage />
+        <KupaConnectHostRequests />
+        <KupaConnectTunnelUsage />
         {environmentsState.error ? (
           <div className="mb-4 border-t border-destructive/35 py-3 text-xs" role="alert">
             <p className="font-medium text-destructive-foreground">
@@ -315,7 +275,7 @@ export function T3ConnectUserProfilePage() {
         ) : environments.length > 0 ? (
           <ul className="border-t">
             {environments.map((environment) => (
-              <T3ConnectEnvironmentRow
+              <KupaConnectEnvironmentRow
                 key={environment.environmentId}
                 environment={environment}
                 confirmationOpen={confirmingEnvironmentId === environment.environmentId}

@@ -868,7 +868,9 @@ describe("teamwork prompts", () => {
     const [a, b] = groupOf("Claude", "Codex").members;
     const busy = [a!, { ...b!, status: "working" as const }];
     expect(buildTeamworkPrompt("split", "Fix", busy, "round-1")).toBeNull();
-    expect(buildTeamworkPrompt("compare", "Fix", busy, "round-1")).not.toContain("t3_group_send");
+    expect(buildTeamworkPrompt("compare", "Fix", busy, "round-1")).not.toContain(
+      "kupa_group_message",
+    );
     expect(buildTeamworkPrompt("compare", "Fix", [a!], "round-1")).toBeNull();
   });
 });
@@ -880,11 +882,11 @@ describe("native peer review scope", () => {
     expect(canPeerReview(members)).toBe(true);
     expect(prompt).toContain('"threadId":"thread-0","reviewTarget":"thread-1"');
     expect(prompt).toContain('"threadId":"thread-2","reviewTarget":"thread-0"');
-    expect(prompt).toContain("t3_group_peers({groupId})");
+    expect(prompt).toContain("kupa_group_peers({groupId})");
     expect(prompt).toContain(
-      "t3_group_send({groupId,threadId:reviewTarget,message,clientRequestId})",
+      "kupa_group_message({groupId,threadId:reviewTarget,message,clientRequestId})",
     );
-    expect(prompt).not.toContain("t3_thread_send");
+    expect(prompt).not.toMatch(/(?:kupa|t3)_thread_send/);
   });
   it("collapses only generated review metadata and preserves the full original prompt", () => {
     const { members } = groupOf("Claude", "Codex");

@@ -2662,7 +2662,7 @@ export function AboutSettingsPanel() {
       <SettingsSection id="legal" title={gt`Legal`}>
         <SettingsRow
           title={gt`Source and attribution`}
-          description={gt`Kupa Code is an independent, unofficial project. Parts of it are derived from the MIT-licensed ${{ project: "T3 Code" }} source code by ${{ owner: "T3 Tools Inc." }}, which does not make, endorse, or support it.`}
+          description={gt`Kupa Code is an independent project. Parts of it come from open source code under the MIT License; the original copyright notice is kept in LICENSE.txt in the install folder.`}
         />
         <SettingsRow
           {...setting("open-source-licenses")}

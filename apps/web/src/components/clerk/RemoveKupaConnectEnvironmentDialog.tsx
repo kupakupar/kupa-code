@@ -14,9 +14,9 @@ import {
   AlertDialogTitle,
 } from "../ui/alert-dialog";
 import { Button, InlineButton } from "../ui/button";
-import { useT3ConnectAccountPage } from "./T3ConnectAccountPages";
+import { useKupaConnectAccountPage } from "./KupaConnectAccountPages";
 
-export function RemoveT3ConnectEnvironmentDialog({
+export function RemoveKupaConnectEnvironmentDialog({
   environmentLabel,
   environmentId,
   onCancel,
@@ -27,7 +27,7 @@ export function RemoveT3ConnectEnvironmentDialog({
   readonly onCancel: () => void;
   readonly onConfirm: () => void;
 }) {
-  const accountPage = useT3ConnectAccountPage();
+  const accountPage = useKupaConnectAccountPage();
   const gt = useGT();
   const discovery = useRelayEnvironmentDiscovery();
   const registration = environmentId

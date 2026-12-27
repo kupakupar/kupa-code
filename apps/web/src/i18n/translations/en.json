@@ -2991,15 +2991,6 @@
     "."
   ],
   "0eb6b4d6d8d550e8": ["Relay cannot provision the managed endpoint (", ["reason"], ")."],
-  "2e8ff015ccd32630": [
-    "Relay refused the link: this account already has its maximum of ",
-    ["maxTunnels"],
-    " managed tunnels. Unlink an environment, or link a paid T3 Chat account in your Kupa Connect account settings on web or desktop. Pro raises the default limit to ",
-    ["pro"],
-    " and Premier to ",
-    ["premier"],
-    "."
-  ],
   "393dd3ea657c1ffd": [
     "Relay refused the link: this account already has its maximum of ",
     ["maxTunnels"],
@@ -3024,9 +3015,7 @@
   "fb761922741fe1c4": "Relay mobile device unregistration timed out.",
   "3f2f592f75954336": "Relay Live Activity registration timed out.",
   "0cf612f686bb2491": "Relay agent activity snapshot timed out.",
-  "aac81e62cf8cd19b": "Relay T3 Chat link lookup timed out.",
-  "fd16edb8e14be650": "Relay T3 Chat link request timed out.",
-  "3757a7e7e6614061": "Relay T3 Chat unlinking timed out.",
+  "ce6381a644818d03": "Reading the tunnel limit timed out.",
   "3972e190f347696f": "Relay URL must be a secure absolute HTTPS origin.",
   "ea5ada135b0ccf17": "Could not exchange relay DPoP access token.",
   "737d3906ffff5cc6": "Could not exchange relay DPoP access token:",
@@ -3052,12 +3041,8 @@
   "ec24a20f52d9a3a9": "Could not register relay live activity:",
   "3b970dd08cd01ad7": "Could not read relay agent activity snapshot.",
   "07e22f29bc10acdc": "Could not read relay agent activity snapshot:",
-  "63e5559bcec057a3": "Could not read linked T3 Chat account.",
-  "023665709a4a8cce": "Could not read linked T3 Chat account:",
-  "95d4efeeb910db27": "Could not start T3 Chat linking.",
-  "2a84feba2a5a0f50": "Could not start T3 Chat linking:",
-  "2574c185a04794cc": "Could not unlink T3 Chat account.",
-  "9aede2e3f482a399": "Could not unlink T3 Chat account:",
+  "352bd110662c9e2a": "Could not read the tunnel limit.",
+  "6205642a68fbb864": "Could not read the tunnel limit:",
   "732a89aba392f0e2": "Relay granted unexpected DPoP access token scopes.",
   "5f452876d6f22e93": "Could not create relay token DPoP proof.",
   "5ccb5d6ac62fb4c4": "Could not create relay request DPoP proof.",
@@ -3065,8 +3050,6 @@
   "9eb9048033fc0a99": "Timed out obtaining the Kupa Connect session token.",
   "db9b5c7568154659": "The Kupa Connect session token is unavailable.",
   "05926015a99ece91": "Sign in to Kupa Connect before deregistering an environment.",
-  "9746d5644d55462f": "Sign in to Kupa Connect before linking T3 Chat.",
-  "eadc0ce71e4d2885": "Sign in to Kupa Connect before unlinking T3 Chat.",
   "593850a749dd3d19": "Sign in to Kupa Connect before adding or rejecting a machine.",
   "a1e179ad322bcb42": "Sign in to Kupa Connect before loading relay data.",
   "32f3120caae6f6a5": "Could not load Kupa Connect data.",
@@ -11822,69 +11805,6 @@
     "."
   ],
   "3bd17825c03a079e": "Remove from this device",
-  "7f945074790aa1bc": [
-    "Link a paid T3 Chat account for more Kupa Connect tunnels: up to ",
-    ["pro"],
-    " with Pro, ",
-    ["premier"],
-    " with Premier."
-  ],
-  "b585750ca136f35d": "Not linked",
-  "9a17753b519411c1": "You confirm the link on t3.chat.",
-  "1cfb37b6d2f91c9e": "Unlinking…",
-  "924e0352121dc0b3": "Unlink",
-  "e544353b2d8a5979": "Opening…",
-  "7a4db055ee56bc24": "Link T3 Chat",
-  "047c980f665d118c": [
-    "Premier · up to ",
-    {
-      "i": 1,
-      "v": "v"
-    },
-    " tunnels"
-  ],
-  "4b8588ed7561704f": [
-    "Pro · up to ",
-    {
-      "i": 1,
-      "v": "v"
-    },
-    " tunnels.",
-    " ",
-    {
-      "t": "a",
-      "i": 2,
-      "c": "Upgrade on T3 Chat"
-    },
-    " ",
-    "to Premier for ",
-    {
-      "i": 3,
-      "v": "v"
-    },
-    "."
-  ],
-  "b50f44cd6c5c9bfa": [
-    {
-      "t": "a",
-      "i": 1,
-      "c": "Upgrade on T3 Chat"
-    },
-    " ",
-    "for more tunnels"
-  ],
-  "c62b030942233a2e": "Could not load T3 Chat link",
-  "48b0b63e9ab7d839": "This Kupa Connect server does not support T3 Chat linking.",
-  "ac298836b1483a1a": [
-    "Confirm on",
-    " ",
-    {
-      "t": "a",
-      "i": 1,
-      "c": "t3.chat"
-    },
-    ", then select Refresh."
-  ],
   "788a7ceef9e9f5c8": "Retry Kupa Connect",
   "631052010afa9ac6": "Sign in to Kupa Connect",
   "e6c774f715d65012": "Link date unavailable",
@@ -11910,13 +11830,10 @@
     "” will be removed from this account."
   ],
   "5555ac122e738392": "Kupa Connect access will be revoked, any managed tunnel will be removed, and a host space will become available. Local connections on your devices are not changed.",
-  "7364ee75aca1673d": "Upgrade on T3 Chat",
   "7d6df9abc55bcc3c": "Could not load Kupa Connect environments",
   "6e9c36110fff2893": "Loading environments…",
   "c6e96bc7587c4fd5": "No Kupa Connect environments",
   "26bc5945ee7d1772": "Link an environment from its local Settings to make it available through Kupa Connect.",
-  "48beca36dbecf6fa": "Could not start linking",
-  "242daa80a976a113": "Could not unlink T3 Chat",
   "3012aa4f77a3c1cb": "Environment added",
   "032507e792e5c857": [
     ["environment"],
@@ -11987,29 +11904,11 @@
     " locally."
   ],
   "f042fc0f38af7e57": "Download and install",
-  "07aba5247a9f1d38": [
-    "Link T3 Chat Pro for up to ",
-    ["pro"],
-    " tunnels, or Premier for up to ",
-    ["premier"],
-    "."
-  ],
-  "7904c3b668421c07": [
-    "Upgrade to T3 Chat Pro for up to ",
-    ["pro"],
-    " tunnels, or Premier for up to ",
-    ["premier"],
-    "."
-  ],
-  "7fec460e56c58317": ["Upgrade to T3 Chat Premier for up to ", ["premier"], " tunnels."],
   "72ed38b42795f9db": [["used"], " of ", ["limit"], " tunnels in use"],
   "433ca827018a0b53": "Kupa Connect tunnels in use",
-  "be7772d0ebb06b2d": "Switch to Tailscale or get more tunnels by linking your T3 Chat sub (sorry!)",
-  "a774184c3c531c9b": "Switch to Tailscale or get more tunnels by upgrading your T3 Chat sub (sorry!)",
-  "a9a310f1ecb28055": "Switch to Tailscale or deregister an environment you no longer use (sorry!)",
-  "2e8204f5adb9ab51": "Link T3 Chat",
   "15d0b952ce2b6cf7": "Manage tunnels",
   "2851d4a61427a90d": "You're out of tunnels (they cost us money).",
+  "549b57b33a2159a5": "Switch to Tailscale or deregister an environment you no longer use (sorry!)",
   "923433741e1c10a2": "Connected",
   "55deb73d09aefc3a": "Waiting for approval…",
   "54749e4dbf685fcb": "Reconnecting…",
@@ -18793,7 +18692,6 @@
   "579a261154e2db62": "Copy MCP URL",
   "4a1e6124e121d54f": "Copy trace ID",
   "ffd3cdd328e21c9d": "Copy",
-  "8693499e957364d1": "Get more tunnels",
   "903d91cbbe864b52": "No saved remote environments",
   "b7ea7dfbb8ca647c": "Su",
   "eaa3e59bdbab5a0c": "Mo",
@@ -19388,13 +19286,7 @@
   "797e1de9bb2deae5": "See your agents and import projects.",
   "4caaafb5bd6e5556": "Legal",
   "1f75eeb14f53ef63": "Source and attribution",
-  "61c69bf70c9e6519": [
-    "Kupa Code is an independent, unofficial project. Parts of it are derived from the MIT-licensed ",
-    ["project"],
-    " source code by ",
-    ["owner"],
-    ", which does not make, endorse, or support it."
-  ],
+  "b6c5d3ab9a4679e8": "Kupa Code is an independent project. Parts of it come from open source code under the MIT License; the original copyright notice is kept in LICENSE.txt in the install folder.",
   "1e524203f7cec990": "Notices for dependencies, assets, and optional tools used by Kupa Code.",
   "e39a57514be028e9": "Review",
   "7c0512387c3a42ea": "Stable",

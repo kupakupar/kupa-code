@@ -46,7 +46,7 @@ function endedAt(entry: WorkLogEntry): string {
 const LOOKING: ReadonlySet<string> = new Set(["read", "file-search", "code-search", "search"]);
 /** Bookkeeping between the agent and the app, which says nothing about the task. */
 const QUIET_TOOL =
-  /(?:^|__|\.)(?:ToolSearch|t3_background_wait|t3_queue|t3_thread_wait|t3_group_peers|orchestrator_capabilities)$/u;
+  /(?:^|__|\.)(?:ToolSearch|(?:kupa|t3)_(?:background_wait|queue|thread_wait|group_peers)|orchestrator_capabilities)$/u;
 
 type Weight = "work" | "look" | "none";
 

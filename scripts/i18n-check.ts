@@ -42,8 +42,7 @@ function writtenText(entry: unknown): string {
   return typeof entry === "object" && entry !== null && "c" in entry ? writtenText(entry.c) : "";
 }
 
-// T3 Chat is another company's product, named where a hosted relay can link a subscription to it.
-const UPSTREAM_NAME = /(?<![a-z0-9])t3(?![a-z0-9])(?![ \u00a0-]?chat|\.chat)/iu;
+const UPSTREAM_NAME = /(?<![a-z0-9])t3(?![a-z0-9])|t3code|t3tools|pingdotgg/iu;
 
 function shippedCatalogProblems(app: string): string[] {
   const directory = NodePath.join(root, app, "src/i18n/translations");

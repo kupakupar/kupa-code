@@ -24,7 +24,7 @@ vi.mock("~/state/projects", async () => {
 });
 
 import { appAtomRegistry } from "~/rpc/atomRegistry";
-import { peekT3ProjectFile, readT3ProjectFile } from "./t3ProjectFileDefaults";
+import { peekT3ProjectFile, readT3ProjectFile } from "./projectFileDefaults";
 
 const environmentId = EnvironmentId.make("environment-1");
 

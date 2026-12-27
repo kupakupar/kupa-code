@@ -3041,15 +3041,6 @@
     ["reason"],
     ")."
   ],
-  "2e8ff015ccd32630": [
-    "O relay recusou o vínculo: esta conta já atingiu o máximo de ",
-    ["maxTunnels"],
-    " túneis gerenciados. Desvincule um ambiente ou vincule uma conta paga do T3 Chat nas configurações da sua conta do Kupa Connect na web ou no desktop. O Pro aumenta o limite padrão para ",
-    ["pro"],
-    " e o Premier para ",
-    ["premier"],
-    "."
-  ],
   "393dd3ea657c1ffd": [
     "O relay recusou o vínculo: esta conta já atingiu o máximo de ",
     ["maxTunnels"],
@@ -3078,9 +3069,7 @@
   "fb761922741fe1c4": "O cancelamento do registro de dispositivo móvel no relay atingiu o tempo limite.",
   "3f2f592f75954336": "O registro de Live Activity no relay atingiu o tempo limite.",
   "0cf612f686bb2491": "O snapshot de atividade dos agentes do relay atingiu o tempo limite.",
-  "aac81e62cf8cd19b": "A consulta do vínculo com o T3 Chat no relay atingiu o tempo limite.",
-  "fd16edb8e14be650": "A solicitação de vínculo com o T3 Chat no relay atingiu o tempo limite.",
-  "3757a7e7e6614061": "A desvinculação do T3 Chat no relay atingiu o tempo limite.",
+  "ce6381a644818d03": "O tempo para ler o limite de túneis esgotou.",
   "3972e190f347696f": "A URL do relay precisa ser uma origem HTTPS absoluta e segura.",
   "ea5ada135b0ccf17": "Não foi possível trocar o token de acesso DPoP do relay.",
   "737d3906ffff5cc6": "Não foi possível trocar o token de acesso DPoP do relay:",
@@ -3106,12 +3095,8 @@
   "ec24a20f52d9a3a9": "Não foi possível registrar a Live Activity no relay:",
   "3b970dd08cd01ad7": "Não foi possível ler o snapshot de atividade dos agentes do relay.",
   "07e22f29bc10acdc": "Não foi possível ler o snapshot de atividade dos agentes do relay:",
-  "63e5559bcec057a3": "Não foi possível ler a conta vinculada do T3 Chat.",
-  "023665709a4a8cce": "Não foi possível ler a conta vinculada do T3 Chat:",
-  "95d4efeeb910db27": "Não foi possível iniciar a vinculação com o T3 Chat.",
-  "2a84feba2a5a0f50": "Não foi possível iniciar a vinculação com o T3 Chat:",
-  "2574c185a04794cc": "Não foi possível desvincular a conta do T3 Chat.",
-  "9aede2e3f482a399": "Não foi possível desvincular a conta do T3 Chat:",
+  "352bd110662c9e2a": "Não foi possível ler o limite de túneis.",
+  "6205642a68fbb864": "Não foi possível ler o limite de túneis:",
   "732a89aba392f0e2": "O relay concedeu escopos inesperados ao token de acesso DPoP.",
   "5f452876d6f22e93": "Não foi possível criar a prova DPoP do token do relay.",
   "5ccb5d6ac62fb4c4": "Não foi possível criar a prova DPoP da solicitação ao relay.",
@@ -3119,8 +3104,6 @@
   "9eb9048033fc0a99": "Tempo esgotado ao obter o token de sessão do Kupa Connect.",
   "db9b5c7568154659": "O token de sessão do Kupa Connect não está disponível.",
   "05926015a99ece91": "Entre no Kupa Connect antes de cancelar o registro de um ambiente.",
-  "9746d5644d55462f": "Entre no Kupa Connect antes de vincular o T3 Chat.",
-  "eadc0ce71e4d2885": "Entre no Kupa Connect antes de desvincular o T3 Chat.",
   "593850a749dd3d19": "Entre no Kupa Connect antes de adicionar ou rejeitar uma máquina.",
   "a1e179ad322bcb42": "Entre no Kupa Connect antes de carregar os dados do relay.",
   "32f3120caae6f6a5": "Não foi possível carregar os dados do Kupa Connect.",
@@ -12041,69 +12024,6 @@
     "."
   ],
   "3bd17825c03a079e": "Remover deste dispositivo",
-  "7f945074790aa1bc": [
-    "Vincule uma conta paga do T3 Chat para ter mais túneis do Kupa Connect: até ",
-    ["pro"],
-    " com o Pro e ",
-    ["premier"],
-    " com o Premier."
-  ],
-  "b585750ca136f35d": "Não vinculado",
-  "9a17753b519411c1": "Você confirma o vínculo no t3.chat.",
-  "1cfb37b6d2f91c9e": "Desvinculando…",
-  "924e0352121dc0b3": "Desvincular",
-  "e544353b2d8a5979": "Abrindo…",
-  "7a4db055ee56bc24": "Vincular T3 Chat",
-  "047c980f665d118c": [
-    "Premier · até ",
-    {
-      "i": 1,
-      "v": "v"
-    },
-    " túneis"
-  ],
-  "4b8588ed7561704f": [
-    "Pro · até ",
-    {
-      "i": 1,
-      "v": "v"
-    },
-    " túneis.",
-    " ",
-    {
-      "t": "a",
-      "i": 2,
-      "c": "Faça upgrade no T3 Chat"
-    },
-    " ",
-    "para o Premier e tenha ",
-    {
-      "i": 3,
-      "v": "v"
-    },
-    "."
-  ],
-  "b50f44cd6c5c9bfa": [
-    {
-      "t": "a",
-      "i": 1,
-      "c": "Faça upgrade no T3 Chat"
-    },
-    " ",
-    "para ter mais túneis"
-  ],
-  "c62b030942233a2e": "Não foi possível carregar o vínculo com o T3 Chat",
-  "48b0b63e9ab7d839": "Este servidor do Kupa Connect não permite vincular o T3 Chat.",
-  "ac298836b1483a1a": [
-    "Confirme no",
-    " ",
-    {
-      "t": "a",
-      "i": 1,
-      "c": "t3.chat"
-    },
-    " e selecione Atualizar."
-  ],
   "788a7ceef9e9f5c8": "Tentar o Kupa Connect novamente",
   "631052010afa9ac6": "Entrar no Kupa Connect",
   "e6c774f715d65012": "Data do vínculo indisponível",
@@ -12129,13 +12049,10 @@
     "” será removido desta conta."
   ],
   "5555ac122e738392": "O acesso ao Kupa Connect será revogado, os túneis gerenciados serão removidos e um espaço de host ficará disponível. As conexões locais nos seus dispositivos não mudam.",
-  "7364ee75aca1673d": "Fazer upgrade no T3 Chat",
   "7d6df9abc55bcc3c": "Não foi possível carregar os ambientes do Kupa Connect",
   "6e9c36110fff2893": "Carregando ambientes…",
   "c6e96bc7587c4fd5": "Nenhum ambiente do Kupa Connect",
   "26bc5945ee7d1772": "Vincule um ambiente pelas Configurações locais dele para disponibilizá-lo pelo Kupa Connect.",
-  "48beca36dbecf6fa": "Não foi possível iniciar o vínculo",
-  "242daa80a976a113": "Não foi possível desvincular o T3 Chat",
   "3012aa4f77a3c1cb": "Ambiente adicionado",
   "032507e792e5c857": [
     ["environment"],
@@ -12206,33 +12123,11 @@
     " localmente."
   ],
   "f042fc0f38af7e57": "Baixar e instalar",
-  "07aba5247a9f1d38": [
-    "Vincule o T3 Chat Pro para ter até ",
-    ["pro"],
-    " túneis ou o Premier para ter até ",
-    ["premier"],
-    "."
-  ],
-  "7904c3b668421c07": [
-    "Faça upgrade para o T3 Chat Pro para ter até ",
-    ["pro"],
-    " túneis ou para o Premier para ter até ",
-    ["premier"],
-    "."
-  ],
-  "7fec460e56c58317": [
-    "Faça upgrade para o T3 Chat Premier para ter até ",
-    ["premier"],
-    " túneis."
-  ],
   "72ed38b42795f9db": [["used"], " de ", ["limit"], " túneis em uso"],
   "433ca827018a0b53": "Túneis do Kupa Connect em uso",
-  "be7772d0ebb06b2d": "Mude para o Tailscale ou ganhe mais túneis vinculando sua assinatura do T3 Chat (desculpe!)",
-  "a774184c3c531c9b": "Mude para o Tailscale ou ganhe mais túneis fazendo upgrade da sua assinatura do T3 Chat (desculpe!)",
-  "a9a310f1ecb28055": "Mude para o Tailscale ou cancele o registro de um ambiente que você não usa mais (desculpe!)",
-  "2e8204f5adb9ab51": "Vincular T3 Chat",
   "15d0b952ce2b6cf7": "Gerenciar túneis",
   "2851d4a61427a90d": "Seus túneis acabaram (eles custam dinheiro para nós).",
+  "549b57b33a2159a5": "Mude para o Tailscale ou cancele o registro de um ambiente que você não usa mais (desculpe!)",
   "923433741e1c10a2": "Conectado",
   "55deb73d09aefc3a": "Aguardando aprovação…",
   "54749e4dbf685fcb": "Reconectando…",
@@ -19138,7 +19033,6 @@
   "579a261154e2db62": "Copiar URL do MCP",
   "4a1e6124e121d54f": "Copiar ID de rastreamento",
   "ffd3cdd328e21c9d": "Copiar",
-  "8693499e957364d1": "Obter mais túneis",
   "903d91cbbe864b52": "Nenhum ambiente remoto salvo",
   "b7ea7dfbb8ca647c": "Do",
   "eaa3e59bdbab5a0c": "Se",
@@ -20150,13 +20044,7 @@
   "797e1de9bb2deae5": "Veja seus agentes e importe projetos.",
   "4caaafb5bd6e5556": "Jurídico",
   "1f75eeb14f53ef63": "Código-fonte e atribuição",
-  "61c69bf70c9e6519": [
-    "O Kupa Code é um projeto independente e não oficial. Partes dele derivam do código-fonte do ",
-    ["project"],
-    ", licenciado sob MIT, de ",
-    ["owner"],
-    ", que não o desenvolve, endossa nem oferece suporte a ele."
-  ],
+  "b6c5d3ab9a4679e8": "O Kupa Code é um projeto independente. Partes dele vêm de código aberto sob a licença MIT; o aviso de direitos autorais original está no LICENSE.txt, na pasta de instalação.",
   "1e524203f7cec990": "Avisos de dependências, recursos e ferramentas opcionais usados pelo Kupa Code.",
   "e39a57514be028e9": "Revisar",
   "7c0512387c3a42ea": "Estável",

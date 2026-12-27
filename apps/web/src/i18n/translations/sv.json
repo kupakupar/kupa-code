@@ -3040,15 +3040,6 @@
     "."
   ],
   "0eb6b4d6d8d550e8": ["Reläet kan inte etablera den hanterade slutpunkten (", ["reason"], ")."],
-  "2e8ff015ccd32630": [
-    "Reläet nekade länken: kontot har redan sitt maximala antal på ",
-    ["maxTunnels"],
-    " hanterade tunnlar. Ta bort länken till en miljö, eller länka ett betalt T3 Chat-konto i kontoinställningarna för Kupa Connect på webben eller i skrivbordsappen. Pro höjer standardgränsen till ",
-    ["pro"],
-    " och Premier till ",
-    ["premier"],
-    "."
-  ],
   "393dd3ea657c1ffd": [
     "Reläet nekade länken: kontot har redan sitt maximala antal på ",
     ["maxTunnels"],
@@ -3077,9 +3068,7 @@
   "fb761922741fe1c4": "Tidsgränsen nåddes vid avregistrering av mobil enhet hos reläet.",
   "3f2f592f75954336": "Tidsgränsen nåddes vid registrering av liveaktivitet hos reläet.",
   "0cf612f686bb2491": "Tidsgränsen nåddes för reläets ögonblicksbild av agentaktivitet.",
-  "aac81e62cf8cd19b": "Tidsgränsen nåddes vid uppslag av T3 Chat-länk hos reläet.",
-  "fd16edb8e14be650": "Tidsgränsen nåddes för begäran om T3 Chat-länk hos reläet.",
-  "3757a7e7e6614061": "Tidsgränsen nåddes vid borttagning av T3 Chat-länk hos reläet.",
+  "ce6381a644818d03": "Tidsgränsen nåddes när tunnelgränsen lästes.",
   "3972e190f347696f": "Reläets URL måste vara ett säkert, absolut HTTPS-ursprung.",
   "ea5ada135b0ccf17": "Kunde inte byta ut reläets DPoP-åtkomsttoken.",
   "737d3906ffff5cc6": "Kunde inte byta ut reläets DPoP-åtkomsttoken:",
@@ -3105,12 +3094,8 @@
   "ec24a20f52d9a3a9": "Kunde inte registrera liveaktivitet hos reläet:",
   "3b970dd08cd01ad7": "Kunde inte läsa reläets ögonblicksbild av agentaktivitet.",
   "07e22f29bc10acdc": "Kunde inte läsa reläets ögonblicksbild av agentaktivitet:",
-  "63e5559bcec057a3": "Kunde inte läsa länkat T3 Chat-konto.",
-  "023665709a4a8cce": "Kunde inte läsa länkat T3 Chat-konto:",
-  "95d4efeeb910db27": "Kunde inte starta länkning av T3 Chat.",
-  "2a84feba2a5a0f50": "Kunde inte starta länkning av T3 Chat:",
-  "2574c185a04794cc": "Kunde inte ta bort länken till T3 Chat-kontot.",
-  "9aede2e3f482a399": "Kunde inte ta bort länken till T3 Chat-kontot:",
+  "352bd110662c9e2a": "Det gick inte att läsa tunnelgränsen.",
+  "6205642a68fbb864": "Det gick inte att läsa tunnelgränsen:",
   "732a89aba392f0e2": "Reläet beviljade oväntade omfång för DPoP-åtkomsttoken.",
   "5f452876d6f22e93": "Kunde inte skapa DPoP-bevis för relätoken.",
   "5ccb5d6ac62fb4c4": "Kunde inte skapa DPoP-bevis för relä-begäran.",
@@ -3118,8 +3103,6 @@
   "9eb9048033fc0a99": "Tidsgränsen nåddes när sessionstoken för Kupa Connect skulle hämtas.",
   "db9b5c7568154659": "Sessionstoken för Kupa Connect är inte tillgänglig.",
   "05926015a99ece91": "Logga in på Kupa Connect innan du avregistrerar en miljö.",
-  "9746d5644d55462f": "Logga in på Kupa Connect innan du länkar T3 Chat.",
-  "eadc0ce71e4d2885": "Logga in på Kupa Connect innan du tar bort länken till T3 Chat.",
   "593850a749dd3d19": "Logga in på Kupa Connect innan du lägger till eller avvisar en dator.",
   "a1e179ad322bcb42": "Logga in på Kupa Connect innan du läser in reläets data.",
   "32f3120caae6f6a5": "Kunde inte läsa in data från Kupa Connect.",
@@ -11951,69 +11934,6 @@
     " för att avregistrera den där."
   ],
   "3bd17825c03a079e": "Ta bort från den här enheten",
-  "7f945074790aa1bc": [
-    "Länka ett betalt T3 Chat-konto för fler Kupa Connect-tunnlar: upp till ",
-    ["pro"],
-    " med Pro, ",
-    ["premier"],
-    " med Premier."
-  ],
-  "b585750ca136f35d": "Inte länkat",
-  "9a17753b519411c1": "Du bekräftar länken på t3.chat.",
-  "1cfb37b6d2f91c9e": "Tar bort länk…",
-  "924e0352121dc0b3": "Ta bort länk",
-  "e544353b2d8a5979": "Öppnar…",
-  "7a4db055ee56bc24": "Länka T3 Chat",
-  "047c980f665d118c": [
-    "Premier · upp till ",
-    {
-      "i": 1,
-      "v": "v"
-    },
-    " tunnlar"
-  ],
-  "4b8588ed7561704f": [
-    "Pro · upp till ",
-    {
-      "i": 1,
-      "v": "v"
-    },
-    " tunnlar.",
-    " ",
-    {
-      "t": "a",
-      "i": 2,
-      "c": "Uppgradera på T3 Chat"
-    },
-    " ",
-    "till Premier för ",
-    {
-      "i": 3,
-      "v": "v"
-    },
-    "."
-  ],
-  "b50f44cd6c5c9bfa": [
-    {
-      "t": "a",
-      "i": 1,
-      "c": "Uppgradera på T3 Chat"
-    },
-    " ",
-    "för fler tunnlar"
-  ],
-  "c62b030942233a2e": "Kunde inte läsa in T3 Chat-länken",
-  "48b0b63e9ab7d839": "Den här Kupa Connect-servern stöder inte länkning till T3 Chat.",
-  "ac298836b1483a1a": [
-    "Bekräfta på",
-    " ",
-    {
-      "t": "a",
-      "i": 1,
-      "c": "t3.chat"
-    },
-    " och välj sedan Uppdatera."
-  ],
   "788a7ceef9e9f5c8": "Försök med Kupa Connect igen",
   "631052010afa9ac6": "Logga in på Kupa Connect",
   "e6c774f715d65012": "Länkdatumet är inte tillgängligt",
@@ -12039,13 +11959,10 @@
     "” tas bort från det här kontot."
   ],
   "5555ac122e738392": "Åtkomsten till Kupa Connect återkallas, eventuella hanterade tunnlar tas bort och en värdplats blir ledig. Lokala anslutningar på dina enheter ändras inte.",
-  "7364ee75aca1673d": "Uppgradera på T3 Chat",
   "7d6df9abc55bcc3c": "Kunde inte läsa in Kupa Connect-miljöer",
   "6e9c36110fff2893": "Läser in miljöer…",
   "c6e96bc7587c4fd5": "Inga Kupa Connect-miljöer",
   "26bc5945ee7d1772": "Länka en miljö från dess lokala inställningar för att göra den tillgänglig via Kupa Connect.",
-  "48beca36dbecf6fa": "Kunde inte starta länkningen",
-  "242daa80a976a113": "Kunde inte ta bort länken till T3 Chat",
   "3012aa4f77a3c1cb": "Miljön lades till",
   "032507e792e5c857": [
     ["environment"],
@@ -12116,29 +12033,11 @@
     " lokalt."
   ],
   "f042fc0f38af7e57": "Ladda ned och installera",
-  "07aba5247a9f1d38": [
-    "Länka T3 Chat Pro för upp till ",
-    ["pro"],
-    " tunnlar eller Premier för upp till ",
-    ["premier"],
-    "."
-  ],
-  "7904c3b668421c07": [
-    "Uppgradera till T3 Chat Pro för upp till ",
-    ["pro"],
-    " tunnlar eller Premier för upp till ",
-    ["premier"],
-    "."
-  ],
-  "7fec460e56c58317": ["Uppgradera till T3 Chat Premier för upp till ", ["premier"], " tunnlar."],
   "72ed38b42795f9db": [["used"], " av ", ["limit"], " tunnlar används"],
   "433ca827018a0b53": "Kupa Connect-tunnlar som används",
-  "be7772d0ebb06b2d": "Byt till Tailscale eller få fler tunnlar genom att länka ditt T3 Chat-abonnemang (förlåt!)",
-  "a774184c3c531c9b": "Byt till Tailscale eller få fler tunnlar genom att uppgradera ditt T3 Chat-abonnemang (förlåt!)",
-  "a9a310f1ecb28055": "Byt till Tailscale eller avregistrera en miljö som du inte längre använder (förlåt!)",
-  "2e8204f5adb9ab51": "Länka T3 Chat",
   "15d0b952ce2b6cf7": "Hantera tunnlar",
   "2851d4a61427a90d": "Du har slut på tunnlar (de kostar oss pengar).",
+  "549b57b33a2159a5": "Byt till Tailscale eller avregistrera en miljö du inte längre använder (förlåt!)",
   "923433741e1c10a2": "Ansluten",
   "55deb73d09aefc3a": "Väntar på godkännande…",
   "54749e4dbf685fcb": "Återansluter…",
@@ -18996,7 +18895,6 @@
   "579a261154e2db62": "Kopiera MCP-URL",
   "4a1e6124e121d54f": "Kopiera spårnings-ID",
   "ffd3cdd328e21c9d": "Kopiera",
-  "8693499e957364d1": "Skaffa fler tunnlar",
   "903d91cbbe864b52": "Inga sparade fjärrmiljöer",
   "b7ea7dfbb8ca647c": "Sö",
   "eaa3e59bdbab5a0c": "Må",
@@ -19997,13 +19895,7 @@
   "797e1de9bb2deae5": "Se dina agenter och importera projekt.",
   "4caaafb5bd6e5556": "Juridiskt",
   "1f75eeb14f53ef63": "Källa och upphov",
-  "61c69bf70c9e6519": [
-    "Kupa Code är ett fristående, inofficiellt projekt. Delar av det härrör från den MIT-licensierade källkoden för ",
-    ["project"],
-    " av ",
-    ["owner"],
-    ", som inte utvecklar, stöder eller ger support för det."
-  ],
+  "b6c5d3ab9a4679e8": "Kupa Code är ett fristående projekt. Delar av det kommer från öppen källkod under MIT-licensen; det ursprungliga upphovsrättsmeddelandet finns i LICENSE.txt i installationsmappen.",
   "1e524203f7cec990": "Meddelanden för beroenden, resurser och valfria verktyg som Kupa Code använder.",
   "e39a57514be028e9": "Granska",
   "7c0512387c3a42ea": "Stable",

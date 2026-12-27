@@ -3707,15 +3707,6 @@
     ["reason"],
     ")."
   ],
-  "2e8ff015ccd32630": [
-    "Relay odmówiło powiązania: to konto ma już maksimum ",
-    ["maxTunnels"],
-    " zarządzanych tuneli. Usuń powiązanie jakiegoś środowiska albo powiąż płatne konto T3 Chat w ustawieniach konta Kupa Connect w wersji webowej lub desktopowej. Pro podnosi domyślny limit do ",
-    ["pro"],
-    ", a Premier do ",
-    ["premier"],
-    "."
-  ],
   "393dd3ea657c1ffd": [
     "Relay odmówiło powiązania: to konto ma już maksimum ",
     ["maxTunnels"],
@@ -3740,9 +3731,7 @@
   "fb761922741fe1c4": "Wyrejestrowanie urządzenia mobilnego z relay przekroczyło limit czasu.",
   "3f2f592f75954336": "Rejestracja Live Activity w relay przekroczyła limit czasu.",
   "0cf612f686bb2491": "Pobieranie migawki aktywności agenta z relay przekroczyło limit czasu.",
-  "aac81e62cf8cd19b": "Wyszukiwanie powiązania T3 Chat w relay przekroczyło limit czasu.",
-  "fd16edb8e14be650": "Żądanie powiązania T3 Chat w relay przekroczyło limit czasu.",
-  "3757a7e7e6614061": "Usuwanie powiązania T3 Chat z relay przekroczyło limit czasu.",
+  "ce6381a644818d03": "Przekroczono czas odczytu limitu tuneli.",
   "3972e190f347696f": "Adres URL relay musi być bezwzględnym, bezpiecznym originem HTTPS.",
   "ea5ada135b0ccf17": "Nie udało się wymienić tokena dostępu DPoP relay.",
   "737d3906ffff5cc6": "Nie udało się wymienić tokena dostępu DPoP relay:",
@@ -3768,12 +3757,8 @@
   "ec24a20f52d9a3a9": "Nie udało się zarejestrować Live Activity w relay:",
   "3b970dd08cd01ad7": "Nie udało się odczytać migawki aktywności agenta z relay.",
   "07e22f29bc10acdc": "Nie udało się odczytać migawki aktywności agenta z relay:",
-  "63e5559bcec057a3": "Nie udało się odczytać powiązanego konta T3 Chat.",
-  "023665709a4a8cce": "Nie udało się odczytać powiązanego konta T3 Chat:",
-  "95d4efeeb910db27": "Nie udało się rozpocząć powiązania T3 Chat.",
-  "2a84feba2a5a0f50": "Nie udało się rozpocząć powiązania T3 Chat:",
-  "2574c185a04794cc": "Nie udało się usunąć powiązania konta T3 Chat.",
-  "9aede2e3f482a399": "Nie udało się usunąć powiązania konta T3 Chat:",
+  "352bd110662c9e2a": "Nie udało się odczytać limitu tuneli.",
+  "6205642a68fbb864": "Nie udało się odczytać limitu tuneli:",
   "732a89aba392f0e2": "Relay przyznało nieoczekiwane zakresy tokena dostępu DPoP.",
   "5f452876d6f22e93": "Nie udało się utworzyć dowodu DPoP tokena relay.",
   "5ccb5d6ac62fb4c4": "Nie udało się utworzyć dowodu DPoP żądania relay.",
@@ -3781,8 +3766,6 @@
   "9eb9048033fc0a99": "Przekroczono limit czasu podczas uzyskiwania tokena sesji Kupa Connect.",
   "db9b5c7568154659": "Token sesji Kupa Connect jest niedostępny.",
   "05926015a99ece91": "Zaloguj się do Kupa Connect przed wyrejestrowaniem środowiska.",
-  "9746d5644d55462f": "Zaloguj się do Kupa Connect przed powiązaniem T3 Chat.",
-  "eadc0ce71e4d2885": "Zaloguj się do Kupa Connect przed usunięciem powiązania T3 Chat.",
   "593850a749dd3d19": "Zaloguj się do Kupa Connect, zanim dodasz lub odrzucisz komputer.",
   "a1e179ad322bcb42": "Zaloguj się do Kupa Connect przed załadowaniem danych relay.",
   "32f3120caae6f6a5": "Nie udało się załadować danych Kupa Connect.",
@@ -13091,69 +13074,6 @@
     "."
   ],
   "3bd17825c03a079e": "Usuń z tego urządzenia",
-  "7f945074790aa1bc": [
-    "Powiąż płatne konto T3 Chat, aby mieć więcej tuneli Kupa Connect: do ",
-    ["pro"],
-    " z Pro, ",
-    ["premier"],
-    " z Premier."
-  ],
-  "b585750ca136f35d": "Niepowiązane",
-  "9a17753b519411c1": "Powiązanie potwierdzisz na t3.chat.",
-  "1cfb37b6d2f91c9e": "Odwiązywanie…",
-  "924e0352121dc0b3": "Odwiąż",
-  "e544353b2d8a5979": "Otwieranie…",
-  "7a4db055ee56bc24": "Powiąż T3 Chat",
-  "047c980f665d118c": [
-    "Premier · do ",
-    {
-      "i": 1,
-      "v": "v"
-    },
-    " tuneli"
-  ],
-  "4b8588ed7561704f": [
-    "Pro · do ",
-    {
-      "i": 1,
-      "v": "v"
-    },
-    " tuneli.",
-    " ",
-    {
-      "t": "a",
-      "i": 2,
-      "c": "Ulepsz w T3 Chat"
-    },
-    " ",
-    "do Premier za ",
-    {
-      "i": 3,
-      "v": "v"
-    },
-    "."
-  ],
-  "b50f44cd6c5c9bfa": [
-    {
-      "t": "a",
-      "i": 1,
-      "c": "Ulepsz w T3 Chat"
-    },
-    " ",
-    "po więcej tuneli"
-  ],
-  "c62b030942233a2e": "Nie udało się wczytać powiązania T3 Chat",
-  "48b0b63e9ab7d839": "Ten serwer Kupa Connect nie obsługuje powiązania z T3 Chat.",
-  "ac298836b1483a1a": [
-    "Potwierdź na",
-    " ",
-    {
-      "t": "a",
-      "i": 1,
-      "c": "t3.chat"
-    },
-    ", a potem wybierz Odśwież."
-  ],
   "788a7ceef9e9f5c8": "Ponów Kupa Connect",
   "631052010afa9ac6": "Zaloguj się do Kupa Connect",
   "e6c774f715d65012": "Data powiązania niedostępna",
@@ -13179,13 +13099,10 @@
     "” zostanie usunięte z tego konta."
   ],
   "5555ac122e738392": "Dostęp Kupa Connect zostanie cofnięty, każdy zarządzany tunel zostanie usunięty, a miejsce hosta stanie się dostępne. Lokalne połączenia na Twoich urządzeniach nie zostaną zmienione.",
-  "7364ee75aca1673d": "Ulepsz w T3 Chat",
   "7d6df9abc55bcc3c": "Nie udało się wczytać środowisk Kupa Connect",
   "6e9c36110fff2893": "Wczytywanie środowisk…",
   "c6e96bc7587c4fd5": "Brak środowisk Kupa Connect",
   "26bc5945ee7d1772": "Powiąż środowisko z jego lokalnych Ustawień, aby było dostępne przez Kupa Connect.",
-  "48beca36dbecf6fa": "Nie udało się rozpocząć powiązania",
-  "242daa80a976a113": "Nie udało się odwiązać T3 Chat",
   "3012aa4f77a3c1cb": "Środowisko dodane",
   "032507e792e5c857": [
     ["environment"],
@@ -13256,29 +13173,11 @@
     " lokalnie."
   ],
   "f042fc0f38af7e57": "Pobierz i zainstaluj",
-  "07aba5247a9f1d38": [
-    "Powiąż T3 Chat Pro, aby mieć do ",
-    ["pro"],
-    " tuneli, albo Premier, aby mieć do ",
-    ["premier"],
-    "."
-  ],
-  "7904c3b668421c07": [
-    "Ulepsz do T3 Chat Pro, aby mieć do ",
-    ["pro"],
-    " tuneli, albo do Premier, aby mieć do ",
-    ["premier"],
-    "."
-  ],
-  "7fec460e56c58317": ["Ulepsz do T3 Chat Premier, aby mieć do ", ["premier"], " tuneli."],
   "72ed38b42795f9db": [["used"], " z ", ["limit"], " tuneli w użyciu"],
   "433ca827018a0b53": "Tunele Kupa Connect w użyciu",
-  "be7772d0ebb06b2d": "Przejdź na Tailscale albo zdobądź więcej tuneli, powiązując swoją subskrypcję T3 Chat (przepraszamy!)",
-  "a774184c3c531c9b": "Przejdź na Tailscale albo zdobądź więcej tuneli, ulepszając swoją subskrypcję T3 Chat (przepraszamy!)",
-  "a9a310f1ecb28055": "Przejdź na Tailscale albo wyrejestruj środowisko, z którego już nie korzystasz (przepraszamy!)",
-  "2e8204f5adb9ab51": "Powiąż T3 Chat",
   "15d0b952ce2b6cf7": "Zarządzaj tunelami",
   "2851d4a61427a90d": "Skończyły Ci się tunele (kosztują nas pieniądze).",
+  "549b57b33a2159a5": "Przejdź na Tailscale albo wyrejestruj nieużywane środowisko (przepraszamy!)",
   "923433741e1c10a2": "Połączono",
   "55deb73d09aefc3a": "Oczekiwanie na zatwierdzenie…",
   "54749e4dbf685fcb": "Ponowne łączenie…",
@@ -20585,7 +20484,6 @@
   "579a261154e2db62": "Skopiuj adres URL MCP",
   "4a1e6124e121d54f": "Skopiuj Trace ID",
   "ffd3cdd328e21c9d": "Kopiuj",
-  "8693499e957364d1": "Uzyskaj więcej tuneli",
   "903d91cbbe864b52": "Brak zapisanych zdalnych środowisk",
   "b7ea7dfbb8ca647c": "Nd",
   "eaa3e59bdbab5a0c": "Pn",
@@ -21617,13 +21515,7 @@
   "797e1de9bb2deae5": "Zobacz swoich agentów i zaimportuj projekty.",
   "4caaafb5bd6e5556": "Informacje prawne",
   "1f75eeb14f53ef63": "Źródło i informacja o autorstwie",
-  "61c69bf70c9e6519": [
-    "Kupa Code to niezależny, nieoficjalny projekt. Jego części pochodzą z udostępnionego na licencji MIT kodu źródłowego ",
-    ["project"],
-    " autorstwa ",
-    ["owner"],
-    ", który nie tworzy go, nie popiera ani nie wspiera."
-  ],
+  "b6c5d3ab9a4679e8": "Kupa Code to niezależny projekt. Jego części pochodzą z kodu open source na licencji MIT; oryginalna informacja o prawach autorskich znajduje się w pliku LICENSE.txt w folderze instalacji.",
   "1e524203f7cec990": "Uwagi o zależnościach, zasobach i opcjonalnych narzędziach używanych przez Kupa Code.",
   "e39a57514be028e9": "Przegląd",
   "7c0512387c3a42ea": "Stable",
