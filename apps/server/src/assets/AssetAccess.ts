@@ -23,8 +23,10 @@ import {
 import {
   hostPreviewMimeTypeFromExtension,
   isWorkspaceAudioPreviewPath,
+  isWorkspaceBrowserPreviewPath,
   isWorkspacePreviewEntryPath,
   isWorkspaceVideoPreviewPath,
+  mediaMimeTypeFromExtension,
   WORKSPACE_BROWSER_PREVIEW_EXTENSIONS,
 } from "@t3tools/shared/filePreview";
 import { readImageDimensions, type ImageDimensions } from "@t3tools/shared/imageDimensions";
@@ -660,7 +662,8 @@ export const issueAssetUrl = Effect.fn("AssetAccess.issueAssetUrl")(function* (i
         yield* toHostDrivePath(input.resource.path),
         yield* HostProcess.HomeDirectory,
       );
-      if (!path.isAbsolute(requestedPath)) {
+      const absolute = path.isAbsolute(requestedPath);
+      if (!absolute) {
         if (!input.workspaceRoot) {
           return yield* new AssetWorkspaceContextNotFoundError({ resource: input.resource });
         }
@@ -676,19 +679,32 @@ export const issueAssetUrl = Effect.fn("AssetAccess.issueAssetUrl")(function* (i
       }
       let expectedCanonicalPath: string | undefined;
       if (input.member) {
-        if (
-          !input.workspaceRoot ||
-          !isWithinRoot(path, path.resolve(requestedPath), path.resolve(input.workspaceRoot))
+        const root = input.workspaceRoot;
+        const resolved = path.resolve(requestedPath);
+        if (root && isWithinRoot(path, resolved, path.resolve(root))) {
+          const checked = yield* resolveCanonicalWorkspaceFile({
+            workspaceRoot: root,
+            relativePath: path.relative(root, resolved),
+          }).pipe(Effect.orElseSucceed(() => null));
+          if (!checked)
+            return yield* new AssetWorkspaceAssetNotFoundError({ resource: input.resource });
+          expectedCanonicalPath = checked;
+        } else if (
+          root &&
+          absolute &&
+          !input.resource.hostOnly &&
+          !isNetworkPath(requestedPath) &&
+          !requestedPath.split(/[\\/]/).includes("..") &&
+          (mediaMimeTypeFromExtension(path.extname(resolved)) !== null ||
+            isWorkspaceAudioPreviewPath(resolved) ||
+            isWorkspaceBrowserPreviewPath(resolved))
         ) {
+          // Providers save previews outside the checkout. Pin the literal file, never a
+          // redirected target or its directory. Relative links stay in the member's tree.
+          expectedCanonicalPath = resolved;
+        } else {
           return yield* new AssetWorkspaceAssetNotFoundError({ resource: input.resource });
         }
-        const checked = yield* resolveCanonicalWorkspaceFile({
-          workspaceRoot: input.workspaceRoot,
-          relativePath: path.relative(input.workspaceRoot, requestedPath),
-        }).pipe(Effect.orElseSucceed(() => null));
-        if (!checked)
-          return yield* new AssetWorkspaceAssetNotFoundError({ resource: input.resource });
-        expectedCanonicalPath = checked;
       }
       const finalized = yield* finalizeAbsoluteMediaFileAsset({
         requestedPath,

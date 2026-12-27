@@ -299,7 +299,7 @@ it.layer(layerOrchestrator, { excludeTestServices: true })("AssetAccess", (it) =
     }).pipe(Effect.scoped, Effect.provide(layerTest)),
   );
 
-  it.effect("binds a member's page, stylesheet and media to its worktree at issue and read", () =>
+  it.effect("binds a member's pages to its tree and external media to one file", () =>
     Effect.gen(function* () {
       const fs = yield* FileSystem.FileSystem;
       const path = yield* Path.Path;
@@ -343,10 +343,21 @@ it.layer(layerOrchestrator, { excludeTestServices: true })("AssetAccess", (it) =
           workspaceRoot: first,
           resource: { _tag, threadId, path: file },
         });
+      const outside = path.join(second, "page.png");
+      expect(yield* issue("workspace-file", outside).pipe(Effect.flip)).toBeDefined();
       for (const kind of ["media-file", "workspace-file"] as const) {
-        for (const file of ["../second/page.png", path.join(second, "page.png")]) {
-          expect(yield* issue(kind, file).pipe(Effect.flip)).toBeDefined();
-        }
+        expect(yield* issue(kind, "../second/page.png").pipe(Effect.flip)).toBeDefined();
+      }
+      for (const target of [
+        { path: outside, hostOnly: true },
+        { path: path.join(second, "page.css"), disposition: "attachment" },
+      ] as const) {
+        const denied = yield* issueAssetUrl({
+          member,
+          workspaceRoot: first,
+          resource: { _tag: "media-file", threadId, ...target },
+        }).pipe(Effect.flip);
+        expect(denied._tag).toBe("AssetWorkspaceAssetNotFoundError");
       }
       const page = yield* issue("workspace-file", "page.html");
       const image = yield* issue("media-file", path.join(first, "page.png"));
@@ -363,6 +374,25 @@ it.layer(layerOrchestrator, { excludeTestServices: true })("AssetAccess", (it) =
       expect(yield* issue("workspace-file", "linked/page.html").pipe(Effect.flip)).toBeDefined();
       expect(yield* issue("media-file", "linked/page.png").pipe(Effect.flip)).toBeDefined();
       expect(yield* open(page.relativeUrl, "linked/page.css")).toBeNull();
+      const preview = yield* issue("media-file", outside);
+      expect(preview.imageDimensions).toEqual({ width: 390, height: 844 });
+      const png = yield* open(preview.relativeUrl, "page.png");
+      if (png?.kind !== "file") throw new Error("Expected an exact image preview");
+      expect(png.path).toBe(yield* fs.realPath(outside));
+      const response = HttpServerResponse.toWeb(yield* assetFileResponse(png));
+      expect(response.headers.get("content-type")).toBe("image/png");
+      expect(new Uint8Array(yield* Effect.promise(() => response.arrayBuffer()))).toEqual(
+        screenshotPng,
+      );
+      expect(yield* open(preview.relativeUrl, "page.html")).toBeNull();
+      const singlePage = yield* issue("media-file", path.join(second, "page.html"));
+      const html = yield* open(singlePage.relativeUrl, "page.html");
+      if (html?.kind !== "file") throw new Error("Expected a single-page preview");
+      const policy = (yield* assetFileResponse(html)).headers["content-security-policy"];
+      expect(policy).toContain("sandbox");
+      expect(policy).not.toContain("allow-scripts");
+      expect(yield* open(singlePage.relativeUrl, "page.css")).toBeNull();
+      expect(yield* open(singlePage.relativeUrl, "page.png")).toBeNull();
       const checks = [
         [page.relativeUrl, "page.html"],
         [page.relativeUrl, "page.css"],
@@ -381,6 +411,8 @@ it.layer(layerOrchestrator, { excludeTestServices: true })("AssetAccess", (it) =
         expectedWorktreePath: first,
       });
       for (const [url, name] of checks) expect(yield* open(url, name)).toBeNull();
+      expect(yield* open(preview.relativeUrl, "page.png")).toBeNull();
+      expect(yield* open(singlePage.relativeUrl, "page.html")).toBeNull();
     }).pipe(Effect.provide(layerTest)),
   );
 
