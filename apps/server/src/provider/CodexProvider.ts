@@ -176,7 +176,8 @@ const CODEX_PRESENTATION = {
 export interface CodexAppServerProviderSnapshot {
   readonly account: CodexSchema.V2GetAccountResponse;
   readonly endpoint?: string | undefined;
-  readonly nativeUsage?: boolean;
+  /** Undefined when `config/read` failed, so where Codex sends its requests is unknown. */
+  readonly nativeUsage?: boolean | undefined;
   readonly rateLimits?: CodexRateLimitsProbe;
   readonly version: string | undefined;
   readonly models: ReadonlyArray<ServerProviderModel> | undefined;
@@ -859,7 +860,7 @@ const probeCodexAppServerProvider = Effect.fn("probeCodexAppServerProvider")(fun
           return readUsage.pipe(
             Effect.map((rateLimits) => ({
               config: config?.config,
-              nativeUsage,
+              nativeUsage: config === undefined ? undefined : nativeUsage,
               rateLimits:
                 config === undefined && !input.skipNativeUsage
                   ? { failure: CODEX_CONFIG_UNAVAILABLE }
@@ -1378,7 +1379,7 @@ export const checkCodexProviderStatus = Effect.fn("checkCodexProviderStatus")(fu
   // Sign-in guidance still applies when Codex itself says it needs an OpenAI login.
   const probeFailed = snapshot.rateLimits !== undefined && "failure" in snapshot.rateLimits;
   const usageLimits =
-    !snapshot.nativeUsage &&
+    snapshot.nativeUsage === false &&
     snapshot.account.account?.type === "chatgpt" &&
     snapshot.rateLimits !== undefined
       ? codexSubscriptionOnly(checkedAt, snapshot.rateLimits)

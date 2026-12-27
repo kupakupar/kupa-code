@@ -684,7 +684,7 @@ it.layer(
       Effect.gen(function* () {
         const failure = "Codex did not answer the config request.";
         const unread = yield* checkCodexProviderStatus(defaultCodexSettings, () =>
-          Effect.succeed(makeCodexProbeSnapshot({ nativeUsage: false, rateLimits: { failure } })),
+          Effect.succeed(makeCodexProbeSnapshot({ rateLimits: { failure } })),
         );
         assert.strictEqual(unread.status, "ready");
         assert.deepStrictEqual(unread.usageLimits?.unavailable, {
