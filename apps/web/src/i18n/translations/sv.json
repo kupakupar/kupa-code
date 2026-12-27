@@ -8011,6 +8011,8 @@
   "58be89b53188dea6": "Det här rensar konversationshistoriken för den här tråden permanent.",
   "2713f967f437f01d": "Det gick inte att ta bort tråden",
   "2a75a0477e58f02c": ["Projekt: ", ["projects"]],
+  "4b7d44b709aa1ef2": ["Åtkomst: ", ["access"]],
+  "27d189e1ab41bc78": "Lokal adress",
   "055d31a92a3431ab": [["projects"], " · ", ["environments"]],
   "985e9f1dac7c604e": "Sök projekt",
   "c5411f9b4e5753a8": "Sök projekt...",
@@ -9375,6 +9377,35 @@
   "0c4ec0d50bf9f420": ["Godkänn ", ["level"]],
   "64a47e3d433dc74c": "Nekar…",
   "1017e5f07acb58b8": "Stäng den här sidan och starta inloggningen igen från din agent.",
+  "ab86de68ff274778": [
+    "Den här appen vill ansluta till ",
+    {
+      "t": "span",
+      "i": 1,
+      "c": {
+        "i": 2,
+        "v": "v"
+      }
+    },
+    " (",
+    {
+      "i": 3,
+      "v": "v"
+    },
+    ") med endast de projekt och åtgärder som valts för den här koden."
+  ],
+  "b369ef5b70d79947": [
+    "Den här appen vill ansluta till ",
+    {
+      "t": "span",
+      "i": 1,
+      "c": {
+        "i": 2,
+        "v": "v"
+      }
+    },
+    " med endast de projekt och åtgärder som valts för den här koden."
+  ],
   "dfcb681be96b3254": [
     "Den här agenten vill använda trådarna i alla projekt på",
     " ",
@@ -9455,6 +9486,7 @@
     },
     " på den här datorn."
   ],
+  "a68105b2d7a3bfaf": "Endast de projekt och åtgärder som valdes när koden skapades delas.",
   "49e3cf16b3ac3e5f": "Åtkomst",
   "9699d255b374e215": "Vad den får göra",
   "86f5769278f5fa4d": "Utöver endast läsning kan den starta, skicka meddelanden till och stoppa trådar, och ingen av dem kan köras med mer än det läge du väljer.",
@@ -13011,6 +13043,34 @@
   "1d1268c1a332a292": "Ta bort länken från den här tråden",
   "882a7614e3caa566": "Länka till den här tråden",
   "bdb2f1444e74c895": "Länka ärendet till en tråd",
+  "206728720d201ff0": "Skapa grupper och bjud in medlemmar",
+  "d98bc929b4758f65": "Skapa grupper & bjud in",
+  "2b75885810437c1d": "Skapa nya grupper och lägg till medlemmar i de valda projekten.",
+  "6b88f00feccce959": "Skicka meddelanden",
+  "bb69500dd6f68df4": "Skicka uppgifter till en medlem eller till hela gruppen.",
+  "d08debe2dcaf8f14": "Pausa och återuppta",
+  "d9342609ba0c0a98": "Pausa & återuppta",
+  "a74770b78d82df1c": "Pausa pågående steg och återuppta köade uppgifter.",
+  "7496255e62f2e373": [["actions"], " · upp till ", ["level"]],
+  "d0b08c0b7d824e1b": "Hela Kupa Code",
+  "8aba1d6ddb804f45": "1 projekt",
+  "c1231b32f9415bee": [["count"], " projekt"],
+  "64542a9202f3447e": "Borttaget projekt",
+  "5aedc8e4d0b6f39d": [["names"], " +", ["count"]],
+  "30d533ff90726e70": "App och projekt",
+  "6ac4659212c5eac5": "Anslut",
+  "2706d0c6b4743147": [
+    "Den här enheten kan inte skapa en inloggningskod för ",
+    ["environment"],
+    "."
+  ],
+  "be239ead1f1dea0c": [
+    "Det gick inte att skapa en projektbegränsad kod på ",
+    ["environment"],
+    ". Inget utfärdades. Försök igen."
+  ],
+  "7b09d067a61c15d1": "t.ex. Lokal assistent",
+  "f614e5361fb4dd2c": [["count"], " / ", ["max"], " valda"],
   "0b5fd614f5e2d41c": "Öppet",
   "aafd11c2573b140b": "Stängt",
   "80934a4c6acdae70": "Alla",
@@ -13062,6 +13122,8 @@
   "3086b6040d9dca6a": "Vad får appen göra?",
   "b3ef59c48894e675": ["Vad kan ", ["app"], " göra?"],
   "d3be0244005cb3ff": "Kör kommandon och redigerar filer utan att fråga",
+  "57cce1c43276033e": [["group"], " · ", ["member"], " (", ["level"], ")"],
+  "25ddc5d39f412af5": ["Och ", ["count"], " till."],
   "832bf164aa82a72b": [
     "Den här enheten behöver behörigheten Hantera åtkomst på ",
     ["environment"],
@@ -13110,6 +13172,26 @@
   "f4cc620c74b7b47e": "Hämtar kod…",
   "0a4bbc41d13b74eb": "Hämta kod",
   "376ea36e2bc8b32e": "Ny kod",
+  "a469185d35c8af1a": "Appnamn",
+  "8cba8b6d04f68b98": "Visas på meddelanden som appen skickar och under Delning och åtkomst.",
+  "3a16e63273d7d383": "Projekt",
+  "ee15f8c72b92f326": "Läser in projekt…",
+  "208b6784c63a6b1f": "Lägg till ett projekt på den här datorn innan du ansluter en extern app.",
+  "3e328d72008ce23c": [
+    "Upp till ",
+    {
+      "i": 1,
+      "v": "v"
+    },
+    " projekt kan väljas."
+  ],
+  "b1d77803311bd949": "Endast valda projekt delas; projekt som läggs till senare förblir otillgängliga.",
+  "0423c978f7dabe8f": "Skrivskyddad som standard: kan se grupper, medlemmar, offentlig status, godkännandekort och resultat.",
+  "47d5814a465788fc": "Högsta medlemsbehörighet som kan nås",
+  "d53986f381e9fab4": "Gruppmedlemmar med högre behörighet kan inte få meddelanden eller styras av den här appen.",
+  "bd3d2eea49d4e321": "Vissa gruppmedlemmar kan inte nås",
+  "7cbe4cecc82a0296": "Dessa medlemmar kör med högre behörighet än vald nivå, så appen kan inte skicka meddelanden till eller styra dem:",
+  "15d210dffc062e91": "Molnappar",
   "1b458234866646f0": "Kod",
   "dc6557ee6c13281b": ["Går ut ", ["time"], " · en användning"],
   "a25aa3b0fd78e5ae": ["Kopiera ", ["label"]],
@@ -13125,6 +13207,8 @@
     },
     "."
   ],
+  "653e0c64c6047061": "En app på den här datorn",
+  "de556908424182bb": "Anslut direkt via localhost med valda projekt och åtgärder. Ingen Kupa Connect behövs.",
   "82b53d699f86a160": "Vilken app?",
   "9df5ffc1581d2291": "Något annat…",
   "075d29f5f2849178": "Appar som kräver ett eget klient-ID kan inte ansluta.",
@@ -13142,6 +13226,7 @@
     }
   ],
   "bf753d700be48474": "Koden har gått ut.",
+  "2ed86ff089a3a2e3": "Lägg till den här adressen som en OAuth MCP-server i din app och klistra in koden ovan när godkännandesidan öppnas i webbläsaren.",
   "1b5edbe56e62bc2c": "Öppna poke.com/integrations/new.",
   "e9c8f29623ca868e": "Klistra in URL:en och lägg till integrationen.",
   "bf3820a32b27b806": "Öppna Customize och sedan Connectors i Claude.",
@@ -16059,6 +16144,7 @@
   "dd89d1ad1667ec1e": ["Ansluten i ", ["duration"]],
   "4c036a30f07c7caf": ["Senast ansluten ", ["time"]],
   "3590f38baae16865": "Inte ansluten än.",
+  "19664df1b3a6ccd9": ["Upphör ", ["time"]],
   "6926af8ef81aa40a": "Skrivbord",
   "e29138233134f2b1": "Mobil",
   "b496347fa0c25ab7": "Surfplatta",
@@ -16083,6 +16169,7 @@
   "a04b8b310b86dada": "Kopiera bara koden",
   "ee9a4237b04b3cf5": "Ingen QR-kod för den här slutpunkten. En annan enhet som skannar en loopback-länk skulle ringa upp sig själv; kopiera URL:en för att använda den på den här datorn i stället.",
   "415be9664d98e332": "Den här enheten",
+  "342866ac699ffb88": "Extern app",
   "ee9249732796c1e0": "Använd i en annan app (MCP)",
   "fd10d26cf062a1f3": "Skapa länk",
   "1565dfce5dec4b82": "Skapa parkopplingslänk",

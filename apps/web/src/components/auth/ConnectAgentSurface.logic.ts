@@ -3,6 +3,7 @@ import {
   type AuthMcpApprovalDetails,
   type AuthMcpClientAccess,
   isRuntimeModeAbove,
+  parseKupaOutsideCode,
   parseMcpApprovalCode,
 } from "@t3tools/contracts";
 import { isLoopbackHost } from "@t3tools/shared/preview";
@@ -26,7 +27,9 @@ export function resolveMcpAccess(
 
 /**
  * What Approve sends. A typed code is always checked as a code, even when the browser's
- * session could approve, and a level-bound code sends its own level. Null: nothing to send.
+ * session could approve, and a level-bound code sends its own level. A `GROUP-…` code carries its
+ * own scope on the server, so `access` is sent as `read-only` and ignored there. Null: nothing to
+ * send.
  */
 export function resolveApprovalDecision(input: {
   readonly code: string;
@@ -35,6 +38,13 @@ export function resolveApprovalDecision(input: {
 }): Exclude<AuthMcpApprovalDecision, { readonly _tag: "deny" }> | null {
   const code = input.code.trim();
   if (code.length > 0) {
+    if (parseKupaOutsideCode(code) !== undefined) {
+      return {
+        _tag: "pairing-code",
+        access: "read-only",
+        code,
+      };
+    }
     return {
       _tag: "pairing-code",
       access: parseMcpApprovalCode(code)?.access ?? input.access,

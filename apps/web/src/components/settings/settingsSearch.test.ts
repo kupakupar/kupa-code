@@ -82,6 +82,13 @@ describe("searchSettings", () => {
     }
   });
 
+  it("keeps Sharing & access outside the folded Advanced section", () => {
+    const groups = settingsNavGroups(false, false);
+    const accessGroup = groups.find((group) => group.paths.includes("/settings/access"));
+    expect(accessGroup).toBeDefined();
+    expect(accessGroup?.folds).toBeUndefined();
+  });
+
   it("shows the Tools page in nav and search only when an environment has the Labs MCP gateway on", () => {
     for (const enabled of [false, true]) {
       const navPaths = settingsNavGroups(false, enabled).flatMap((group) => group.paths);

@@ -20,6 +20,7 @@ import {
   type AuthPairingCredentialResult,
   type AdvertisedEndpoint,
   type EnvironmentId,
+  type ProjectId,
 } from "@t3tools/contracts";
 import {
   isAtomCommandInterrupted,
@@ -66,6 +67,10 @@ import { useManagedPolicy, usePrimaryManagedPolicy } from "~/state/managedPolicy
 import { useAtomCommand } from "~/state/use-atom-command";
 import { ManagedControl } from "../ManagedPolicy";
 import { openUseInAnotherApp } from "../mcp/useInAnotherAppDialogStore";
+import {
+  formatOutsideAppActionsSummary,
+  formatOutsideAppProjectsSummary,
+} from "../mcp/localOutsideApp.logic";
 import { ConnectionStatusDot } from "../ConnectionStatusDot";
 import { ITEM_ROW_CLASSNAME, ITEM_ROW_INNER_CLASSNAME } from "./itemRows";
 import {
@@ -541,16 +546,23 @@ type ConnectedClientListRowProps = {
   revokingClientSessionId: string | null;
   onRevokeSession: (sessionId: ServerClientSessionRecord["sessionId"]) => void;
   canRevoke: boolean;
+  projectNamesById: ReadonlyMap<ProjectId, string>;
+  projectsLoaded: boolean;
 };
+
+const EMPTY_PROJECT_NAMES: ReadonlyMap<ProjectId, string> = new Map();
 
 const ConnectedClientListRow = memo(function ConnectedClientListRow({
   clientSession,
   revokingClientSessionId,
   onRevokeSession,
   canRevoke,
+  projectNamesById,
+  projectsLoaded,
 }: ConnectedClientListRowProps) {
   const gt = useGT();
   const m = useMessages();
+  const nowMs = useNowSecond();
   const timestampFormat = useClientSettings((settings) => settings.timestampFormat);
   const isLive = clientSession.current || clientSession.connected;
   const lastConnectedAt = clientSession.lastConnectedAt;
@@ -570,12 +582,31 @@ const ConnectedClientListRow = memo(function ConnectedClientListRow({
     clientSession.client.label ??
     ([clientSession.client.os, clientSession.client.browser].filter(Boolean).join(" · ") ||
       clientSession.subject);
+  const outsideApp = clientSession.outsideApp;
+  const outsideProjects =
+    outsideApp === undefined
+      ? null
+      : formatOutsideAppProjectsSummary(
+          { grant: outsideApp.grant, projectNamesById, projectsLoaded },
+          m,
+        );
+  const outsideActions =
+    outsideApp === undefined
+      ? null
+      : formatOutsideAppActionsSummary({ access: outsideApp.access, grant: outsideApp.grant }, m);
+  const expiresAtMs = new Date(clientSession.expiresAt).getTime();
+  const outsideExpiry =
+    outsideApp === undefined
+      ? null
+      : Number.isFinite(expiresAtMs) && expiresAtMs <= nowMs
+        ? gt`Expired`
+        : gt`Expires ${{ time: formatAccessTimestamp(clientSession.expiresAt, timestampFormat) }}`;
 
   return (
     <div className={ITEM_ROW_CLASSNAME}>
       <div className={ITEM_ROW_INNER_CLASSNAME}>
         <div data-broadcast-private className="min-w-0 flex-1 space-y-1">
-          <div className="flex min-h-5 items-center gap-1.5">
+          <div className="flex min-h-5 flex-wrap items-center gap-1.5">
             <ConnectionStatusDot
               tooltipText={statusLabel}
               tooltipContent={
@@ -591,16 +622,43 @@ const ConnectedClientListRow = memo(function ConnectedClientListRow({
                 <T>This device</T>
               </span>
             ) : null}
-          </div>
-          <p className="text-xs text-muted-foreground">
-            {deviceInfoBits.length > 0 ? (
-              <>
-                {deviceInfoBits.join(" · ")}
-                <span aria-hidden> · </span>
-              </>
+            {outsideApp !== undefined ? (
+              <span className="text-3xs text-muted-foreground/80 rounded-md border border-border/50 bg-muted/50 px-1 py-0.5">
+                <T>Outside app</T>
+              </span>
             ) : null}
-            <AccessScopeSummary scopes={clientSession.scopes} label={gt`Client scopes`} />
-          </p>
+          </div>
+          {outsideApp !== undefined && outsideProjects !== null && outsideActions !== null ? (
+            <div className="space-y-0.5 text-xs text-muted-foreground">
+              <p className="min-w-0 break-words">
+                {outsideProjects.fullList !== null ? (
+                  <SharedTooltipTrigger
+                    render={
+                      <span className="cursor-help underline decoration-border underline-offset-2">
+                        {outsideProjects.text}
+                      </span>
+                    }
+                    label={outsideProjects.fullList}
+                  />
+                ) : (
+                  <span>{outsideProjects.text}</span>
+                )}
+                <span aria-hidden> · </span>
+                <span>{outsideActions}</span>
+              </p>
+              {outsideExpiry !== null ? <p>{outsideExpiry}</p> : null}
+            </div>
+          ) : (
+            <p className="text-xs text-muted-foreground">
+              {deviceInfoBits.length > 0 ? (
+                <>
+                  {deviceInfoBits.join(" · ")}
+                  <span aria-hidden> · </span>
+                </>
+              ) : null}
+              <AccessScopeSummary scopes={clientSession.scopes} label={gt`Client scopes`} />
+            </p>
+          )}
         </div>
         <div className="flex w-full shrink-0 items-center gap-2 sm:w-auto sm:justify-end">
           {!clientSession.current ? (
@@ -909,6 +967,8 @@ type PairingClientsListProps = {
   onRevokePairingLink: (id: string) => void;
   onRevokeClientSession: (sessionId: ServerClientSessionRecord["sessionId"]) => void;
   canRevoke: boolean;
+  projectNamesById?: ReadonlyMap<ProjectId, string>;
+  projectsLoaded?: boolean;
 };
 
 export const PairingClientsList = memo(function PairingClientsList({
@@ -926,6 +986,8 @@ export const PairingClientsList = memo(function PairingClientsList({
   onRevokePairingLink,
   onRevokeClientSession,
   canRevoke,
+  projectNamesById = EMPTY_PROJECT_NAMES,
+  projectsLoaded = true,
 }: PairingClientsListProps) {
   const broadcasting = useBroadcastModeEnabled();
   const canRevokeRow = canRevoke && !broadcasting;
@@ -954,6 +1016,8 @@ export const PairingClientsList = memo(function PairingClientsList({
           revokingClientSessionId={revokingClientSessionId}
           onRevokeSession={onRevokeClientSession}
           canRevoke={canRevokeRow}
+          projectNamesById={projectNamesById}
+          projectsLoaded={projectsLoaded}
         />
       ))}
 

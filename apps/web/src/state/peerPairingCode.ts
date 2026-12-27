@@ -1,6 +1,8 @@
 import {
   createMcpApprovalCodeCommand,
+  createOutsideAppApprovalCodeCommand,
   createPeerPairingCodeCommand,
+  type OutsideAppCodeRequest,
 } from "@t3tools/client-runtime/state/peerPairingCode";
 import { runAtomCommand, squashAtomCommandFailure } from "@t3tools/client-runtime/state/runtime";
 import type {
@@ -15,6 +17,7 @@ import { appAtomRegistry } from "../rpc/atomRegistry";
 
 const mintPairingCode = createPeerPairingCodeCommand(connectionAtomRuntime);
 const mintMcpApprovalCode = createMcpApprovalCodeCommand(connectionAtomRuntime);
+const mintOutsideAppCode = createOutsideAppApprovalCodeCommand(connectionAtomRuntime);
 
 /**
  * A fresh pairing code minted on `environmentId` with this client's session
@@ -45,6 +48,22 @@ export async function mintMcpApprovalCodeOn(
     appAtomRegistry,
     mintMcpApprovalCode,
     { environmentId, input: access },
+    { reportFailure: false },
+  );
+  return result._tag === "Success"
+    ? Result.succeed(result.value)
+    : Result.fail(squashAtomCommandFailure(result));
+}
+
+/** A fresh `GROUP-…` code on `environmentId` limited to the chosen projects and actions. */
+export async function mintOutsideAppCodeOn(
+  environmentId: EnvironmentId,
+  input: OutsideAppCodeRequest,
+): Promise<Result.Result<AuthPairingCredentialResult, unknown>> {
+  const result = await runAtomCommand(
+    appAtomRegistry,
+    mintOutsideAppCode,
+    { environmentId, input },
     { reportFailure: false },
   );
   return result._tag === "Success"

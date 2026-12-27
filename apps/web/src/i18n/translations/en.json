@@ -7939,6 +7939,8 @@
   "58be89b53188dea6": "This permanently clears conversation history for this thread.",
   "2713f967f437f01d": "Failed to delete thread",
   "2a75a0477e58f02c": ["Projects: ", ["projects"]],
+  "4b7d44b709aa1ef2": ["Access: ", ["access"]],
+  "27d189e1ab41bc78": "Local address",
   "055d31a92a3431ab": [["projects"], " · ", ["environments"]],
   "985e9f1dac7c604e": "Search projects",
   "c5411f9b4e5753a8": "Search projects...",
@@ -9281,6 +9283,39 @@
   "0c4ec0d50bf9f420": ["Approve ", ["level"]],
   "64a47e3d433dc74c": "Denying…",
   "1017e5f07acb58b8": "Close this page and start the sign-in again from your agent.",
+  "ab86de68ff274778": [
+    "This app wants to connect to",
+    " ",
+    {
+      "t": "span",
+      "i": 1,
+      "c": {
+        "i": 2,
+        "v": "v"
+      }
+    },
+    " ",
+    "(",
+    {
+      "i": 3,
+      "v": "v"
+    },
+    ") using the projects and actions chosen for this code."
+  ],
+  "b369ef5b70d79947": [
+    "This app wants to connect to",
+    " ",
+    {
+      "t": "span",
+      "i": 1,
+      "c": {
+        "i": 2,
+        "v": "v"
+      }
+    },
+    " ",
+    "using the projects and actions chosen for this code."
+  ],
   "dfcb681be96b3254": [
     "This agent wants to use the threads in every project on",
     " ",
@@ -9361,6 +9396,7 @@
     },
     " on this machine."
   ],
+  "a68105b2d7a3bfaf": "Only the projects and actions chosen when this code was created will be shared.",
   "49e3cf16b3ac3e5f": "Access",
   "9699d255b374e215": "What it may do",
   "86f5769278f5fa4d": "Beyond read only, it can start, message and stop threads, and none of them can run with more than the mode you pick.",
@@ -12867,6 +12903,30 @@
   "1d1268c1a332a292": "Unlink from this thread",
   "882a7614e3caa566": "Link to this thread",
   "bdb2f1444e74c895": "Link issue to a thread",
+  "206728720d201ff0": "Create groups and invite members",
+  "d98bc929b4758f65": "Create groups & invite",
+  "2b75885810437c1d": "Start new groups and add members in the selected projects.",
+  "6b88f00feccce959": "Send messages",
+  "bb69500dd6f68df4": "Send tasks to one member or broadcast to a group.",
+  "d08debe2dcaf8f14": "Pause and resume",
+  "d9342609ba0c0a98": "Pause & resume",
+  "a74770b78d82df1c": "Pause running turns and resume queued work.",
+  "7496255e62f2e373": [["actions"], " · up to ", ["level"]],
+  "d0b08c0b7d824e1b": "Entire Kupa Code",
+  "8aba1d6ddb804f45": "1 project",
+  "c1231b32f9415bee": [["count"], " projects"],
+  "64542a9202f3447e": "Removed project",
+  "5aedc8e4d0b6f39d": [["names"], " +", ["count"]],
+  "30d533ff90726e70": "App & projects",
+  "6ac4659212c5eac5": "Connect",
+  "2706d0c6b4743147": ["This device cannot issue a sign-in code for ", ["environment"], "."],
+  "be239ead1f1dea0c": [
+    "Could not create a project-limited code on ",
+    ["environment"],
+    ". Nothing was issued. Try again."
+  ],
+  "7b09d067a61c15d1": "e.g. Local assistant",
+  "f614e5361fb4dd2c": [["count"], " / ", ["max"], " selected"],
   "0b5fd614f5e2d41c": "Open",
   "aafd11c2573b140b": "Closed",
   "80934a4c6acdae70": "All",
@@ -12918,6 +12978,8 @@
   "3086b6040d9dca6a": "What can the app do?",
   "b3ef59c48894e675": ["What can ", ["app"], " do?"],
   "d3be0244005cb3ff": "Runs commands and edits files without asking",
+  "57cce1c43276033e": [["group"], " · ", ["member"], " (", ["level"], ")"],
+  "25ddc5d39f412af5": ["And ", ["count"], " more."],
   "832bf164aa82a72b": ["This device needs the Manage access permission on ", ["environment"], "."],
   "cf4ca2ac7999d102": ["This device cannot grant this on ", ["environment"], "."],
   "2455d5d583de1a92": [["environment"], "'s Kupa Connect is offline"],
@@ -12962,6 +13024,26 @@
   "f4cc620c74b7b47e": "Getting code…",
   "0a4bbc41d13b74eb": "Get code",
   "376ea36e2bc8b32e": "New code",
+  "a469185d35c8af1a": "App name",
+  "8cba8b6d04f68b98": "Shown on messages this app sends and in Sharing & access.",
+  "3a16e63273d7d383": "Projects",
+  "ee15f8c72b92f326": "Loading projects…",
+  "208b6784c63a6b1f": "Add a project on this computer before connecting an outside app.",
+  "3e328d72008ce23c": [
+    "Up to ",
+    {
+      "i": 1,
+      "v": "v"
+    },
+    " projects can be selected."
+  ],
+  "b1d77803311bd949": "Only selected projects are shared; projects added later stay off-limits.",
+  "0423c978f7dabe8f": "Read only by default: can view groups, members, public progress, approval cards, and results.",
+  "47d5814a465788fc": "Highest member permission it may reach",
+  "d53986f381e9fab4": "Group members running above this level cannot be messaged or controlled by this app.",
+  "bd3d2eea49d4e321": "Some group members cannot be reached",
+  "7cbe4cecc82a0296": "These members run above the chosen level, so this app will not be able to message or control them:",
+  "15d210dffc062e91": "Cloud apps",
   "1b458234866646f0": "Code",
   "dc6557ee6c13281b": ["Expires ", ["time"], " · one use"],
   "a25aa3b0fd78e5ae": ["Copy ", ["label"]],
@@ -12977,6 +13059,8 @@
     },
     "."
   ],
+  "653e0c64c6047061": "An app on this computer",
+  "de556908424182bb": "Connect directly over localhost with chosen projects and actions. No Kupa Connect needed.",
   "82b53d699f86a160": "Which app?",
   "9df5ffc1581d2291": "Something else…",
   "075d29f5f2849178": "Apps that require their own client ID cannot connect.",
@@ -12994,6 +13078,7 @@
     }
   ],
   "bf753d700be48474": "The code expired.",
+  "2ed86ff089a3a2e3": "Add this address as an OAuth MCP server in your app. When the sign-in page opens in your browser, paste the code above to approve.",
   "1b5edbe56e62bc2c": "Open poke.com/integrations/new.",
   "e9c8f29623ca868e": "Paste the URL and add the integration.",
   "bf3820a32b27b806": "In Claude, open Customize, then Connectors.",
@@ -15942,6 +16027,7 @@
   "dd89d1ad1667ec1e": ["Connected for ", ["duration"]],
   "4c036a30f07c7caf": ["Last connected at ", ["time"]],
   "3590f38baae16865": "Not connected yet.",
+  "19664df1b3a6ccd9": ["Expires ", ["time"]],
   "6926af8ef81aa40a": "Desktop",
   "e29138233134f2b1": "Mobile",
   "b496347fa0c25ab7": "Tablet",
@@ -15966,6 +16052,7 @@
   "a04b8b310b86dada": "Copy code only",
   "ee9a4237b04b3cf5": "No QR for this endpoint. Another device scanning a loopback link would dial itself; copy the URL for use on this machine instead.",
   "415be9664d98e332": "This device",
+  "342866ac699ffb88": "Outside app",
   "ee9249732796c1e0": "Use in another app (MCP)",
   "fd10d26cf062a1f3": "Create link",
   "1565dfce5dec4b82": "Create pairing link",

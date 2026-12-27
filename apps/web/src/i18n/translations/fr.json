@@ -8120,6 +8120,8 @@
   "58be89b53188dea6": "Cela efface définitivement l’historique de conversation de ce fil.",
   "2713f967f437f01d": "Échec de la suppression du fil",
   "2a75a0477e58f02c": ["Projets : ", ["projects"]],
+  "4b7d44b709aa1ef2": ["Accès : ", ["access"]],
+  "27d189e1ab41bc78": "Adresse locale",
   "055d31a92a3431ab": [["projects"], " · ", ["environments"]],
   "985e9f1dac7c604e": "Rechercher des projets",
   "c5411f9b4e5753a8": "Rechercher des projets...",
@@ -9487,6 +9489,35 @@
   "0c4ec0d50bf9f420": ["Approuver ", ["level"]],
   "64a47e3d433dc74c": "Refus…",
   "1017e5f07acb58b8": "Fermez cette page et relancez la connexion depuis votre agent.",
+  "ab86de68ff274778": [
+    "Cette application souhaite se connecter à ",
+    {
+      "t": "span",
+      "i": 1,
+      "c": {
+        "i": 2,
+        "v": "v"
+      }
+    },
+    " (",
+    {
+      "i": 3,
+      "v": "v"
+    },
+    ") avec uniquement les projets et actions choisis pour ce code."
+  ],
+  "b369ef5b70d79947": [
+    "Cette application souhaite se connecter à ",
+    {
+      "t": "span",
+      "i": 1,
+      "c": {
+        "i": 2,
+        "v": "v"
+      }
+    },
+    " avec uniquement les projets et actions choisis pour ce code."
+  ],
   "dfcb681be96b3254": [
     "Cet agent veut utiliser les fils de tous les projets sur",
     " ",
@@ -9567,6 +9598,7 @@
     },
     " sur cette machine."
   ],
+  "a68105b2d7a3bfaf": "Seuls les projets et actions choisis lors de la création de ce code seront partagés.",
   "49e3cf16b3ac3e5f": "Accès",
   "9699d255b374e215": "Ce qu’il peut faire",
   "86f5769278f5fa4d": "Au-delà de la lecture seule, il peut démarrer, arrêter des fils et leur envoyer des messages, et aucun ne peut s’exécuter avec plus que le mode que vous choisissez.",
@@ -13143,6 +13175,34 @@
   "1d1268c1a332a292": "Dissocier de ce fil",
   "882a7614e3caa566": "Associer à ce fil",
   "bdb2f1444e74c895": "Associer le ticket à un fil",
+  "206728720d201ff0": "Créer des groupes et inviter des membres",
+  "d98bc929b4758f65": "Créer groupes et inviter",
+  "2b75885810437c1d": "Créer de nouveaux groupes et ajouter des membres dans les projets sélectionnés.",
+  "6b88f00feccce959": "Envoyer des messages",
+  "bb69500dd6f68df4": "Envoyer des tâches à un membre ou les diffuser à tout un groupe.",
+  "d08debe2dcaf8f14": "Mettre en pause et reprendre",
+  "d9342609ba0c0a98": "Pause et reprise",
+  "a74770b78d82df1c": "Mettre en pause les tours en cours et reprendre les tâches en file d’attente.",
+  "7496255e62f2e373": [["actions"], " · jusqu’à ", ["level"]],
+  "d0b08c0b7d824e1b": "Tout Kupa Code",
+  "8aba1d6ddb804f45": "1 projet",
+  "c1231b32f9415bee": [["count"], " projets"],
+  "64542a9202f3447e": "Projet supprimé",
+  "5aedc8e4d0b6f39d": [["names"], " +", ["count"]],
+  "30d533ff90726e70": "App et projets",
+  "6ac4659212c5eac5": "Connecter",
+  "2706d0c6b4743147": [
+    "Cet appareil ne peut pas émettre de code de connexion pour ",
+    ["environment"],
+    "."
+  ],
+  "be239ead1f1dea0c": [
+    "Impossible de créer un code limité à des projets sur ",
+    ["environment"],
+    ". Rien n’a été émis. Réessayez."
+  ],
+  "7b09d067a61c15d1": "ex. Assistant local",
+  "f614e5361fb4dd2c": [["count"], " / ", ["max"], " sélectionnés"],
   "0b5fd614f5e2d41c": "Ouvert",
   "aafd11c2573b140b": "Fermé",
   "80934a4c6acdae70": "Tous",
@@ -13194,6 +13254,8 @@
   "3086b6040d9dca6a": "Que peut faire l’app ?",
   "b3ef59c48894e675": ["Que peut faire ", ["app"], " ?"],
   "d3be0244005cb3ff": "Exécute des commandes et modifie des fichiers sans demander",
+  "57cce1c43276033e": [["group"], " · ", ["member"], " (", ["level"], ")"],
+  "25ddc5d39f412af5": ["Et ", ["count"], " de plus."],
   "832bf164aa82a72b": [
     "Cet appareil a besoin de l’autorisation Gérer les accès sur ",
     ["environment"],
@@ -13249,6 +13311,26 @@
   "f4cc620c74b7b47e": "Obtention du code…",
   "0a4bbc41d13b74eb": "Obtenir un code",
   "376ea36e2bc8b32e": "Nouveau code",
+  "a469185d35c8af1a": "Nom de l’application",
+  "8cba8b6d04f68b98": "Affiché sur les messages envoyés par cette application et dans Partage et accès.",
+  "3a16e63273d7d383": "Projets",
+  "ee15f8c72b92f326": "Chargement des projets…",
+  "208b6784c63a6b1f": "Ajoutez d’abord un projet sur cet ordinateur avant de connecter une application externe.",
+  "3e328d72008ce23c": [
+    "Vous pouvez sélectionner jusqu’à ",
+    {
+      "i": 1,
+      "v": "v"
+    },
+    " projets."
+  ],
+  "b1d77803311bd949": "Seuls les projets sélectionnés sont partagés ; les projets ajoutés ensuite restent inaccessibles.",
+  "0423c978f7dabe8f": "Lecture seule par défaut : accès aux groupes, membres, avancement public, cartes d’approbation et résultats.",
+  "47d5814a465788fc": "Niveau d’autorisation maximal des membres joignables",
+  "d53986f381e9fab4": "Les membres du groupe disposant d’un niveau supérieur ne pourront ni recevoir de messages ni être contrôlés par cette application.",
+  "bd3d2eea49d4e321": "Certains membres du groupe ne sont pas joignables",
+  "7cbe4cecc82a0296": "Ces membres fonctionnent au-dessus du niveau choisi ; cette application ne pourra ni leur écrire ni les contrôler :",
+  "15d210dffc062e91": "Applications cloud",
   "1b458234866646f0": "Code",
   "dc6557ee6c13281b": ["Expire ", ["time"], " · usage unique"],
   "a25aa3b0fd78e5ae": ["Copier ", ["label"]],
@@ -13264,6 +13346,8 @@
     },
     "."
   ],
+  "653e0c64c6047061": "Une application sur cet ordinateur",
+  "de556908424182bb": "Connectez-la directement via localhost avec les projets et actions choisis, sans Kupa Connect.",
   "82b53d699f86a160": "Quelle app ?",
   "9df5ffc1581d2291": "Autre chose…",
   "075d29f5f2849178": "Les apps qui exigent leur propre ID client ne peuvent pas se connecter.",
@@ -13281,6 +13365,7 @@
     }
   ],
   "bf753d700be48474": "Le code a expiré.",
+  "2ed86ff089a3a2e3": "Ajoutez cette adresse comme serveur MCP OAuth dans votre application, puis collez le code ci-dessus sur la page d’approbation.",
   "1b5edbe56e62bc2c": "Ouvrez poke.com/integrations/new.",
   "e9c8f29623ca868e": "Collez l’URL et ajoutez l’intégration.",
   "bf3820a32b27b806": "Dans Claude, ouvrez Customize, puis Connectors.",
@@ -16213,6 +16298,7 @@
   "dd89d1ad1667ec1e": ["Connecté depuis ", ["duration"]],
   "4c036a30f07c7caf": ["Dernière connexion à ", ["time"]],
   "3590f38baae16865": "Pas encore connecté.",
+  "19664df1b3a6ccd9": ["Expire le ", ["time"]],
   "6926af8ef81aa40a": "Ordinateur de bureau",
   "e29138233134f2b1": "Mobile",
   "b496347fa0c25ab7": "Tablette",
@@ -16237,6 +16323,7 @@
   "a04b8b310b86dada": "Copier uniquement le code",
   "ee9a4237b04b3cf5": "Pas de QR code pour ce point de terminaison. Un autre appareil qui scannerait un lien de loopback s’appellerait lui-même ; copiez plutôt l’URL pour l’utiliser sur cette machine.",
   "415be9664d98e332": "Cet appareil",
+  "342866ac699ffb88": "Application externe",
   "ee9249732796c1e0": "Utiliser dans une autre app (MCP)",
   "fd10d26cf062a1f3": "Créer un lien",
   "1565dfce5dec4b82": "Créer un lien d’appairage",

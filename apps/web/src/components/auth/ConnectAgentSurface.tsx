@@ -5,6 +5,7 @@ import {
   AuthMcpClientAccess,
   AuthMcpAuthorizationRequest,
   isRuntimeModeAbove,
+  parseKupaOutsideCode,
   parseMcpApprovalCode,
 } from "@t3tools/contracts";
 import { managedRuntimeModeCeilingMessage } from "@t3tools/client-runtime/contract-labels";
@@ -211,9 +212,11 @@ export function McpConsent({
     const decision: AuthMcpApprovalDecision | null =
       choice === "deny"
         ? { _tag: "deny" }
-        : access === null
-          ? null
-          : resolveApprovalDecision({ code: pairingCode, access, details });
+        : parseKupaOutsideCode(pairingCode) !== undefined
+          ? resolveApprovalDecision({ code: pairingCode, access: "read-only", details })
+          : access === null
+            ? null
+            : resolveApprovalDecision({ code: pairingCode, access, details });
     if (decision === null) return;
     setPending(choice);
     setErrorMessage("");
@@ -257,12 +260,14 @@ export function McpConsent({
   }
 
   const { details } = loaded;
+  const isOutsideCode = parseKupaOutsideCode(pairingCode) !== undefined;
+  const effectiveAccess = isOutsideCode ? "read-only" : access;
   const canApprove =
     armed &&
     pending === null &&
-    access !== null &&
-    resolveApprovalDecision({ code: pairingCode, access, details }) !== null;
-  // A code from "Use T3 Code in another app" names its level, so the page does not ask again.
+    effectiveAccess !== null &&
+    resolveApprovalDecision({ code: pairingCode, access: effectiveAccess, details }) !== null;
+  // A code from "Use Kupa Code in another app" names its level, so the page does not ask again.
   const codeAccess = parseMcpApprovalCode(pairingCode)?.access;
   const approveLevel = codeAccess ?? access;
 
@@ -271,7 +276,26 @@ export function McpConsent({
       <ConnectAgentHeading
         title={gt`Connect ${{ app: details.clientName }}`}
         description={
-          environmentLabel ? (
+          isOutsideCode ? (
+            environmentLabel ? (
+              <T>
+                This app wants to connect to{" "}
+                <span className="font-medium text-foreground">
+                  <Var>{environmentLabel}</Var>
+                </span>{" "}
+                (<Var>{details.environmentHost}</Var>) using the projects and actions chosen for
+                this code.
+              </T>
+            ) : (
+              <T>
+                This app wants to connect to{" "}
+                <span className="font-medium text-foreground">
+                  <Var>{details.environmentHost}</Var>
+                </span>{" "}
+                using the projects and actions chosen for this code.
+              </T>
+            )
+          ) : environmentLabel ? (
             <T>
               This agent wants to use the threads in every project on{" "}
               <span className="font-medium text-foreground">
@@ -361,7 +385,11 @@ export function McpConsent({
           </div>
         ) : null}
 
-        {codeAccess ? (
+        {isOutsideCode ? (
+          <p className="text-sm text-muted-foreground">
+            <T>Only the projects and actions chosen when this code was created will be shared.</T>
+          </p>
+        ) : codeAccess ? (
           <p className="text-sm">
             <span className="text-muted-foreground">
               <T context="access level">Access</T>
@@ -406,9 +434,11 @@ export function McpConsent({
           <Button disabled={!canApprove} type="submit">
             {pending === "approve"
               ? gt`Approving…`
-              : approveLevel === null
-                ? gt`Choose what it may do`
-                : gt`Approve ${{ level: messages(accessConfig[approveLevel].label) }}`}
+              : isOutsideCode
+                ? gt`Approve`
+                : approveLevel === null
+                  ? gt`Choose what it may do`
+                  : gt`Approve ${{ level: messages(accessConfig[approveLevel].label) }}`}
           </Button>
           <Button
             disabled={pending !== null}

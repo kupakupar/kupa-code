@@ -151,6 +151,7 @@ const ALL_SETTINGS_NAV_GROUPS: ReadonlyArray<SettingsNavGroup> = [
       "/settings/tools",
       "/settings/threads",
       "/settings/scheduled-tasks",
+      "/settings/access",
     ],
   },
   {
@@ -177,7 +178,6 @@ const ALL_SETTINGS_NAV_GROUPS: ReadonlyArray<SettingsNavGroup> = [
     folds: true,
     paths: [
       "/settings/connections",
-      "/settings/access",
       "/settings/secrets",
       "/settings/browser",
       "/settings/devices",

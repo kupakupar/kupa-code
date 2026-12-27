@@ -8855,6 +8855,8 @@
   "58be89b53188dea6": "To trwale czyści historię konwersacji tego wątku.",
   "2713f967f437f01d": "Nie udało się usunąć wątku",
   "2a75a0477e58f02c": ["Projekty: ", ["projects"]],
+  "4b7d44b709aa1ef2": ["Dostęp: ", ["access"]],
+  "27d189e1ab41bc78": "Adres lokalny",
   "055d31a92a3431ab": [["projects"], " · ", ["environments"]],
   "985e9f1dac7c604e": "Szukaj projektów",
   "c5411f9b4e5753a8": "Szukaj projektów...",
@@ -10415,6 +10417,35 @@
   "0c4ec0d50bf9f420": ["Zatwierdź ", ["level"]],
   "64a47e3d433dc74c": "Odrzucanie…",
   "1017e5f07acb58b8": "Zamknij tę stronę i rozpocznij logowanie ponownie ze swojego agenta.",
+  "ab86de68ff274778": [
+    "Ta aplikacja chce połączyć się z ",
+    {
+      "t": "span",
+      "i": 1,
+      "c": {
+        "i": 2,
+        "v": "v"
+      }
+    },
+    " (",
+    {
+      "i": 3,
+      "v": "v"
+    },
+    ") z użyciem projektów i działań wybranych dla tego kodu."
+  ],
+  "b369ef5b70d79947": [
+    "Ta aplikacja chce połączyć się z ",
+    {
+      "t": "span",
+      "i": 1,
+      "c": {
+        "i": 2,
+        "v": "v"
+      }
+    },
+    " z użyciem projektów i działań wybranych dla tego kodu."
+  ],
   "dfcb681be96b3254": [
     "Ten agent chce używać wątków w każdym projekcie na",
     " ",
@@ -10495,6 +10526,7 @@
     },
     " na tym komputerze."
   ],
+  "a68105b2d7a3bfaf": "Udostępnione zostaną wyłącznie projekty i działania wybrane podczas tworzenia tego kodu.",
   "49e3cf16b3ac3e5f": "Dostęp",
   "9699d255b374e215": "Co może robić",
   "86f5769278f5fa4d": "Poza tylko odczytem może uruchamiać wątki, wysyłać im wiadomości i zatrzymywać je, a żaden z nich nie może działać z uprawnieniami większymi niż wybrany tryb.",
@@ -14186,6 +14218,34 @@
   "1d1268c1a332a292": "Odlinkuj od tego wątku",
   "882a7614e3caa566": "Podlinkuj do tego wątku",
   "bdb2f1444e74c895": "Podlinkuj zgłoszenie do wątku",
+  "206728720d201ff0": "Tworzenie grup i zapraszanie członków",
+  "d98bc929b4758f65": "Tworzenie grup i zapraszanie",
+  "2b75885810437c1d": "Tworzenie nowych grup i dodawanie członków w wybranych projektach.",
+  "6b88f00feccce959": "Wysyłanie wiadomości",
+  "bb69500dd6f68df4": "Wysyłanie zadań do jednego członka lub do całej grupy.",
+  "d08debe2dcaf8f14": "Wstrzymywanie i wznawianie",
+  "d9342609ba0c0a98": "Wstrzymywanie i wznawianie",
+  "a74770b78d82df1c": "Wstrzymywanie aktywnych tur i wznawianie zakolejkowanych zadań.",
+  "7496255e62f2e373": [["actions"], " · do ", ["level"]],
+  "d0b08c0b7d824e1b": "Cały Kupa Code",
+  "8aba1d6ddb804f45": "1 projekt",
+  "c1231b32f9415bee": ["Projektów: ", ["count"]],
+  "64542a9202f3447e": "Usunięty projekt",
+  "5aedc8e4d0b6f39d": [["names"], " +", ["count"]],
+  "30d533ff90726e70": "Aplikacja i projekty",
+  "6ac4659212c5eac5": "Połącz",
+  "2706d0c6b4743147": [
+    "To urządzenie nie może wygenerować kodu logowania dla ",
+    ["environment"],
+    "."
+  ],
+  "be239ead1f1dea0c": [
+    "Nie udało się utworzyć kodu ograniczonego do projektów w ",
+    ["environment"],
+    ". Nic nie zostało wydane. Spróbuj ponownie."
+  ],
+  "7b09d067a61c15d1": "np. Lokalny asystent",
+  "f614e5361fb4dd2c": ["Wybrano ", ["count"], " / ", ["max"]],
   "0b5fd614f5e2d41c": "Otwarte",
   "aafd11c2573b140b": "Zamknięte",
   "80934a4c6acdae70": "Wszystkie",
@@ -14239,6 +14299,8 @@
   "3086b6040d9dca6a": "Co może aplikacja?",
   "b3ef59c48894e675": ["Co może ", ["app"], "?"],
   "d3be0244005cb3ff": "Uruchamia polecenia i edytuje pliki bez pytania",
+  "57cce1c43276033e": [["group"], " · ", ["member"], " (", ["level"], ")"],
+  "25ddc5d39f412af5": ["Oraz jeszcze ", ["count"], "."],
   "832bf164aa82a72b": [
     "To urządzenie wymaga uprawnienia Zarządzanie dostępem w ",
     ["environment"],
@@ -14290,6 +14352,26 @@
   "f4cc620c74b7b47e": "Pobieranie kodu…",
   "0a4bbc41d13b74eb": "Pobierz kod",
   "376ea36e2bc8b32e": "Nowy kod",
+  "a469185d35c8af1a": "Nazwa aplikacji",
+  "8cba8b6d04f68b98": "Widoczna przy wiadomościach tej aplikacji oraz w sekcji Udostępnianie i dostęp.",
+  "3a16e63273d7d383": "Projekty",
+  "ee15f8c72b92f326": "Ładowanie projektów…",
+  "208b6784c63a6b1f": "Najpierw dodaj projekt na tym komputerze, zanim połączysz zewnętrzną aplikację.",
+  "3e328d72008ce23c": [
+    "Można wybrać maksymalnie ",
+    {
+      "i": 1,
+      "v": "v"
+    },
+    " projektów."
+  ],
+  "b1d77803311bd949": "Udostępniane są tylko wybrane projekty; projekty dodane później pozostaną poza zakresem.",
+  "0423c978f7dabe8f": "Domyślnie tylko odczyt: podgląd grup, członków, publicznego postępu, kart zatwierdzeń i wyników.",
+  "47d5814a465788fc": "Najwyższy poziom uprawnień członków",
+  "d53986f381e9fab4": "Członkowie grupy działający powyżej tego poziomu nie mogą otrzymywać wiadomości ani poleceń z tej aplikacji.",
+  "bd3d2eea49d4e321": "Do części członków grupy nie da się wysłać",
+  "7cbe4cecc82a0296": "Ci członkowie działają powyżej wybranego poziomu, więc aplikacja nie będzie mogła do nich pisać ani nimi sterować:",
+  "15d210dffc062e91": "Aplikacje w chmurze",
   "1b458234866646f0": "Kod",
   "dc6557ee6c13281b": ["Wygasa ", ["time"], " · jednorazowe użycie"],
   "a25aa3b0fd78e5ae": ["Kopiuj ", ["label"]],
@@ -14305,6 +14387,8 @@
     },
     "."
   ],
+  "653e0c64c6047061": "Aplikacja na tym komputerze",
+  "de556908424182bb": "Połącz bezpośrednio przez localhost z wybranymi projektami i działaniami. Bez Kupa Connect.",
   "82b53d699f86a160": "Która aplikacja?",
   "9df5ffc1581d2291": "Coś innego…",
   "075d29f5f2849178": "Aplikacje, które wymagają własnego identyfikatora klienta, nie mogą się połączyć.",
@@ -14322,6 +14406,7 @@
     }
   ],
   "bf753d700be48474": "Kod wygasł.",
+  "2ed86ff089a3a2e3": "Dodaj ten adres jako serwer MCP OAuth w aplikacji, a gdy przeglądarka otworzy stronę zatwierdzania, wklej powyższy kod.",
   "1b5edbe56e62bc2c": "Otwórz poke.com/integrations/new.",
   "e9c8f29623ca868e": "Wklej adres URL i dodaj integrację.",
   "bf3820a32b27b806": "W Claude otwórz Customize, a następnie Connectors.",
@@ -17528,6 +17613,7 @@
   "dd89d1ad1667ec1e": ["Połączono od ", ["duration"]],
   "4c036a30f07c7caf": ["Ostatnio połączono ", ["time"]],
   "3590f38baae16865": "Jeszcze nie połączono.",
+  "19664df1b3a6ccd9": ["Wygasa ", ["time"]],
   "6926af8ef81aa40a": "Komputer stacjonarny",
   "e29138233134f2b1": "Telefon",
   "b496347fa0c25ab7": "Tablet",
@@ -17552,6 +17638,7 @@
   "a04b8b310b86dada": "Kopiuj tylko kod",
   "ee9a4237b04b3cf5": "Brak kodu QR dla tego punktu końcowego. Inne urządzenie skanujące link pętli zwrotnej wybrałoby samo siebie; zamiast tego skopiuj adres URL do użycia na tym komputerze.",
   "415be9664d98e332": "To urządzenie",
+  "342866ac699ffb88": "Zewnętrzna aplikacja",
   "ee9249732796c1e0": "Użyj w innej aplikacji (MCP)",
   "fd10d26cf062a1f3": "Utwórz link",
   "1565dfce5dec4b82": "Utwórz link parowania",

@@ -102,6 +102,9 @@ import {
 import { hasCloudPublicConfig } from "~/cloud/publicConfig";
 import { RemoveT3ConnectEnvironmentDialog } from "../clerk/RemoveT3ConnectEnvironmentDialog";
 import { authEnvironment } from "~/state/auth";
+import { useProjects } from "~/state/entities";
+import { useEnvironmentShellStatus } from "~/state/shell";
+import { isThreadRouteSnapshotAuthoritative } from "~/threadRoutes";
 import { environmentCatalog } from "~/connection/catalog";
 import {
   readEnvironmentScope,
@@ -1186,6 +1189,14 @@ This forgets its pairing, credentials, and cached threads here. Switch it off in
   const newestPairingLink = visibleDesktopPairingLinks.find(
     (pairingLink) => pairingLink.id === newestPairingLinkId,
   );
+  const allProjects = useProjects();
+  const accessShellStatus = useEnvironmentShellStatus(accessEnvironmentId);
+  const accessProjectsLoaded = isThreadRouteSnapshotAuthoritative(accessShellStatus);
+  const accessProjectNamesById = new Map(
+    allProjects
+      .filter((project) => project.environmentId === accessEnvironmentId)
+      .map((project) => [project.id, project.title] as const),
+  );
   const renderPairingClientsList = (
     pairingLinks: typeof visibleDesktopPairingLinks,
     clientSessions: typeof desktopClientSessions,
@@ -1205,6 +1216,8 @@ This forgets its pairing, credentials, and cached threads here. Switch it off in
       onRevokePairingLink={handleRevokeDesktopPairingLink}
       onRevokeClientSession={requestRevokeClientSession}
       canRevoke={canWriteAccess}
+      projectNamesById={accessProjectNamesById}
+      projectsLoaded={accessProjectsLoaded}
     />
   );
   const renderAuthorizedClients = () => (

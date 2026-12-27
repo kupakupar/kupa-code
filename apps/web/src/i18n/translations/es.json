@@ -8077,6 +8077,8 @@
   "58be89b53188dea6": "Esto borra de forma permanente el historial de conversación de este hilo.",
   "2713f967f437f01d": "No se pudo eliminar el hilo",
   "2a75a0477e58f02c": ["Proyectos: ", ["projects"]],
+  "4b7d44b709aa1ef2": ["Acceso: ", ["access"]],
+  "27d189e1ab41bc78": "Dirección local",
   "055d31a92a3431ab": [["projects"], " · ", ["environments"]],
   "985e9f1dac7c604e": "Buscar proyectos",
   "c5411f9b4e5753a8": "Buscar proyectos...",
@@ -9423,6 +9425,35 @@
   "0c4ec0d50bf9f420": ["Aprobar ", ["level"]],
   "64a47e3d433dc74c": "Denegando…",
   "1017e5f07acb58b8": "Cierra esta página y vuelve a iniciar sesión desde tu agente.",
+  "ab86de68ff274778": [
+    "Esta aplicación quiere conectarse a ",
+    {
+      "t": "span",
+      "i": 1,
+      "c": {
+        "i": 2,
+        "v": "v"
+      }
+    },
+    " (",
+    {
+      "i": 3,
+      "v": "v"
+    },
+    ") usando solo los proyectos y acciones elegidos para este código."
+  ],
+  "b369ef5b70d79947": [
+    "Esta aplicación quiere conectarse a ",
+    {
+      "t": "span",
+      "i": 1,
+      "c": {
+        "i": 2,
+        "v": "v"
+      }
+    },
+    " usando solo los proyectos y acciones elegidos para este código."
+  ],
   "dfcb681be96b3254": [
     "Este agente quiere usar los hilos de todos los proyectos de",
     " ",
@@ -9503,6 +9534,7 @@
     },
     " en esta máquina."
   ],
+  "a68105b2d7a3bfaf": "Solo se compartirán los proyectos y acciones elegidos al crear este código.",
   "49e3cf16b3ac3e5f": "Acceso",
   "9699d255b374e215": "Lo que puede hacer",
   "86f5769278f5fa4d": "Además de leer, puede iniciar, enviar mensajes a y detener hilos, y ninguno puede ejecutarse con más permisos que el modo que elijas.",
@@ -13061,6 +13093,34 @@
   "1d1268c1a332a292": "Desvincular de este hilo",
   "882a7614e3caa566": "Vincular a este hilo",
   "bdb2f1444e74c895": "Vincular la issue a un hilo",
+  "206728720d201ff0": "Crear grupos e invitar miembros",
+  "d98bc929b4758f65": "Crear grupos e invitar",
+  "2b75885810437c1d": "Crear nuevos grupos y añadir miembros en los proyectos seleccionados.",
+  "6b88f00feccce959": "Enviar mensajes",
+  "bb69500dd6f68df4": "Enviar tareas a un miembro o difundirlas a un grupo.",
+  "d08debe2dcaf8f14": "Pausar y reanudar",
+  "d9342609ba0c0a98": "Pausar y reanudar",
+  "a74770b78d82df1c": "Pausar turnos en ejecución y reanudar trabajos en cola.",
+  "7496255e62f2e373": [["actions"], " · hasta ", ["level"]],
+  "d0b08c0b7d824e1b": "Todo Kupa Code",
+  "8aba1d6ddb804f45": "1 proyecto",
+  "c1231b32f9415bee": [["count"], " proyectos"],
+  "64542a9202f3447e": "Proyecto eliminado",
+  "5aedc8e4d0b6f39d": [["names"], " +", ["count"]],
+  "30d533ff90726e70": "App y proyectos",
+  "6ac4659212c5eac5": "Conectar",
+  "2706d0c6b4743147": [
+    "Este dispositivo no puede emitir un código de acceso para ",
+    ["environment"],
+    "."
+  ],
+  "be239ead1f1dea0c": [
+    "No se pudo crear un código limitado por proyecto en ",
+    ["environment"],
+    ". No se emitió nada. Inténtalo de nuevo."
+  ],
+  "7b09d067a61c15d1": "p. ej., Asistente local",
+  "f614e5361fb4dd2c": [["count"], " / ", ["max"], " seleccionados"],
   "0b5fd614f5e2d41c": "Abierta",
   "aafd11c2573b140b": "Cerrada",
   "80934a4c6acdae70": "Todas",
@@ -13112,6 +13172,8 @@
   "3086b6040d9dca6a": "¿Qué puede hacer la app?",
   "b3ef59c48894e675": ["¿Qué puede hacer ", ["app"], "?"],
   "d3be0244005cb3ff": "Ejecuta comandos y edita archivos sin preguntar",
+  "57cce1c43276033e": [["group"], " · ", ["member"], " (", ["level"], ")"],
+  "25ddc5d39f412af5": ["Y ", ["count"], " más."],
   "832bf164aa82a72b": [
     "Este dispositivo necesita el permiso Gestionar acceso en ",
     ["environment"],
@@ -13167,6 +13229,26 @@
   "f4cc620c74b7b47e": "Obteniendo el código…",
   "0a4bbc41d13b74eb": "Obtener código",
   "376ea36e2bc8b32e": "Código nuevo",
+  "a469185d35c8af1a": "Nombre de la aplicación",
+  "8cba8b6d04f68b98": "Se muestra en los mensajes que envía esta aplicación y en Uso compartido y acceso.",
+  "3a16e63273d7d383": "Proyectos",
+  "ee15f8c72b92f326": "Cargando proyectos…",
+  "208b6784c63a6b1f": "Añade un proyecto en este equipo antes de conectar una aplicación externa.",
+  "3e328d72008ce23c": [
+    "Se pueden seleccionar hasta ",
+    {
+      "i": 1,
+      "v": "v"
+    },
+    " proyectos."
+  ],
+  "b1d77803311bd949": "Solo se comparten los proyectos seleccionados; los que añadas después quedarán fuera.",
+  "0423c978f7dabe8f": "Solo lectura por defecto: puede ver grupos, miembros, progreso público, tarjetas de aprobación y resultados.",
+  "47d5814a465788fc": "Nivel máximo de permiso de miembro alcanzable",
+  "d53986f381e9fab4": "Los miembros del grupo con un nivel superior no podrán recibir mensajes ni control de esta aplicación.",
+  "bd3d2eea49d4e321": "No se puede llegar a algunos miembros del grupo",
+  "7cbe4cecc82a0296": "Estos miembros operan por encima del nivel elegido, por lo que esta aplicación no podrá enviarles mensajes ni controlarlos:",
+  "15d210dffc062e91": "Aplicaciones en la nube",
   "1b458234866646f0": "Código",
   "dc6557ee6c13281b": ["Caduca ", ["time"], " · un solo uso"],
   "a25aa3b0fd78e5ae": ["Copiar ", ["label"]],
@@ -13182,6 +13264,8 @@
     },
     "."
   ],
+  "653e0c64c6047061": "Una aplicación en este equipo",
+  "de556908424182bb": "Conéctala directamente por localhost con proyectos y acciones elegidos. Sin Kupa Connect.",
   "82b53d699f86a160": "¿Qué app?",
   "9df5ffc1581d2291": "Otra…",
   "075d29f5f2849178": "Las apps que requieren su propio client ID no pueden conectarse.",
@@ -13199,6 +13283,7 @@
     }
   ],
   "bf753d700be48474": "El código caducó.",
+  "2ed86ff089a3a2e3": "Añade esta dirección como servidor MCP OAuth en tu aplicación y pega el código anterior cuando se abra la página de aprobación en el navegador.",
   "1b5edbe56e62bc2c": "Abre poke.com/integrations/new.",
   "e9c8f29623ca868e": "Pega la URL y añade la integración.",
   "bf3820a32b27b806": "En Claude, abre Personalizar y luego Conectores.",
@@ -16138,6 +16223,7 @@
   "dd89d1ad1667ec1e": ["Conectado durante ", ["duration"]],
   "4c036a30f07c7caf": ["Última conexión a las ", ["time"]],
   "3590f38baae16865": "Aún no se ha conectado.",
+  "19664df1b3a6ccd9": ["Caduca ", ["time"]],
   "6926af8ef81aa40a": "Escritorio",
   "e29138233134f2b1": "Móvil",
   "b496347fa0c25ab7": "Tableta",
@@ -16162,6 +16248,7 @@
   "a04b8b310b86dada": "Copiar solo el código",
   "ee9a4237b04b3cf5": "No hay QR para este endpoint. Otro dispositivo que escanee un enlace de loopback se conectaría a sí mismo; copia la URL para usarla en esta máquina.",
   "415be9664d98e332": "Este dispositivo",
+  "342866ac699ffb88": "Aplicación externa",
   "ee9249732796c1e0": "Usar en otra app (MCP)",
   "fd10d26cf062a1f3": "Crear enlace",
   "1565dfce5dec4b82": "Crear enlace de emparejamiento",
