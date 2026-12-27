@@ -1508,7 +1508,12 @@ function timelineItem(input: {
     ...(message?.senderThreadId === undefined ? {} : { senderThreadId: message.senderThreadId }),
     ...(handoff &&
     handoff.original.threadId === message?.threadId &&
-    handoff.original.userMessageId === message.id
+    (handoff.original.userMessageId === message.id ||
+      (message.queuedPeer !== undefined &&
+        message.id.startsWith(GROUP_MESSAGE_ID) &&
+        activity.type === "user_message" &&
+        activity.inputIntent === "queued_turn" &&
+        activity.nodeId === handoff.original.rootNodeId))
       ? {
           handoff: {
             receivedAt: DateTime.formatIso(message.createdAt),

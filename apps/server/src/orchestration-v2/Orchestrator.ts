@@ -80,6 +80,8 @@ import {
   orchestrationV2RunWorkStartedAt,
   ProviderInstanceId,
   PROVIDER_SEND_TURN_MAX_INPUT_CHARS,
+  withMessageSenderNote,
+  getProviderAttachmentLimitError,
   ProviderInteractionMode,
   isRuntimeModeAbove,
   resolveProviderInstanceEnabled,
@@ -266,6 +268,7 @@ import {
   canShareGroup,
   GroupDeliveryRefused,
   GroupSendGuard,
+  isActiveGroupMember,
   newGroupFor,
 } from "./threadGroups.ts";
 import * as UserGroupDelivery from "../collaboration/UserGroupDelivery.ts";
@@ -2661,6 +2664,83 @@ const makeOrchestrator = Effect.fn("orchestrationV2.Orchestrator.layer")(functio
     },
   );
 
+  const peerInGroup = Effect.fnUntraced(function* (
+    thread: OrchestrationV2AppThread,
+    senderId: ThreadId,
+  ) {
+    const groupId = thread.group?.id;
+    if (
+      !groupId ||
+      senderId === thread.id ||
+      !isActiveGroupMember(thread, thread.projectId, groupId)
+    )
+      return false;
+    // Batching is optional. If membership cannot be confirmed, keep the original queue.
+    const sender = yield* projectionStore
+      .findThread(senderId)
+      .pipe(Effect.orElseSucceed(() => null));
+    return (
+      sender !== null &&
+      isActiveGroupMember(sender, thread.projectId, groupId) &&
+      exceededDispatchModeLimit(sender, thread) === undefined
+    );
+  });
+
+  const queuedPeerTail = Effect.fnUntraced(function* (
+    projection: OrchestrationV2ThreadProjection,
+    first: OrchestrationV2Run,
+  ) {
+    const { thread } = projection;
+    const queue = queuedRunsInDeliveryOrder(projection);
+    if (queue.length < 2 || queue[0]?.id !== first.id) return [];
+    const messages = new Map(projection.messages.map((message) => [message.id, message]));
+    const retained = new Set(
+      projection.turnItems.filter((item) => item.type === "user_message").map((item) => item.runId),
+    );
+    const senders = new Set<ThreadId>();
+    const tail: Array<{ run: OrchestrationV2Run; message: OrchestrationV2ConversationMessage }> =
+      [];
+    let remaining = 16_000;
+    const attachments: Array<OrchestrationV2ConversationMessage["attachments"][number]> = [];
+    for (const run of queue.slice(0, 6)) {
+      const message = messages.get(run.userMessageId);
+      if (
+        !message?.queuedPeer ||
+        message.queuedPeer.projectId !== thread.projectId ||
+        message.queuedPeer.groupId !== thread.group?.id ||
+        message.queuedPeer.runtimeMode !== thread.runtimeMode ||
+        message.queuedPeer.interactionMode !== thread.interactionMode ||
+        !message.senderThreadId ||
+        message.runId !== run.id ||
+        !message.followsThreadSelection ||
+        message.context?.records.length ||
+        run.queueHeld ||
+        retained.has(run.id) ||
+        !modelSelectionsEqual(first.modelSelection, run.modelSelection) ||
+        !projection.nodes.some((node) => node.id === run.rootNodeId && node.status === "pending") ||
+        !projection.attempts.some(
+          (attempt) =>
+            attempt.id === run.activeAttemptId &&
+            attempt.reason === "initial" &&
+            attempt.status === "pending",
+        )
+      )
+        break;
+      const text = withMessageSenderNote(message, message.text);
+      // Commands and skill mentions must stay at the beginning of their own prompt.
+      if (text === message.text) break;
+      remaining -= expandAssistantCitationsForProvider(text).length + 2;
+      attachments.push(...message.attachments);
+      if (remaining < 0 || getProviderAttachmentLimitError(attachments)) break;
+      if (!senders.has(message.senderThreadId)) {
+        if (!(yield* peerInGroup(thread, message.senderThreadId))) break;
+        senders.add(message.senderThreadId);
+      }
+      if (run.id !== first.id) tail.push({ run, message });
+    }
+    return tail;
+  });
+
   const failQueuedRunStart = Effect.fn("Orchestrator.failQueuedRunStart")(function* (
     threadId: ThreadId,
     cause: unknown,
@@ -3519,9 +3599,12 @@ const makeOrchestrator = Effect.fn("orchestrationV2.Orchestrator.layer")(functio
           queueDelivery,
         ),
       };
-      const userTurnItem: OrchestrationV2TurnItem = {
-        ...(legacyQueuedTurnItem ?? {
-          id: idAllocator.derive.userTurnItem({ messageId: queuedMessage.id }),
+      const queuedItem = (
+        message: OrchestrationV2ConversationMessage,
+        index: number,
+      ): OrchestrationV2TurnItem => ({
+        ...((index === 0 ? legacyQueuedTurnItem : undefined) ?? {
+          id: idAllocator.derive.userTurnItem({ messageId: message.id }),
           threadId,
           runId: queuedRun.id,
           nodeId: rootNodeId,
@@ -3529,31 +3612,27 @@ const makeOrchestrator = Effect.fn("orchestrationV2.Orchestrator.layer")(functio
           providerTurnId: null,
           nativeItemRef: null,
           parentItemId: null,
-          ordinal: ordinal * 100,
+          ordinal: ordinal * 100 + index,
           status: "completed",
           title: null,
           type: "user_message",
-          messageId: queuedMessage.id,
-          text: queuedMessage.text,
-          attachments: queuedMessage.attachments,
-          ...(queuedMessage.context ? { context: queuedMessage.context } : {}),
-          createdBy: queuedMessage.createdBy,
-          creationSource: queuedMessage.creationSource,
-          ...(queuedMessage.scheduledTaskId === undefined
+          messageId: message.id,
+          text: message.text,
+          attachments: message.attachments,
+          ...(message.context ? { context: message.context } : {}),
+          createdBy: message.createdBy,
+          creationSource: message.creationSource,
+          ...(message.scheduledTaskId === undefined
             ? {}
-            : { scheduledTaskId: queuedMessage.scheduledTaskId }),
-          ...(queuedMessage.senderThreadId === undefined
+            : { scheduledTaskId: message.scheduledTaskId }),
+          ...(message.senderThreadId === undefined
             ? {}
-            : { senderThreadId: queuedMessage.senderThreadId }),
-          ...(queuedMessage.linkedSender === undefined
+            : { senderThreadId: message.senderThreadId }),
+          ...(message.linkedSender === undefined ? {} : { linkedSender: message.linkedSender }),
+          ...(message.outsideSender === undefined ? {} : { outsideSender: message.outsideSender }),
+          ...(message.idleCompaction === undefined
             ? {}
-            : { linkedSender: queuedMessage.linkedSender }),
-          ...(queuedMessage.outsideSender === undefined
-            ? {}
-            : { outsideSender: queuedMessage.outsideSender }),
-          ...(queuedMessage.idleCompaction === undefined
-            ? {}
-            : { idleCompaction: queuedMessage.idleCompaction }),
+            : { idleCompaction: message.idleCompaction }),
         }),
         ...(freshContext ? { freshContext: true } : {}),
         providerThreadId: queuedProviderThread.id,
@@ -3562,8 +3641,39 @@ const makeOrchestrator = Effect.fn("orchestrationV2.Orchestrator.layer")(functio
         startedAt: now,
         completedAt: now,
         updatedAt: now,
-        ...(activeHandoff === null ? modelSwitchSince(projection, queuedRun.modelSelection) : {}),
-      };
+        ...(index === 0 && activeHandoff === null
+          ? modelSwitchSince(projection, queuedRun.modelSelection)
+          : {}),
+      });
+      const userTurnItem = queuedItem(queuedMessage, 0);
+      const peers =
+        queuedMessage.queuedPeer &&
+        queueDelivery === "automatic-queue" &&
+        options?.queuedRunId === undefined &&
+        !options?.userStarted
+          ? yield* queuedPeerTail(projection, storedQueuedRun)
+          : [];
+      // Retire only the unused execution slots. The original message IDs point at the
+      // shared run, so waits and receipt replays follow it just as for Send now.
+      const joined: Array<Omit<OrchestrationV2DomainEvent, "id">> = [];
+      for (const [index, { run, message }] of peers.entries()) {
+        const target = {
+          threadId,
+          runId: queuedRun.id,
+          nodeId: rootNodeId,
+          providerInstanceId: queuedRun.providerInstanceId,
+          occurredAt: now,
+        };
+        joined.push(
+          ...queuedRunCancellationEvents(projection, run, now),
+          {
+            ...target,
+            type: "message.updated",
+            payload: { ...message, runId: queuedRun.id, nodeId: rootNodeId, updatedAt: now },
+          },
+          { ...target, type: "turn-item.updated", payload: queuedItem(message, index + 1) },
+        );
+      }
       const handoffTurnItem: OrchestrationV2TurnItem | null =
         activeHandoff === null
           ? null
@@ -3793,6 +3903,7 @@ const makeOrchestrator = Effect.fn("orchestrationV2.Orchestrator.layer")(functio
               yield* notificationTasks(threadId, queuedMessage, projection.subagents),
             ),
           },
+          ...joined,
           {
             type: "run.updated",
             threadId,
@@ -9553,7 +9664,39 @@ const makeOrchestrator = Effect.fn("orchestrationV2.Orchestrator.layer")(functio
         startedAt: null,
         completedAt: null,
       };
+      const { thread } = projection;
+      const queuedPeer =
+        thread.group &&
+        command.createdBy === "agent" &&
+        command.creationSource === "mcp" &&
+        command.senderThreadId &&
+        !command.linkedSender &&
+        !command.outsideSender &&
+        !command.scheduledTaskId &&
+        !notification &&
+        !delegatedCompletion &&
+        !command.steerFollowUpOfRunId &&
+        !command.sourcePlanRef &&
+        !command.idleCompaction &&
+        !queuedRunStop &&
+        followsThreadSelection &&
+        !run.freshContext &&
+        !run.outputSchema &&
+        !run.steerWhenReadyRunId &&
+        !run.delegatedTaskId &&
+        !run.restartContinuationOfRunId &&
+        !run.manualContinuationOfRunId &&
+        !run.usageLimitContinuationOfRunId &&
+        (yield* peerInGroup(thread, command.senderThreadId))
+          ? {
+              projectId: thread.projectId,
+              groupId: thread.group.id,
+              runtimeMode: thread.runtimeMode,
+              interactionMode: thread.interactionMode,
+            }
+          : undefined;
       const message: OrchestrationV2ConversationMessage = {
+        ...(queuedPeer ? { queuedPeer } : {}),
         createdBy: command.createdBy,
         creationSource: command.creationSource,
         ...(command.scheduledTaskId === undefined

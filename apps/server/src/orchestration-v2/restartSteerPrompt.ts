@@ -1,6 +1,7 @@
 import {
   type OrchestrationV2ConversationMessage,
   type OrchestrationV2RunAttempt,
+  type OrchestrationV2TurnItem,
   withMessageSenderNote,
 } from "@t3tools/contracts";
 import type { ProviderAdapterSessionRuntime } from "@t3tools/provider-core/server/ProviderAdapter";
@@ -17,6 +18,7 @@ export const restartSteerPrompt = Effect.fn("ProviderTurnStartService.restartSte
     readonly attempt: OrchestrationV2RunAttempt;
     readonly attempts: ReadonlyArray<OrchestrationV2RunAttempt>;
     readonly providerMessage: OrchestrationV2ConversationMessage;
+    readonly turnItems: ReadonlyArray<OrchestrationV2TurnItem>;
     readonly manualResume: boolean;
     readonly session: ProviderAdapterSessionRuntime;
   }) {
@@ -53,7 +55,29 @@ export const restartSteerPrompt = Effect.fn("ProviderTurnStartService.restartSte
             )
             .toSorted((a, b) => a.ordinal - b.ordinal)
         : [];
-    const promptMessages = [...carriedSteers, providerMessage];
+    // The same committed prompts reach a retry before acceptance. A later steering
+    // restart uses a new prompt and must not send an already accepted batch again.
+    const batchItems =
+      !providerMessage.queuedPeer || !providerMessage.runId
+        ? []
+        : providerMessage.runId === attempt.runId
+          ? input.turnItems
+          : (yield* store.getThreadRecords(providerMessage.threadId, ["turnItems"], {
+              turnItemTypes: ["user_message"],
+              turnItemRunIds: [providerMessage.runId],
+            })).turnItems;
+    const peers = batchItems
+      .flatMap((item) =>
+        item.type === "user_message" &&
+        item.inputIntent === "queued_turn" &&
+        item.runId === providerMessage.runId &&
+        item.nodeId === providerMessage.nodeId &&
+        item.messageId !== providerMessage.id
+          ? [withMessageReferences(item, input.session, false)]
+          : [],
+      )
+      .toSorted((a, b) => a.ordinal - b.ordinal);
+    const promptMessages = [...carriedSteers, providerMessage, ...peers];
     const promptText = promptMessages
       .map((part, index) => {
         const text = withMessageSenderNote(

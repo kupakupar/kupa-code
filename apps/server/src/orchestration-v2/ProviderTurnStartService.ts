@@ -234,7 +234,11 @@ export const findBaselineSourceOrdinal = Effect.fn("findBaselineSourceOrdinal")(
       previous.status === "cancelled" && previous.checkpointId === null
         ? yield* readPrompt(previous.userMessageId)
         : null;
-    if (prompt?.type === "user_message" && prompt.inputIntent === "promoted_queued_to_steer") {
+    if (
+      prompt?.type === "user_message" &&
+      (prompt.inputIntent === "promoted_queued_to_steer" ||
+        (prompt.inputIntent === "queued_turn" && prompt.runId !== previous.id))
+    ) {
       owners.push(prompt.runId);
       continue;
     }
@@ -1857,6 +1861,7 @@ export const layer: Layer.Layer<
         attempt,
         attempts: projection.attempts,
         providerMessage: promptMessage,
+        turnItems: projection.turnItems,
         manualResume,
         session,
       }).pipe(Effect.provideService(ProjectionStore.ProjectionStoreV2, projectionStore));
