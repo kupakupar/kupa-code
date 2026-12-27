@@ -61,6 +61,13 @@ model.
   picks its own modes, so only a caller at the broadest mode a thread may run in here (full access,
   or an administrator's ceiling below it) can start or change runs, change what workflows store, or
   read webhook paths. Narrower callers can still read runs.
+- **A `KupaOutsideGrant` narrows an MCP client to projects, actions and this computer.** It sees only
+  the `kupa_*` tools: a new tool is denied to it until it checks the grant, instead of every existing
+  tool having to learn about projects. The person picks the grant in the app and a `GROUP-…` code
+  carries it, because the consent page opens in a browser that may never have signed in and must not
+  list project names. Its token has its own version, so an older server refuses it rather than
+  reading it as access to the whole environment. Approvals and questions stay the person's: a grant
+  can show them and has no action that answers them.
 - **A project's worktree layout commands run only as a person approved them.** The commands come
   from the project folder's `t3.json` and run as the server's OS user, so each runs only after a
   client session holding `terminal:operate` approved its exact text for that project.

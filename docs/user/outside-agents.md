@@ -25,6 +25,23 @@ Open the command palette (`Cmd/Ctrl+K`) and run **Use T3 Code in another app (MC
   ```
 - **ChatGPT / other OAuth MCP clients**: Add a custom remote MCP server pointing to `https://<environment-address>/mcp` with **OAuth** authentication (no client ID or secret needed).
 
+## Run a group from an app on this computer
+
+An app on the same computer can create a group, invite members, message them and follow the results while Kupa Code stays in the background. It needs no Kupa Connect, and it reaches only the projects you pick.
+
+1. Open **Settings → Sharing & access**, choose the app on this computer, and give it a name. Its messages show in the group under that name.
+2. Pick the projects and what it may do. Reading is always included. **Make groups and invite members**, **send messages**, and **pause and resume** are separate choices.
+3. If it may do more than read, pick the highest permission mode it may reach. It cannot message a member that runs above that mode.
+4. Add the address to the app as an MCP server with OAuth, and paste the one-time `GROUP-…` code when it asks you to sign in. This is the only step that needs a browser window.
+
+What such an app cannot do:
+
+- See or change any other project, or use this environment from another computer.
+- Approve a request or answer a question. It can see that one is waiting; you decide it in Kupa Code.
+- Run commands, read files or settings, or read an agent's private reasoning.
+
+Repeating a request with the same `clientRequestId` never sends a message twice; it only reaches members that were missed. To change what an app may do, revoke it and connect it again.
+
 ## Approve access and permissions
 
 The first time an outside agent connects, approve its sign-in page (via your T3 Connect account, an already-authorized browser, or a one-time pairing code from **Settings → Sharing & access** / `t3 auth pairing create`).
