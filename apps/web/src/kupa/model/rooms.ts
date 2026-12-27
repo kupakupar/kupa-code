@@ -15,6 +15,7 @@ import {
   withQuote,
 } from "@t3tools/shared/groupQuote";
 import { resolveT3McpToolId } from "@t3tools/shared/kupaToolPresentation";
+import * as DateTime from "effect/DateTime";
 import * as Predicate from "effect/Predicate";
 
 import type { ChatAttachment, ChatMessage } from "~/types";
@@ -618,7 +619,9 @@ function addressedPeer(text: string, targets: ReadonlyArray<MentionTarget>) {
 
 /** What one run has had from a peer so far: a message it was sent, what it read in their chat. */
 interface HeardFrom {
-  readonly message?: ChatMessage;
+  /** The last message it was sent. None after several at once: a reply can be to any of them. */
+  readonly message?: ChatMessage | undefined;
+  readonly deliveredAt?: number | undefined;
   /** When it last looked at the newest messages. */
   readonly lookedAt?: string | undefined;
   /** The items it has opened by id since then. */
@@ -644,6 +647,18 @@ function readChat(item: WorkLogEntry["structuredPayload"], environmentId: Enviro
     itemId: "itemId" in args && typeof args.itemId === "string" ? args.itemId : undefined,
     paged: "beforePosition" in args || "afterPosition" in args,
   };
+}
+
+/** Messages that waited together start one run, and then carry the same start time. */
+function afterDelivery(
+  earlier: HeardFrom | undefined,
+  message: ChatMessage,
+  { projectedItem }: Extract<TimelineEntry, { kind: "message" }>,
+): HeardFrom {
+  const startedAt = projectedItem?.item.startedAt;
+  const deliveredAt = startedAt ? DateTime.toEpochMillis(startedAt) : undefined;
+  const together = deliveredAt !== undefined && deliveredAt === earlier?.deliveredAt;
+  return { message: together ? undefined : message, deliveredAt };
 }
 
 /** A page of older messages says nothing about which one a reply is to, so it ends the last look. */
@@ -902,7 +917,11 @@ export function mergeGroupTimeline(
           message.outsideSender === undefined &&
           message.linkedSender === undefined
         )
-          hear(message.runId, author.key, { message });
+          hear(
+            message.runId,
+            author.key,
+            afterDelivery(heard.get(message.runId)?.get(author.key), message, entry),
+          );
         placeMessage(sortAt, sender, message, {
           memberKey,
           messageId: message.id,

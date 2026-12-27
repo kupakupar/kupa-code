@@ -9,6 +9,7 @@ import {
   ThreadId,
 } from "@t3tools/contracts";
 import { GROUP_MESSAGE_ID, GROUP_REPLY_ID } from "@t3tools/shared/groupQuote";
+import * as DateTime from "effect/DateTime";
 import { describe, expect, it } from "vite-plus/test";
 
 import { deriveTimelineEntriesFromVisibleTurnItems, type TimelineEntry } from "~/session-logic";
@@ -563,6 +564,40 @@ describe("mergeGroupTimeline", () => {
     // Another chat, or the same id on another machine, says nothing about this member.
     for (const input of [{ threadId: "other" }, { threadId, environmentId: "elsewhere" }])
       expect(readBy([input])).toBe(sentToIt);
+  });
+
+  it("quotes no message when several from one peer started the run together", () => {
+    const [receiver, codex] = groupOf("Claude", "Codex").members;
+    const runId = RunId.make("batch");
+    const sent = (id: string, second: number, startedAt: string) =>
+      ({
+        ...message(id, second, {
+          runId,
+          createdBy: "agent",
+          senderThreadId: codex!.threadRef.threadId,
+        }),
+        projectedItem: {
+          item: { id, type: "user_message", startedAt: DateTime.makeUnsafe(startedAt) },
+        },
+      }) as unknown as TimelineEntry;
+    const quoted = (secondStartedAt: string) => {
+      const items = mergeGroupTimeline([
+        { member: codex!, entries: [], queued: [] },
+        {
+          member: receiver!,
+          entries: [
+            sent("message:mcp:1", 1, "2026-01-01T00:00:05.000Z"),
+            sent("message:mcp:2", 2, secondStartedAt),
+            message("answer", 9, { runId, role: "assistant", text: "Codex 说得对" }),
+          ],
+          queued: [],
+        },
+      ]);
+      const reply = items.find(({ kind }) => kind === "reply");
+      return reply?.kind === "reply" ? reply.peerQuote?.itemId : null;
+    };
+    expect(quoted("2026-01-01T00:00:05.000Z")).toBeUndefined();
+    expect(quoted("2026-01-01T00:00:07.000Z")).toBe(`${receiver!.key}:message:mcp:2`);
   });
 
   it("does not pull a quote across group or project boundaries", () => {
