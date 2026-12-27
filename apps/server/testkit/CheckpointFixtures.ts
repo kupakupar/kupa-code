@@ -21,9 +21,19 @@ import * as Layer from "effect/Layer";
 import * as Stream from "effect/Stream";
 
 import * as CheckpointStore from "../src/checkpointing/CheckpointStore.ts";
+import * as CheckpointService from "../src/orchestration-v2/CheckpointService.ts";
 import * as WorkspaceFolders from "../src/workspace/WorkspaceFolders.ts";
 import { CodexProviderCapabilities } from "../src/orchestration-v2/Adapters/CodexAdapterSupport.ts";
 import { TEST_PROVIDER_DRIVER, TEST_PROVIDER_INSTANCE_ID } from "./PersistenceFixtures.ts";
+
+/** Where a scope that began on this version keeps one checkpoint. */
+export const checkpointRefForScopeOrdinal = (input: {
+  readonly scopeId: CheckpointScopeId;
+  readonly ordinalWithinScope: number;
+}) =>
+  Effect.map(CheckpointService.checkpointRefPrefixesForScope(input.scopeId), ([prefix]) =>
+    CheckpointService.checkpointOrdinalRef(prefix, input.ordinalWithinScope),
+  );
 
 export function makeCheckpointScope(
   threadId: ThreadId,
@@ -156,6 +166,7 @@ export function checkpointStoreTestLayer(
     resolveCleanHead: () => Effect.succeed(null),
     captureHeadCheckpoint: unused("CheckpointStore.captureHeadCheckpoint"),
     hasCheckpointRef: () => Effect.succeed(false),
+    hasCheckpointRefsUnder: () => Effect.succeed(false),
     copyCheckpointRef: () => Effect.succeed(false),
     copyCheckpointRefIfUnchanged: () => Effect.succeed(false),
     restoreCheckpoint: unused("CheckpointStore.restoreCheckpoint"),

@@ -7,6 +7,7 @@ import type * as Path from "effect/Path";
 import * as Schema from "effect/Schema";
 
 import type * as VcsDriver from "./VcsDriver.ts";
+import { LEGACY_CHECKPOINT_REFS_PREFIX } from "./VcsDriver.ts";
 import * as VcsProcess from "./VcsProcess.ts";
 
 /**
@@ -14,7 +15,8 @@ import * as VcsProcess from "./VcsProcess.ts";
  * `git add` trusts the stat data of files it already hashed instead of rehashing every untracked
  * or modified file. The index lives in the common Git directory, never in the worktree.
  */
-const DIRECTORY = "t3-checkpoint-indexes";
+const DIRECTORY = "kupa-checkpoint-indexes";
+const LEGACY_DIRECTORY = "t3-checkpoint-indexes";
 // Archived threads stop capturing; their indexes age out instead of waiting for a delete.
 const IDLE_MS = 14 * 24 * 60 * 60 * 1000;
 const MAX_INDEXES = 32;
@@ -48,8 +50,12 @@ const hex = (value: string) => (Hash.string(value) >>> 0).toString(16).padStart(
 /** Names every capture index of a scope, whatever folder it captured. */
 export const scopeDirectoryPrefix = (scopeRefPrefix: string) => `${hex(scopeRefPrefix)}-`;
 
-export const storeRoot = (path: Path.Path, gitCommonDir: string) =>
-  path.join(gitCommonDir, DIRECTORY);
+/** A scope from before the rename keeps its index beside the ones it already has. */
+export const storeRoot = (path: Path.Path, gitCommonDir: string, scopeRefPrefix: string) =>
+  path.join(
+    gitCommonDir,
+    scopeRefPrefix.startsWith(`${LEGACY_CHECKPOINT_REFS_PREFIX}/`) ? LEGACY_DIRECTORY : DIRECTORY,
+  );
 
 /** Removes the capture indexes of scopes whose refs were deleted. */
 export const removeForScopes = Effect.fn("GitVcsDriver.checkpoints.removeCaptureIndexes")(
@@ -59,16 +65,21 @@ export const removeForScopes = Effect.fn("GitVcsDriver.checkpoints.removeCapture
     gitCommonDir: string,
     scopeRefPrefixes: Iterable<string>,
   ) {
-    const root = storeRoot(path, gitCommonDir);
-    const prefixes = [...scopeRefPrefixes].map(scopeDirectoryPrefix);
-    const entries = yield* fileSystem.readDirectory(root);
-    yield* Effect.forEach(
-      entries.filter((entry) => prefixes.some((prefix) => entry.startsWith(prefix))),
-      (entry) => fileSystem.remove(path.join(root, entry), { recursive: true, force: true }),
-      { discard: true },
+    const prefixesByRoot = Map.groupBy(scopeRefPrefixes, (scope) =>
+      storeRoot(path, gitCommonDir, scope),
     );
+    for (const [root, scopes] of prefixesByRoot) {
+      const prefixes = scopes.map(scopeDirectoryPrefix);
+      yield* Effect.gen(function* () {
+        const entries = yield* fileSystem.readDirectory(root);
+        yield* Effect.forEach(
+          entries.filter((entry) => prefixes.some((prefix) => entry.startsWith(prefix))),
+          (entry) => fileSystem.remove(path.join(root, entry), { recursive: true, force: true }),
+          { discard: true },
+        );
+      }).pipe(Effect.ignore);
+    }
   },
-  (effect) => Effect.ignore(effect),
 );
 
 /**
@@ -136,7 +147,7 @@ export const make = (
   }) => {
     const scope = scopeOf(input.checkpointRef);
     const directory = path.join(
-      storeRoot(path, input.gitCommonDir),
+      storeRoot(path, input.gitCommonDir, scope),
       `${scopeDirectoryPrefix(scope)}${hex(input.cwd)}`,
     );
     return { scope, cwd: input.cwd, directory };

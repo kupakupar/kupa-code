@@ -34,7 +34,7 @@ import { isGitImport, parseTurnDiffFilesFromNumstat } from "../checkpointing/Dif
 import type { CheckpointStoreError } from "../checkpointing/Errors.ts";
 import * as CheckpointStore from "../checkpointing/CheckpointStore.ts";
 import * as IdAllocator from "@t3tools/provider-core/server/IdAllocator";
-import { CHECKPOINT_REFS_PREFIX } from "../vcs/VcsDriver.ts";
+import { CHECKPOINT_REFS_PREFIX, LEGACY_CHECKPOINT_REFS_PREFIX } from "../vcs/VcsDriver.ts";
 import { isWithinRoot } from "../workspace/KnownWorkspaces.ts";
 import * as WorkspaceFolders from "../workspace/WorkspaceFolders.ts";
 
@@ -293,19 +293,41 @@ export class CheckpointServiceV2 extends Context.Service<
   CheckpointServiceV2Shape
 >()("t3/orchestration-v2/CheckpointService/CheckpointServiceV2") {}
 
-const scopeRef = Effect.fnUntraced(function* (scopeId: CheckpointScopeId, name: string) {
+const scopeRefKey = Effect.fnUntraced(function* (scopeId: CheckpointScopeId) {
   const crypto = yield* Digest.Digest;
   const digest = yield* crypto
     .digest(Digest.sha256, new TextEncoder().encode(scopeId))
     .pipe(Effect.orDie);
-  const scopeKey = Hex.encode(digest).slice(0, 32);
-  return CheckpointRef.make(`${CHECKPOINT_REFS_PREFIX}/${Base64Url.encode(scopeKey)}/${name}`);
+  return Base64Url.encode(Hex.encode(digest).slice(0, 32));
 });
 
-export const checkpointRefForScopeOrdinal = Effect.fn("checkpointRefForScopeOrdinal")(
-  (input: { readonly scopeId: CheckpointScopeId; readonly ordinalWithinScope: number }) =>
-    scopeRef(input.scopeId, `ordinal/${input.ordinalWithinScope}`),
-);
+/** Every place a scope's checkpoints can be, the one new scopes use first. */
+export const checkpointRefPrefixesForScope = Effect.fn("checkpointRefPrefixesForScope")(function* (
+  scopeId: CheckpointScopeId,
+) {
+  const key = yield* scopeRefKey(scopeId);
+  return [`${CHECKPOINT_REFS_PREFIX}/${key}`, `${LEGACY_CHECKPOINT_REFS_PREFIX}/${key}`] as const;
+});
+
+/**
+ * A scope's refs stay together: one that began under the earlier name goes on there, so its turns
+ * still diff and revert against each other.
+ */
+export const findCheckpointRefPrefix = Effect.fn("findCheckpointRefPrefix")(function* (
+  scope: Pick<OrchestrationV2CheckpointScope, "id" | "cwd">,
+) {
+  const checkpointStore = yield* CheckpointStore.CheckpointStore;
+  const [prefix, legacyPrefix] = yield* checkpointRefPrefixesForScope(scope.id);
+  return yield* checkpointStore
+    .hasCheckpointRefsUnder({ cwd: scope.cwd, prefix: legacyPrefix })
+    .pipe(
+      Effect.map((isLegacy) => ({ prefix: isLegacy ? legacyPrefix : prefix, known: true })),
+      Effect.orElseSucceed(() => ({ prefix, known: false })),
+    );
+});
+
+export const checkpointOrdinalRef = (prefix: string, ordinalWithinScope: number) =>
+  CheckpointRef.make(`${prefix}/ordinal/${ordinalWithinScope}`);
 
 function checkpointIdForScopeOrdinal(
   idAllocator: IdAllocator.IdAllocatorV2["Service"],
@@ -394,8 +416,26 @@ export const layer: Layer.Layer<
     const fileSystem = yield* FileSystem.FileSystem;
     const path = yield* Path.Path;
     const crypto = yield* Digest.Digest;
-    const checkpointRefFor = (input: Parameters<typeof checkpointRefForScopeOrdinal>[0]) =>
-      checkpointRefForScopeOrdinal(input).pipe(Effect.provideService(Digest.Digest, crypto));
+    const scopeRefPrefixes = new Map<CheckpointScopeId, string>();
+    const scopeRefPrefix = Effect.fnUntraced(function* (
+      scope: Pick<OrchestrationV2CheckpointScope, "id" | "cwd">,
+    ) {
+      const cached = scopeRefPrefixes.get(scope.id);
+      if (cached !== undefined) return cached;
+      const { prefix, known } = yield* findCheckpointRefPrefix(scope).pipe(
+        Effect.provideService(CheckpointStore.CheckpointStore, checkpointStore),
+        Effect.provideService(Digest.Digest, crypto),
+      );
+      if (known) scopeRefPrefixes.set(scope.id, prefix);
+      return prefix;
+    });
+    const checkpointRefFor = (input: {
+      readonly scope: Pick<OrchestrationV2CheckpointScope, "id" | "cwd">;
+      readonly ordinalWithinScope: number;
+    }) =>
+      Effect.map(scopeRefPrefix(input.scope), (prefix) =>
+        checkpointOrdinalRef(prefix, input.ordinalWithinScope),
+      );
     const idAllocator = yield* IdAllocator.IdAllocatorV2;
     const workspaceLocks = yield* KeyedLock.make<string>();
     const withWorkspaceLock = <A, E, R>(cwd: string, effect: Effect.Effect<A, E, R>) =>
@@ -557,7 +597,7 @@ export const layer: Layer.Layer<
           }
 
           const checkpointRef = yield* checkpointRefFor({
-            scopeId: input.scope.id,
+            scope: input.scope,
             ordinalWithinScope: input.ordinalWithinScope,
           });
           const exists = yield* checkpointStore.hasCheckpointRef({
@@ -573,7 +613,7 @@ export const layer: Layer.Layer<
               .copyCheckpointRef({
                 cwd: input.scope.cwd,
                 fromCheckpointRef: yield* checkpointRefFor({
-                  scopeId: input.scope.id,
+                  scope: input.scope,
                   ordinalWithinScope: input.sourceOrdinalWithinScope,
                 }),
                 toCheckpointRef: checkpointRef,
@@ -640,7 +680,7 @@ export const layer: Layer.Layer<
           const cleanHead = yield* checkpointStore.resolveCleanHead(cwd);
           if (cleanHead === null) {
             const checkpointRef = yield* checkpointRefFor({
-              scopeId: id,
+              scope: input.scope,
               ordinalWithinScope: input.ordinalWithinScope,
             });
             if (yield* FiberMap.has(preparations, cwd)) return;
@@ -663,7 +703,7 @@ export const layer: Layer.Layer<
           input.scope.cwd,
           Effect.gen(function* () {
             const checkpointRef = yield* checkpointRefFor({
-              scopeId: input.scope.id,
+              scope: input.scope,
               ordinalWithinScope: input.ordinalWithinScope,
             });
             const checkpointId = yield* checkpointIdForScopeOrdinal(idAllocator, {
@@ -734,11 +774,11 @@ export const layer: Layer.Layer<
                 })
               : null;
           const checkpointRef = yield* checkpointRefFor({
-            scopeId: input.scope.id,
+            scope: input.scope,
             ordinalWithinScope: input.ordinalWithinScope,
           });
           const previousCheckpointRef = yield* checkpointRefFor({
-            scopeId: input.scope.id,
+            scope: input.scope,
             ordinalWithinScope: Math.max(0, input.ordinalWithinScope - 1),
           });
 
@@ -986,8 +1026,8 @@ export const layer: Layer.Layer<
                   cwd: target.scope.cwd,
                   ...(excludePaths === undefined ? {} : { excludePaths }),
                 };
-                const preRewindRef = yield* scopeRef(target.scope.id, "pre-rewind").pipe(
-                  Effect.provideService(Digest.Digest, crypto),
+                const preRewindRef = CheckpointRef.make(
+                  `${yield* scopeRefPrefix(target.scope)}/pre-rewind`,
                 );
                 // One an earlier failed rewind left is still the only copy of how the folder was.
                 const kept = yield* checkpointStore.hasCheckpointRef({
@@ -1166,7 +1206,7 @@ export const layer: Layer.Layer<
           const unchanged = { changed: false as const, cleanHead };
           if (cleanHead !== null && cleanAtStart === cleanHead) return unchanged;
           const baselineRef = yield* checkpointRefFor({
-            scopeId: id,
+            scope: input.scope,
             ordinalWithinScope: baselineOrdinal,
           });
           // Uncommitted work the turn left alone is the baseline's snapshot again, so its ref is
@@ -1179,7 +1219,7 @@ export const layer: Layer.Layer<
                 cwd,
                 fromCheckpointRef: baselineRef,
                 toCheckpointRef: yield* checkpointRefFor({
-                  scopeId: id,
+                  scope: input.scope,
                   ordinalWithinScope: input.ordinalWithinScope,
                 }),
                 ...(input.excludePaths === undefined ? {} : { excludePaths: input.excludePaths }),
@@ -1264,7 +1304,7 @@ export const layer: Layer.Layer<
                 yield* checkpointStore.deleteCheckpointRefs({
                   cwd: scope.cwd,
                   checkpointRefs: yield* Effect.forEach(input.ordinals, (ordinalWithinScope) =>
-                    checkpointRefFor({ scopeId: scope.id, ordinalWithinScope }),
+                    checkpointRefFor({ scope, ordinalWithinScope }),
                   ),
                 });
               }),

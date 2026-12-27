@@ -686,7 +686,7 @@ it.layer(NodeServices.layer)("Antigravity profile preparation", (it) => {
         yield* fs.writeFileString(path.join(userGemini, "config", "mcp_config.json"), "{}");
         yield* fs.writeFileString(profileSkillsJson, '{"entries":[]}');
         yield* fs.writeFileString(
-          path.join(profileDirectory, ".t3-rule-copies.json"),
+          path.join(profileDirectory, ".kupa-rule-copies.json"),
           JSON.stringify({ "config/skills.json": '{"entries":[]}' }),
         );
 
@@ -701,7 +701,9 @@ it.layer(NodeServices.layer)("Antigravity profile preparation", (it) => {
           inherits: [{ path: userSkillsJson }],
         });
         expect(
-          decodeJson(yield* fs.readFileString(path.join(profileDirectory, ".t3-rule-copies.json"))),
+          decodeJson(
+            yield* fs.readFileString(path.join(profileDirectory, ".kupa-rule-copies.json")),
+          ),
         ).not.toHaveProperty("config/skills.json");
 
         yield* fs.writeFileString(path.join(userGemini, "AGENTS.md"), "edited agents rule");
@@ -717,7 +719,7 @@ it.layer(NodeServices.layer)("Antigravity profile preparation", (it) => {
         expect(yield* fs.readFileString(profileGemini)).toBe("profile's own rule");
         expect(yield* fs.exists(profileSkillsJson)).toBe(false);
 
-        const ruleCopiesPath = path.join(profileDirectory, ".t3-rule-copies.json");
+        const ruleCopiesPath = path.join(profileDirectory, ".kupa-rule-copies.json");
         yield* fs.writeFileString(userSkillsJson, '{"entries":[]}');
         yield* fs.writeFileString(profileSkillsJson, '{"entries":[{"path":"/own"}]}');
         yield* fs.writeFileString(

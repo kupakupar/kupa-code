@@ -62,7 +62,7 @@ import { branchNameFromHeadRef } from "./gitRefs.ts";
 import * as GitVcsDriver from "./GitVcsDriver.ts";
 import { removeEmptyDirectory, type RemoveEmptyDirectoryError } from "./removeEmptyDirectory.ts";
 import { VcsAutomaticFetchInterval } from "./VcsAutomaticFetchInterval.ts";
-import { CHECKPOINT_REFS_PREFIX } from "./VcsDriver.ts";
+import { CHECKPOINT_REFS_PREFIX, LEGACY_CHECKPOINT_REFS_PREFIX } from "./VcsDriver.ts";
 import {
   gitConfigEnv,
   serverGitConfigEnv,
@@ -81,10 +81,10 @@ import { makeIsServerInternalPath } from "../auth/serverInternalPaths.ts";
 import * as ServerConfig from "../config.ts";
 import { sourceControlDefinitions } from "../sourceControl/sourceControlDefinitions.ts";
 
-const CHECKPOINT_REFS_PREFIX_SLASH = `${CHECKPOINT_REFS_PREFIX}/`;
+const PRIVATE_REF_PREFIXES = [`${CHECKPOINT_REFS_PREFIX}/`, `${LEGACY_CHECKPOINT_REFS_PREFIX}/`];
 
 function filterPrivateCheckpointRefs(stdout: string): string {
-  if (!stdout.includes(CHECKPOINT_REFS_PREFIX_SLASH)) {
+  if (!PRIVATE_REF_PREFIXES.some((prefix) => stdout.includes(prefix))) {
     return stdout;
   }
   const hasTrailingNewline = stdout.endsWith("\n");
@@ -92,7 +92,8 @@ function filterPrivateCheckpointRefs(stdout: string): string {
   const kept: Array<string> = [];
   for (const line of lines) {
     const spaceIndex = line.indexOf(" ");
-    if (spaceIndex !== -1 && line.slice(spaceIndex + 1).startsWith(CHECKPOINT_REFS_PREFIX_SLASH)) {
+    const ref = line.slice(spaceIndex + 1);
+    if (spaceIndex !== -1 && PRIVATE_REF_PREFIXES.some((prefix) => ref.startsWith(prefix))) {
       continue;
     }
     kept.push(line);
@@ -104,13 +105,19 @@ function filterPrivateCheckpointRefs(stdout: string): string {
 }
 
 const DEFAULT_TIMEOUT_MS = 30_000;
-/** T3's record of the branch, named as on the host, that a branch was cut from. */
-const branchBaseConfigKey = (branch: string) => `branch.${branch}.t3-merge-base`;
+/** Kupa's record of the branch, named as on the host, that a branch was cut from. */
+const branchBaseConfigKey = (branch: string) => `branch.${branch}.kupa-merge-base`;
 /**
- * Where T3 kept that record before it had a key of its own, for every host alike: the GitHub
- * CLI's key, which branches cut before then still carry instead.
+ * Where earlier versions kept that record, newest first: under the app's earlier name, and before
+ * it had a key of its own under the GitHub CLI's.
  */
-const legacyBranchBaseConfigKey = (branch: string) => `branch.${branch}.gh-merge-base`;
+const legacyBranchBaseConfigKeys = (branch: string) => [
+  `branch.${branch}.t3-merge-base`,
+  `branch.${branch}.gh-merge-base`,
+];
+/** That base as a full ref, which keeps the remote it came from. */
+const branchBaseRefConfigKey = (branch: string) => `branch.${branch}.kupa-merge-base-ref`;
+const legacyBranchBaseRefConfigKey = (branch: string) => `branch.${branch}.t3-merge-base-ref`;
 // Differently named upstreams are bases, not publish targets; pushing HEAD there would write features to shared branches.
 export const isAliasOfUpstreamHead = (
   branch: string,
@@ -3211,7 +3218,7 @@ export const makeGitVcsDriverCore = Effect.fn("makeGitVcsDriverCore")(function* 
               "for-each-ref",
               "--include-root-refs",
               "--format=%(objectname) %(refname)",
-              `--exclude=${CHECKPOINT_REFS_PREFIX_SLASH}**`,
+              ...PRIVATE_REF_PREFIXES.map((prefix) => `--exclude=${prefix}**`),
               "HEAD",
               "refs/",
             ]
@@ -3700,7 +3707,7 @@ export const makeGitVcsDriverCore = Effect.fn("makeGitVcsDriverCore")(function* 
     options?: { readonly allowRemoteOfCurrent?: boolean },
     trace?: { dependsOnRemoteOfCurrent: boolean; degraded: boolean },
   ) {
-    const configuredBaseRef = yield* readConfigValue(cwd, `branch.${refName}.t3-merge-base-ref`);
+    const configuredBaseRef = yield* readBranchBaseRef(cwd, refName);
     if (
       configuredBaseRef?.startsWith("refs/heads/") ||
       configuredBaseRef?.startsWith("refs/remotes/")
@@ -4229,10 +4236,16 @@ export const makeGitVcsDriverCore = Effect.fn("makeGitVcsDriverCore")(function* 
       );
       const branchConfig = new Map(configRows.filter(([key]) => isCurrentBranchKey(key)));
       const configValue = (key: string) => trimAsciiWhitespace(branchConfig.get(key) ?? "");
-      const configuredBaseRef = configValue(`${branchPrefix}t3-merge-base-ref`);
-      const configuredBase =
-        configValue(branchBaseConfigKey(branch ?? "")) ||
-        configValue(legacyBranchBaseConfigKey(branch ?? ""));
+      const firstConfigValue = (keys: ReadonlyArray<string>) =>
+        keys.map(configValue).find((value) => value !== "") ?? "";
+      const configuredBaseRef = firstConfigValue([
+        branchBaseRefConfigKey(branch ?? ""),
+        legacyBranchBaseRefConfigKey(branch ?? ""),
+      ]);
+      const configuredBase = firstConfigValue([
+        branchBaseConfigKey(branch ?? ""),
+        ...legacyBranchBaseConfigKeys(branch ?? ""),
+      ]);
       const explicitBase = configuredBaseRef || configuredBase || null;
       const isBranchRef = (ref: string) =>
         /^refs\/(?:heads|remotes)\/[^\s*?[\\\ufffd]+$/u.test(ref);
@@ -4523,7 +4536,7 @@ export const makeGitVcsDriverCore = Effect.fn("makeGitVcsDriverCore")(function* 
       Effect.tryPromise({
         try: async () => {
           const original = indexFileStamp(indexPath);
-          const copyPath = `${indexPath}.t3-refresh-${process.pid}-${++indexRefreshCopies}`;
+          const copyPath = `${indexPath}.kupa-refresh-${process.pid}-${++indexRefreshCopies}`;
           await NodeFS.promises.copyFile(indexPath, copyPath, NodeFS.constants.COPYFILE_EXCL);
           return { copyPath, original };
         },
@@ -6187,10 +6200,10 @@ export const makeGitVcsDriverCore = Effect.fn("makeGitVcsDriverCore")(function* 
           key: branchBaseConfigKey(branch),
           value: upstream.branchName,
         });
-        if (!(yield* readConfigValue(cwd, `branch.${branch}.t3-merge-base-ref`))) {
+        if (!(yield* readBranchBaseRef(cwd, branch))) {
           yield* writeConfigValue({
             cwd,
-            key: `branch.${branch}.t3-merge-base-ref`,
+            key: branchBaseRefConfigKey(branch),
             value:
               upstream.remoteName === "."
                 ? `refs/heads/${upstream.branchName}`
@@ -9081,8 +9094,18 @@ export const makeGitVcsDriverCore = Effect.fn("makeGitVcsDriverCore")(function* 
   const readBranchBase: GitVcsDriver.GitVcsDriver["Service"]["readBranchBase"] = Effect.fn(
     "GitVcsDriver.readBranchBase",
   )(function* (cwd, branch) {
-    const base = yield* readConfigValue(cwd, branchBaseConfigKey(branch));
-    return base ?? (yield* readConfigValue(cwd, legacyBranchBaseConfigKey(branch)));
+    for (const key of [branchBaseConfigKey(branch), ...legacyBranchBaseConfigKeys(branch)]) {
+      const base = yield* readConfigValue(cwd, key);
+      if (base !== null) return base;
+    }
+    return null;
+  });
+
+  const readBranchBaseRef: GitVcsDriver.GitVcsDriver["Service"]["readBranchBaseRef"] = Effect.fn(
+    "GitVcsDriver.readBranchBaseRef",
+  )(function* (cwd, branch) {
+    const base = yield* readConfigValue(cwd, branchBaseRefConfigKey(branch));
+    return base ?? (yield* readConfigValue(cwd, legacyBranchBaseRefConfigKey(branch)));
   });
 
   const resolveBranchBase = Effect.fn("GitVcsDriver.resolveBranchBase")(function* (
@@ -9632,7 +9655,7 @@ export const makeGitVcsDriverCore = Effect.fn("makeGitVcsDriverCore")(function* 
     // Waiting here would hold up the thread's agent, and refreshing in place later would hold the
     // index lock while its setup script and agent run Git. So refresh a copy in the background and
     // take the lock only to swap it in, unless Git holds it or the index changed since the copy.
-    const copyPath = `${indexPath}.t3-refresh`;
+    const copyPath = `${indexPath}.kupa-refresh`;
     const lockPath = `${indexPath}.lock`;
     const stamp = () => {
       const info = NodeFS.statSync(indexPath);
@@ -10032,7 +10055,7 @@ export const makeGitVcsDriverCore = Effect.fn("makeGitVcsDriverCore")(function* 
     );
     const lockReason =
       addHelp && `${addHelp.stdout}\n${addHelp.stderr}`.includes("--reason")
-        ? `t3-create-${yield* random.uuidV4()}`
+        ? `kupa-create-${yield* random.uuidV4()}`
         : undefined;
 
     const checkoutRef = newRefName ?? input.refName;
@@ -10257,7 +10280,7 @@ export const makeGitVcsDriverCore = Effect.fn("makeGitVcsDriverCore")(function* 
           // The base key names a branch on the host; this one keeps the remote it came from.
           yield* writeConfigValue({
             cwd: input.cwd,
-            key: `branch.${newRefName}.t3-merge-base-ref`,
+            key: branchBaseRefConfigKey(newRefName),
             value: base.baseRef,
           });
         }
@@ -10316,7 +10339,7 @@ export const makeGitVcsDriverCore = Effect.fn("makeGitVcsDriverCore")(function* 
     const remoteName = input.remoteName ?? (yield* resolvePrimaryRemoteName(input.cwd));
     // A private ref, not a branch (it may be checked out elsewhere) and not FETCH_HEAD (any
     // other fetch in this worktree can replace it before it is read).
-    const fetchedRef = `refs/t3/fetch-ref/${yield* random.uuidV4()}`;
+    const fetchedRef = `refs/kupa/fetch-ref/${yield* random.uuidV4()}`;
     const dropFetchedRef = executeGit(
       "GitVcsDriver.fetchRefCommit.dropRef",
       input.cwd,
@@ -10436,7 +10459,7 @@ export const makeGitVcsDriverCore = Effect.fn("makeGitVcsDriverCore")(function* 
           yield* executeGit(
             "GitVcsDriver.refreshCheckedOutBranch.keepPrevious",
             input.cwd,
-            ["update-ref", "refs/t3code/pre-refresh", headCommit],
+            ["update-ref", "refs/kupa/pre-refresh", headCommit],
             { fallbackErrorDetail: "git failed to record the previous checkout commit" },
           );
         }
@@ -11341,6 +11364,7 @@ export const makeGitVcsDriverCore = Effect.fn("makeGitVcsDriverCore")(function* 
     getReviewDiffFileContents,
     readConfigValue,
     readBranchBase,
+    readBranchBaseRef,
     resolveBranchName,
     listRefs,
     createWorktree: Effect.fnUntraced(function* (input, options) {

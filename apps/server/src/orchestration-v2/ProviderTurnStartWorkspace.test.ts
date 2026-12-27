@@ -284,7 +284,7 @@ it.effect(
             scenario,
           );
         }
-        assert.equal(yield* branchConfig("t3-merge-base"), expected.base, scenario);
+        assert.equal(yield* branchConfig("kupa-merge-base"), expected.base, scenario);
       }
     }).pipe(Effect.provide(layerTest)),
 );
@@ -430,7 +430,7 @@ it.effect.each([
       if (scenario !== "restart") {
         // Simulate a failed Git admin directory write without relying on Unix permissions.
         const admin = yield* git(worktreePath, ["rev-parse", "--absolute-git-dir"]);
-        yield* fs.remove(path.join(admin, "t3-submodules-pending"));
+        yield* fs.remove(path.join(admin, "kupa-submodules-pending"));
       }
 
       const notes = path.join(worktreePath, "notes.md");

@@ -19,7 +19,8 @@ import * as Schema from "effect/Schema";
 
 import { CHECKPOINT_DIFF_MAX_OUTPUT_BYTES } from "../vcs/VcsDriver.ts";
 import {
-  checkpointRefForScopeOrdinal,
+  checkpointOrdinalRef,
+  findCheckpointRefPrefix,
   nestedScopePaths,
 } from "../orchestration-v2/CheckpointService.ts";
 import type { ProjectionCheckpointContext } from "../orchestration-v2/ProjectionStore.ts";
@@ -410,10 +411,13 @@ export const make = Effect.gen(function* () {
         input.fromTurnCount === 0
           ? firstScope === undefined
             ? undefined
-            : yield* checkpointRefForScopeOrdinal({
-                scopeId: firstScope.id,
-                ordinalWithinScope: 0,
-              }).pipe(Effect.provideService(Digest.Digest, digest))
+            : checkpointOrdinalRef(
+                (yield* findCheckpointRefPrefix(firstScope).pipe(
+                  Effect.provideService(CheckpointStore.CheckpointStore, checkpointStore),
+                  Effect.provideService(Digest.Digest, digest),
+                )).prefix,
+                0,
+              )
           : (
               parentCheckpoint ??
               readyCheckpoints.find(

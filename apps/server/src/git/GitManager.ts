@@ -2832,7 +2832,7 @@ export const make = Effect.gen(function* () {
     upstreamRef: string | null,
     headContext: Pick<BranchHeadContext, "isCrossRepository" | "remoteName">,
   ) {
-    const configuredRef = yield* gitCore.readConfigValue(cwd, `branch.${branch}.t3-merge-base-ref`);
+    const configuredRef = yield* gitCore.readBranchBaseRef(cwd, branch);
     if (configuredRef?.startsWith("refs/heads/") || configuredRef?.startsWith("refs/remotes/")) {
       const configuredBranch = yield* gitCore.resolveBranchName(cwd, configuredRef);
       if (configuredBranch) return { baseBranch: configuredBranch, baseRef: configuredRef };
@@ -4158,7 +4158,8 @@ export const make = Effect.gen(function* () {
     };
   });
 
-  const checkedOutPullRequestKey = (branch: string) => `branch.${branch}.t3-pull-request`;
+  const checkedOutPullRequestKey = (branch: string) => `branch.${branch}.kupa-pull-request`;
+  const legacyCheckedOutPullRequestKey = (branch: string) => `branch.${branch}.t3-pull-request`;
 
   const branchPullRequest: GitManager["Service"]["branchPullRequest"] = Effect.fn(
     "branchPullRequest",
@@ -4218,9 +4219,11 @@ export const make = Effect.gen(function* () {
   const checkedOutPullRequest: GitManager["Service"]["checkedOutPullRequest"] = Effect.fn(
     "checkedOutPullRequest",
   )(function* ({ cwd, branch, url }) {
-    const checkedOutUrl = yield* gitCore
-      .readConfigValue(cwd, checkedOutPullRequestKey(branch))
-      .pipe(Effect.orElseSucceed(() => null));
+    const readUrl = (key: string) =>
+      gitCore.readConfigValue(cwd, key).pipe(Effect.orElseSucceed(() => null));
+    const checkedOutUrl =
+      (yield* readUrl(checkedOutPullRequestKey(branch))) ??
+      (yield* readUrl(legacyCheckedOutPullRequestKey(branch)));
     return checkedOutUrl === url;
   });
 

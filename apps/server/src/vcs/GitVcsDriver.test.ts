@@ -594,7 +594,7 @@ it.effect.each(["interrupt"] as const)(
       assert.strictEqual((yield* git(["show-ref"])).stdout, previous);
       assert.deepEqual(
         (yield* fs.readDirectory(path.join(cwd, ".git/objects"))).filter((name) =>
-          name.startsWith("tmp_objdir-t3-checkpoint-"),
+          name.startsWith("tmp_objdir-kupa-checkpoint-"),
         ),
         [],
       );
@@ -870,7 +870,7 @@ it.effect.each([
     reuses: false,
     change: ({ fs, path, cwd }: CaptureIndexChange) =>
       Effect.gen(function* () {
-        const root = path.join(cwd, ".git", "t3-checkpoint-indexes");
+        const root = path.join(cwd, ".git", "kupa-checkpoint-indexes");
         for (const scope of yield* fs.readDirectory(root)) {
           for (const entry of yield* fs.readDirectory(path.join(root, scope))) {
             if (entry.startsWith("index."))
@@ -883,14 +883,14 @@ it.effect.each([
     name: "the kept index is missing",
     reuses: false,
     change: ({ fs, path, cwd }: CaptureIndexChange) =>
-      fs.remove(path.join(cwd, ".git", "t3-checkpoint-indexes"), { recursive: true }),
+      fs.remove(path.join(cwd, ".git", "kupa-checkpoint-indexes"), { recursive: true }),
   },
   {
     name: "the kept index uses another index version",
     reuses: true,
     change: ({ gitWithIndex, fs, path, cwd }: CaptureIndexChange) =>
       Effect.gen(function* () {
-        const root = path.join(cwd, ".git", "t3-checkpoint-indexes");
+        const root = path.join(cwd, ".git", "kupa-checkpoint-indexes");
         for (const scope of yield* fs.readDirectory(root)) {
           for (const entry of yield* fs.readDirectory(path.join(root, scope))) {
             if (!entry.startsWith("index.")) continue;
@@ -2341,7 +2341,7 @@ it.effect("copies a checkpoint only while a capture would record the same files"
     // Nothing to compare with: a checkpoint that is absent, and one whose index is gone.
     assert.isFalse(yield* copy(ordinal + 10, { excludePaths }));
     yield* driver.checkpoints.captureCheckpoint({ cwd, checkpointRef: ref(ordinal), excludePaths });
-    yield* fileSystem.remove(file(".git/t3-checkpoint-indexes"), { recursive: true });
+    yield* fileSystem.remove(file(".git/kupa-checkpoint-indexes"), { recursive: true });
     assert.isFalse(yield* copy(ordinal, { excludePaths }));
   }).pipe(Effect.scoped, Effect.provide(layerGitContract)),
 );

@@ -16,7 +16,7 @@ import * as Stream from "effect/Stream";
 import { TestClock } from "effect/testing";
 import * as SqlClient from "effect/sql/SqlClient";
 import * as Sqlite from "./persistence/Sqlite.ts";
-import { checkpointRefForScopeOrdinal } from "./orchestration-v2/CheckpointService.ts";
+import { checkpointRefPrefixesForScope } from "./orchestration-v2/CheckpointService.ts";
 import {
   DEFAULT_SERVER_SETTINGS,
   type WorktreeKeepWhen,
@@ -772,8 +772,10 @@ const checkpointCleanupFixture = Effect.fn("test.checkpointCleanupFixture")(func
     const refs: string[] = options.legacyOnly
       ? [legacyCheckpointRef(id, 0)]
       : [
-          yield* checkpointRefForScopeOrdinal({ scopeId, ordinalWithinScope: 0 }),
-          yield* checkpointRefForScopeOrdinal({ scopeId, ordinalWithinScope: 1 }),
+          ...(yield* checkpointRefPrefixesForScope(scopeId)).flatMap((prefix) => [
+            `${prefix}/ordinal/0`,
+            `${prefix}/ordinal/1`,
+          ]),
           legacyCheckpointRef(id, 0),
         ];
     for (const ref of refs) yield* command(repo, ["update-ref", ref, "HEAD"]);
@@ -784,7 +786,7 @@ const checkpointCleanupFixture = Effect.fn("test.checkpointCleanupFixture")(func
       .execute({
         operation: "cleanup-test.list-checkpoints",
         cwd: repo,
-        args: ["for-each-ref", "--format=%(refname)", "refs/t3/"],
+        args: ["for-each-ref", "--format=%(refname)", "refs/kupa/", "refs/t3/"],
         maxOutputBytes: 16 * 1024 * 1024,
       })
       .pipe(Effect.map(({ stdout }) => stdout.trim().split("\n").filter(Boolean).sort()));
@@ -806,10 +808,12 @@ describe("checkpoint ref cleanup", () => {
           legacyCheckpointRef("unknown-owner", 0),
         ];
         const fs = yield* FileSystem.FileSystem;
-        const indexRoot = CheckpointCaptureIndex.storeRoot(yield* Path.Path, `${repo}/.git`);
-        const captureIndexOf = (ref: string) =>
-          `${indexRoot}/${CheckpointCaptureIndex.scopeDirectoryPrefix(ref.slice(0, ref.lastIndexOf("/") + 1))}cwd`;
-        for (const ref of [deleted.at(-1)!, active.at(-1)!]) {
+        const path = yield* Path.Path;
+        const captureIndexOf = (ref: string) => {
+          const scope = ref.slice(0, ref.lastIndexOf("/") + 1);
+          return `${CheckpointCaptureIndex.storeRoot(path, `${repo}/.git`, scope)}/${CheckpointCaptureIndex.scopeDirectoryPrefix(scope)}cwd`;
+        };
+        for (const ref of [...deleted, ...active]) {
           yield* fs.makeDirectory(captureIndexOf(ref), { recursive: true });
         }
         yield* command(repo, ["update-ref", retained.at(-1)!, "HEAD"]);
@@ -818,8 +822,8 @@ describe("checkpoint ref cleanup", () => {
         yield* service.runNow;
         expect(yield* listRefs()).toEqual(retained.sort());
         // A deleted thread's capture index goes with its refs; a live thread keeps its own.
-        expect(yield* fs.exists(captureIndexOf(deleted.at(-1)!))).toBe(false);
-        expect(yield* fs.exists(captureIndexOf(active.at(-1)!))).toBe(true);
+        for (const ref of deleted) expect(yield* fs.exists(captureIndexOf(ref))).toBe(false);
+        for (const ref of active) expect(yield* fs.exists(captureIndexOf(ref))).toBe(true);
       }).pipe(Effect.provide(Sqlite.layerMemory)),
     ),
   );
@@ -886,7 +890,8 @@ describe("checkpoint ref cleanup", () => {
         yield* command(repo, ["commit", "-m", "add submodule"]);
         const nested = `${repo}/nested`;
         const scopeId = CheckpointScopeId.make("scope:nested");
-        const ref = yield* checkpointRefForScopeOrdinal({ scopeId, ordinalWithinScope: 0 });
+        const [prefix] = yield* checkpointRefPrefixesForScope(scopeId);
+        const ref = `${prefix}/ordinal/0`;
         yield* command(nested, ["update-ref", ref, "HEAD"]);
         yield* addThread("deleted", { deleted: true, legacyOnly: true });
         yield* sql`INSERT INTO orchestration_v2_projection_checkpoint_scopes ${sql.insert({
@@ -907,9 +912,9 @@ describe("checkpoint ref cleanup", () => {
         yield* service.runNow;
         expect(yield* scopes).toEqual([scopeId]);
         yield* command(repo, [...fileProtocol, "submodule", "update", "--init", "nested"]);
-        expect((yield* command(nested, ["for-each-ref", "refs/t3/"])).stdout).toContain(ref);
+        expect((yield* command(nested, ["for-each-ref", "refs/kupa/"])).stdout).toContain(ref);
         yield* service.runNow;
-        expect((yield* command(nested, ["for-each-ref", "refs/t3/"])).stdout).toBe("");
+        expect((yield* command(nested, ["for-each-ref", "refs/kupa/"])).stdout).toBe("");
         expect(yield* scopes).toEqual([]);
       }).pipe(Effect.provide(Sqlite.layerMemory)),
     ),

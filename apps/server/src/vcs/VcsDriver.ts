@@ -11,7 +11,9 @@ import type {
 import { CheckpointRef } from "@t3tools/contracts";
 import * as VcsProcess from "./VcsProcess.ts";
 
-export const CHECKPOINT_REFS_PREFIX = "refs/t3/orchestration-v2/checkpoints";
+export const CHECKPOINT_REFS_PREFIX = "refs/kupa/checkpoints";
+/** Threads from before the rename keep every checkpoint here, so their earlier turns still revert. */
+export const LEGACY_CHECKPOINT_REFS_PREFIX = "refs/t3/orchestration-v2/checkpoints";
 
 export interface VcsCaptureCheckpointInput {
   readonly cwd: string;
@@ -112,6 +114,11 @@ export interface VcsCheckpointOps {
   readonly hasCheckpointRef: (
     input: Omit<VcsRestoreCheckpointInput, "fallbackToHead">,
   ) => Effect.Effect<boolean, VcsError>;
+  /** Whether any ref sits under `prefix`, a ref path without its trailing slash. */
+  readonly hasCheckpointRefsUnder: (input: {
+    readonly cwd: string;
+    readonly prefix: string;
+  }) => Effect.Effect<boolean, VcsError>;
   /**
    * Names `fromCheckpointRef`'s commit `toCheckpointRef` too, keeping an existing one. False, copying
    * nothing, when the source is absent or the folder holds populated submodules (their own refs).

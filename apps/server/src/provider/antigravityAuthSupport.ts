@@ -336,6 +336,18 @@ const antigravityUserConfigFiles = [
 const RuleCopiesJson = Schema.fromJsonString(Schema.Record(Schema.String, Schema.String));
 const decodeRuleCopies = Schema.decodeUnknownOption(RuleCopiesJson);
 const encodeRuleCopies = Schema.encodeSync(RuleCopiesJson);
+const RULE_COPIES_FILE = ".kupa-rule-copies.json";
+const LEGACY_RULE_COPIES_FILE = ".t3-rule-copies.json";
+
+const readRuleCopies = Effect.fnUntraced(function* (profileDirectory: string) {
+  const fs = yield* FileSystem.FileSystem;
+  const path = yield* Path.Path;
+  return yield* fs
+    .readFileString(path.join(profileDirectory, RULE_COPIES_FILE))
+    .pipe(
+      Effect.catch(() => fs.readFileString(path.join(profileDirectory, LEGACY_RULE_COPIES_FILE))),
+    );
+});
 
 const isSymlink = (fs: FileSystem.FileSystem, filePath: string) =>
   fs.readLink(filePath).pipe(
@@ -410,14 +422,12 @@ const syncAntigravityUserSkillsConfig = Effect.fn("syncAntigravityUserSkillsConf
             Effect.catchReason("PlatformError", "NotFound", () => Effect.undefined),
           );
       if (current !== undefined && current !== "" && current !== desired) {
-        const legacyCopy = yield* fs
-          .readFileString(path.join(input.profileDirectory, ".t3-rule-copies.json"))
-          .pipe(
-            Effect.map(
-              (text) => Option.getOrUndefined(decodeRuleCopies(text))?.["config/skills.json"],
-            ),
-            Effect.orElseSucceed(() => undefined),
-          );
+        const legacyCopy = yield* readRuleCopies(input.profileDirectory).pipe(
+          Effect.map(
+            (text) => Option.getOrUndefined(decodeRuleCopies(text))?.["config/skills.json"],
+          ),
+          Effect.orElseSucceed(() => undefined),
+        );
         const references = Option.getOrUndefined(decodeProfileSkillsConfig(current));
         const hasInherits =
           references?.inherits !== undefined &&
@@ -452,7 +462,7 @@ const syncAntigravityUserSkillsConfig = Effect.fn("syncAntigravityUserSkillsConf
           Effect.gen(function* () {
             const tempPath = yield* fs.makeTempFileScoped({
               directory: path.dirname(profileSkillsJson),
-              prefix: "t3-skills-",
+              prefix: "kupa-skills-",
             });
             yield* fs.writeFileString(tempPath, desired);
             yield* fs.rename(tempPath, profileSkillsJson);
@@ -562,10 +572,11 @@ const copyAntigravityUserConfigFiles = Effect.fn("copyAntigravityUserConfigFiles
   }): Effect.fn.Return<void, never, FileSystem.FileSystem | Path.Path> {
     const fs = yield* FileSystem.FileSystem;
     const path = yield* Path.Path;
-    const manifestPath = path.join(input.profileDirectory, ".t3-rule-copies.json");
     const readOptional = (file: string) =>
       fs.readFileString(file).pipe(Effect.orElseSucceed((): string | undefined => undefined));
-    const manifestText = yield* readOptional(manifestPath);
+    const manifestText = yield* readRuleCopies(input.profileDirectory).pipe(
+      Effect.orElseSucceed((): string | undefined => undefined),
+    );
     const copies: Record<string, string> = {
       ...Option.getOrElse(decodeRuleCopies(manifestText), () => ({})),
     };
@@ -608,8 +619,14 @@ const copyAntigravityUserConfigFiles = Effect.fn("copyAntigravityUserConfigFiles
       );
     }
     yield* fs
-      .writeFileString(manifestPath, encodeRuleCopies(copies))
+      .writeFileString(
+        path.join(input.profileDirectory, RULE_COPIES_FILE),
+        encodeRuleCopies(copies),
+      )
       .pipe(
+        Effect.andThen(
+          fs.remove(path.join(input.profileDirectory, LEGACY_RULE_COPIES_FILE), { force: true }),
+        ),
         Effect.catch((error) =>
           Effect.logWarning("Antigravity rule copy record could not be written.", { error }),
         ),

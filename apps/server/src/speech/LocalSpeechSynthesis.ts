@@ -120,6 +120,9 @@ const gguf = (filename: string, size: number, sha256: string): SpeechModelStore.
   sha256,
 });
 
+const COMPLETE_MARKER = ".kupa-complete";
+const LEGACY_COMPLETE_MARKER = ".t3-complete";
+
 // LibriTTS-R recordings (CC BY 4.0), for models that imitate a speaker instead of naming voices.
 const VOICE_CLIP_RELEASE = "t3-2026.11.17";
 const voiceClip = (id: string, name: string, size: number, sha256: string, text: string) => {
@@ -1309,11 +1312,15 @@ const make = Effect.gen(function* () {
   // audio.cpp unpacks eSpeak's data package here on first use.
   const espeakCache = path.join(config.stateDir, "speech", "cache");
   // Written last, so a directory without it is an interrupted extraction.
-  const completeMarker = path.join(runtimeDirectory, ".t3-complete");
+  const completeMarkers = [COMPLETE_MARKER, LEGACY_COMPLETE_MARKER].map((name) =>
+    path.join(runtimeDirectory, name),
+  );
 
   const runtimeReady = Effect.gen(function* () {
     if (!libraryPath) return false;
-    return (yield* fs.exists(completeMarker)) && (yield* fs.exists(libraryPath));
+    if (!(yield* fs.exists(libraryPath))) return false;
+    for (const marker of completeMarkers) if (yield* fs.exists(marker)) return true;
+    return false;
   }).pipe(Effect.orElseSucceed(() => false));
 
   // System tar reads .tar.gz on macOS and Linux and .zip on Windows 10 and later.
@@ -1340,7 +1347,7 @@ const make = Effect.gen(function* () {
         return yield* new LocalSynthesisInstallFailed({
           cause: `tar exited with ${exitCode} or the archive has no library.`,
         });
-      yield* fs.writeFileString(path.join(staging, ".t3-complete"), AUDIO_CPP_VERSION);
+      yield* fs.writeFileString(path.join(staging, COMPLETE_MARKER), AUDIO_CPP_VERSION);
       yield* fs.remove(runtimeDirectory, { recursive: true, force: true });
       yield* fs.rename(staging, runtimeDirectory);
       // Runtimes from earlier releases for this platform; nothing loads them again.

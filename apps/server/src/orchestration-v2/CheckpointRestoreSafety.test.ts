@@ -55,6 +55,7 @@ import {
 } from "../../testkit/PersistenceFixtures.ts";
 import * as ProviderReplayHarness from "../../testkit/ProviderReplayHarness.ts";
 import {
+  checkpointRefForScopeOrdinal,
   checkpointCapturedEvent,
   checkpointScopeCreatedEvent,
   makeCheckpoint,
@@ -284,7 +285,7 @@ const seedRealGitRollbackThread = (input: {
       cwd: input.worktreePath,
     });
     yield* checkpoints.captureBaseline({ scope, ordinalWithinScope: 0 });
-    const baselineRef = yield* CheckpointService.checkpointRefForScopeOrdinal({
+    const baselineRef = yield* checkpointRefForScopeOrdinal({
       scopeId: input.scopeId,
       ordinalWithinScope: 0,
     });
@@ -504,6 +505,55 @@ it.effect.each([
         assert.equal(yield* fs.exists(otherFile), !restoreFiles);
       }
     }).pipe(Effect.provide(layerTest));
+  }).pipe(Effect.scoped, Effect.provide(NodeServices.layer)),
+);
+
+it.effect("goes on from the checkpoints a thread kept under the app's earlier name", () =>
+  Effect.gen(function* () {
+    const fs = yield* FileSystem.FileSystem;
+    const path = yield* Path.Path;
+    const cwd = yield* fs.realPath(
+      yield* fs.makeTempDirectoryScoped({ prefix: "checkpoint-rename-" }),
+    );
+    yield* Effect.gen(function* () {
+      const checkpoints = yield* CheckpointService.CheckpointServiceV2;
+      const git = yield* initGitRepo(cwd, { "README.md": "start\n" });
+      const threadId = ThreadId.make("renamed-thread");
+      const earlier = CheckpointScopeId.make("renamed-earlier-scope");
+      const [, earlierPrefix] = yield* CheckpointService.checkpointRefPrefixesForScope(earlier);
+      yield* git("update-ref", `${earlierPrefix}/ordinal/0`, "HEAD");
+      yield* fs.writeFileString(path.join(cwd, "README.md"), "changed by the first turn\n");
+
+      const captureTurn = Effect.fnUntraced(function* (scopeId: CheckpointScopeId) {
+        const scope = makeCheckpointScope(threadId, scopeId, NOW, { cwd });
+        yield* checkpoints.captureBaseline({ scope, ordinalWithinScope: 0 });
+        return yield* checkpoints.capture({
+          scope,
+          runId: null,
+          nodeId: scope.nodeId,
+          ordinalWithinScope: 1,
+          appRunOrdinal: 1,
+          capturedAt: NOW,
+        });
+      });
+      const continued = yield* captureTurn(earlier);
+      assert.equal(continued.ref, `${earlierPrefix}/ordinal/1`);
+      assert.deepEqual(
+        continued.files.map((file) => file.path),
+        ["README.md"],
+      );
+
+      const fresh = CheckpointScopeId.make("renamed-fresh-scope");
+      const [freshPrefix] = yield* CheckpointService.checkpointRefPrefixesForScope(fresh);
+      assert.equal((yield* captureTurn(fresh)).ref, `${freshPrefix}/ordinal/1`);
+    }).pipe(
+      Effect.provide(
+        makeRealGitRollbackLayer({
+          worktreesDir: path.join(cwd, "..", "worktrees"),
+          instanceId: ProviderInstanceId.make("renamed-instance"),
+        }),
+      ),
+    );
   }).pipe(Effect.scoped, Effect.provide(NodeServices.layer)),
 );
 
