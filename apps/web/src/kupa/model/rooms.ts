@@ -616,24 +616,44 @@ function addressedPeer(text: string, targets: ReadonlyArray<MentionTarget>) {
   return first.key;
 }
 
-/** What one run has had from a peer so far: a message it was sent, a look at the peer's chat. */
+/** What one run has had from a peer so far: a message it was sent, what it read in their chat. */
 interface HeardFrom {
   readonly message?: ChatMessage;
-  readonly readAt?: string;
+  /** When it last looked at the newest messages. */
+  readonly lookedAt?: string | undefined;
+  /** The items it has opened by id since then. */
+  readonly opened?: ReadonlySet<string> | undefined;
 }
 
 /** The chat a step read, by its input alone: this runs for every step on every update. */
 function readChat(item: WorkLogEntry["structuredPayload"], environmentId: EnvironmentId) {
-  if (item?.type !== "dynamic_tool" || resolveT3McpToolId(item.toolName) !== "t3_thread_read")
+  if (
+    item?.type !== "dynamic_tool" ||
+    item.status !== "completed" ||
+    resolveT3McpToolId(item.toolName) !== "t3_thread_read"
+  )
     return null;
   const input = Predicate.isObject(item.input) ? item.input : {};
   const args = "args" in input && Predicate.isObject(input.args) ? input.args : input;
   if (!("threadId" in args) || typeof args.threadId !== "string") return null;
   const elsewhere =
     "environmentId" in args && args.environmentId ? args.environmentId : environmentId;
-  return elsewhere === environmentId
-    ? threadKey({ environmentId, threadId: ThreadId.make(args.threadId.trim()) })
-    : null;
+  if (elsewhere !== environmentId) return null;
+  return {
+    key: threadKey({ environmentId, threadId: ThreadId.make(args.threadId.trim()) }),
+    itemId: "itemId" in args && typeof args.itemId === "string" ? args.itemId : undefined,
+    paged: "beforePosition" in args || "afterPosition" in args,
+  };
+}
+
+/** A page of older messages says nothing about which one a reply is to, so it ends the last look. */
+function afterRead(
+  earlier: HeardFrom | undefined,
+  { itemId, paged }: { readonly itemId: string | undefined; readonly paged: boolean },
+  at: string,
+): HeardFrom {
+  if (itemId !== undefined) return { opened: new Set(earlier?.opened).add(itemId) };
+  return { lookedAt: paged ? undefined : at, opened: undefined };
 }
 
 const sharesRoom = (member: GroupChatMember, other: GroupChatMember | undefined) =>
@@ -651,22 +671,26 @@ function peerQuoteFor(
   timelines: ReadonlyMap<GroupMemberKey, GroupMemberTimeline>,
 ): Quote | undefined {
   const key = addressedPeer(reply.text, targets);
-  const { message, readAt } = (key !== undefined && heard.get(key)) || {};
+  const { message, lookedAt, opened } = (key !== undefined && heard.get(key)) || {};
   const peer = key === undefined ? undefined : timelines.get(key);
   if (peer === undefined) return;
-  // A look at the peer's chat shows the last thing said by then.
+  // One item opened by id is the one answered, however old. After several, any could be.
+  // Otherwise a look at the peer's chat shows the last thing said by then.
   const seen =
-    readAt === undefined
+    opened === undefined && lookedAt === undefined
       ? undefined
       : peer.entries.findLast(
           (entry) =>
             entry.kind === "message" &&
             entry.message.role === "assistant" &&
             entry.message.text !== "" &&
-            entry.createdAt <= readAt,
+            (opened === undefined
+              ? lookedAt !== undefined && entry.createdAt <= lookedAt
+              : opened.size === 1 && opened.has(entry.projectedItem?.item.id ?? "")),
         );
   const said =
-    seen?.kind === "message" && (message === undefined || seen.createdAt > message.createdAt)
+    seen?.kind === "message" &&
+    (opened !== undefined || message === undefined || seen.createdAt > message.createdAt)
       ? { itemId: `${peer.member.key}:${seen.id}`, text: seen.message.text }
       : message && {
           itemId: messageItemId(recipient, message.id),
@@ -818,9 +842,9 @@ export function mergeGroupTimeline(
       }
       if (entry.kind === "work") {
         const { runId, structuredPayload } = entry.entry;
-        const readKey = runId ? readChat(structuredPayload, member.threadRef.environmentId) : null;
-        if (runId && readKey !== null && sharesRoom(member, members.get(readKey)))
-          hear(runId, readKey, { readAt: createdAt });
+        const read = runId ? readChat(structuredPayload, member.threadRef.environmentId) : null;
+        if (runId && read !== null && sharesRoom(member, members.get(read.key)))
+          hear(runId, read.key, afterRead(heard.get(runId)?.get(read.key), read, createdAt));
         if (work !== null) {
           work.push(entry.entry);
           continue;

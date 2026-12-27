@@ -8087,6 +8087,7 @@
   "6095e59daf8ac2d6": "Länkad",
   "957f597e50409e51": "Tråden slutfördes",
   "fd598159fb8635bf": "Gruppen är klar",
+  "c30e77188c35435c": "Gruppen stannade med arbete kvar",
   "641b628eee739c41": "Godkännande behövs",
   "c49b9856256d0529": "Tråden misslyckades",
   "3cfff9baf0809826": "Gästbegäran",
@@ -19206,6 +19207,7 @@
   "bfdbba12dbc6dbc8": "Väntar på sin tur att starta",
   "f2da12f00f43f60a": ["I kö: ", ["count"], ", pausad"],
   "7f1a32526af42e19": ["I kö: ", ["count"]],
+  "12bba58aec425933": ["längsta väntan ", ["time"]],
   "b33170f529f000d0": "Den här datorn",
   "5d4fef98456ad969": [
     [

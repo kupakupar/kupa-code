@@ -1,5 +1,6 @@
 import { useAtomValue } from "@effect/atom-react";
 import type { EnvironmentId } from "@t3tools/contracts";
+import * as DateTime from "effect/DateTime";
 import { Atom } from "effect/reactivity";
 
 import { useQuietThreadShells } from "~/state/entities";
@@ -15,6 +16,8 @@ export interface MemberQueue {
   readonly count: number;
   /** A stop or a restart paused it, and only a person can continue it. */
   readonly held: boolean;
+  /** When the message that has waited longest was sent. */
+  readonly since: string;
 }
 
 const queuesAtom = Atom.family((keysJson: string) => {
@@ -24,7 +27,10 @@ const queuesAtom = Atom.family((keysJson: string) => {
     for (const key of keys) {
       const queue = get(environmentThreadDetails.queueWorkflowAtom(parseThreadKey(key)));
       if (queue && queue.queuedRuns.length > 0) {
-        queues.set(key, { count: queue.queuedRuns.length, held: queue.isHeld });
+        const since = queue.queuedRuns
+          .map(({ run }) => DateTime.formatIso(run.requestedAt))
+          .reduce((oldest, at) => (at < oldest ? at : oldest));
+        queues.set(key, { count: queue.queuedRuns.length, held: queue.isHeld, since });
       }
     }
     return queues;

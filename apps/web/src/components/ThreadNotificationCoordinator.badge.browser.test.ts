@@ -602,6 +602,71 @@ it("announces a group once, when its last member stops and nobody took over", as
   await vi.waitFor(() => expect(sent()).toHaveLength(2));
 });
 
+it("does not call a group finished while a member's failure is unseen", async () => {
+  await using app = setup();
+  using _timers = fakeTimers();
+  const members = (
+    codex: { state: string; completedAt: string | null; seenAt?: string },
+    claudeDoneAt: string | null,
+  ) => {
+    const group = { id: "group-2", name: "Kupa Trio" };
+    state.shells.set("one", {
+      status: "live",
+      snapshot: Option.some({
+        threads: [
+          {
+            ...toV2ThreadShell({
+              ...thread,
+              id: "codex",
+              title: "Codex",
+              latestTurn: {
+                turnId: `codex-${codex.completedAt}`,
+                state: codex.state,
+                completedAt: codex.completedAt,
+              },
+            }),
+            ...(codex.seenAt && { lastVisitedAt: DateTime.makeUnsafe(codex.seenAt) }),
+            group,
+          },
+          {
+            ...toV2ThreadShell({
+              ...thread,
+              id: "claude",
+              title: "Claude",
+              latestTurn: {
+                turnId: `claude-${claudeDoneAt}`,
+                state: claudeDoneAt === null ? "running" : "completed",
+                completedAt: claudeDoneAt,
+              },
+            }),
+            group,
+          },
+        ],
+      }),
+    });
+    vi.advanceTimersByTime(RELEASED_COMPLETION_GRACE_MS);
+  };
+  const last = () => {
+    const sent = TestNotification.sent.at(-1);
+    return sent && [sent.title, sent.options.body];
+  };
+  members({ state: "running", completedAt: null }, null);
+  app.start();
+
+  const failed = { state: "error", completedAt: "2026-09-13T07:01:00.000Z" };
+  members(failed, null);
+  members(failed, "2026-09-13T07:02:00.000Z");
+  await vi.waitFor(() =>
+    expect(last()).toEqual(["Group stopped with work unfinished", "Codex · Kupa Trio"]),
+  );
+
+  // Once the user has looked at the failure, later work finishing is just that.
+  const seen = { ...failed, seenAt: "2026-09-13T07:03:00.000Z" };
+  members(seen, null);
+  members(seen, "2026-09-13T07:04:00.000Z");
+  await vi.waitFor(() => expect(last()).toEqual(["Group finished", "Kupa Trio"]));
+});
+
 it("respects muted projects and defers owned actionable alerts", async () => {
   await using app = setup();
   app.start();

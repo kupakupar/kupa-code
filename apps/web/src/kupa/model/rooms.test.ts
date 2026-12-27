@@ -491,19 +491,26 @@ describe("mergeGroupTimeline", () => {
     expect(items.some((item) => item.kind === "reply" && item.peerQuote !== undefined)).toBe(false);
   });
 
-  it("quotes what a peer had said last when the run read its chat", () => {
+  it("quotes the message a run read in a peer's chat", () => {
     const [receiver, codex] = groupOf("Claude", "Codex").members;
     const runId = RunId.make("run-c");
-    const readBy = (input: object, answer: string) => {
-      const item = { type: "dynamic_tool", toolName: "mcp__kupa-code__t3_thread_read", input };
+    const said = (id: string, second: number, text: string) => ({
+      ...message(id, second, { role: "assistant", text }),
+      projectedItem: { item: { id: `item:${id}`, type: "assistant_message" } },
+    });
+    const readBy = (
+      reads: ReadonlyArray<object>,
+      answer = "Codex 说得对",
+      status = "completed",
+    ) => {
       const items = mergeGroupTimeline([
         {
           member: codex!,
           entries: [
-            message("first", 1, { role: "assistant", text: "先查日志" }),
-            message("report", 3, { role: "assistant", text: "测试漏了失败的命令" }),
-            message("later", 6, { role: "assistant", text: "又想到一点" }),
-          ],
+            said("first", 1, "先查日志"),
+            said("report", 3, "测试漏了失败的命令"),
+            said("later", 6, "又想到一点"),
+          ] as unknown as ReadonlyArray<TimelineEntry>,
           queued: [],
         },
         {
@@ -514,12 +521,24 @@ describe("mergeGroupTimeline", () => {
               createdBy: "agent",
               senderThreadId: codex!.threadRef.threadId,
             }),
-            {
-              id: "read",
-              kind: "work",
-              createdAt: "2026-01-01T00:00:04.000Z",
-              entry: { id: "read", runId, structuredPayload: item },
-            } as unknown as TimelineEntry,
+            ...reads.map(
+              (input, index) =>
+                ({
+                  id: `read-${index}`,
+                  kind: "work",
+                  createdAt: "2026-01-01T00:00:04.000Z",
+                  entry: {
+                    id: `read-${index}`,
+                    runId,
+                    structuredPayload: {
+                      type: "dynamic_tool",
+                      toolName: "mcp__kupa-code__t3_thread_read",
+                      status,
+                      input,
+                    },
+                  },
+                }) as unknown as TimelineEntry,
+            ),
             message("answer", 7, { runId, role: "assistant", text: answer }),
           ],
           queued: [],
@@ -529,11 +548,21 @@ describe("mergeGroupTimeline", () => {
       return reply?.kind === "reply" ? reply.peerQuote?.itemId : null;
     };
     const { threadId } = codex!.threadRef;
-    expect(readBy({ threadId }, "Codex 说得对")).toBe(`${codex!.key}:report`);
-    expect(readBy({ threadId }, "已读完，接着修")).toBeUndefined();
+    const open = (id: string) => ({ threadId, itemId: `item:${id}` });
+    const sentToIt = `${receiver!.key}:message:mcp:1`;
+
+    expect(readBy([{ threadId }])).toBe(`${codex!.key}:report`);
+    expect(readBy([{ threadId }], "已读完，接着修")).toBeUndefined();
+    // Opened by id, an older message is the one answered.
+    expect(readBy([{ threadId }, open("first")])).toBe(`${codex!.key}:first`);
+    expect(readBy([open("first"), { threadId }])).toBe(`${codex!.key}:report`);
+    // Which one is meant is not known, or nothing was read: only what it was sent is certain.
+    expect(readBy([open("first"), open("report")])).toBe(sentToIt);
+    expect(readBy([{ threadId }, { threadId, beforePosition: 9 }])).toBe(sentToIt);
+    expect(readBy([{ threadId }], "Codex 说得对", "failed")).toBe(sentToIt);
     // Another chat, or the same id on another machine, says nothing about this member.
     for (const input of [{ threadId: "other" }, { threadId, environmentId: "elsewhere" }])
-      expect(readBy(input, "Codex 说得对")).toBe(`${receiver!.key}:message:mcp:1`);
+      expect(readBy([input])).toBe(sentToIt);
   });
 
   it("does not pull a quote across group or project boundaries", () => {

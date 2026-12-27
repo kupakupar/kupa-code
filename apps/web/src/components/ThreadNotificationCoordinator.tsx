@@ -6,6 +6,7 @@ import {
   presentThreadShell,
 } from "@t3tools/client-runtime/state/models";
 import { isShownUnderParent } from "@t3tools/client-runtime/state/threads";
+import { hasUnseenRunFailure } from "@t3tools/client-runtime/state/thread-settled";
 import type { AnyRouter } from "@tanstack/react-router";
 import { parseThreadKey, threadKey } from "@t3tools/client-runtime/state/entities";
 import type { EnvironmentId, OrchestrationV2ThreadShell, ThreadId } from "@t3tools/contracts";
@@ -183,6 +184,15 @@ export function startThreadNotifications(
     }
     return false;
   };
+  /** Members whose last run failed, unless the user has seen that since: it is old news then. */
+  const unfinishedMembers = (groupId: string) =>
+    [...watched.values()].flatMap(({ previous }) =>
+      [...previous.values()].flatMap(({ raw, thread }) =>
+        raw.group?.id === groupId && raw.archivedAt === null && hasUnseenRunFailure(thread)
+          ? [thread.title]
+          : [],
+      ),
+    );
   // A notification shown before the tag filter turned on must not stay on screen. While hiding,
   // one whose thread left the live list (archived) cannot be judged, so it closes too.
   const closeHiddenPending = () => {
@@ -247,11 +257,15 @@ export function startThreadNotifications(
       if (!categories[category]) return;
     }
     const { notificationMode: mode, inAppNotificationsEnabled } = settings;
+    const unfinished = kind === "completion" && group !== null ? unfinishedMembers(group.id) : [];
+    const succeeded = kind === "completion" && unfinished.length === 0;
     const title =
       kind === "completion"
         ? group === null
           ? m(msg("Thread completed"))
-          : m(msg("Group finished"))
+          : succeeded
+            ? m(msg("Group finished"))
+            : m(msg("Group stopped with work unfinished"))
         : status === "approval"
           ? m(msg("Approval needed"))
           : status === "limited"
@@ -277,9 +291,9 @@ export function startThreadNotifications(
     const body =
       group === null
         ? thread.title
-        : kind === "completion"
+        : succeeded
           ? group.name
-          : `${thread.title} · ${group.name}`;
+          : `${kind === "completion" ? unfinished.join(", ") : thread.title} · ${group.name}`;
     const open = () => {
       if (group !== null) {
         void router.navigate({ to: "/groups", search: { group: group.id } });
@@ -303,23 +317,24 @@ export function startThreadNotifications(
       const toastKey = threadKey({ environmentId, threadId: thread.id });
       const toastId: ToastId = toastManager.add({
         onRemove: (): void => forgetToast(toastKey, toastId),
-        type: kind === "completion" ? "success" : status === "failed" ? "error" : "warning",
+        type: succeeded ? "success" : status === "failed" ? "error" : "warning",
         title,
         description: body,
         data: {
           hideCopyButton: true,
-          leadingIcon:
-            kind === "completion" ? (
-              <CircleCheckIcon aria-hidden className="size-4 text-success-foreground" />
-            ) : status === "approval" ? (
-              <ShieldQuestionIcon aria-hidden className="size-4 text-warning-foreground" />
-            ) : status === "limited" ? (
-              <CircleAlertIcon aria-hidden className="size-4 text-warning-foreground" />
-            ) : status === "failed" ? (
-              <CircleAlertIcon aria-hidden className="size-4 text-destructive-foreground" />
-            ) : (
-              <MessageCircleQuestionIcon aria-hidden className="size-4 text-info-foreground" />
-            ),
+          leadingIcon: succeeded ? (
+            <CircleCheckIcon aria-hidden className="size-4 text-success-foreground" />
+          ) : kind === "completion" ? (
+            <CircleAlertIcon aria-hidden className="size-4 text-warning-foreground" />
+          ) : status === "approval" ? (
+            <ShieldQuestionIcon aria-hidden className="size-4 text-warning-foreground" />
+          ) : status === "limited" ? (
+            <CircleAlertIcon aria-hidden className="size-4 text-warning-foreground" />
+          ) : status === "failed" ? (
+            <CircleAlertIcon aria-hidden className="size-4 text-destructive-foreground" />
+          ) : (
+            <MessageCircleQuestionIcon aria-hidden className="size-4 text-info-foreground" />
+          ),
         },
         actionProps: {
           children: group === null ? m(msg("Open thread")) : m(msg("Open group")),
@@ -351,7 +366,7 @@ export function startThreadNotifications(
         title,
         body,
         silent: !hasNotificationSound(mode),
-        urgency: kind === "completion" ? "low" : "normal",
+        urgency: succeeded ? "low" : "normal",
         target:
           group === null
             ? { kind: "thread", environmentId, threadId: thread.id }

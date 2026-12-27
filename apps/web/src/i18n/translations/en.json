@@ -8015,6 +8015,7 @@
   "6095e59daf8ac2d6": "Linked",
   "957f597e50409e51": "Thread completed",
   "fd598159fb8635bf": "Group finished",
+  "c30e77188c35435c": "Group stopped with work unfinished",
   "641b628eee739c41": "Approval needed",
   "c49b9856256d0529": "Thread failed",
   "3cfff9baf0809826": "Guest request",
@@ -24245,6 +24246,7 @@
   "bfdbba12dbc6dbc8": "Waiting for its turn to start",
   "f2da12f00f43f60a": ["Queued: ", ["count"], ", paused"],
   "7f1a32526af42e19": ["Queued: ", ["count"]],
+  "12bba58aec425933": ["longest wait ", ["time"]],
   "b33170f529f000d0": "This computer",
   "5d4fef98456ad969": [
     [

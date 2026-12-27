@@ -85,6 +85,8 @@ function Row({
       : queue.held
         ? gt`Queued: ${{ count: queue.count }}, paused`
         : gt`Queued: ${{ count: queue.count }}`;
+  const longest = queue === undefined ? null : elapsed(queue.since);
+  const waited = longest === null ? null : gt`longest wait ${{ time: longest }}`;
   return (
     <li>
       <button
@@ -105,7 +107,7 @@ function Row({
         <span className="min-w-0 flex-1">
           <span className="block truncate text-sm leading-5">{placeName(row)}</span>
           <span className="kupa-label block text-muted-foreground wrap-anywhere">
-            {[doing, queued].filter(Boolean).join(" · ")}
+            {[doing, queued, waited].filter(Boolean).join(" · ")}
           </span>
         </span>
         {showPlace ? (

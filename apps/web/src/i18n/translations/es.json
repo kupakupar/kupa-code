@@ -8153,6 +8153,7 @@
   "6095e59daf8ac2d6": "Vinculado",
   "957f597e50409e51": "Hilo completado",
   "fd598159fb8635bf": "El grupo ha terminado",
+  "c30e77188c35435c": "El grupo se detuvo con trabajo sin terminar",
   "641b628eee739c41": "Se necesita aprobación",
   "c49b9856256d0529": "El hilo falló",
   "3cfff9baf0809826": "Solicitud de invitado",
@@ -19328,6 +19329,7 @@
   "bfdbba12dbc6dbc8": "Esperando su turno para empezar",
   "f2da12f00f43f60a": ["En cola: ", ["count"], ", en pausa"],
   "7f1a32526af42e19": ["En cola: ", ["count"]],
+  "12bba58aec425933": ["espera más larga: ", ["time"]],
   "b33170f529f000d0": "Este equipo",
   "5d4fef98456ad969": [
     [

@@ -8149,6 +8149,7 @@
   "6095e59daf8ac2d6": "Vinculada",
   "957f597e50409e51": "Thread concluída",
   "fd598159fb8635bf": "O grupo terminou",
+  "c30e77188c35435c": "O grupo parou com trabalho inacabado",
   "641b628eee739c41": "Aprovação necessária",
   "c49b9856256d0529": "A thread falhou",
   "3cfff9baf0809826": "Pedido de convidado",
@@ -19349,6 +19350,7 @@
   "bfdbba12dbc6dbc8": "Aguardando a vez de começar",
   "f2da12f00f43f60a": ["Na fila: ", ["count"], ", em pausa"],
   "7f1a32526af42e19": ["Na fila: ", ["count"]],
+  "12bba58aec425933": ["maior espera: ", ["time"]],
   "b33170f529f000d0": "Este computador",
   "5d4fef98456ad969": [
     [
