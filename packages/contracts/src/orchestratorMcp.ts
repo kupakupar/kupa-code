@@ -546,7 +546,7 @@ export type OrchestratorMcpGroupSendInput = typeof OrchestratorMcpGroupSendInput
 export const OrchestratorMcpThreadReadInput = Schema.Struct({
   environmentId: OrchestratorMcpEnvironmentTarget,
   threadId: ThreadId.annotate({
-    description: "Thread id (last segment of `t3-thread://v2/<envId>/<threadId>`).",
+    description: "Thread id (last segment of `kupa-thread://v2/<envId>/<threadId>`).",
   }),
   itemId: Schema.optional(TurnItemId),
   textOffset: Schema.optional(NonNegativeInt),

@@ -113,6 +113,7 @@ import {
   openCodeCodeModeHtmlRenders,
   openCodeCodeModeSentMessages,
   openCodeCommandFailed,
+  openCodeToolLabel,
   openCodeToolTurnItem,
   stripOpenCodeReturnedSentMessage,
 } from "../toolItems.ts";
@@ -370,7 +371,7 @@ export const t3McpServerName = Effect.fn("t3McpServerName")(function* (threadId:
 
 /**
  * The user's servers are registered per directory like T3's own, so each
- * thread registers its own copies under `t3u-<thread digest>-<name>` (at most
+ * thread registers its own copies under `kpu-<thread digest>-<name>` (at most
  * 61 characters, under OpenCode's 64) and its rules allow only those.
  */
 const userMcpServerPrefix = Effect.fn("userMcpServerPrefix")(function* (threadId: string) {
@@ -378,7 +379,7 @@ const userMcpServerPrefix = Effect.fn("userMcpServerPrefix")(function* (threadId
   const digest = yield* crypto
     .digest(Digest.sha256, new TextEncoder().encode(threadId))
     .pipe(Effect.orDie);
-  return `t3u-${Hex.encode(digest).slice(0, 8)}`;
+  return `kpu-${Hex.encode(digest).slice(0, 8)}`;
 });
 
 /**
@@ -403,7 +404,7 @@ const mcpRules = (
   // are denied even when this thread has none of its own.
   ...(mcpServerName === null && userMcpServers.length === 0 && staleUserMcpServers.length === 0
     ? []
-    : [rule("t3u-*", "deny")]),
+    : [rule("t3u-*", "deny"), rule("kpu-*", "deny")]),
   // Only the servers settings give the thread, so one T3 failed to remove stays denied. Names may
   // hold "_", so `docs_*` also matches `docs_wiki`'s tools: the longer pattern goes last and wins.
   ...[
@@ -2918,7 +2919,7 @@ export const make = Effect.fn("OpenCode2Adapter.make")(function* (instanceId: Pr
         body.type === "approval_request"
           ? {
               ...base,
-              title: native.type === "permission" ? native.action : null,
+              title: native.type === "permission" ? openCodeToolLabel(native.action) : null,
               type: "approval_request",
               requestId,
               requestKind: body.requestKind,
@@ -2959,13 +2960,14 @@ export const make = Effect.fn("OpenCode2Adapter.make")(function* (instanceId: Pr
       const toolName =
         data.source === undefined ? undefined : turn?.tools.get(data.source.id)?.name;
       const save = data.save ?? [];
+      const label = openCodeToolLabel(data.action);
       yield* showRequest(
         data.sessionID,
         { type: "permission", id: data.id, action: data.action, resources: data.resources, save },
         {
           type: "approval_request",
           requestKind: openCodePermissionRequestKind(data.action, toolName),
-          prompt: data.resources.length === 0 ? data.action : data.resources.join("\n"),
+          prompt: data.resources.length === 0 ? label : data.resources.join("\n"),
           options: [
             { decision: "cancel", label: "Cancel" },
             { decision: "decline", label: "Decline" },
@@ -2973,7 +2975,7 @@ export const make = Effect.fn("OpenCode2Adapter.make")(function* (instanceId: Pr
               ? [
                   {
                     decision: "acceptForSession" as const,
-                    label: sessionGrantLabel(data.action, save),
+                    label: sessionGrantLabel(label, save),
                   },
                 ]
               : []),

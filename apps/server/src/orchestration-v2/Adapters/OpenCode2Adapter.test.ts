@@ -116,6 +116,7 @@ const mcpRules = [
   rule("kupa-code-*", "*", "deny"),
   rule("kupa-code-c26f2f1fb6fbbcc2_*", "*", "allow"),
   rule("t3u-*", "*", "deny"),
+  rule("kpu-*", "*", "deny"),
 ];
 const t3Rules = [rule("*", "*", "allow"), ...mcpRules];
 const buildPaths = [
@@ -2549,7 +2550,7 @@ it.layer(testLayer)("OpenCode2 adapter", (it) => {
       }),
   );
 
-  it.effect.each(["html_preview", "mcp__acme__edit_document", "t3u-1a2b3c4d-github_search_issues"])(
+  it.effect.each(["html_preview", "mcp__acme__edit_document", "kpu-1a2b3c4d-github_search_issues"])(
     "keeps MCP %s as a dynamic tool through its lifecycle",
     (toolName) =>
       Effect.gen(function* () {
@@ -2585,7 +2586,10 @@ it.layer(testLayer)("OpenCode2 adapter", (it) => {
           ],
         );
         const last = items.at(-1);
-        assert.equal(last?.type === "dynamic_tool" ? last.toolName : null, name);
+        assert.equal(
+          last?.type === "dynamic_tool" ? last.toolName : null,
+          name.replace("kpu-1a2b3c4d-", ""),
+        );
         assert.deepEqual(last?.type === "dynamic_tool" ? last.input : null, input);
         assert.deepEqual(toolOutputImages(last?.type === "dynamic_tool" ? last.output : null), [
           { mimeType: "image/png", data: "iVBORw0KGgo=" },
@@ -2966,7 +2970,7 @@ it.layer(testLayer)("OpenCode2 adapter", (it) => {
     Effect.gen(function* () {
       const mcp = yield* McpProviderSessions.McpProviderSessions;
       yield* Effect.addFinalizer(() => mcp.clear(threadId));
-      const uMcp = (s: string) => `t3u-c26f2f1f-${s}`;
+      const uMcp = (s: string) => `kpu-c26f2f1f-${s}`;
       const setTools = (servers: ReadonlyArray<string>, disabledSkills: ReadonlyArray<string>) =>
         setMcpSession(mcp, {
           servers: servers.map((name) => ({
@@ -3049,7 +3053,7 @@ it.layer(testLayer)("OpenCode2 adapter", (it) => {
       Effect.gen(function* () {
         const mcp = yield* McpProviderSessions.McpProviderSessions;
         yield* Effect.addFinalizer(() => mcp.clear(threadId));
-        const uMcp = (s: string) => `t3u-c26f2f1f-${s}`;
+        const uMcp = (s: string) => `kpu-c26f2f1f-${s}`;
         const servers = ["alpha", "beta", "gamma", "delta"];
         yield* setMcpSession(mcp, {
           servers: servers.map((name) => ({
@@ -3818,6 +3822,7 @@ it.layer(testLayer)("OpenCode2 adapter", (it) => {
               rule("kupa-code-*", "*", "deny"),
               rule("kupa-code-7c81f4ba96860743_*", "*", "allow"),
               rule("t3u-*", "*", "deny"),
+              rule("kpu-*", "*", "deny"),
             ],
           }),
           ...req("session.move", { sessionID: FORK, directory: target }),

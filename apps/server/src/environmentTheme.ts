@@ -18,6 +18,8 @@ import { themeCssLoadsRemoteFiles } from "@t3tools/shared/themeCss";
 import {
   MOBILE_DEFAULT_THEME_ID,
   MOBILE_THEME_IDS,
+  storedThemeId,
+  themeIdName,
   UNPUBLISHABLE_THEME_IDS,
 } from "@t3tools/shared/themePalettes";
 import * as Cause from "effect/Cause";
@@ -504,8 +506,8 @@ const make = Effect.gen(function* () {
     // Timestamps make clients apply a set again when its value did not change. Theme and
     // appearance have one each, so setting one does not undo a later local choice of the other.
     // The stock theme is an empty default with a set time, which clients adopt as stock.
-    const defaultTheme = themeId === MOBILE_DEFAULT_THEME_ID ? "" : themeId;
-    const select = Effect.gen(function* () {
+    const select = Effect.fnUntraced(function* (selected: string | undefined) {
+      const defaultTheme = selected === MOBILE_DEFAULT_THEME_ID ? "" : selected;
       const setAt = DateTime.formatIso(yield* DateTime.now);
       yield* settings
         .updateSettings({
@@ -526,20 +528,21 @@ const make = Effect.gen(function* () {
     // If the theme cannot be selected, the file it replaced comes back.
     yield* publishSemaphore.withPermits(1)(
       Effect.gen(function* () {
-        if (themeId === undefined) return yield* select;
+        if (themeId === undefined) return yield* select(undefined);
         if (theme === undefined) {
-          const known = [...MOBILE_THEME_IDS, ...(yield* refresh).themes.map(({ id }) => id)];
-          if (!known.includes(themeId)) {
+          const published = (yield* refresh).themes.map(({ id }) => id);
+          const selected = published.includes(themeId) ? themeId : storedThemeId(themeId);
+          if (![...MOBILE_THEME_IDS, ...published].includes(selected)) {
             return yield* new EnvironmentThemeRefusedError({
               themeId,
               problem: "is not a built-in or published theme.",
-              known,
+              known: [...MOBILE_THEME_IDS.map(themeIdName), ...published],
             });
           }
-          return yield* select;
+          return yield* select(selected);
         }
         const revert = yield* publish(themeId, theme);
-        yield* select.pipe(Effect.tapError(() => revert));
+        yield* select(themeId).pipe(Effect.tapError(() => revert));
       }).pipe(Effect.scoped),
     );
   });

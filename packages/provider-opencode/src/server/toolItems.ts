@@ -50,13 +50,18 @@ type ToolItemBase = Omit<
   "type" | "toolName" | "input" | "output"
 >;
 
+// The user's MCP servers register as `kpu-<digest>-<server>`; earlier releases used `t3u-`.
+const USER_MCP_PREFIX = /^(?:kpu|t3u)-[0-9a-f]{8}-/;
+
+/** The name people read: without the per-thread prefix on the user's own MCP servers. */
+export const openCodeToolLabel = (toolName: string) => toolName.replace(USER_MCP_PREFIX, "");
+
 function openCodeToolProjectionKind(
   toolName: string,
 ): "command_execution" | "file_change" | "file_search" | "web_search" | "dynamic_tool" {
   if (toolName.startsWith("mcp__") || resolveT3McpToolId(toolName) !== null) return "dynamic_tool";
-  // OpenCode 2 registers the user's MCP servers as `t3u-<digest>-<server>`, so their tool names
-  // say nothing about what the tool does.
-  if (toolName.startsWith("t3u-")) return "dynamic_tool";
+  // A user's MCP tool name says nothing about what the tool does.
+  if (USER_MCP_PREFIX.test(toolName)) return "dynamic_tool";
   const normalized = toolName.toLowerCase();
   if (normalized === "todowrite") {
     return "dynamic_tool";
@@ -452,7 +457,7 @@ export function openCodeToolTurnItem(
             ? formatReadToolLabel(readPath)
             : base.title,
         type: "dynamic_tool",
-        toolName: tool.name,
+        toolName: openCodeToolLabel(tool.name),
         input,
         ...(cleanedOutput === undefined && !tool.files?.length
           ? {}

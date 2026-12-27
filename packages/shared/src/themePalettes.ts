@@ -23,6 +23,17 @@ export const UNPUBLISHABLE_THEME_IDS: ReadonlySet<string> = new Set([
   MOBILE_DEFAULT_THEME_ID,
 ]);
 
+/** The IDs above stay in saved preferences; these are the names the app and agents use for them. */
+const STORED_THEME_IDS: ReadonlyMap<string, string> = new Map([
+  ["kupa-code", MOBILE_DEFAULT_THEME_ID],
+  ["rose", "t3-chat"],
+]);
+
+export const storedThemeId = (name: string) => STORED_THEME_IDS.get(name) ?? name;
+
+export const themeIdName = (id: string) =>
+  [...STORED_THEME_IDS].find(([, stored]) => stored === id)?.[0] ?? id;
+
 export type BuiltInThemeId = (typeof BUILT_IN_THEME_IDS)[number];
 export type MobileThemeId = (typeof MOBILE_THEME_IDS)[number];
 export type ThemeAppearance = "light" | "dark";
