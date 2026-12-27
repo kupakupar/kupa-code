@@ -253,7 +253,7 @@ describe("PairingClientsList", () => {
     await expect.element(screen.getByText("Laifu")).toBeVisible();
     await expect.element(screen.getByText("Alpha, Beta")).toBeVisible();
     await expect
-      .element(screen.getByText("Create groups & invite, Send messages · up to Auto"))
+      .element(screen.getByText("Create groups and invite members, Send messages · up to Auto"))
       .toBeVisible();
     await expect.element(screen.getByText("Legacy Bot")).toBeVisible();
     await expect.element(screen.getByText("Entire Kupa Code")).toBeVisible();

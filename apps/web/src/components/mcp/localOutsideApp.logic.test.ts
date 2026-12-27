@@ -257,6 +257,7 @@ describe("project and action selection rules", () => {
         grant: undefined,
         projectNamesById: new Map(),
         projectsLoaded: true,
+        locale: "en",
       }),
     ).toEqual({ text: "Entire Kupa Code", fullList: null });
 
@@ -265,6 +266,7 @@ describe("project and action selection rules", () => {
         grant: { projectIds: [PROJECT_A, PROJECT_B], actions: [] },
         projectNamesById: new Map(),
         projectsLoaded: false,
+        locale: "en",
       }),
     ).toEqual({ text: "2 projects", fullList: null });
 
@@ -277,6 +279,7 @@ describe("project and action selection rules", () => {
           [ProjectId.make("project-c"), "Gamma"],
         ]),
         projectsLoaded: true,
+        locale: "en",
       }),
     ).toEqual({ text: "Alpha, Beta +1", fullList: "Alpha, Beta, Gamma" });
 
@@ -284,6 +287,7 @@ describe("project and action selection rules", () => {
       formatOutsideAppActionsSummary({
         access: "read-only",
         grant: { projectIds: [PROJECT_A], actions: [] },
+        locale: "en",
       }),
     ).toBe("Read only");
 
@@ -291,7 +295,8 @@ describe("project and action selection rules", () => {
       formatOutsideAppActionsSummary({
         access: "auto",
         grant: { projectIds: [PROJECT_A], actions: ["organize", "send"] },
+        locale: "zh-CN",
       }),
-    ).toBe("Create groups & invite, Send messages · up to Auto");
+    ).toBe("Create groups and invite members、Send messages · up to Auto");
   });
 });

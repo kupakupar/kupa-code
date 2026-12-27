@@ -40,6 +40,7 @@ import {
   togglePairingScopeSelection,
 } from "./ConnectionsSettings.logic";
 import { useNowSecond } from "../../hooks/useNowSecond";
+import { useFormattingLocale } from "~/i18n/I18nProvider";
 import { Input } from "../ui/input";
 import { Checkbox } from "../ui/checkbox";
 import {
@@ -562,7 +563,7 @@ const ConnectedClientListRow = memo(function ConnectedClientListRow({
 }: ConnectedClientListRowProps) {
   const gt = useGT();
   const m = useMessages();
-  const nowMs = useNowSecond();
+  const locale = useFormattingLocale();
   const timestampFormat = useClientSettings((settings) => settings.timestampFormat);
   const isLive = clientSession.current || clientSession.connected;
   const lastConnectedAt = clientSession.lastConnectedAt;
@@ -587,20 +588,20 @@ const ConnectedClientListRow = memo(function ConnectedClientListRow({
     outsideApp === undefined
       ? null
       : formatOutsideAppProjectsSummary(
-          { grant: outsideApp.grant, projectNamesById, projectsLoaded },
+          { grant: outsideApp.grant, projectNamesById, projectsLoaded, locale },
           m,
         );
   const outsideActions =
     outsideApp === undefined
       ? null
-      : formatOutsideAppActionsSummary({ access: outsideApp.access, grant: outsideApp.grant }, m);
-  const expiresAtMs = new Date(clientSession.expiresAt).getTime();
+      : formatOutsideAppActionsSummary(
+          { access: outsideApp.access, grant: outsideApp.grant, locale },
+          m,
+        );
   const outsideExpiry =
     outsideApp === undefined
       ? null
-      : Number.isFinite(expiresAtMs) && expiresAtMs <= nowMs
-        ? gt`Expired`
-        : gt`Expires ${{ time: formatAccessTimestamp(clientSession.expiresAt, timestampFormat) }}`;
+      : gt`Expires ${{ time: formatAccessTimestamp(clientSession.expiresAt, timestampFormat) }}`;
 
   return (
     <div className={ITEM_ROW_CLASSNAME}>

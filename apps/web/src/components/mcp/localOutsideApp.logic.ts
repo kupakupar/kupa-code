@@ -28,26 +28,22 @@ export const OUTSIDE_APP_NAME_MAX_LENGTH = 100;
 export const KUPA_OUTSIDE_ACTION_ITEMS: ReadonlyArray<{
   readonly action: KupaOutsideAction;
   readonly label: string | Msg;
-  readonly shortLabel: string | Msg;
   readonly description: string | Msg;
 }> = [
   {
     action: "organize",
     label: msg("Create groups and invite members"),
-    shortLabel: msg("Create groups & invite"),
     description: msg("Start new groups and add members in the selected projects."),
   },
   {
     action: "send",
     label: msg("Send messages"),
-    shortLabel: msg("Send messages"),
     description: msg("Send tasks to one member or broadcast to a group."),
   },
   {
     action: "control",
     label: msg("Pause and resume"),
-    shortLabel: msg("Pause & resume"),
-    description: msg("Pause running turns and resume queued work."),
+    description: msg("Pause a running task, then continue it from where it stopped."),
   },
 ];
 
@@ -213,14 +209,18 @@ export function findUnreachableGroupMembers(input: {
     );
 }
 
+export const joinOutsideNames = (names: ReadonlyArray<string>, locale: string | undefined) =>
+  new Intl.ListFormat(locale, { type: "conjunction", style: "narrow" }).format(names);
+
 export function formatOutsideAppActionsSummary(
   input: {
+    readonly locale: string | undefined;
     readonly access: AuthMcpClientAccess;
     readonly grant?: KupaOutsideGrant | undefined;
   },
   resolve: MessageResolver = mSource,
 ): string {
-  const { access, grant } = input;
+  const { access, grant, locale } = input;
   const levelLabel = resolve(accessConfig[access].label);
   if (grant === undefined) {
     return levelLabel;
@@ -230,8 +230,8 @@ export function formatOutsideAppActionsSummary(
   }
   const actionLabels = KUPA_OUTSIDE_ACTION_ITEMS.filter((item) =>
     grant.actions.includes(item.action),
-  ).map((item) => resolve(item.shortLabel));
-  const joined = actionLabels.join(", ");
+  ).map((item) => resolve(item.label));
+  const joined = joinOutsideNames(actionLabels, locale);
   return resolve(msg`${{ actions: joined }} · up to ${{ level: levelLabel }}`);
 }
 
@@ -240,10 +240,11 @@ export function formatOutsideAppProjectsSummary(
     readonly grant?: KupaOutsideGrant | undefined;
     readonly projectNamesById: ReadonlyMap<ProjectId, string>;
     readonly projectsLoaded: boolean;
+    readonly locale: string | undefined;
   },
   resolve: MessageResolver = mSource,
 ): { readonly text: string; readonly fullList: string | null } {
-  const { grant, projectNamesById, projectsLoaded } = input;
+  const { grant, projectNamesById, projectsLoaded, locale } = input;
   if (grant === undefined) {
     return { text: resolve(msg("Entire Kupa Code")), fullList: null };
   }
@@ -256,12 +257,12 @@ export function formatOutsideAppProjectsSummary(
     (projectId) => projectNamesById.get(projectId) ?? resolve(msg("Removed project")),
   );
   if (names.length <= 2) {
-    return { text: names.join(", "), fullList: null };
+    return { text: joinOutsideNames(names, locale), fullList: null };
   }
-  const shown = names.slice(0, 2).join(", ");
+  const shown = joinOutsideNames(names.slice(0, 2), locale);
   const rest = names.length - 2;
   return {
     text: resolve(msg`${{ names: shown }} +${{ count: rest }}`),
-    fullList: names.join(", "),
+    fullList: joinOutsideNames(names, locale),
   };
 }

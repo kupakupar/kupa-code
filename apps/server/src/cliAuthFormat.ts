@@ -26,6 +26,12 @@ function formatClientMetadata(metadata: AuthClientMetadata): string {
   return details.length > 0 ? details.join(" | ") : "unlabeled client";
 }
 
+function formatOutsideApp({ access, grant }: NonNullable<AuthClientSession["outsideApp"]>): string {
+  if (grant === undefined) return `${access} | every project`;
+  const actions = ["view", ...grant.actions].join(" ");
+  return `${access} | ${actions} | projects ${grant.projectIds.join(" ")}`;
+}
+
 function toIsoString(value: DateTime.DateTime | DateTime.Utc): string {
   return DateTime.formatIso(DateTime.toUtc(value));
 }
@@ -163,6 +169,7 @@ export function formatSessionList(
         scopes: session.scopes,
         subject: session.subject,
         client: session.client,
+        ...(session.outsideApp ? { outsideApp: session.outsideApp } : {}),
         connected: session.connected,
         issuedAt: toIsoString(session.issuedAt),
         expiresAt: toIsoString(session.expiresAt),
@@ -186,6 +193,7 @@ export function formatSessionList(
           `  method: ${session.method}`,
           `  subject: ${session.subject}`,
           `  client: ${formatClientMetadata(session.client)}`,
+          ...(session.outsideApp ? [`  outside app: ${formatOutsideApp(session.outsideApp)}`] : []),
           `  issued: ${toIsoString(session.issuedAt)}`,
           `  last connected: ${
             session.lastConnectedAt ? toIsoString(session.lastConnectedAt) : "never"

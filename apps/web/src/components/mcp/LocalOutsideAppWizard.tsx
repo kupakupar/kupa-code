@@ -15,11 +15,13 @@ import type {
 } from "@t3tools/client-runtime/state/models";
 import * as Result from "effect/Result";
 import { msg, T, useGT, useMessages, Var } from "gt-react";
-import { AlertTriangleIcon } from "lucide-react";
+import { AlertTriangleIcon, CheckIcon, CopyIcon } from "lucide-react";
 import { useId, useState } from "react";
 
 import { cn } from "~/lib/utils";
+import { namedClipboardTarget, useCopyToClipboard } from "~/hooks/useCopyToClipboard";
 import { useNowSecond } from "~/hooks/useNowSecond";
+import { useFormattingLocale } from "~/i18n/I18nProvider";
 import { useProjects, useQuietThreadShells } from "~/state/entities";
 import type { EnvironmentPresentation } from "~/state/environments";
 import { mintOutsideAppCodeOn } from "~/state/peerPairingCode";
@@ -38,6 +40,7 @@ import {
   eligibleOutsideProjects,
   findUnreachableGroupMembers,
   formatOutsideAppActionsSummary,
+  joinOutsideNames,
   KUPA_OUTSIDE_ACTION_ITEMS,
   OUTSIDE_APP_NAME_MAX_LENGTH,
   OUTSIDE_WRITE_LEVELS,
@@ -548,20 +551,31 @@ function LocalOutsideConnectStep({
 }) {
   const gt = useGT();
   const m = useMessages();
+  const locale = useFormattingLocale();
+  const { copyToClipboard, isCopied } = useCopyToClipboard({
+    timeout: 1500,
+    target: namedClipboardTarget(gt`setup note`),
+  });
   const now = useNowSecond();
   const live = now < minted.expiresAt;
   const left = Math.max(0, Math.floor((minted.expiresAt - now) / 1000));
   const actionsSummary = formatOutsideAppActionsSummary(
-    { access: minted.access, grant: minted.grant },
+    { access: minted.access, grant: minted.grant, locale },
     m,
   );
+  const setupNote = [
+    gt`Connect to Kupa Code over MCP (HTTP, OAuth sign-in).`,
+    gt`Address: ${{ address: mcpUrl }}`,
+    gt`Sign-in code: ${{ code: minted.credential }} (one use, expires in a few minutes)`,
+    gt`Enter the code on the sign-in page that opens and approve. Then call kupa_projects to see what you may do.`,
+  ].join("\n");
 
   return (
     <section className="space-y-4">
       <div className="space-y-1 rounded-lg border border-border/70 bg-muted/30 px-3 py-2.5 text-xs">
         <p className="font-medium text-foreground">{minted.label}</p>
         <p className="text-muted-foreground">
-          {gt`Projects: ${{ projects: minted.projectNames.join(", ") }}`}
+          {gt`Projects: ${{ projects: joinOutsideNames(minted.projectNames, locale) }}`}
         </p>
         <p className="text-muted-foreground">{gt`Access: ${{ access: actionsSummary }}`}</p>
       </div>
@@ -572,9 +586,19 @@ function LocalOutsideConnectStep({
         {live ? (
           <>
             <CopyRow label={gt({ context: "approval code" })`Code`} value={minted.credential} />
-            <p className="text-xs text-muted-foreground">
-              {gt`Expires ${{ time: `${Math.floor(left / 60)}:${String(left % 60).padStart(2, "0")}` }} · one use`}
-            </p>
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <p className="text-xs text-muted-foreground">
+                {gt`Expires ${{ time: `${Math.floor(left / 60)}:${String(left % 60).padStart(2, "0")}` }} · one use`}
+              </p>
+              <Button
+                size="sm"
+                variant="outline"
+                onClick={() => copyToClipboard(setupNote, undefined)}
+              >
+                {isCopied ? <CheckIcon className="size-3.5" /> : <CopyIcon className="size-3.5" />}
+                <T>Copy setup note</T>
+              </Button>
+            </div>
           </>
         ) : (
           <div className="flex flex-wrap items-center justify-between gap-2">
@@ -593,8 +617,8 @@ function LocalOutsideConnectStep({
 
       <p className="text-xs text-muted-foreground">
         <T>
-          Add this address as an OAuth MCP server in your app. When the sign-in page opens in your
-          browser, paste the code above to approve.
+          Add this address as an OAuth MCP server in your app, or paste the setup note to an AI
+          assistant. When the sign-in page opens in your browser, enter the code to approve.
         </T>
       </p>
     </section>
