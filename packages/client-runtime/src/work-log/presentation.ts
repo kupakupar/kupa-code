@@ -15,7 +15,7 @@ import {
   resolveT3McpToolDefinition,
   type T3McpToolDefinition,
   type T3McpToolSummaryAction,
-} from "@t3tools/shared/t3McpToolPresentation";
+} from "@t3tools/shared/kupaToolPresentation";
 import { classifyMarkdownImageSource } from "@t3tools/client-runtime/markdown-images";
 import { formatConjunctionList } from "@t3tools/client-runtime/list-format";
 import { resolveMediaSource } from "@t3tools/client-runtime/media-source";
@@ -35,10 +35,10 @@ import {
   t3ToolOutcomeLabel,
   t3ToolResultIndicatesFailure,
   type T3ToolSummaryCall,
-} from "@t3tools/client-runtime/t3ToolSummary";
+} from "@t3tools/client-runtime/kupaToolSummary";
 import { mSource, msg, plural, part } from "gt-i18n";
 import { commandSummary } from "./commandSummary.ts";
-import { t3ToolSentence } from "./t3ToolSentences.ts";
+import { t3ToolSentence } from "./kupaToolSentences.ts";
 import type { M } from "gt-i18n";
 
 export type WorkLogToolLifecycleStatus = RuntimeItemStatus | "stopped" | "idle";
@@ -232,7 +232,7 @@ function resolveT3McpToolPresentation(
       : null;
   const sentence = t3ToolSentence(definition.labels);
   const statusKey = t3ToolStatusKey(status);
-  // A tool added to the shared table after `t3ToolSentences.ts` was generated.
+  // A tool added to the shared table after `kupaToolSentences.ts` was generated.
   const [action, running, completed] = definition.labels;
   const fallbackVerb =
     status === "inProgress"

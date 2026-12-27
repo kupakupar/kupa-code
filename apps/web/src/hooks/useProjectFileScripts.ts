@@ -4,7 +4,7 @@ import {
   type T3ProjectFile,
   type T3ProjectFileScript,
 } from "@t3tools/contracts";
-import { parseT3ProjectFile } from "@t3tools/shared/t3ProjectFile";
+import { parseT3ProjectFile } from "@t3tools/shared/kupaProjectFile";
 
 import { useProjectFileQuery } from "~/components/files/projectFilesQueryState";
 

@@ -1,7 +1,7 @@
 import { mSource, msg } from "gt-i18n";
 import type { M } from "gt-i18n";
 
-import { resolveT3McpToolDefinition, type T3McpToolPresentation } from "./t3McpToolPresentation.ts";
+import { resolveT3McpToolDefinition, type T3McpToolPresentation } from "./kupaToolPresentation.ts";
 
 // Same English as each tool's displayName; a name missing here shows as authored.
 const DISPLAY_NAMES: ReadonlyMap<string, string> = new Map([

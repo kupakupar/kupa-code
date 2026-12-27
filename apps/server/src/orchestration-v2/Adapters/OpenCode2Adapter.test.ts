@@ -32,7 +32,7 @@ import {
 } from "@t3tools/provider-opencode/testing";
 import * as AdapterHarness from "@t3tools/provider-testing/adapterHarness";
 import { makeProviderReplayGate } from "@t3tools/provider-testing/replayGate";
-import { T3_MCP_TOOL_NAMES } from "@t3tools/shared/t3McpToolPresentation";
+import { T3_MCP_TOOL_NAMES } from "@t3tools/shared/kupaToolPresentation";
 import {
   htmlRenderFromToolItem,
   sentMessageFromToolItem,

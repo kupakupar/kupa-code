@@ -6,7 +6,7 @@ import {
   resolveT3McpToolId,
   resolveT3McpSummaryAction,
   resolveT3McpToolPresentation,
-} from "./t3McpToolPresentation.ts";
+} from "./kupaToolPresentation.ts";
 
 describe("resolveT3McpToolPresentation", () => {
   it("recognizes every T3 tool across provider prefixes and completion suffixes", () => {

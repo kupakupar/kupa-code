@@ -15,7 +15,7 @@ import {
   readMcpAppReference,
   type McpAppReference,
 } from "./mcpApp.ts";
-import { resolveT3McpToolId } from "./t3McpToolPresentation.ts";
+import { resolveT3McpToolId } from "./kupaToolPresentation.ts";
 
 export const SEND_TO_USER_TOOL_NAME = "send_to_user";
 const HOME_WIDGET_SET_TOOL_NAME = "t3_widget_set";

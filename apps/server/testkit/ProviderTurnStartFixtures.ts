@@ -30,7 +30,7 @@ import * as ProjectFaviconResolver from "../src/project/ProjectFaviconResolver.t
 import * as ProjectService from "../src/project/ProjectService.ts";
 import * as ProjectSetupScriptRunner from "../src/project/ProjectSetupScriptRunner.ts";
 import * as RepositoryIdentityResolver from "../src/project/RepositoryIdentityResolver.ts";
-import * as T3ProjectFileLoader from "../src/project/T3ProjectFileLoader.ts";
+import * as KupaProjectFileLoader from "../src/project/KupaProjectFileLoader.ts";
 import * as ProviderInstallationGate from "../src/provider/ProviderInstallationGate.ts";
 import * as ProviderInstanceRegistry from "../src/provider/ProviderInstanceRegistry.ts";
 import * as ProviderRegistry from "../src/provider/ProviderRegistry.ts";
@@ -118,7 +118,7 @@ const makeIsolatedSupport = (prefix: string) => {
       Layer.mergeAll(
         layerEmptyIdentityResolver,
         ProjectFaviconResolver.layer.pipe(
-          Layer.provide(Layer.mergeAll(layerWorkspacePaths, T3ProjectFileLoader.layer)),
+          Layer.provide(Layer.mergeAll(layerWorkspacePaths, KupaProjectFileLoader.layer)),
         ),
       ),
     ),

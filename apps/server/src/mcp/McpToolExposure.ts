@@ -1,4 +1,4 @@
-import { kupaMcpToolName } from "@t3tools/shared/t3McpToolPresentation";
+import { kupaMcpToolName } from "@t3tools/shared/kupaToolPresentation";
 import type { McpToolExposureMode } from "@t3tools/provider-core/server/mcpSession";
 import * as Context from "effect/Context";
 import * as Effect from "effect/Effect";

@@ -1,4 +1,4 @@
-import { kupaMcpToolName } from "@t3tools/shared/t3McpToolPresentation";
+import { kupaMcpToolName } from "@t3tools/shared/kupaToolPresentation";
 // oxlint-disable effecttsgo/node-builtin-import -- workflow fixtures use files and the fake Claude CLI uses Node streams
 import * as NodeEvents from "node:events";
 import * as NodeFS from "node:fs";

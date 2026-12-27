@@ -46,7 +46,7 @@ import {
   resolveProjectSettings,
 } from "@t3tools/shared/projectSettings";
 import { resolveProjectScripts } from "@t3tools/shared/projectScripts";
-import { parseT3ProjectFile } from "@t3tools/shared/t3ProjectFile";
+import { parseT3ProjectFile } from "@t3tools/shared/kupaProjectFile";
 import {
   providerOptionDescriptors,
   refuseAgentModePick,

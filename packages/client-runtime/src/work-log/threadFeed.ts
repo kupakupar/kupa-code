@@ -54,8 +54,8 @@ import {
   resolveT3McpToolDefinition,
   type T3McpToolLogo,
   type T3McpToolPresentation,
-} from "@t3tools/shared/t3McpToolPresentation";
-import { resolveT3McpToolPresentation } from "@t3tools/shared/t3McpToolPresentationCopy";
+} from "@t3tools/shared/kupaToolPresentation";
+import { resolveT3McpToolPresentation } from "@t3tools/shared/kupaToolPresentationCopy";
 import type {
   ChatAttachment,
   EnvironmentId,

@@ -75,7 +75,7 @@ import {
   kupaMcpToolName,
   resolveT3McpToolId,
   type T3McpToolId,
-} from "@t3tools/shared/t3McpToolPresentation";
+} from "@t3tools/shared/kupaToolPresentation";
 import * as McpProviderSessions from "@t3tools/provider-core/server/McpProviderSessions";
 import {
   CODEX_DIRECT_ONLY_T3_TOOL_SET,

@@ -266,9 +266,9 @@
       "types": "./src/projectSettings.ts",
       "import": "./src/projectSettings.ts"
     },
-    "./t3ProjectFile": {
-      "types": "./src/t3ProjectFile.ts",
-      "import": "./src/t3ProjectFile.ts"
+    "./kupaProjectFile": {
+      "types": "./src/kupaProjectFile.ts",
+      "import": "./src/kupaProjectFile.ts"
     },
     "./orchestrationTiming": {
       "types": "./src/orchestrationTiming.ts",
@@ -566,13 +566,13 @@
       "types": "./src/orchestrationV2Timeline.ts",
       "import": "./src/orchestrationV2Timeline.ts"
     },
-    "./t3McpToolPresentation": {
-      "types": "./src/t3McpToolPresentation.ts",
-      "import": "./src/t3McpToolPresentation.ts"
+    "./kupaToolPresentation": {
+      "types": "./src/kupaToolPresentation.ts",
+      "import": "./src/kupaToolPresentation.ts"
     },
-    "./t3McpToolPresentationCopy": {
-      "types": "./src/t3McpToolPresentationCopy.ts",
-      "import": "./src/t3McpToolPresentationCopy.ts"
+    "./kupaToolPresentationCopy": {
+      "types": "./src/kupaToolPresentationCopy.ts",
+      "import": "./src/kupaToolPresentationCopy.ts"
     },
     "./Array": {
       "types": "./src/Array.ts",

@@ -58,7 +58,7 @@ import {
   type StoredSidebarRowLayout,
 } from "@t3tools/shared/sidebarRowLayout";
 import { THEME_GUIDE } from "@t3tools/shared/themeCss";
-import { kupaMcpToolName, registeredKupaToolId } from "@t3tools/shared/t3McpToolPresentation";
+import { kupaMcpToolName, registeredKupaToolId } from "@t3tools/shared/kupaToolPresentation";
 import { formatThreadLink } from "@t3tools/shared/threadLinks";
 import { buildCodexAdditionalContext } from "../../apps/server/src/provider/CodexDeveloperInstructions.ts";
 import { PULL_REQUEST_LINKING_INSTRUCTIONS } from "@t3tools/provider-core/server/runtimeInstructions";

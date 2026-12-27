@@ -172,7 +172,7 @@ import {
   withVendorCliInstallPath,
 } from "@t3tools/provider-core/server/instanceEnvironment";
 import * as McpProviderSession from "@t3tools/provider-core/server/mcpSession";
-import { registeredKupaToolId } from "@t3tools/shared/t3McpToolPresentation";
+import { registeredKupaToolId } from "@t3tools/shared/kupaToolPresentation";
 import * as McpProviderSessions from "@t3tools/provider-core/server/McpProviderSessions";
 import {
   MCP_APP_EXTENSION_ID,
@@ -1873,7 +1873,7 @@ const CODEX_LATE_BACKGROUND_COMPACTION_CONFIG = {
 const CODEX_T3_MCP_TOOL_TIMEOUT_SEC = 65 * 60;
 const CODEX_T3_MCP_SERVER = "kupa-code";
 // Holds T3 tools Codex must call directly, never from Code Mode. Calls arrive as
-// `kupa-code-direct.<tool>`; t3McpToolPresentation.ts must keep resolving that form.
+// `kupa-code-direct.<tool>`; kupaToolPresentation.ts must keep resolving that form.
 const CODEX_T3_DIRECT_MCP_SERVER = "kupa-code-direct";
 // The names this adapter registers T3's MCP server under, and so the ones Codex gives for it.
 const CODEX_T3_MCP_SERVERS: ReadonlySet<string> = new Set([

@@ -14,7 +14,7 @@ import {
   splitQuote,
   withQuote,
 } from "@t3tools/shared/groupQuote";
-import { resolveT3McpToolId } from "@t3tools/shared/t3McpToolPresentation";
+import { resolveT3McpToolId } from "@t3tools/shared/kupaToolPresentation";
 import * as Predicate from "effect/Predicate";
 
 import type { ChatAttachment, ChatMessage } from "~/types";

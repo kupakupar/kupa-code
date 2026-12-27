@@ -21,7 +21,7 @@ import {
   type OrchestratorMcpThreadStatus,
   type OrchestratorMcpThreadTimelineItem,
 } from "@t3tools/contracts";
-import { kupaMcpToolName } from "@t3tools/shared/t3McpToolPresentation";
+import { kupaMcpToolName } from "@t3tools/shared/kupaToolPresentation";
 import * as HostProcess from "@t3tools/shared/HostProcess";
 import * as Console from "effect/Console";
 import * as Context from "effect/Context";

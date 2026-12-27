@@ -11,7 +11,7 @@ import {
   T3_PROJECT_FILE_NAME,
   type T3ProjectFile,
 } from "@t3tools/contracts";
-import { T3ProjectFileFromJson } from "@t3tools/shared/t3ProjectFile";
+import { T3ProjectFileFromJson } from "@t3tools/shared/kupaProjectFile";
 
 const decodeT3ProjectFileJson = Schema.decodeEffect(T3ProjectFileFromJson);
 
@@ -29,13 +29,13 @@ export class T3ProjectFileLoadError extends Schema.TaggedError<T3ProjectFileLoad
   }
 }
 
-export class T3ProjectFileLoader extends Context.Service<
-  T3ProjectFileLoader,
+export class KupaProjectFileLoader extends Context.Service<
+  KupaProjectFileLoader,
   {
     /** Never fails; missing/unreadable/invalid files return none, with warnings for invalid files. */
     readonly load: (workspaceRoot: string) => Effect.Effect<Option.Option<T3ProjectFile>>;
   }
->()("t3/project/T3ProjectFileLoader") {}
+>()("t3/project/KupaProjectFileLoader") {}
 
 const logT3ProjectFileLoadError = (error: T3ProjectFileLoadError) =>
   Effect.logWarning(error).pipe(
@@ -52,7 +52,7 @@ export const make = Effect.gen(function* () {
   const fileSystem = yield* FileSystem.FileSystem;
   const path = yield* Path.Path;
 
-  const load: T3ProjectFileLoader["Service"]["load"] = Effect.fn("T3ProjectFileLoader.load")(
+  const load: KupaProjectFileLoader["Service"]["load"] = Effect.fn("KupaProjectFileLoader.load")(
     function* (workspaceRoot) {
       const currentPath = path.join(workspaceRoot, T3_PROJECT_FILE_NAME);
       const legacyPath = path.join(workspaceRoot, LEGACY_PROJECT_FILE_NAME);
@@ -97,7 +97,7 @@ export const make = Effect.gen(function* () {
     },
   );
 
-  return T3ProjectFileLoader.of({ load });
+  return KupaProjectFileLoader.of({ load });
 });
 
-export const layer = Layer.effect(T3ProjectFileLoader, make);
+export const layer = Layer.effect(KupaProjectFileLoader, make);
