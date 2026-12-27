@@ -70,7 +70,7 @@ export const KupaOutsideSession = Schema.Struct({
   queued: NonNegativeInt,
   /** Its queue waits for the person or a resume, as after a pause. */
   queueHeld: Schema.Boolean,
-  /** The run `kupa_task_resume` can continue now. */
+  /** The run `kupa_task_resume` takes now: it continues, or only the queue it held is released. */
   resumableRunId: Schema.NullOr(RunId),
   pending: Schema.Array(KupaOutsidePendingCard),
   /** The newest text it wrote for people. Never reasoning. */
@@ -292,7 +292,8 @@ export type KupaOutsideTaskInput = typeof KupaOutsideTaskInput.Type;
 
 /**
  * A pause is a request: `run.status` reads `interrupted` once the agent really stopped. A resume
- * answers with the new run that carries the paused one on.
+ * answers with the new run that carries the paused one on, or with the same run when it had already
+ * ended and only its queue was waiting.
  */
 export const KupaOutsideTaskResult = Schema.Struct({
   threadId: ThreadId,

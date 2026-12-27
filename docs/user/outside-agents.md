@@ -27,7 +27,7 @@ Open the command palette (`Cmd/Ctrl+K`) and run **Use T3 Code in another app (MC
 
 ## Run a group from an app on this computer
 
-An app on the same computer can create a group, invite members, message them and follow the results while Kupa Code stays in the background. It needs no Kupa Connect, and it reaches only the projects you pick.
+An app on the same computer can create a group, invite members, message them and follow the results while Kupa Code stays in the background. It needs no Kupa Connect, and it reaches only the projects you pick. **Thread groups** must be on in Settings.
 
 1. Open **Settings → Sharing & access → Use in another app (MCP)**, choose **An app on this computer** if asked, and give it a name. Its messages show in the group under that name.
 2. Pick the projects and what it may do. Reading is always included. **Create groups and invite members**, **Send messages**, and **Pause and resume** are separate choices.
@@ -41,6 +41,7 @@ What such an app cannot do:
 - See or change any other project, or use this environment from another computer.
 - Approve a request or answer a question. It can see that one is waiting; you decide it in Kupa Code.
 - Run commands, read files or settings, or read an agent's private reasoning.
+- Read a message you recalled or rolled back.
 
 Repeating a request with the same `clientRequestId` never sends a message twice; it only reaches members that were missed. To change what an app may do, revoke it and connect it again.
 

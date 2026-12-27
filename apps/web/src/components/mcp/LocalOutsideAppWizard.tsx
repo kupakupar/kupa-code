@@ -194,6 +194,12 @@ export function LocalOutsideAppWizardView({
   const canContinueToAccess = trimmedName.length > 0 && selectedProjectIds.length > 0;
   const canMint = !minting && canContinueToAccess && access !== null;
 
+  // Leaving the first step settles the projects, so a preselected one cannot turn into another.
+  const goTo = (next: 0 | 1 | 2) => {
+    if (step === 0) setPickedProjectIds(selectedProjectIds);
+    setStep(next);
+  };
+
   const runMint = async () => {
     if (!canMint || access === null) return;
     setMinting(true);
@@ -241,7 +247,7 @@ export function LocalOutsideAppWizardView({
           isStepDisabled={(index) =>
             (index === 1 && !canContinueToAccess) || (index === 2 && minted === null)
           }
-          onStepChange={(index) => setStep(index as 0 | 1 | 2)}
+          onStepChange={(index) => goTo(index as 0 | 1 | 2)}
         />
       </WizardHeader>
       <WizardPanel>
@@ -251,7 +257,7 @@ export function LocalOutsideAppWizardView({
             className="space-y-5"
             onSubmit={(event) => {
               event.preventDefault();
-              if (canContinueToAccess) setStep(1);
+              if (canContinueToAccess) goTo(1);
             }}
           >
             <div className="space-y-1.5">

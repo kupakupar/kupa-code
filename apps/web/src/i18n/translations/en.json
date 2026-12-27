@@ -9396,6 +9396,7 @@
     },
     " on this machine."
   ],
+  "5ae8438eb0765e94": "This code only works for an app on this computer.",
   "a68105b2d7a3bfaf": "Only the projects and actions chosen when this code was created will be shared.",
   "49e3cf16b3ac3e5f": "Access",
   "9699d255b374e215": "What it may do",
@@ -12996,6 +12997,7 @@
   ],
   "0433d09e488ada99": ["Connect to ", ["environment"], " first."],
   "98d57fb6c5ecdbd7": ["Update Kupa Code on ", ["environment"]],
+  "d8450ece1bdadca7": "Turn on Thread groups in Settings first.",
   "77270e69fabec88c": ["This device needs the View relay permission on ", ["environment"], "."],
   "a9698336bd4db2c3": ["Fix: ", ["fix"]],
   "5d90622ac5c7f87b": ["Turn on Kupa Connect for ", ["environment"]],

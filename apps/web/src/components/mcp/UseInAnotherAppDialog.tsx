@@ -71,6 +71,10 @@ export function UseInAnotherAppDialog({ requested }: { readonly requested: Envir
     environment.connection.phase === "connected" &&
     environment.serverConfig !== null &&
     environment.serverConfig.environment.capabilities.outsideProjectGrants !== true;
+  const groupsOff =
+    thisMachine &&
+    environment.connection.phase === "connected" &&
+    environment.serverConfig?.settings.threadGroupsEnabled === false;
 
   return (
     <Dialog open onOpenChange={(open) => (open ? undefined : closeUseInAnotherApp())}>
@@ -102,7 +106,9 @@ export function UseInAnotherAppDialog({ requested }: { readonly requested: Envir
                       ? gt`Connect to ${{ environment: environment.label }} first.`
                       : outdatedLocal
                         ? gt`Update Kupa Code on ${{ environment: environment.label }}`
-                        : gt`Kupa Connect is not available in this build.`
+                        : groupsOff
+                          ? gt`Turn on Thread groups in Settings first.`
+                          : gt`Kupa Connect is not available in this build.`
                 }
               />
             </WizardPanel>

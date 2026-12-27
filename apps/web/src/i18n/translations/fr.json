@@ -9598,6 +9598,7 @@
     },
     " sur cette machine."
   ],
+  "5ae8438eb0765e94": "Ce code ne fonctionne que pour une application sur cet ordinateur.",
   "a68105b2d7a3bfaf": "Seuls les projets et actions choisis lors de la création de ce code seront partagés.",
   "49e3cf16b3ac3e5f": "Accès",
   "9699d255b374e215": "Ce qu’il peut faire",
@@ -13276,6 +13277,7 @@
   ],
   "0433d09e488ada99": ["Connectez-vous d’abord à ", ["environment"], "."],
   "98d57fb6c5ecdbd7": ["Mettez à jour Kupa Code sur ", ["environment"]],
+  "d8450ece1bdadca7": "Activez d’abord « Groupes de fils » dans les Paramètres.",
   "77270e69fabec88c": [
     "Cet appareil a besoin de l’autorisation Voir le relais sur ",
     ["environment"],

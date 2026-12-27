@@ -40,6 +40,7 @@ function makeEnvironment(options: {
   readonly profile?: ConnectionCatalogEntry["profile"];
   readonly phase?: EnvironmentPresentation["connection"]["phase"];
   readonly outsideProjectGrants?: boolean;
+  readonly threadGroupsEnabled?: boolean;
 }): EnvironmentPresentation {
   const target: ConnectionCatalogEntry["target"] =
     options.target ??
@@ -73,7 +74,10 @@ function makeEnvironment(options: {
       error: null,
       traceId: null,
     },
-    serverConfig: { environment: descriptor } as EnvironmentPresentation["serverConfig"],
+    serverConfig: {
+      environment: descriptor,
+      settings: { threadGroupsEnabled: options.threadGroupsEnabled ?? true },
+    } as EnvironmentPresentation["serverConfig"],
     refusedRouteIds: [],
   };
 }
@@ -84,6 +88,18 @@ describe("canOfferLocalOutsideApp", () => {
     expect(canOfferLocalOutsideApp({ environment: ok, primaryEnvironmentId: LOCAL_ENV })).toEqual({
       mcpUrl: "http://127.0.0.1:3773/mcp",
     });
+
+    // Every action works on groups, so a code would be useless while they are off.
+    expect(
+      canOfferLocalOutsideApp({
+        environment: makeEnvironment({
+          environmentId: LOCAL_ENV,
+          outsideProjectGrants: true,
+          threadGroupsEnabled: false,
+        }),
+        primaryEnvironmentId: LOCAL_ENV,
+      }),
+    ).toBeNull();
 
     // Missing capability on an older server
     expect(

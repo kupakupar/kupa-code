@@ -9622,6 +9622,7 @@
     },
     " auf diesem Rechner."
   ],
+  "5ae8438eb0765e94": "Dieser Code funktioniert nur für eine App auf diesem Computer.",
   "a68105b2d7a3bfaf": "Es werden nur die beim Erstellen dieses Codes gewählten Projekte und Aktionen freigegeben.",
   "49e3cf16b3ac3e5f": "Zugriff",
   "9699d255b374e215": "Was es tun darf",
@@ -13323,6 +13324,7 @@
   ],
   "0433d09e488ada99": ["Verbinde dich zuerst mit ", ["environment"], "."],
   "98d57fb6c5ecdbd7": ["Kupa Code auf ", ["environment"], " aktualisieren"],
+  "d8450ece1bdadca7": "Aktiviere zuerst „Thread-Gruppen“ in den Einstellungen.",
   "77270e69fabec88c": [
     "Dieses Gerät braucht die Berechtigung „Relay anzeigen“ auf ",
     ["environment"],

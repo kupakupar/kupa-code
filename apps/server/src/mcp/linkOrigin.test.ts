@@ -551,6 +551,19 @@ it.effect(
       const card = (yield* Fiber.join(waiting)).recipients[0]?.pending[0];
       assert.equal(card?.requestId, approval.id);
       assert.equal(card?.summary, "Review changes\ngit diff --stat");
+      // The stop is committed but never reaches the provider, which ends by itself first.
+      yield* request<KupaOutsideDeliveryResult>("group_send", {
+        ...group,
+        to: [threadId],
+        mode: "queue",
+        clientRequestId: "later",
+        message: "Then this.",
+      });
+      const late = { projectId, threadId, runId: resumed.run.runId };
+      yield* request<KupaOutsideTaskResult>("task_pause", {
+        ...late,
+        clientRequestId: "late-stop",
+      });
       const before = yield* threads.getThreadEventSequence(threadId);
       for (const event of [
         {
@@ -605,6 +618,19 @@ it.effect(
       assert.equal(final.recipients[0]?.status, "completed");
       assert.equal(final.recipients[0]?.reply?.text, "Synthetic result");
       assert.equal(turns.length, 1);
+      const held = yield* request<KupaOutsideSessionReadResult>("session_read", {
+        projectId,
+        threadId,
+      });
+      assert.isTrue(held.session.queueHeld);
+      assert.equal(held.session.resumableRunId, late.runId);
+      const release = { ...late, clientRequestId: "release" };
+      const released = yield* request<KupaOutsideTaskResult>("task_resume", release);
+      assert.equal(released.run.status, "completed");
+      assert.isTrue((yield* request<KupaOutsideTaskResult>("task_resume", release)).repeated);
+      const runs = (yield* threads.getThreadProjection(threadId)).runs;
+      assert.isFalse(runs.some((r) => r.queueHeld));
+      assert.isFalse(runs.some((r) => r.manualContinuationOfRunId === late.runId));
     }).pipe(Effect.provide(makeTestLayer(undefined, scripted)), Effect.scoped);
   },
 );
@@ -682,6 +708,23 @@ it.layer(makeTestLayer())("work a link starts", (it) => {
       const sql = yield* SqlClient.SqlClient;
       const threads = yield* ThreadManagement.ThreadManagementService;
       const { app, request, sessionId } = yield* outsideClient;
+      const refused = yield* call(app, "kupa_group_create", {
+        projectId,
+        name: "Refused",
+        members: [
+          {
+            type: "new",
+            name: "Nowhere",
+            providerInstanceId: instanceId,
+            model: "gpt-5",
+            runtimeMode: "auto",
+            workspace: { type: "existing_worktree", path: "/p/unlisted" },
+          },
+        ],
+        clientRequestId: "refused-1",
+      });
+      assert.equal(failureCode(refused), "invalid_request");
+      assert.include(JSON.stringify(refused.content), "No group was created.");
       const first = yield* launch(claudeCode, "Outside One", { runtimeMode: "auto" });
       const second = yield* launch(claudeCode, "Outside Two", { runtimeMode: "auto" });
       const foreign = ProjectId.make("project:hidden");
@@ -758,6 +801,8 @@ it.layer(makeTestLayer())("work a link starts", (it) => {
         failureCode(yield* call(app, "kupa_group_send", { ...send, message: "changed" })),
         "invalid_request",
       );
+      const crossed = yield* call(app, "kupa_group_send", { ...send, clientRequestId: "create-1" });
+      assert.include(JSON.stringify(crossed.content), "used for a different request");
       const history = yield* request<KupaOutsideSessionReadResult>("session_read", session);
       assert.equal(history.messages.length, 1);
       assert.equal(history.messages[0]?.from, "app");
@@ -771,6 +816,21 @@ it.layer(makeTestLayer())("work a link starts", (it) => {
         mode: "queue",
       });
       assert.equal(queued.recipients[0]?.status, "queued");
+      const recalled = yield* request<KupaOutsideDeliveryResult>("group_send", {
+        ...send,
+        to: [first],
+        clientRequestId: "recalled-1",
+        mode: "queue",
+        message: "Taken back",
+      });
+      yield* threads.dispatch({
+        type: "queued-run.cancel",
+        commandId: CommandId.make("outside-recall"),
+        threadId: first,
+        runId: recalled.recipients[0]!.runId!,
+      });
+      const visible = yield* request<KupaOutsideSessionReadResult>("session_read", session);
+      assert.isFalse(visible.messages.some((m) => m.text.includes("Taken back")));
       const pause = { ...session, runId, clientRequestId: "pause-1" };
       assert.equal(
         failureCode(

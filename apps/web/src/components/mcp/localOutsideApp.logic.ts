@@ -67,7 +67,7 @@ export function isLocalMachineEnvironment(input: {
 
 /**
  * Local outside-app onboarding is offered only for this computer, once connected, when the server
- * advertises `outsideProjectGrants` and exposes a loopback MCP URL.
+ * advertises `outsideProjectGrants`, has groups on and exposes a loopback MCP URL.
  */
 export function canOfferLocalOutsideApp(input: {
   readonly environment: EnvironmentPresentation | null;
@@ -78,6 +78,8 @@ export function canOfferLocalOutsideApp(input: {
   if (!isLocalMachineEnvironment({ environment, primaryEnvironmentId })) return null;
   if (environment.connection.phase !== "connected") return null;
   if (environment.serverConfig?.environment.capabilities.outsideProjectGrants !== true) return null;
+  // With groups off the server hides every tool this grant opens.
+  if (!environment.serverConfig.settings.threadGroupsEnabled) return null;
   const mcpUrl = localEnvironmentMcpUrl({ entry: environment.entry });
   if (mcpUrl === null) return null;
   try {

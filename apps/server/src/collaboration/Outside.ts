@@ -37,6 +37,7 @@ import { latestExecutedRun } from "@t3tools/shared/orchestrationV2ThreadError";
 import * as DateTime from "effect/DateTime";
 import * as Effect from "effect/Effect";
 import * as Option from "effect/Option";
+import * as Result from "effect/Result";
 import * as Path from "effect/Path";
 import * as Schema from "effect/Schema";
 import * as SqlClient from "effect/sql/SqlClient";
@@ -97,6 +98,10 @@ const visible = (
 const aboveLimit = new OrchestratorMcpFailure({
   code: "capability_denied",
   message: "This member runs above this application's approved mode.",
+});
+const notNow = new OrchestratorMcpFailure({
+  code: "invalid_request",
+  message: "That run cannot be changed now. Read the session for its run and resumableRunId.",
 });
 const isFailure = Schema.is(OrchestratorMcpFailure);
 const reportFailure = (error: unknown) =>
@@ -281,6 +286,7 @@ export const make = Effect.gen(function* () {
   });
 
   // Page over public conversation rows only. Tool events and reasoning are separate projections.
+  // What the person took back or rolled back is gone from the app, so it is gone here too.
   const messages = Effect.fn("Outside.messages")(function* (
     shell: Shell,
     limit: number,
@@ -290,7 +296,9 @@ export const make = Effect.gen(function* () {
   ) {
     const rows = yield* sql<{
       id: MessageId;
-    }>`SELECT message_id AS id FROM orchestration_v2_projection_messages WHERE thread_id=${shell.id}
+    }>`SELECT message_id AS id FROM orchestration_v2_projection_messages m WHERE thread_id=${shell.id}
+ AND NOT EXISTS (SELECT 1 FROM orchestration_v2_projection_runs r WHERE r.run_id=m.run_id AND r.thread_id=m.thread_id
+ AND (r.status='rolled_back' OR (r.status='cancelled' AND json_extract(r.payload_json,'$.startedAt') IS NULL)))
  AND role IN ('assistant','user') ${assistantOnly ? sql`AND role='assistant'` : sql``}
  ${runId ? sql`AND run_id=${runId}` : sql``}
  AND json_extract(payload_json,'$.notification') IS NULL AND json_extract(payload_json,'$.idleCompaction') IS NULL
@@ -310,7 +318,7 @@ export const make = Effect.gen(function* () {
     };
   });
 
-  const state = Effect.fn("Outside.state")(function* (client: Client, root: string, s: Shell) {
+  const work = Effect.fn("Outside.work")(function* (s: Shell) {
     const { runs, thread, runtimeRequests } = yield* threads.getThreadRecords(
       s.id,
       ["runs", "runtimeRequests"],
@@ -329,20 +337,40 @@ export const make = Effect.gen(function* () {
       runs.find((r) => r.id === s.latestRunId) ??
       latest;
     const queueHeld = runs.some((r) => r.status === "queued" && r.queueHeld);
-    let resumableRunId: RunId | null = null;
-    if (
-      !s.activeRunId &&
-      latest &&
-      (latest.status === "interrupted" || latest.status === "failed")
-    ) {
-      const records = yield* threads.getThreadRecords(
-        s.id,
-        ["runs", "providerThreads", "providerSessions", "attempts", "providerTurns", "turnItems"],
-        { turnItemTypes: ["error"], turnItemRunIds: [latest.id] },
-      );
-      const candidate = deriveResumableRunId(records, s);
-      if (canResumeThread({ runtimeRequests }, candidate, queueHeld)) resumableRunId = candidate;
+    let next: { readonly runId: RunId; readonly continues: boolean } | null = null;
+    if (!s.activeRunId && latest) {
+      const candidate =
+        latest.status === "interrupted" || latest.status === "failed"
+          ? deriveResumableRunId(
+              yield* threads.getThreadRecords(
+                s.id,
+                [
+                  "runs",
+                  "providerThreads",
+                  "providerSessions",
+                  "attempts",
+                  "providerTurns",
+                  "turnItems",
+                ],
+                { turnItemTypes: ["error"], turnItemRunIds: [latest.id] },
+              ),
+              s,
+            )
+          : null;
+      // A run that ended before its pause landed leaves only the queue to release, as in the app.
+      if (canResumeThread({ runtimeRequests }, candidate, queueHeld))
+        next = { runId: candidate ?? latest.id, continues: candidate !== null };
     }
+    return {
+      run,
+      next,
+      queueHeld,
+      queued: runs.filter((r) => r.status === "queued").length,
+    };
+  });
+
+  const state = Effect.fn("Outside.state")(function* (client: Client, root: string, s: Shell) {
+    const { run, next, queueHeld, queued } = yield* work(s);
     const [last] = (yield* messages(s, 1, 0, true)).items;
     return {
       threadId: s.id,
@@ -354,9 +382,9 @@ export const make = Effect.gen(function* () {
       reachable: reachable(client, s),
       workspace: { path: s.worktreePath ?? root, branch: s.branch, worktree: !!s.worktreePath },
       run: run ? runState(run) : null,
-      queued: runs.filter((r) => r.status === "queued").length,
+      queued,
       queueHeld,
-      resumableRunId,
+      resumableRunId: next?.runId ?? null,
       pending: yield* cards(s.id),
       latest: last
         ? {
@@ -564,17 +592,26 @@ export const make = Effect.gen(function* () {
         ).pipe(
           Effect.provideService(DispatchModeLimit, { ...clientModeCeiling(client), projectId }),
           Effect.tapError(reportFailure),
-          Effect.option,
+          Effect.result,
         );
-        if (Option.isSome(result)) {
+        if (Result.isSuccess(result)) {
           if (!before) repeated = false;
-          results.push({ name: result.value.title, threadId, error: null });
+          results.push({ name: result.success.title, threadId, error: null });
         } else
           results.push({
             name: member.type === "new" ? member.name : (titles.get(threadId) ?? ""),
             threadId: null,
-            error: "Could not join. Check the model, runtime mode and workspace.",
+            error: isFailure(result.failure)
+              ? result.failure.message
+              : "Could not join. Repeat the identical call to try again.",
           });
+      }
+      if (!inviting && results.every((r) => r.threadId === null)) {
+        const reasons = [...new Set(results.map((r) => r.error))].join(" ");
+        return yield* new OrchestratorMcpFailure({
+          code: "invalid_request",
+          message: `No group was created. ${reasons} To change the members, use a new clientRequestId.`,
+        });
       }
       return {
         projectId,
@@ -618,7 +655,7 @@ export const make = Effect.gen(function* () {
               ? "Member no longer available in this group."
               : !reachable(client, shell)
                 ? aboveLimit.message
-                : "Delivery not confirmed.",
+                : "Not confirmed. Repeat the identical call; it reaches only members it missed.",
             reply: null,
             pending: [],
           };
@@ -732,7 +769,7 @@ export const make = Effect.gen(function* () {
     function* (input: KupaOutsideTaskInput, kind: "pause" | "resume") {
       const { projectId, threadId, runId } = input;
       const client = yield* authorize(projectId, "control");
-      const root = yield* project(projectId);
+      yield* project(projectId);
       const s = yield* one(projectId, threadId);
       if (!reachable(client, s)) return yield* aboveLimit;
       const saved = yield* requests.reserve(client.sessionId, kind, input, s.group?.id ?? "", [
@@ -742,46 +779,50 @@ export const make = Effect.gen(function* () {
       const messageId = MessageId.make("outside:" + saved.id);
       let repeated = yield* requests.accepted(commandId);
       if (!repeated) {
-        const info = yield* state(client, root.workspaceRoot, s);
+        const { run: current, next } = yield* work(s);
         if (
           kind === "pause"
-            ? s.activeRunId !== runId || info.run?.runId !== runId || info.run.status === "queued"
-            : info.resumableRunId !== runId
+            ? s.activeRunId !== runId || current?.id !== runId || current.status === "queued"
+            : next?.runId !== runId
         )
-          return yield* unavailable;
+          return yield* notNow;
         yield* active(client);
         const result = yield* threads
           .dispatch(
             kind === "pause"
               ? { type: "run.interrupt", commandId, threadId, runId, holdQueue: true }
-              : {
-                  type: "message.dispatch",
-                  commandId,
-                  threadId,
-                  messageId,
-                  manualContinuationOfRunId: runId,
-                  dispatchMode: { type: "start_immediately" },
-                  text: "",
-                  attachments: [],
-                  ...actor,
-                },
+              : !next?.continues
+                ? { type: "queue.resume", commandId, threadId }
+                : {
+                    type: "message.dispatch",
+                    commandId,
+                    threadId,
+                    messageId,
+                    manualContinuationOfRunId: runId,
+                    dispatchMode: { type: "start_immediately" },
+                    text: "",
+                    attachments: [],
+                    ...actor,
+                  },
           )
           .pipe(
             Effect.provideService(DispatchModeLimit, { ...clientModeCeiling(client), projectId }),
           );
         repeated = result.replayed === true;
       }
-      const { runs, thread } = yield* threads.getThreadRecords(
-        threadId,
-        ["runs"],
-        kind === "pause" ? { runIds: [runId] } : { runForMessageId: messageId },
-      );
-      const run = runs.find((r) =>
-        kind === "pause" ? r.id === runId : r.manualContinuationOfRunId === runId,
-      );
+      const continued =
+        kind === "pause"
+          ? undefined
+          : (yield* threads.getThreadRecords(threadId, ["runs"], {
+              runForMessageId: messageId,
+            })).runs.find((r) => r.manualContinuationOfRunId === runId);
+      const { runs, thread } = yield* threads.getThreadRecords(threadId, ["runs"], {
+        runIds: [continued?.id ?? runId],
+      });
+      const run = runs.find((r) => r.id === (continued?.id ?? runId));
       if (!run || !visible(thread, projectId)) return yield* unavailable;
       // A retry after a crash may still owe the queue release. Never release a later pause.
-      if (kind === "resume") {
+      if (continued) {
         const releaseId = CommandId.make(commandId + ":queue");
         const current = yield* threads.getThreadRecords(threadId, ["runs"], {
           runStatuses: ["queued"],

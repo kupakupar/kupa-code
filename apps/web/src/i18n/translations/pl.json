@@ -10526,6 +10526,7 @@
     },
     " na tym komputerze."
   ],
+  "5ae8438eb0765e94": "Ten kod działa tylko z aplikacją na tym komputerze.",
   "a68105b2d7a3bfaf": "Udostępnione zostaną wyłącznie projekty i działania wybrane podczas tworzenia tego kodu.",
   "49e3cf16b3ac3e5f": "Dostęp",
   "9699d255b374e215": "Co może robić",
@@ -14321,6 +14322,7 @@
   ],
   "0433d09e488ada99": ["Najpierw połącz się z ", ["environment"], "."],
   "98d57fb6c5ecdbd7": ["Zaktualizuj Kupa Code w ", ["environment"]],
+  "d8450ece1bdadca7": "Najpierw włącz „Grupy wątków” w Ustawieniach.",
   "77270e69fabec88c": ["To urządzenie wymaga uprawnienia Podgląd relay w ", ["environment"], "."],
   "a9698336bd4db2c3": ["Poprawka: ", ["fix"]],
   "5d90622ac5c7f87b": ["Włącz Kupa Connect dla ", ["environment"]],

@@ -9576,6 +9576,7 @@
     },
     " nesta máquina."
   ],
+  "5ae8438eb0765e94": "Este código só funciona com um aplicativo neste computador.",
   "a68105b2d7a3bfaf": "Apenas os projetos e ações escolhidos ao criar este código serão compartilhados.",
   "49e3cf16b3ac3e5f": "Acesso",
   "9699d255b374e215": "O que ele pode fazer",
@@ -13238,6 +13239,7 @@
   ],
   "0433d09e488ada99": ["Conecte-se a ", ["environment"], " primeiro."],
   "98d57fb6c5ecdbd7": ["Atualize o Kupa Code em ", ["environment"]],
+  "d8450ece1bdadca7": "Primeiro, ative “Grupos de threads” em Configurações.",
   "77270e69fabec88c": ["Este dispositivo precisa da permissão Ver relay em ", ["environment"], "."],
   "a9698336bd4db2c3": ["Correção: ", ["fix"]],
   "5d90622ac5c7f87b": ["Ativar o Kupa Connect em ", ["environment"]],

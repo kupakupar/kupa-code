@@ -56,7 +56,7 @@ export const OutsideToolkit = Toolkit.make(
     .annotate(Tool.Idempotent, true),
   Tool.make("kupa_group_create", {
     ...common,
-    description: `Create a group with up to ${C.KUPA_OUTSIDE_NEW_MEMBERS_MAX} members without starting a turn. Retry unchanged with the same clientRequestId.`,
+    description: `Create a group with up to ${C.KUPA_OUTSIDE_NEW_MEMBERS_MAX} members without starting a turn. Retry unchanged with the same clientRequestId. If a member's error needs other settings, add it with kupa_group_invite.`,
     parameters: C.KupaOutsideGroupCreateInput,
     success: C.KupaOutsideMembersResult,
   })
@@ -75,7 +75,7 @@ export const OutsideToolkit = Toolkit.make(
   Tool.make("kupa_group_send", {
     ...common,
     description:
-      "Send as this app to named members or all current members. Reuse clientRequestId only for identical retries.",
+      "Send as this app to named members or all current members. Retrying the identical call with the same clientRequestId reaches only members it missed; never resend under a new one.",
     parameters: C.KupaOutsideGroupSendInput,
     success: C.KupaOutsideDeliveryResult,
   })
@@ -94,7 +94,8 @@ export const OutsideToolkit = Toolkit.make(
     .annotate(Tool.Idempotent, true),
   Tool.make("kupa_task_resume", {
     ...common,
-    description: "Continue the run identified by resumableRunId. Never answers a pending approval.",
+    description:
+      "Continue the run named by resumableRunId, or release the queue it left on hold. Never answers a pending approval.",
     parameters: C.KupaOutsideTaskInput,
     success: C.KupaOutsideTaskResult,
   })

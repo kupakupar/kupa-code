@@ -14,7 +14,8 @@ export const denied = new OrchestratorMcpFailure({
 });
 const conflict = new OrchestratorMcpFailure({
   code: "invalid_request",
-  message: "Reuse clientRequestId only for an identical request.",
+  message:
+    "This clientRequestId was used for a different request. Use a new one for a new request.",
 });
 const snapshot = Schema.fromJsonString(
   Schema.Struct({ groupId: Schema.String, ids: Schema.Array(ThreadId) }),
@@ -55,10 +56,9 @@ export const make = Effect.gen(function* () {
   ) {
     const [row] = yield* sql<{
       targets: string;
-      fingerprint: string;
-    }>`SELECT targets,fingerprint FROM kupa_outside_requests WHERE id=${id} AND session_id=${sessionId} AND project_id=${projectId} AND kind=${kind}`;
+    }>`SELECT targets FROM kupa_outside_requests WHERE id=${id} AND session_id=${sessionId} AND project_id=${projectId} AND kind=${kind}`;
     if (!row) return yield* unavailable;
-    return { ...(yield* decode(row.targets)), fingerprint: row.fingerprint };
+    return yield* decode(row.targets);
   });
   // The ledger fixes the audience. The existing command receipts decide which effects actually committed.
   const reserve = Effect.fn("OutsideRequests.reserve")(function* (
@@ -72,9 +72,12 @@ export const make = Effect.gen(function* () {
     const fingerprint = yield* hash([kind, input]);
     const [created] =
       yield* sql`INSERT INTO kupa_outside_requests(id,session_id,project_id,kind,fingerprint,targets) VALUES(${id},${sessionId},${input.projectId},${kind},${fingerprint},${encode({ groupId, ids })}) ON CONFLICT(id) DO NOTHING RETURNING id`;
-    const row = yield* lookup(sessionId, input.projectId, id, kind);
-    if (row.fingerprint !== fingerprint) return yield* conflict;
-    return { id, ids: row.ids, groupId: row.groupId, repeated: !created };
+    const [row] = yield* sql<{
+      targets: string;
+    }>`SELECT targets FROM kupa_outside_requests WHERE id=${id} AND fingerprint=${fingerprint}`;
+    if (!row) return yield* conflict;
+    const { ids: saved, groupId: savedGroupId } = yield* decode(row.targets);
+    return { id, ids: saved, groupId: savedGroupId, repeated: !created };
   });
   const accepted = Effect.fn("OutsideRequests.accepted")(function* (id: string) {
     const [row] =

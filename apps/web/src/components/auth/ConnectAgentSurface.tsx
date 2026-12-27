@@ -262,10 +262,12 @@ export function McpConsent({
   const { details } = loaded;
   const isOutsideCode = parseKupaOutsideCode(pairingCode) !== undefined;
   const effectiveAccess = isOutsideCode ? "read-only" : access;
+  const leavesComputer = isOutsideCode && !redirectsToThisComputer(details.redirectHost);
   const canApprove =
     armed &&
     pending === null &&
     effectiveAccess !== null &&
+    !leavesComputer &&
     resolveApprovalDecision({ code: pairingCode, access: effectiveAccess, details }) !== null;
   // A code from "Use Kupa Code in another app" names its level, so the page does not ask again.
   const codeAccess = parseMcpApprovalCode(pairingCode)?.access;
@@ -385,7 +387,13 @@ export function McpConsent({
           </div>
         ) : null}
 
-        {isOutsideCode ? (
+        {leavesComputer ? (
+          <Alert variant="error">
+            <AlertDescription>
+              <T>This code only works for an app on this computer.</T>
+            </AlertDescription>
+          </Alert>
+        ) : isOutsideCode ? (
           <p className="text-sm text-muted-foreground">
             <T>Only the projects and actions chosen when this code was created will be shared.</T>
           </p>

@@ -1,7 +1,11 @@
 import type { Quote } from "@t3tools/shared/groupQuote";
 
-/** The id of a message to the group names no member, because the user wrote it. */
-export const quotesUser = ({ itemId }: Quote): boolean => !itemId.includes("\u0000");
+/** The word for the user as the server stores it, and as this app stored it in English. */
+const USER_WORDS: ReadonlySet<string> = new Set(["用户", "User"]);
+
+/** A message to the group names no member in its id. An outside app sends those too, by name. */
+export const quotesUser = ({ itemId, author }: Quote): boolean =>
+  !itemId.includes("\u0000") && USER_WORDS.has(author);
 
 const bare = (text: string) => text.replace(/[^\p{L}\p{N}]+/gu, "");
 

@@ -9486,6 +9486,7 @@
     },
     " på den här datorn."
   ],
+  "5ae8438eb0765e94": "Den här koden fungerar bara för en app på den här datorn.",
   "a68105b2d7a3bfaf": "Endast de projekt och åtgärder som valdes när koden skapades delas.",
   "49e3cf16b3ac3e5f": "Åtkomst",
   "9699d255b374e215": "Vad den får göra",
@@ -13144,6 +13145,7 @@
   ],
   "0433d09e488ada99": ["Anslut till ", ["environment"], " först."],
   "98d57fb6c5ecdbd7": ["Uppdatera Kupa Code på ", ["environment"]],
+  "d8450ece1bdadca7": "Aktivera först ”Trådgrupper” i Inställningar.",
   "77270e69fabec88c": ["Den här enheten behöver behörigheten Visa relä på ", ["environment"], "."],
   "a9698336bd4db2c3": ["Åtgärd: ", ["fix"]],
   "5d90622ac5c7f87b": ["Aktivera Kupa Connect för ", ["environment"]],

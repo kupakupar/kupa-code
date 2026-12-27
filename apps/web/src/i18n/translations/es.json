@@ -9534,6 +9534,7 @@
     },
     " en esta máquina."
   ],
+  "5ae8438eb0765e94": "Este código solo funciona con una aplicación de este equipo.",
   "a68105b2d7a3bfaf": "Solo se compartirán los proyectos y acciones elegidos al crear este código.",
   "49e3cf16b3ac3e5f": "Acceso",
   "9699d255b374e215": "Lo que puede hacer",
@@ -13194,6 +13195,7 @@
   ],
   "0433d09e488ada99": ["Conéctate primero a ", ["environment"], "."],
   "98d57fb6c5ecdbd7": ["Actualiza Kupa Code en ", ["environment"]],
+  "d8450ece1bdadca7": "Activa primero «Grupos de hilos» en Ajustes.",
   "77270e69fabec88c": ["Este dispositivo necesita el permiso Ver relay en ", ["environment"], "."],
   "a9698336bd4db2c3": ["Solución: ", ["fix"]],
   "5d90622ac5c7f87b": ["Activa Kupa Connect en ", ["environment"]],
