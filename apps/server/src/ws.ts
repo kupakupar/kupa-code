@@ -1,3 +1,4 @@
+import { AgentFeedbackRequestError } from "@t3tools/contracts";
 import {
   AgentToolsListError,
   GitCommandError,
@@ -4017,7 +4018,11 @@ const layerWsRpc = (
               ),
               Effect.map((file) => ({ file })),
             ),
-          [WS_METHODS.agentFeedbackAnswerRequest]: (input) => feedbackStore.answer(input),
+          // Old cards may still be dismissed. Kupa has no upstream feedback destination.
+          [WS_METHODS.agentFeedbackAnswerRequest]: (input) =>
+            input.answer === "decline"
+              ? feedbackStore.answer(input)
+              : Effect.fail(new AgentFeedbackRequestError({ reason: "feedback_off" })),
           [WS_METHODS.scheduledTasksListWebhookDeliveries]: (input) =>
             Effect.annotateCurrentSpan({ "scheduled_task.id": input.id }).pipe(
               Effect.andThen(scheduledTasks.listWebhookDeliveries(input)),

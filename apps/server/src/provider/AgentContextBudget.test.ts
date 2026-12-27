@@ -1,3 +1,4 @@
+import { t3AcpPromptWithInstructions } from "@t3tools/provider-core/server/orchestrationInstructions";
 import * as NodeCrypto from "@effect/platform-node/NodeCrypto";
 import * as NodeServices from "@effect/platform-node/NodeServices";
 import { expect, it } from "@effect/vitest";
@@ -339,15 +340,16 @@ const codexAdditionalContext = () =>
 it.layer(layerAdvertisedTools)("AgentContextBudget", (it) => {
   // Claude Code loads these tools up front instead of behind ToolSearch, outside this budget.
   it.effect(
-    "only t3_background_wait, request_secret, and send_to_user ask Claude Code to load them up front",
+    "only kupa_background_wait, request_secret, and send_to_user ask Claude Code to load them up front",
     () =>
       Effect.gen(function* () {
         const mcp = yield* McpServer.McpServer;
         const alwaysLoad = mcp.tools
+          .filter(({ tool }) => McpHttpServer.isAdvertisedMcpName(tool.name))
           .filter(({ tool }) => tool._meta?.["anthropic/alwaysLoad"] !== undefined)
           .map(({ tool }) => [tool.name, tool._meta]);
         expect(alwaysLoad).toEqual([
-          ["t3_background_wait", { "anthropic/alwaysLoad": true }],
+          ["kupa_background_wait", { "anthropic/alwaysLoad": true }],
           ["request_secret", { "anthropic/alwaysLoad": true }],
           ["send_to_user", { "anthropic/alwaysLoad": true }],
         ]);
@@ -359,13 +361,39 @@ it.layer(layerAdvertisedTools)("AgentContextBudget", (it) => {
   it.effect("agent context matches the committed budget", () =>
     Effect.gen(function* () {
       const mcp = yield* McpServer.McpServer;
+      const advertised = mcp.tools.filter(({ tool }) =>
+        McpHttpServer.isAdvertisedMcpName(tool.name),
+      );
+      const names = advertised.map(({ tool }) => tool.name);
+      expect(names).toContain("kupa_thread_read");
+      expect(names).not.toContain("kupa_feedback");
+      expect(new Set(names).size).toBe(names.length);
+      for (const { tool } of advertised) {
+        expect(
+          JSON.stringify([tool.name, tool.description, tool.inputSchema]),
+          tool.name,
+        ).not.toMatch(/t3/i);
+      }
+      const acp = t3AcpPromptWithInstructions({
+        prompt: "sample",
+        state: {
+          hasT3Mcp: true,
+          interactionMode: "default",
+          hasDeviceTools: true,
+          hasBrowserTools: true,
+          toolExposure: "deferred-proxy",
+        },
+      });
+      for (const prompt of [acp, claudeSystemAppend(), codexAdditionalContext()]) {
+        expect(prompt).not.toMatch(/t3/i);
+      }
       const measured = {
         claudeSystemAppendBytes: utf8Bytes(claudeSystemAppend()),
         codexAdditionalContextBytes: utf8Bytes(codexAdditionalContext()),
         // The model sees these fields. outputSchema and annotations are protocol metadata.
         mcpToolListJsonBytes: utf8Bytes(
           JSON.stringify(
-            mcp.tools
+            advertised
               // No agent in a thread is offered these, so they cost no agent any context.
               .filter(({ annotations }) => {
                 const enabledWhen = Context.getOrUndefined(annotations, McpSchema.EnabledWhen);

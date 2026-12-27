@@ -1720,6 +1720,7 @@ export const makeMuseAdapter = Effect.fn("makeMuseAdapter")(function* (
             ...options.environment,
             ...ProviderAdapter.runtimePolicyEnvironment(input.runtimePolicy),
             // PortScanner.AGENT_THREAD_ENV, as a literal because this package cannot reach apps/server.
+            KUPA_THREAD_ID: input.threadId,
             T3CODE_THREAD_ID: input.threadId,
           },
           mcpSession,
@@ -1892,7 +1893,7 @@ export const makeMuseAdapter = Effect.fn("makeMuseAdapter")(function* (
             ? {
                 mcpServers: {
                   // Muse's required default fails runs if T3 tools are unreachable; make them optional.
-                  "t3-code": {
+                  "kupa-code": {
                     transport: "streamableHttp",
                     mode: "optional",
                     url: mcpSession.endpoint,

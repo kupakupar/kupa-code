@@ -188,5 +188,8 @@ describe("renderCliShim", () => {
     );
     expect(bare).toEqual([]);
     expect(lines).toContain('set "T3CODE_CLI_PATH=C:\\Users\\José\\.kupacode\\bin\\kupa.cmd"');
+    expect(lines).toContainEqual(expect.stringMatching(/^set "KUPA_CLI_PATH=/));
+    expect(lines).toContainEqual(expect.stringMatching(/^set "KUPA_HOME=/));
+    expect(lines).toContain('set "KUPA_DESKTOP_CLI_LAUNCHER=1"');
   });
 });

@@ -1285,9 +1285,13 @@ function acpMcpProcessEnvironment(
     // from its shell can find its T3 thread. Claude and Codex sessions set
     // the same variable (PortScanner.AGENT_THREAD_ENV; a string literal here
     // because this package cannot reach apps/server).
+    KUPA_THREAD_ID: session.threadId,
     T3CODE_THREAD_ID: session.threadId,
     T3_ACP_MCP_ENDPOINT: session.endpoint,
     T3_ACP_MCP_AUTHORIZATION: session.authorizationHeader,
+    KUPA_ACP_MCP_NODE: self.command,
+    ...(self.entrypoint === undefined ? {} : { KUPA_ACP_MCP_ENTRYPOINT: self.entrypoint }),
+    ...(callLauncher === undefined ? {} : { KUPA_ACP_MCP_CALL: callLauncher }),
     T3_ACP_MCP_NODE: self.command,
     ...(self.entrypoint === undefined ? {} : { T3_ACP_MCP_ENTRYPOINT: self.entrypoint }),
     ...(callLauncher === undefined ? {} : { T3_ACP_MCP_CALL: callLauncher }),

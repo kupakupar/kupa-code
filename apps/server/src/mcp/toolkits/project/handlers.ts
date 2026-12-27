@@ -136,7 +136,7 @@ const projectWorktreePath = Effect.fn("mcp.assertProjectWorktree")(function* (
   return yield* new OrchestratorMcpFailure({
     code: "invalid_request",
     message:
-      "worktreePath must be one of the project's git worktrees. t3_worktree_list shows them.",
+      "worktreePath must be one of the project's git worktrees. kupa_worktree_list shows them.",
   });
 });
 
@@ -305,7 +305,7 @@ const notifyWhenLaunchEnds = Effect.fn("mcp.notifyWhenLaunchEnds")(
       commandId: CommandId.make(`server:launch-notice:${key}`),
       threadId: launched.callerId,
       messageId: MessageId.make(`message:launch-notice:${key}`),
-      text: `The thread you launched, ${launched.link ?? launched.threadId}, ended: ${status}. Read it with t3_thread_read threadId ${launched.threadId}${where}.`,
+      text: `The thread you launched, ${launched.link ?? launched.threadId}, ended: ${status}. Read it with kupa_thread_read threadId ${launched.threadId}${where}.`,
       notification: {
         source: { kind: "system" },
         outcome:
@@ -925,7 +925,7 @@ export const layer = McpToolAccess.toLayer(ProjectToolkit, {
             return yield* new OrchestratorMcpFailure({
               code: "invalid_request",
               message:
-                "A project started from its title takes only a title; set scripts or defaultModelSelection afterwards with t3_project_update.",
+                "A project started from its title takes only a title; set scripts or defaultModelSelection afterwards with kupa_project_update.",
             });
           const folders = yield* ManagedProjectFolders.ManagedProjectFolders;
           const created = yield* folders
@@ -959,7 +959,7 @@ export const layer = McpToolAccess.toLayer(ProjectToolkit, {
           return yield* new OrchestratorMcpFailure({
             code: "invalid_request",
             message:
-              "Creating a project does not set its default model; set defaultModelSelection afterwards with t3_project_update.",
+              "Creating a project does not set its default model; set defaultModelSelection afterwards with kupa_project_update.",
           });
         const commandId = yield* newCommandId();
         const created = yield* projects

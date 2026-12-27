@@ -196,7 +196,7 @@ const formatSetup = (setup: Setup, hints: Hints) => {
     [
       "Local network",
       setup.host !== undefined
-        ? `overridden · T3CODE_HOST=${setup.host}`
+        ? `overridden · host ${setup.host}`
         : setup.lanFromOldDefault
           ? "on · kept from an older install"
           : setup.lan
@@ -386,7 +386,7 @@ const setUp = Effect.fn("cli.up")(function* (flags: {
     : Effect.void;
   if (before.host !== undefined) {
     yield* Console.warn(
-      `T3CODE_HOST=${before.host} in service.env overrides the network choice. Remove it to apply it.`,
+      `Host ${before.host} in service.env overrides the network choice. Remove it to apply it.`,
     );
   }
 
@@ -401,7 +401,7 @@ const setUp = Effect.fn("cli.up")(function* (flags: {
     const shellHost = (yield* HostProcess.Environment).T3CODE_HOST;
     if (shellHost !== undefined) {
       yield* Console.warn(
-        `T3CODE_HOST=${shellHost} in this shell overrides that choice. Unset it before you run the command.`,
+        `Host ${shellHost} in this shell overrides that choice. Unset it before you run the command.`,
       );
     }
   });

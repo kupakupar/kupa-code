@@ -172,7 +172,7 @@ import {
   withVendorCliInstallPath,
 } from "@t3tools/provider-core/server/instanceEnvironment";
 import * as McpProviderSession from "@t3tools/provider-core/server/mcpSession";
-import { resolveT3McpToolId } from "@t3tools/shared/t3McpToolPresentation";
+import { registeredKupaToolId } from "@t3tools/shared/t3McpToolPresentation";
 import * as McpProviderSessions from "@t3tools/provider-core/server/McpProviderSessions";
 import {
   MCP_APP_EXTENSION_ID,
@@ -1034,7 +1034,7 @@ export const buildCodexTurnStartParams = Effect.fn("CodexAdapter.buildCodexTurnS
     const workspaceContext =
       workspaceInstructions === ""
         ? undefined
-        : { t3_code_workspace: { kind: "application" as const, value: workspaceInstructions } };
+        : { kupa_code_workspace: { kind: "application" as const, value: workspaceInstructions } };
     const additionalContext =
       t3Context === undefined &&
       workspaceContext === undefined &&
@@ -1992,6 +1992,7 @@ function codexThreadRuntimeParams(input: {
       ...(input.threadId === null
         ? {}
         : {
+            [`shell_environment_policy.set.${PortScanner.KUPA_THREAD_ENV}`]: input.threadId,
             [`shell_environment_policy.set.${PortScanner.AGENT_THREAD_ENV}`]: input.threadId,
             // The workspace's own variables, such as the GitHub login for its repository. Protocol
             // logging redacts keys that end in a secret's name, as `GH_TOKEN` does.
@@ -2006,6 +2007,7 @@ function codexThreadRuntimeParams(input: {
                 // Codex can apply overlapping parent and child overrides in either order.
                 .filter((name) => !Object.hasOwn(mcpServerConfig, `mcp_servers.${name}`))
                 .flatMap((name) => [
+                  [`mcp_servers.${name}.env.${PortScanner.KUPA_THREAD_ENV}`, input.threadId],
                   [`mcp_servers.${name}.env.${PortScanner.AGENT_THREAD_ENV}`, input.threadId],
                   // Codex gives each one a process group of its own; this tells its ports apart.
                   [`mcp_servers.${name}.env.${PortScanner.AGENT_MCP_SERVER_ENV}`, "1"],
@@ -2054,6 +2056,7 @@ function codexUserMcpServers(
               ...(threadId === null
                 ? {}
                 : {
+                    [PortScanner.KUPA_THREAD_ENV]: threadId,
                     [PortScanner.AGENT_THREAD_ENV]: threadId,
                     [PortScanner.AGENT_MCP_SERVER_ENV]: "1",
                   }),
@@ -7434,14 +7437,14 @@ export const makeCodexAdapter = Effect.fn("makeCodexAdapter")(function* (
                 ? payload.elicitationId
                 : `mcp-elicitation:${payload.serverName}`;
             const described = describeMcpElicitation(payload);
-            const tool = persistableCodexMcpTool(payload);
+            const name = persistableCodexMcpTool(payload);
+            const tool = name === undefined ? undefined : registeredKupaToolId(name);
             const server = payload.serverName;
             const projectApproval: CodexMcpToolApproval | undefined =
               ownRequest === undefined &&
               loadedConfig.get(payload.threadId)?.hasT3Mcp === true &&
               (server === CODEX_T3_MCP_SERVER || server === CODEX_T3_DIRECT_MCP_SERVER) &&
-              tool !== undefined &&
-              resolveT3McpToolId(tool) === tool
+              tool !== undefined
                 ? {
                     projectId: context.input.appThread.projectId,
                     instanceId: adapterOptions.instanceId,

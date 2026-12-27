@@ -1,3 +1,4 @@
+import { kupaMcpToolName } from "@t3tools/shared/t3McpToolPresentation";
 import type { McpToolExposureMode } from "@t3tools/provider-core/server/mcpSession";
 import * as Context from "effect/Context";
 import * as Effect from "effect/Effect";
@@ -94,7 +95,8 @@ export const make = (
       const terms = query
         .toLowerCase()
         .split(/[^a-z0-9_]+/u)
-        .filter(Boolean);
+        .filter(Boolean)
+        .map(kupaMcpToolName);
       if (
         options?.mode === "deferred-proxy" &&
         terms.some((term) => term === "remind" || term === "reminder" || term === "reminders")

@@ -504,6 +504,7 @@ export const makePiAdapter = Effect.fn("makePiAdapter")(function* (options: PiAd
             environment: {
               ...options.environment,
               ...ProviderAdapter.runtimePolicyEnvironment(input.runtimePolicy),
+              KUPA_THREAD_ID: input.threadId,
               T3CODE_THREAD_ID: input.threadId,
             },
             mcpSession,
@@ -3325,6 +3326,7 @@ export const makePiAdapter = Effect.fn("makePiAdapter")(function* (options: PiAd
                 environment: {
                   ...options.environment,
                   ...copyInput.environment,
+                  KUPA_THREAD_ID: input.threadId,
                   T3CODE_THREAD_ID: input.threadId,
                 },
                 mcpSession,

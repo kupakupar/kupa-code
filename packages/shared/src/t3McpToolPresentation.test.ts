@@ -2,6 +2,8 @@ import { describe, expect, it } from "vite-plus/test";
 
 import {
   T3_MCP_TOOL_NAMES,
+  kupaMcpToolName,
+  resolveT3McpToolId,
   resolveT3McpSummaryAction,
   resolveT3McpToolPresentation,
 } from "./t3McpToolPresentation.ts";
@@ -9,6 +11,10 @@ import {
 describe("resolveT3McpToolPresentation", () => {
   it("recognizes every T3 tool across provider prefixes and completion suffixes", () => {
     for (const tool of T3_MCP_TOOL_NAMES) {
+      const name = kupaMcpToolName(tool);
+      expect(name).not.toMatch(/^t3_/);
+      expect(resolveT3McpToolId(name)).toBe(resolveT3McpToolId(tool));
+      expect(resolveT3McpToolId(`kupa-code-thread_id_${name}`)).toBe(resolveT3McpToolId(tool));
       const presentation = resolveT3McpToolPresentation(tool);
       for (const prefix of [
         "mcp__t3-code__",
@@ -35,6 +41,13 @@ describe("resolveT3McpToolPresentation", () => {
       }
       expect(resolveT3McpToolPresentation(`mcp__another-server__${tool}`), tool).toBeNull();
     }
+  });
+  it("keeps member calls distinct from the project grant API", () => {
+    expect(resolveT3McpToolId("kupa_group_message")).toBe("t3_group_send");
+    expect(resolveT3McpToolId("kupa_group_send")).toBe("kupa_group_send");
+    expect(resolveT3McpToolId("kupa_project_inspect")).toBe("t3_project_read");
+    expect(resolveT3McpToolId("kupa_project_read")).toBe("kupa_project_read");
+    expect(kupaMcpToolName("t3_other_extension")).toBe("t3_other_extension");
   });
 });
 

@@ -288,9 +288,11 @@ describe("CodexAdapter runtime policy", () => {
       assert.deepEqual((yield* build("approval-required")).sandboxPolicy, { type: "readOnly" });
       assert.deepEqual((yield* build("full-access")).sandboxPolicy, { type: "dangerFullAccess" });
       // The folder list reaches the model without T3 Code's MCP tools.
-      assert.deepEqual(Object.keys(autoAcceptEdits.additionalContext ?? {}), ["t3_code_workspace"]);
+      assert.deepEqual(Object.keys(autoAcceptEdits.additionalContext ?? {}), [
+        "kupa_code_workspace",
+      ]);
       assert.include(
-        autoAcceptEdits.additionalContext?.["t3_code_workspace"]?.value,
+        autoAcceptEdits.additionalContext?.["kupa_code_workspace"]?.value,
         "- api (Git repository): /work/api",
       );
     }),
@@ -323,7 +325,7 @@ describe("CodexAdapter runtime policy", () => {
         kind: "untrusted",
         value: "Filtered to overdue",
       });
-      assert.isDefined(withT3.additionalContext?.["t3_code_runtime"]);
+      assert.isDefined(withT3.additionalContext?.["kupa_code_runtime"]);
     }),
   );
 });
@@ -1322,13 +1324,22 @@ describe("CodexAdapter model, approvals, MCP & steering", () => {
         { action: "accept", content: {} },
       ]);
 
-      toolName = "t3_thread_wait";
+      toolName = "kupa_thread_wait";
       const otherTool = yield* second.thread.startTurn("Wait for a thread.");
       const waitRequest = yield* otherTool.awaitRequest();
-      yield* otherTool.respond({ requestId: waitRequest.id, decision: "cancel" });
+      yield* otherTool.respond({ requestId: waitRequest.id, decision: "acceptAlways" });
       yield* otherTool.awaitTerminal();
+      const waitGrant = { ...saved, tool: "t3_thread_wait" } as const;
+      assert.includeDeepMembers(
+        [...(yield* serverSettings.getSettings).codexMcpToolApprovals],
+        [waitGrant],
+      );
+      toolName = "t3_thread_wait";
+      const resumed = yield* open("mcp-approval-resumed");
+      yield* resumed.thread.turn("Use the saved wait approval.");
+      assert.isEmpty(resumed.harness.requests());
 
-      yield* serverSettings.updateSettings({ revokeCodexMcpToolApprovals: [saved] });
+      yield* serverSettings.updateSettings({ revokeCodexMcpToolApprovals: [saved, waitGrant] });
       toolName = "delegate_task";
       const afterRevoke = yield* second.thread.startTurn("Delegate again.");
       const afterRevokeRequest = yield* afterRevoke.awaitRequest();
@@ -1964,18 +1975,28 @@ describe("CodexAdapter model, approvals, MCP & steering", () => {
       const startParams = controller.requests().find((request) => request.method === "thread/start")
         ?.params as { readonly config?: Record<string, unknown> };
       const config = startParams?.config ?? {};
+      assert.equal(config["shell_environment_policy.set.KUPA_THREAD_ID"], `thread-${scenario}`);
       assert.equal(config[T3_THREAD_ENV_KEY], `thread-${scenario}`);
       assert.equal(config["mcp_servers.envprobe.env.T3CODE_THREAD_ID"], `thread-${scenario}`);
       assert.equal(config["mcp_servers.envprobe.env.T3CODE_MCP_SERVER"], "1");
       assert.deepEqual(config["mcp_servers.shared"], {
         command: "node",
         args: ["shared.js"],
-        env: { SOURCE: "pilot", T3CODE_THREAD_ID: `thread-${scenario}`, T3CODE_MCP_SERVER: "1" },
+        env: {
+          SOURCE: "pilot",
+          KUPA_THREAD_ID: `thread-${scenario}`,
+          T3CODE_THREAD_ID: `thread-${scenario}`,
+          T3CODE_MCP_SERVER: "1",
+        },
       });
       assert.deepEqual(config["mcp_servers.managed"], {
         command: "node",
         args: [],
-        env: { T3CODE_THREAD_ID: `thread-${scenario}`, T3CODE_MCP_SERVER: "1" },
+        env: {
+          KUPA_THREAD_ID: `thread-${scenario}`,
+          T3CODE_THREAD_ID: `thread-${scenario}`,
+          T3CODE_MCP_SERVER: "1",
+        },
       });
       assert.deepEqual(config["mcp_servers.switched"], {
         url: "https://example.com/mcp",
@@ -2002,7 +2023,7 @@ describe("CodexAdapter model, approvals, MCP & steering", () => {
         url: "http://127.0.0.1:43123/mcp",
         tool_timeout_sec: 3_900,
         http_headers: { Authorization: "Bearer secret-codex-token" },
-        disabled_tools: ["t3_thread_wait", "delegate_task"],
+        disabled_tools: ["kupa_thread_wait", "delegate_task"],
       });
       assert.deepEqual(config["mcp_servers.kupa-code-direct"], {
         url: "http://127.0.0.1:43123/mcp",
@@ -2011,7 +2032,7 @@ describe("CodexAdapter model, approvals, MCP & steering", () => {
           Authorization: "Bearer secret-codex-token",
           "t3-direct-tools": "1",
         },
-        enabled_tools: ["t3_thread_wait", "delegate_task"],
+        enabled_tools: ["kupa_thread_wait", "delegate_task"],
         omit_tools_from: ["code_mode", "deferred"],
       });
     }).pipe(Effect.scoped, Effect.provide(layerAdapterTest)),

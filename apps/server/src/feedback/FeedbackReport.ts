@@ -71,8 +71,7 @@ export const FeedbackAwaitingApproval = Schema.Struct({
 });
 export type FeedbackAwaitingApproval = typeof FeedbackAwaitingApproval.Type;
 
-export const FEEDBACK_OFF_MESSAGE =
-  "Agent feedback is off. Turn it on in Kupa Code under Settings > Labs, then try again.";
+const FEEDBACK_OFF_MESSAGE = "Agent feedback is unavailable in Kupa Code.";
 
 export class FeedbackOffError extends Schema.TaggedError<FeedbackOffError>()(
   "FeedbackOffError",

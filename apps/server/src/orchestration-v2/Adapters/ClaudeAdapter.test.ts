@@ -1,3 +1,4 @@
+import { kupaMcpToolName } from "@t3tools/shared/t3McpToolPresentation";
 // oxlint-disable effecttsgo/node-builtin-import -- workflow fixtures use files and the fake Claude CLI uses Node streams
 import * as NodeEvents from "node:events";
 import * as NodeFS from "node:fs";
@@ -781,10 +782,10 @@ describe("ClaudeAdapter query policy, launch args, MCP config & redaction", () =
       ...Object.values(MessageToolkit.tools),
     ]
       .filter((tool) => Context.get(tool.annotations, Tool.Readonly))
-      .map((tool) => `mcp__kupa-code__${tool.name}`)
+      .map((tool) => `mcp__kupa-code__${kupaMcpToolName(tool.name)}`)
       .sort();
     // regression: #32022 Claude Plan mode asks before every non-read-only MCP call
-    assert.include(readOnlyToolNames, "mcp__kupa-code__t3_background_wait");
+    assert.include(readOnlyToolNames, "mcp__kupa-code__kupa_background_wait");
     assert.deepEqual(
       [...ClaudeAdapter.CLAUDE_READ_ONLY_T3_MCP_ALLOWED_TOOLS].sort(),
       readOnlyToolNames,
@@ -929,7 +930,7 @@ describe("ClaudeAdapter query policy, launch args, MCP config & redaction", () =
     assert.equal(systemPrompt.type, "preset");
     assert.equal(systemPrompt.preset, "claude_code");
     assert.include(systemPrompt.append ?? "", "Use `delegate_task`");
-    assert.include(systemPrompt.append ?? "", "call `t3_background_wait`");
+    assert.include(systemPrompt.append ?? "", "call `kupa_background_wait`");
     assert.notInclude(systemPrompt.append ?? "", "## Kupa Code devices");
 
     const logged = ClaudeAdapter.loggedClaudeQueryOptions(options);

@@ -1929,7 +1929,7 @@ function toSessionKey(threadId: string, terminalId: string): string {
 
 function shouldExcludeTerminalEnvKey(key: string): boolean {
   const normalizedKey = key.toUpperCase();
-  if (normalizedKey.startsWith("T3CODE_")) {
+  if (normalizedKey.startsWith("T3CODE_") || normalizedKey.startsWith("KUPA_")) {
     return true;
   }
   if (normalizedKey.startsWith("VITE_")) {
@@ -1988,6 +1988,7 @@ function createTerminalSpawnEnv(
       );
     }
   }
+  spawnEnv[PortScanner.KUPA_THREAD_ENV] = threadId;
   spawnEnv[PortScanner.AGENT_THREAD_ENV] = threadId;
   // A BROWSER the user or provider set, even an empty one, wins over T3's browser,
   // and so does a provider instance that removes BROWSER.

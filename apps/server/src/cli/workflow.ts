@@ -291,7 +291,8 @@ const signalCommand = Command.make("signal", {
         });
       }
       // An agent answers through this command, so its answer is named after its thread.
-      const callingThread = (yield* HostProcess.Environment).T3CODE_THREAD_ID?.trim();
+      const env = yield* HostProcess.Environment;
+      const callingThread = (env.KUPA_THREAD_ID ?? env.T3CODE_THREAD_ID)?.trim();
       const threadTitle =
         callingThread === undefined || callingThread === ""
           ? undefined

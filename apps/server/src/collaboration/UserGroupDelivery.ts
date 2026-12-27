@@ -7,7 +7,10 @@ import type {
   ProjectId,
   TurnItemId,
 } from "@t3tools/contracts";
-import { collectAssistantCitations } from "@t3tools/shared/assistantCitations";
+import {
+  collectAssistantCitations,
+  hasAssistantCitationLink,
+} from "@t3tools/shared/assistantCitations";
 import { quoteExcerpt, splitQuote, withQuote } from "@t3tools/shared/groupQuote";
 import { searchableMessageSegments } from "@t3tools/shared/threadFindText";
 import * as Effect from "effect/Effect";
@@ -197,7 +200,7 @@ export const permitsDelivery = Effect.fn("UserGroupDelivery.permitsDelivery")(fu
   message: OrchestrationV2ConversationMessage,
   batchCommandId: string | undefined,
 ) {
-  const references: Reference[] = message.text.includes("t3-citation:")
+  const references: Reference[] = hasAssistantCitationLink(message.text)
     ? collectAssistantCitations(message.text)
     : [];
   for (const record of message.context?.records ?? []) {

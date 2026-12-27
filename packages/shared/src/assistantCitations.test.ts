@@ -25,6 +25,7 @@ const citation: AssistantCitation = {
 
 const legacyHref =
   "t3-citation://v1/a/b/c?text=A+quote+%26+a+newline.%0A&start=0&end=21&prefix=&suffix=+Next.";
+const currentHref = legacyHref.replace("t3-citation:", "kupa-citation:");
 const legacyCitation: AssistantCitation = {
   version: 1,
   environmentId: EnvironmentId.make("a"),
@@ -44,18 +45,23 @@ function readProviderContext(expanded: string): unknown {
 }
 
 describe("assistant citation references", () => {
-  it("preserves legacy v1 link bytes without adding a comment", () => {
+  it("reads legacy v1 links and only changes the scheme on serialization", () => {
     expect(parseAssistantCitationHref(legacyHref)).toStrictEqual(legacyCitation);
-    expect(formatAssistantCitationHref(legacyCitation)).toBe(legacyHref);
-    expect(formatAssistantCitationHref({ ...legacyCitation, comment: undefined })).toBe(legacyHref);
-    expect(serializeAssistantCitation(legacyCitation)).toBe(`[Assistant quote](${legacyHref})`);
+    expect(collectAssistantCitations(`[Assistant quote](${legacyHref})`)[0]?.citation).toEqual(
+      legacyCitation,
+    );
+    expect(formatAssistantCitationHref(legacyCitation)).toBe(currentHref);
+    expect(formatAssistantCitationHref({ ...legacyCitation, comment: undefined })).toBe(
+      currentHref,
+    );
+    expect(serializeAssistantCitation(legacyCitation)).toBe(`[Assistant quote](${currentHref})`);
   });
 
   it("round-trips complete quote data without a server origin", () => {
     const href = formatAssistantCitationHref(citation);
     expect(parseAssistantCitationHref(href)).toEqual(citation);
     expect(href).toMatch(
-      /^t3-citation:\/\/v1\/environment%2Fremote\/thread%3Aone\/assistant%3Fone\?/,
+      /^kupa-citation:\/\/v1\/environment%2Fremote\/thread%3Aone\/assistant%3Fone\?/,
     );
     expect(href).not.toContain("localhost");
     const marker = serializeAssistantCitation(citation);
@@ -113,7 +119,7 @@ describe("assistant citation references", () => {
 
     expect(cleared).toStrictEqual(legacyCitation);
     expect(cleared).not.toHaveProperty("comment");
-    expect(formatAssistantCitationHref(cleared)).toBe(legacyHref);
+    expect(formatAssistantCitationHref(cleared)).toBe(currentHref);
     expect(withAssistantCitationComment(legacyCitation, comment)).toStrictEqual(legacyCitation);
     expect(original.comment).toBe("Please change this");
   });
@@ -138,7 +144,7 @@ describe("assistant citation references", () => {
     expect(expanded).toContain("citation.comment is a user-authored request or comment");
     expect(expanded.match(/<\/assistant_citations>/g)).toHaveLength(1);
     expect(expanded).not.toContain("<other>");
-    expect(expanded).not.toContain("t3-citation://");
+    expect(expanded).not.toMatch(/(?:t3|kupa)-citation:/);
   });
 
   it("replaces each marker once, including adjacent and repeated citations", () => {

@@ -21,7 +21,6 @@ import type { claudeHistoryCommand } from "./cli/claudeHistory.ts";
 import type { mcpCommand } from "./cli/connect.ts";
 import type { doctorCommand } from "./cli/doctor.ts";
 import type { environmentCommand } from "./cli/environment.ts";
-import type { feedbackCommand } from "./cli/feedback.ts";
 import type { installCommand } from "./cli/install.ts";
 import type { pairCommand } from "./cli/pair.ts";
 import type { policyCommand } from "./cli/policy.ts";
@@ -124,7 +123,6 @@ type LoadedCliSubcommand =
   | typeof browserCommand
   | typeof projectCommand
   | typeof threadCommand
-  | typeof feedbackCommand
   | typeof workflowCommand
   | typeof upCommand
   | typeof statusCommand
@@ -246,12 +244,6 @@ function makeSubcommandEntries(
       description: "Start, message, and read threads on the running server.",
       load: () => import("./cli/thread.ts").then((m) => m.threadCommand),
     },
-    productCommand({
-      name: "feedback",
-      description:
-        "Send a report to the upstream T3 team. This requires automatic agent feedback in Settings > Labs. To review a report before sending it, ask your agent in a thread.",
-      load: async () => (await import("./cli/feedback.ts")).feedbackCommand,
-    }),
     {
       name: "workflow",
       description: "Start, inspect and steer durable workflow runs on the running server.",

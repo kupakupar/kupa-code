@@ -515,7 +515,31 @@ export type T3McpToolId = keyof typeof T3_MCP_TOOL_DEFINITIONS;
 
 const T3_MCP_TOOLS: Readonly<Record<string, T3McpToolDefinition>> = T3_MCP_TOOL_DEFINITIONS;
 
-export const T3_MCP_TOOL_NAMES: ReadonlySet<string> = new Set(Object.keys(T3_MCP_TOOLS));
+// Stable IDs are also used by saved calls and linked older servers. The outside
+// project API already owns kupa_group_send and kupa_project_read, with different grants.
+export function kupaMcpToolName(name: string): string {
+  if (!name.startsWith("t3_") || !Object.hasOwn(T3_MCP_TOOLS, name)) return name;
+  if (name === "t3_group_send") return "kupa_group_message";
+  if (name === "t3_project_read") return "kupa_project_inspect";
+  return `kupa_${name.slice(3)}`;
+}
+
+const toolIds = new Map<string, string>();
+for (const id of Object.keys(T3_MCP_TOOLS)) {
+  const name = kupaMcpToolName(id);
+  if (toolIds.has(name) || (name !== id && Object.hasOwn(T3_MCP_TOOLS, name))) {
+    throw new Error(`Duplicate Kupa MCP tool name: ${name}`);
+  }
+  toolIds.set(id, id);
+  toolIds.set(name, id);
+}
+
+export const T3_MCP_TOOL_NAMES: ReadonlySet<string> = new Set(toolIds.keys());
+
+/** Exact registered names only. Never use the permissive display parser for approval keys. */
+export function registeredKupaToolId(name: string): string | undefined {
+  return toolIds.get(name);
+}
 
 function normalizeT3McpToolLabel(value: string): string {
   return value.replace(/\s+(?:complete|completed)\s*$/i, "").trim();
@@ -546,14 +570,14 @@ function parseT3McpToolName(value: string): string | null {
     return server !== undefined &&
       tool !== undefined &&
       T3_MCP_SERVER_ALIASES.has(server.toLowerCase())
-      ? tool
+      ? (toolIds.get(tool) ?? null)
       : null;
   }
 
   const namespaceMatch =
     /^(?<server>(?:kupa|t3)[-_]?code(?:[-_]direct)?)(?:[.:/]|\s*·\s*)(?<tool>.+)$/i.exec(label);
   if (namespaceMatch?.groups) {
-    return namespaceMatch.groups.tool ?? null;
+    return toolIds.get(namespaceMatch.groups.tool ?? "") ?? null;
   }
 
   const prefixed =
@@ -561,14 +585,15 @@ function parseT3McpToolName(value: string): string | null {
       label,
     );
   const candidate = prefixed?.groups?.tool ?? label;
-  if (Object.hasOwn(T3_MCP_TOOLS, candidate)) return candidate;
+  const id = toolIds.get(candidate);
+  if (id !== undefined) return id;
   // OpenCode 2 thread prefixes can contain underscores; choose the longest known tool-name suffix.
   if (!/^(?:kupa|t3)-code-/i.test(label)) return null;
   let longest: string | null = null;
-  for (const tool of Object.keys(T3_MCP_TOOLS)) {
+  for (const tool of T3_MCP_TOOL_NAMES) {
     if (label.endsWith(`_${tool}`) && tool.length > (longest?.length ?? 0)) longest = tool;
   }
-  return longest;
+  return longest === null ? null : (toolIds.get(longest) ?? null);
 }
 
 export function isT3McpServerName(server: string): boolean {

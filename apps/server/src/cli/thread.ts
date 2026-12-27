@@ -21,6 +21,7 @@ import {
   type OrchestratorMcpThreadStatus,
   type OrchestratorMcpThreadTimelineItem,
 } from "@t3tools/contracts";
+import { kupaMcpToolName } from "@t3tools/shared/t3McpToolPresentation";
 import * as HostProcess from "@t3tools/shared/HostProcess";
 import * as Console from "effect/Console";
 import * as Context from "effect/Context";
@@ -103,7 +104,7 @@ class ThreadToolMissingError extends Schema.TaggedError<ThreadToolMissingError>(
 ) {
   override readonly [Runtime.errorReported] = false;
   override get message(): string {
-    return `This Kupa Code server has no ${this.tool} tool. Update Kupa Code, then retry.`;
+    return `This Kupa Code server has no ${kupaMcpToolName(this.tool)} tool. Update Kupa Code, then retry.`;
   }
 }
 
@@ -227,7 +228,7 @@ const makeThreadTools = (session: McpToolSession, origin: string) => {
   const unexpected = (tool: string) =>
     new ThreadToolFailedError({
       tool,
-      detail: `The server sent an unexpected ${tool} result. Update the Kupa Code CLI to match the server.`,
+      detail: `The server sent an unexpected ${kupaMcpToolName(tool)} result. Update the Kupa Code CLI to match the server.`,
     });
   return {
     call: Effect.fn("cli.thread.callTool")(function* <S extends Schema.Decoder<unknown>>(

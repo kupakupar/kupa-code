@@ -1031,6 +1031,10 @@ it.layer(testLayer)("OpenCodeAdapter", (it) => {
                 name: "reports",
                 transport: { type: "stdio", command: "reports-mcp", args: [], env: [] },
               },
+              {
+                name: "kupa-code",
+                transport: { type: "stdio", command: "custom", args: [], env: [] },
+              },
             ],
           });
           yield* openHarness({
@@ -1047,7 +1051,11 @@ it.layer(testLayer)("OpenCodeAdapter", (it) => {
           });
           return added;
         });
-        assert.deepEqual(yield* register("mcp-owned", true), ["t3-code", "reports"]);
+        assert.deepEqual(yield* register("mcp-owned", true), [
+          "kupa-code",
+          "reports",
+          "custom-kupa-code",
+        ]);
         assert.deepEqual(yield* register("mcp-ext", false), []);
 
         const enabled = yield* Ref.make(true);

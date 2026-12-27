@@ -560,7 +560,7 @@ it.effect("decodes null optional arguments the way it decodes omitted ones", () 
   return Effect.gen(function* () {
     const thread = { threadId: "thread-null-arguments" };
     yield* callTool("t3_thread_read", thread);
-    yield* callTool("t3_thread_read", { ...thread, afterPosition: null, view: null });
+    yield* callTool("kupa_thread_read", { ...thread, afterPosition: null, view: null });
     yield* callTool("delegate_task", { task: "Inspect", target: {} });
     yield* callTool("delegate_task", { task: "Inspect", title: null, target: { model: null } });
     yield* callTool("t3_project_update", { projectId: "project-1", projectIcon: null });
@@ -607,12 +607,14 @@ it.effect("rejects arguments a tool does not declare instead of dropping them", 
       callTool("t3_thread_launch", { title: "Repro", scratch: true, prompt: "say hi" }),
     );
     const wait = yield* Effect.flip(
-      callTool("t3_thread_wait", { threadId: "thread-excess-arguments", timeout: 5_000 }),
+      callTool("kupa_thread_wait", { threadId: "thread-excess-arguments", timeout: 5_000 }),
     );
 
     expect(calls).toEqual([]);
     expect(launch.message).toContain('Unknown argument "prompt"');
     expect(wait.message).toContain('Unknown argument "timeout"');
+    expect(wait.message).toContain("kupa_thread_wait");
+    expect(wait.message).not.toMatch(/t3/i);
   }).pipe(Effect.provide(layerRecordingTools(calls)));
 });
 
@@ -1376,7 +1378,7 @@ it.effect("gives outside clients an upload URL on the origin their request reach
   ).pipe(Effect.provide(NodeHttpServer.layerTest)),
 );
 
-it.effect("offers agent feedback tools only while the setting is on, to every client", () =>
+it.effect("keeps upstream feedback unavailable to old clients even with a saved opt-in", () =>
   Effect.scoped(
     Effect.gen(function* () {
       const registryContext = yield* Layer.build(layerSessionRegistry);
@@ -1496,9 +1498,10 @@ it.effect("offers agent feedback tools only while the setting is on, to every cl
       }
 
       yield* settings.updateSettings({ agentFeedback: { mode: "on-request" } });
-      expect(yield* found).toEqual(expect.arrayContaining(["t3_feedback"]));
+      expect(yield* found).toEqual([]);
       for (const token of [agentToken, "cliToken"]) {
-        expect(yield* listed(token)).toEqual(["t3_feedback"]);
+        expect(yield* listed(token)).toEqual([]);
+        expect(yield* report(token)).toMatchObject({ error: { code: -32602 } });
       }
     }),
   ).pipe(Effect.provide(NodeHttpServer.layerTest)),
@@ -1891,6 +1894,7 @@ it.effect("lists optional tools to a deferring client only after tool_search loa
       const OptionalToolkit = Toolkit.make(
         tool("delegate_task", "Delegates a task."),
         tool("preview_open", "Opens a browser preview."),
+        tool("t3_thread_read", "Reads a conversation."),
         tool("schedule_task", "Schedules a task."),
         oversizedTool,
         smallBudgetTool,
@@ -1939,6 +1943,7 @@ it.effect("lists optional tools to a deferring client only after tool_search loa
             McpToolAccess.toLayer(OptionalToolkit, {
               delegate_task: reads,
               preview_open: reads,
+              t3_thread_read: reads,
               schedule_task: reads,
               oversized_budget_tool: reads,
               small_budget_tool: reads,
@@ -2039,11 +2044,22 @@ it.effect("lists optional tools to a deferring client only after tool_search loa
         "device_list",
         "device_open",
         "device_screenshot",
+        "kupa_thread_read",
         "oversized_budget_tool",
         "preview_open",
         "schedule_task",
         "small_budget_tool",
       ]);
+      for (const name of ["t3_thread_read", "kupa_thread_read"]) {
+        expect((yield* other.call(name, {})).result?.structuredContent).toEqual({ ok: true });
+        const found = (yield* proxying.call("tool_search", { query: name })).result
+          ?.structuredContent;
+        expect(found).toMatchObject({ tools: [{ name: "kupa_thread_read" }] });
+        expect(JSON.stringify(found)).not.toMatch(/t3/i);
+        expect(
+          (yield* proxying.call("tool_call", { name, arguments: {} })).result?.structuredContent,
+        ).toEqual({ ok: true });
+      }
       // Unlisted tools stay callable.
       expect((yield* deferring.call("schedule_task", {})).result?.structuredContent).toEqual({
         ok: true,
@@ -2148,6 +2164,7 @@ it.effect("lists optional tools to a deferring client only after tool_search loa
         "device_list",
         "device_open",
         "device_screenshot",
+        "kupa_thread_read",
         "oversized_budget_tool",
         "preview_open",
         "schedule_task",

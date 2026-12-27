@@ -1819,6 +1819,7 @@ export const makeClaudeQueryRunner = (
                 CLAUDE_CODE_RESUME_REASON: "user_resume",
               }
             : {}),
+          [PortScanner.KUPA_THREAD_ENV]: input.threadId,
           [PortScanner.AGENT_THREAD_ENV]: input.threadId,
           // Claude keys task lists by session, so /clear would start an empty one.
           CLAUDE_CODE_TASK_LIST_ID: claudeTaskListId(
@@ -2706,12 +2707,12 @@ function splitClaudeSleepTimerSteps(tail: string): string[] | undefined {
 const LISTED_BACKGROUND_TASK_IDS_MAX = 256;
 
 // Claude Code defers most MCP tools behind ToolSearch, and the system prompt tells it when
-// to reach for t3_background_wait.
+// to reach for kupa_background_wait.
 const CLAUDE_BACKGROUND_WAIT_INSTRUCTIONS = `
 
 ### Background work you wait on
 
-To wait for a background command or Monitor, call \`t3_background_wait\` with \`taskIds: ["<id>"]\` before ending your turn. If only the user can end it (a sign-in), add \`needsUserAction: true\`. Do not mark work you leave running, or PRs.
+To wait for a background command or Monitor, call \`kupa_background_wait\` with \`taskIds: ["<id>"]\` before ending your turn. If only the user can end it (a sign-in), add \`needsUserAction: true\`. Do not mark work you leave running, or PRs.
 `;
 
 // Claude 5.1+ returns text written before a tool call as a progress update, which the API
@@ -3032,25 +3033,25 @@ export const CLAUDE_T3_MCP_TOOL_WILDCARD = "mcp__kupa-code__*";
 export const CLAUDE_READ_ONLY_T3_MCP_ALLOWED_TOOLS: ReadonlyArray<string> = [
   "mcp__kupa-code__orchestrator_capabilities",
   "mcp__kupa-code__list_scheduled_tasks",
-  "mcp__kupa-code__t3_background_wait",
-  "mcp__kupa-code__t3_group_peers",
-  "mcp__kupa-code__t3_thread_list",
-  "mcp__kupa-code__t3_thread_wait",
-  "mcp__kupa-code__t3_worktree_status",
-  "mcp__kupa-code__t3_worktree_list",
-  "mcp__kupa-code__t3_project_list",
-  "mcp__kupa-code__t3_project_read",
-  "mcp__kupa-code__t3_thread_search",
-  "mcp__kupa-code__t3_preview_list",
-  "mcp__kupa-code__t3_environment_read",
-  "mcp__kupa-code__t3_environment_links",
-  "mcp__kupa-code__t3_mcp_servers_read",
-  "mcp__kupa-code__t3_theme_read",
-  "mcp__kupa-code__t3_widget_list",
+  "mcp__kupa-code__kupa_background_wait",
+  "mcp__kupa-code__kupa_group_peers",
+  "mcp__kupa-code__kupa_thread_list",
+  "mcp__kupa-code__kupa_thread_wait",
+  "mcp__kupa-code__kupa_worktree_status",
+  "mcp__kupa-code__kupa_worktree_list",
+  "mcp__kupa-code__kupa_project_list",
+  "mcp__kupa-code__kupa_project_inspect",
+  "mcp__kupa-code__kupa_thread_search",
+  "mcp__kupa-code__kupa_preview_list",
+  "mcp__kupa-code__kupa_environment_read",
+  "mcp__kupa-code__kupa_environment_links",
+  "mcp__kupa-code__kupa_mcp_servers_read",
+  "mcp__kupa-code__kupa_theme_read",
+  "mcp__kupa-code__kupa_widget_list",
   "mcp__kupa-code__html_preview",
   "mcp__kupa-code__html_render",
   "mcp__kupa-code__send_to_user",
-  "mcp__kupa-code__t3_submit_output",
+  "mcp__kupa-code__kupa_submit_output",
 ];
 
 // The name this adapter registers T3's MCP server under, and so the one Claude gives for it.

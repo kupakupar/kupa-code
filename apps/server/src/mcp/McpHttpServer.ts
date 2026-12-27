@@ -71,7 +71,11 @@ import {
   MAX_TOOL_OUTPUT_IMAGE_BASE64_LENGTH,
   MAX_TOOL_OUTPUT_IMAGES,
 } from "@t3tools/shared/toolOutput";
-import { resolveT3McpToolId, type T3McpToolId } from "@t3tools/shared/t3McpToolPresentation";
+import {
+  kupaMcpToolName,
+  resolveT3McpToolId,
+  type T3McpToolId,
+} from "@t3tools/shared/t3McpToolPresentation";
 import * as McpProviderSessions from "@t3tools/provider-core/server/McpProviderSessions";
 import {
   CODEX_DIRECT_ONLY_T3_TOOL_SET,
@@ -82,9 +86,6 @@ import {
 import * as OrchestratorMcpService from "./OrchestratorMcpService.ts";
 import { PreviewControlsToolkit } from "./toolkits/previewControls/tools.ts";
 import * as PreviewControlsHandlers from "./toolkits/previewControls/handlers.ts";
-import * as FeedbackHandlers from "./toolkits/feedback/handlers.ts";
-import { FeedbackToolkit } from "./toolkits/feedback/tools.ts";
-import * as Feedback from "../feedback/FeedbackService.ts";
 import { EnvironmentToolkit } from "./toolkits/environment/tools.ts";
 import * as EnvironmentHandlers from "./toolkits/environment/handlers.ts";
 import { ThemeToolkit } from "./toolkits/theme/tools.ts";
@@ -340,7 +341,7 @@ const makeMcpAuthMiddleware = Effect.gen(function* () {
   );
   const settingsFlags = serverSettings.getSettings.pipe(
     Effect.map((settings) => ({
-      agentFeedback: settings.agentFeedback.mode,
+      agentFeedback: "off" as const,
       workflows: settings.workflowsEnabled,
       threadGroups: settings.threadGroupsEnabled,
     })),
@@ -1518,6 +1519,42 @@ const withClientInput = Effect.fn("McpHttpServer.withClientInput")(function* <A,
   return yield* registration.pipe(Effect.provideService(McpServer.McpServer, askingServer));
 });
 
+// Both names share the same scoped handler, enabledWhen and schema. Linked servers
+// can finish old calls, but discovery must never offer two names for one action.
+export const isAdvertisedMcpName = (name: string) => kupaMcpToolName(name) === name;
+
+const withPublicToolNames = Effect.fn("McpHttpServer.withPublicToolNames")(function* <A, E, R>(
+  registration: Effect.Effect<A, E, R>,
+) {
+  const server = yield* McpServer.McpServer;
+  const publicServer = McpServer.McpServer.of({
+    ...server,
+    addTool: Effect.fnUntraced(function* (options) {
+      const name = kupaMcpToolName(options.tool.name);
+      if (name !== options.tool.name) {
+        yield* server.addTool({
+          ...options,
+          tool: new McpSchema.Tool({ ...options.tool, name }),
+          handle: (payload) =>
+            options.handle(payload).pipe(
+              Effect.mapError((error) => {
+                const prefix = `Invalid parameters for tool '${options.tool.name}':`;
+                return isMcpInvalidParams(error) && error.message.startsWith(prefix)
+                  ? new McpSchema.InvalidParams({
+                      ...error,
+                      message: `Invalid parameters for tool '${name}':${error.message.slice(prefix.length)}`,
+                    })
+                  : error;
+              }),
+            ),
+        });
+      }
+      yield* server.addTool(options);
+    }),
+  });
+  return yield* registration.pipe(Effect.provideService(McpServer.McpServer, publicServer));
+});
+
 /** `McpServer.registerToolkit` advertises the full codec schema; agents get the compact one. */
 const withAdvertisedSchemas = Effect.fn("McpHttpServer.withAdvertisedSchemas")(function* <
   Tools extends Record<string, Tool.Any>,
@@ -1569,11 +1606,16 @@ export const toolkitRegistration = <Tools extends Record<string, Tool.Any>, EX, 
   handlers: McpToolAccess.HandlersLayer<Tools, EX, RX>,
 ) =>
   Layer.effectDiscard(
-    withToolAnalytics(
-      withToolResultCapture(
-        withToolSpans(
-          withClientInput(
-            withAdvertisedSchemas(toolkit, McpServer.registerToolkit(decodeAsAdvertised(toolkit))),
+    withPublicToolNames(
+      withToolAnalytics(
+        withToolResultCapture(
+          withToolSpans(
+            withClientInput(
+              withAdvertisedSchemas(
+                toolkit,
+                McpServer.registerToolkit(decodeAsAdvertised(toolkit)),
+              ),
+            ),
           ),
         ),
       ),
@@ -1670,20 +1712,6 @@ export const layerProjectRegistration = servedToolkitRegistration(
   ProjectHandlers.layer,
 );
 
-// Reports may name any tool this server advertises, read when a report arrives.
-const layerFeedbackToolkit = servedToolkitRegistration(
-  FeedbackToolkit,
-  FeedbackHandlers.layer,
-).pipe(
-  Layer.provide(
-    Layer.unwrap(
-      Effect.map(McpServer.McpServer, (server) =>
-        Feedback.layer(() => server.tools.map(({ tool }) => tool.name)),
-      ),
-    ),
-  ),
-);
-
 export const layerAttachmentToolkit = servedToolkitRegistration(
   AttachmentToolkit,
   AttachmentHandlers.layer,
@@ -1735,9 +1763,10 @@ const layerProjectAccess = McpServer.visibility(
     Effect.map(
       Effect.serviceOption(McpInvocationContext.McpInvocationContext),
       (scope) =>
-        Option.getOrUndefined(scope)?.client?.grant === undefined ||
-        ((method === "tools/list" || method === "tools/call") &&
-          Object.hasOwn(OutsideToolkit.tools, target)),
+        (method !== "tools/list" || isAdvertisedMcpName(target)) &&
+        (Option.getOrUndefined(scope)?.client?.grant === undefined ||
+          ((method === "tools/list" || method === "tools/call") &&
+            Object.hasOwn(OutsideToolkit.tools, target))),
     ),
   { global: true },
 );
@@ -1765,7 +1794,6 @@ export const layerTools = Layer.mergeAll(
   layerWorkflowToolkit,
   layerAttachmentToolkit,
   layerProjectRegistration,
-  layerFeedbackToolkit,
   layerEnvironmentToolkit,
   layerThemeToolkit,
   layerHomeWidgetToolkit,
@@ -1804,12 +1832,14 @@ const layerToolExposure = Layer.effect(
     const server = yield* McpServer.McpServer;
     return McpToolExposure.make(
       () =>
-        server.tools.map(({ tool, annotations }) => ({
-          name: tool.name,
-          description: tool.description ?? "",
-          inputSchema: tool.inputSchema,
-          isEnabled: () => isToolRegistrationEnabled(annotations),
-        })),
+        server.tools
+          .filter(({ tool }) => isAdvertisedMcpName(tool.name))
+          .map(({ tool, annotations }) => ({
+            name: tool.name,
+            description: tool.description ?? "",
+            inputSchema: tool.inputSchema,
+            isEnabled: () => isToolRegistrationEnabled(annotations),
+          })),
       () => server.notifications["notifications/tools/list_changed"]({}),
     );
   }),

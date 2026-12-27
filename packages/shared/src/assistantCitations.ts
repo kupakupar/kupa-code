@@ -8,7 +8,10 @@ import {
 import * as Option from "effect/Option";
 import * as Schema from "effect/Schema";
 
-const CITATION_PROTOCOL = "t3-citation:";
+const CITATION_PROTOCOL = "kupa-citation:";
+const LEGACY_CITATION_HREF_PREFIX = "t3-citation://v1/";
+export const hasAssistantCitationLink = (text: string) =>
+  text.includes(CITATION_HREF_PREFIX) || text.includes(LEGACY_CITATION_HREF_PREFIX);
 const CITATION_HREF_PREFIX = `${CITATION_PROTOCOL}//v1/`;
 // Percent encoding needs up to nine characters per UTF-16 code unit; 1k covers keys and offsets.
 export const MAX_CITATION_HREF_LENGTH =
@@ -19,7 +22,7 @@ export const MAX_CITATION_HREF_LENGTH =
       2 * ASSISTANT_CITATION_CONTEXT_LENGTH) +
   1_000;
 const CITATION_LINK = new RegExp(
-  String.raw`\[Assistant quote\]\((${CITATION_HREF_PREFIX}[^\s)]{1,${MAX_CITATION_HREF_LENGTH - CITATION_HREF_PREFIX.length}})\)`,
+  String.raw`\[Assistant quote\]\(((?:${CITATION_HREF_PREFIX}|${LEGACY_CITATION_HREF_PREFIX})[^\s)]{1,${MAX_CITATION_HREF_LENGTH - LEGACY_CITATION_HREF_PREFIX.length}})\)`,
   "g",
 );
 const decodeCitation = Schema.decodeUnknownOption(AssistantCitation);
@@ -56,15 +59,19 @@ export function formatAssistantCitationHref(citation: AssistantCitation): string
 }
 
 export function parseAssistantCitationHref(href: string): AssistantCitation | null {
-  if (!href.startsWith(CITATION_HREF_PREFIX) || href.length > MAX_CITATION_HREF_LENGTH) {
+  const prefix = href.startsWith(LEGACY_CITATION_HREF_PREFIX)
+    ? LEGACY_CITATION_HREF_PREFIX
+    : CITATION_HREF_PREFIX;
+  if (!href.startsWith(prefix) || href.length > MAX_CITATION_HREF_LENGTH) {
     return null;
   }
   try {
     const url = new URL(href);
     // URL canonicalizes "." and ".." path segments, which are valid IDs.
-    const parts = href.slice(CITATION_HREF_PREFIX.length).split("?", 1)[0]!.split("/");
+    const parts = href.slice(prefix.length).split("?", 1)[0]!.split("/");
     if (
-      url.protocol !== CITATION_PROTOCOL ||
+      url.protocol !==
+        (prefix === LEGACY_CITATION_HREF_PREFIX ? "t3-citation:" : CITATION_PROTOCOL) ||
       url.hostname !== "v1" ||
       parts.length !== 3 ||
       url.username ||
