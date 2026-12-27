@@ -111,7 +111,6 @@ import { RequirementTag } from "./GroupRequirements";
 import { ProcessText } from "./ProcessText";
 import { leaveTimeline, type TimelineView, timelineView } from "./timelineView";
 import { type MessageCommands, useMessageActions } from "./useMessageActions";
-import { useTranslatedOpening } from "../gateway/processTranslation";
 import { useNameList } from "../gateway/useNameList";
 
 type ItemOf<Kind extends GroupTimelineItem["kind"]> = Extract<GroupTimelineItem, { kind: Kind }>;
@@ -601,15 +600,14 @@ function Activity({ item, member }: { item: ItemOf<"activity">; member: GroupCha
   const m = useMessages();
   const { unfolded } = useCommands();
   const { entries } = item;
-  // The step a request was about says more than the request.
-  const latest =
-    entries.findLast(({ itemType }) => itemType !== "approval_request") ?? entries.at(-1);
+  // The step a request is about says more than the request. Steps that ended only count: their
+  // words are one click away, and a thought is often long and in another language.
+  const current = entries.findLast(
+    ({ itemType, toolLifecycleStatus }) =>
+      toolLifecycleStatus === "inProgress" && itemType !== "approval_request",
+  );
   const failed = entries.filter((entry) => entry.tone === "error").length;
   const folder = useMemberFolders()(member);
-  const thought = useTranslatedOpening(
-    latest?.itemType === "reasoning" ? (latest.detail ?? "") : "",
-    latest?.toolLifecycleStatus === "inProgress",
-  );
   return (
     <Collapsible
       defaultOpen={unfolded.get(item.id) ?? false}
@@ -630,13 +628,13 @@ function Activity({ item, member }: { item: ItemOf<"activity">; member: GroupCha
             },
           )}`}
         </span>
-        <span className="min-w-0 truncate">
-          {thought !== null
-            ? markdownPlainText(thought)
-            : latest
-              ? workEntryDisplayLabel(latest, folder, m)
-              : null}
-        </span>
+        {current === undefined ? null : (
+          <span className="max-w-80 min-w-0 truncate">
+            {current.itemType === "reasoning"
+              ? gt`Thinking`
+              : workEntryDisplayLabel(current, folder, m)}
+          </span>
+        )}
         {failed > 0 ? (
           <span className="shrink-0 text-destructive">{gt`${{ count: failed }} failed`}</span>
         ) : null}
