@@ -181,6 +181,10 @@ describe("readManagedPolicy", () => {
         assert.equal(yield* win32({}, json), WINDOWS_POLICY_KEY);
         assert.isUndefined(yield* win32({}, {}));
         assert.equal(yield* win32(file, {}), managedPolicyPath("win32"));
+        // One deployed under the app's earlier name still applies, until there is a newer one.
+        const earlier = { "C:\\Program Files\\T3Code\\policy.json": policy };
+        assert.equal(yield* win32(earlier, {}), "C:\\Program Files\\T3Code\\policy.json");
+        assert.equal(yield* win32({ ...earlier, ...file }, {}), managedPolicyPath("win32"));
         assert.include(yield* win32(file, json), "deploy the policy one way");
         // A read that fails, here access denied, is not read as no policy, file or not.
         for (const files of [{}, file]) {

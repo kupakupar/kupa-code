@@ -615,12 +615,20 @@ const make = Effect.gen(function* () {
               ...hostEnvironment,
               // A `GIT_DIR` the server inherited would point the command's Git at another repository.
               ...VcsProcess.unsetInheritedRepositoryEnv(hostEnvironment, hostPlatform),
-              T3_PROJECT_ROOT: taskFolder.projectRoot,
-              T3_WORKTREE_ROOT: taskFolder.root,
-              T3_WORKTREE_PROJECT_PATH: taskFolder.projectPath,
-              T3_WORKTREE_BRANCH: branch,
-              T3_WORKTREE_BASE: baseBranch ?? "",
-              T3_WORKTREE_REPOSITORIES: repositories.join("\n"),
+              // Commands written before the rename read the `T3_` names.
+              ...Object.fromEntries(
+                Object.entries({
+                  PROJECT_ROOT: taskFolder.projectRoot,
+                  WORKTREE_ROOT: taskFolder.root,
+                  WORKTREE_PROJECT_PATH: taskFolder.projectPath,
+                  WORKTREE_BRANCH: branch,
+                  WORKTREE_BASE: baseBranch ?? "",
+                  WORKTREE_REPOSITORIES: repositories.join("\n"),
+                }).flatMap(([name, value]) => [
+                  [`KUPA_${name}`, value],
+                  [`T3_${name}`, value],
+                ]),
+              ),
             },
             timeoutMs: LAYOUT_COMMAND_TIMEOUT_MS,
           })

@@ -404,10 +404,10 @@ it.live("adopts the checkouts a project's own layout command makes, and runs its
         JSON.stringify({
           worktreeLayout: {
             // A plain project's folder is no worktree, even when the command leaves a `.git` there.
-            create: `mkdir -p "$T3_WORKTREE_PROJECT_PATH/cache" && git init -q "$T3_WORKTREE_PROJECT_PATH" && printf %s "$T3_WORKTREE_REPOSITORIES" > "$T3_WORKTREE_PROJECT_PATH/chosen" && git -C "$T3_PROJECT_ROOT/${apiName}" worktree add -q -b "$T3_WORKTREE_BRANCH" "$T3_WORKTREE_PROJECT_PATH/${apiName}" "$T3_WORKTREE_BASE"`,
+            create: `mkdir -p "$KUPA_WORKTREE_PROJECT_PATH/cache" && git init -q "$KUPA_WORKTREE_PROJECT_PATH" && printf %s "$KUPA_WORKTREE_REPOSITORIES" > "$KUPA_WORKTREE_PROJECT_PATH/chosen" && git -C "$KUPA_PROJECT_ROOT/${apiName}" worktree add -q -b "$KUPA_WORKTREE_BRANCH" "$KUPA_WORKTREE_PROJECT_PATH/${apiName}" "$KUPA_WORKTREE_BASE"`,
             // Cleanup never deletes files that exist only here, so the teardown clears its own.
             remove:
-              'touch "$T3_PROJECT_ROOT/torn-down" && rm -rf "$T3_WORKTREE_PROJECT_PATH/cache" "$T3_WORKTREE_PROJECT_PATH/chosen" "$T3_WORKTREE_PROJECT_PATH/.git"',
+              'touch "$KUPA_PROJECT_ROOT/torn-down" && rm -rf "$KUPA_WORKTREE_PROJECT_PATH/cache" "$KUPA_WORKTREE_PROJECT_PATH/chosen" "$KUPA_WORKTREE_PROJECT_PATH/.git"',
           },
         }),
       );
