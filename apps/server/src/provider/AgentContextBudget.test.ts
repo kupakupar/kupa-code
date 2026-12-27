@@ -371,6 +371,7 @@ it.layer(layerAdvertisedTools)("AgentContextBudget", (it) => {
                 const enabledWhen = Context.getOrUndefined(annotations, McpSchema.EnabledWhen);
                 return (
                   enabledWhen !== McpInvocationContext.hiddenFromThreads &&
+                  enabledWhen !== McpInvocationContext.outsideClientOnly &&
                   enabledWhen !== McpInvocationContext.linkedCallersOnly
                 );
               })

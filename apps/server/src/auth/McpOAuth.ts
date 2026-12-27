@@ -17,6 +17,8 @@ import {
   MCP_PEER_LINK_SOFTWARE_ID,
   mcpClientScopes,
   parseMcpApprovalCode,
+  parseKupaOutsideCode,
+  type KupaOutsideGrant,
   type RuntimeMode,
 } from "@t3tools/contracts";
 import { encodeOAuthScope } from "@t3tools/shared/oauthScope";
@@ -44,6 +46,7 @@ import {
   base64UrlDecodeUtf8,
   base64UrlEncode,
   deriveAuthClientMetadata,
+  isLocalMcpRequest,
   timingSafeEqualBase64Url,
 } from "./utils.ts";
 import { requestUrl } from "../requestUrl.ts";
@@ -191,6 +194,7 @@ export interface AuthorizationRequest {
 }
 
 interface PendingCode {
+  readonly grant?: KupaOutsideGrant;
   readonly clientId: string;
   readonly clientName: string;
   readonly peerLink: boolean;
@@ -450,6 +454,7 @@ const make = Effect.gen(function* () {
     authorization: AuthorizationRequest,
     access: AuthMcpClientAccess,
     approvedAtRevocationCount: number,
+    outside?: { readonly grant: KupaOutsideGrant; readonly label?: string },
   ) {
     const now = yield* Clock.currentTimeMillis;
     const code = Buffer.from(yield* random.randomBytes(32)).toString("base64url");
@@ -457,7 +462,8 @@ const make = Effect.gen(function* () {
       const next = new Map(Array.from(current).filter(([, pending]) => pending.expiresAtMs > now));
       next.set(code, {
         clientId: authorization.client.clientId,
-        clientName: authorization.client.name,
+        clientName: outside?.label ?? authorization.client.name,
+        ...(outside ? { grant: outside.grant } : {}),
         peerLink: authorization.client.peerLink,
         redirectUri: authorization.redirectUri,
         codeChallenge: authorization.codeChallenge,
@@ -480,6 +486,7 @@ const make = Effect.gen(function* () {
     // it lands before the check or after the code is handed out.
     const approvedAtRevocationCount = yield* environmentAuth.otherSessionRevocationCount;
     let access = decision.access;
+    let outside: { readonly grant: KupaOutsideGrant; readonly label?: string } | undefined;
     if (decision._tag === "pairing-code") {
       // An approval code is for one app's sign-in, never for linking another environment.
       if (input.authorization.client.peerLink && parseMcpApprovalCode(decision.code)) {
@@ -487,7 +494,17 @@ const make = Effect.gen(function* () {
           description: "Linking needs a plain pairing code, not an app approval code.",
         });
       }
-      access = yield* environmentAuth
+      if (
+        parseKupaOutsideCode(decision.code) &&
+        (input.authorization.client.peerLink ||
+          !isLocalMcpRequest(input.request) ||
+          !LOOPBACK_HOSTNAMES.has(new URL(input.authorization.redirectUri).hostname))
+      ) {
+        return yield* new McpOAuthPageError({
+          description: "Group access requires a local app, local sign-in and a loopback callback.",
+        });
+      }
+      const approved = yield* environmentAuth
         .consumeMcpApprovalCode(decision.code, decision.access, input.authorization.client.peerLink)
         .pipe(
           Effect.catchIf(EnvironmentAuth.isServerAuthInternalError, (cause) =>
@@ -502,6 +519,11 @@ const make = Effect.gen(function* () {
             ),
           ),
         );
+      if (typeof approved === "string") access = approved;
+      else {
+        outside = approved;
+        access = approved.access;
+      }
     } else {
       const session = yield* approvingSession(input.request, input.authorization);
       if (
@@ -514,7 +536,7 @@ const make = Effect.gen(function* () {
         });
       }
     }
-    const code = yield* mintCode(input.authorization, access, approvedAtRevocationCount);
+    const code = yield* mintCode(input.authorization, access, approvedAtRevocationCount, outside);
     yield* Effect.logInfo("Approved an MCP client sign-in.", {
       client: input.authorization.client.name,
       access,
@@ -565,6 +587,7 @@ const make = Effect.gen(function* () {
       if (
         pending === undefined ||
         pending.expiresAtMs <= now ||
+        (pending.grant && !isLocalMcpRequest(request)) ||
         pending.clientId !== clientId ||
         pending.redirectUri !== redirectUri ||
         pending.resource !== urls.resource ||
@@ -578,6 +601,7 @@ const make = Effect.gen(function* () {
         .issueMcpClientSession({
           label: pending.clientName,
           access: pending.access,
+          ...(pending.grant ? { grant: pending.grant } : {}),
           peerLink: pending.peerLink,
           client: deriveAuthClientMetadata({ request }),
           approvedAtRevocationCount: pending.approvedAtRevocationCount,
@@ -646,7 +670,9 @@ export const layerMcpClientAuthenticator = Layer.effect(
                 client: {
                   sessionId: client.sessionId,
                   label: client.label,
+                  ...(client.expiresAt ? { expiresAt: client.expiresAt } : {}),
                   access: client.access,
+                  ...(client.grant === undefined ? {} : { grant: client.grant }),
                   linked: client.peerLink,
                   linkExpiresAt: client.linkExpiresAt,
                   ...(client.peerLink ? {} : { hostedAppUrl }),

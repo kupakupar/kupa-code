@@ -7,6 +7,7 @@ import {
   type AuthMcpClientAccess,
   type AuthPairingLink,
   mcpApprovalCode,
+  kupaOutsideCode,
   PAIRING_CODE_ALPHABET,
   PAIRING_CODE_LENGTH,
   parseMcpApprovalCode,
@@ -35,6 +36,7 @@ import * as AuthConnectDevices from "../persistence/AuthConnectDevices.ts";
 import * as AuthPairingLinks from "../persistence/AuthPairingLinks.ts";
 
 export interface BootstrapGrant {
+  readonly outside?: AuthPairingLinks.OutsideApproval;
   readonly method: ServerAuthBootstrapMethod;
   readonly scopes: ReadonlyArray<AuthEnvironmentScope>;
   readonly subject: string;
@@ -256,6 +258,7 @@ export class PairingGrantStore extends Context.Service<
       readonly purpose?: "startup";
       /** Issues a hidden `<LEVEL>-` code that only an agent sign-in at this level can spend. */
       readonly mcpApproval?: AuthMcpClientAccess;
+      readonly outside?: AuthPairingLinks.OutsideApproval;
       /** Spendable only after someone trusts `proofKeyThumbprint` as a T3 Connect device. */
       readonly requiresConnectApproval?: boolean;
     }) => Effect.Effect<IssuedBootstrapCredential, BootstrapCredentialInternalError>;
@@ -468,7 +471,11 @@ const make = Effect.gen(function* () {
       );
     const token = yield* generatePairingToken;
     const mcpApproval = input?.mcpApproval;
-    const credential = mcpApproval ? mcpApprovalCode(mcpApproval, token) : token;
+    const credential = input?.outside
+      ? kupaOutsideCode(token)
+      : mcpApproval
+        ? mcpApprovalCode(mcpApproval, token)
+        : token;
     const isDevStartupToken = config.devUrl !== undefined && input?.purpose === "startup";
     const ttl =
       input?.ttl ??
@@ -482,9 +489,11 @@ const make = Effect.gen(function* () {
       ...(input?.proofKeyThumbprint ? { proofKeyThumbprint: input.proofKeyThumbprint } : {}),
       expiresAt,
     };
-    const subject = mcpApproval
-      ? `${AuthPairingLinks.MCP_APPROVAL_SUBJECT_PREFIX}${mcpApproval}`
-      : (input?.subject ?? "one-time-token");
+    const subject = input?.outside
+      ? AuthPairingLinks.OUTSIDE_APPROVAL_SUBJECT
+      : mcpApproval
+        ? `${AuthPairingLinks.MCP_APPROVAL_SUBJECT_PREFIX}${mcpApproval}`
+        : (input?.subject ?? "one-time-token");
     yield* pairingLinks
       .create({
         id,
@@ -492,6 +501,7 @@ const make = Effect.gen(function* () {
         method: "one-time-token",
         scopes: input?.scopes ?? AuthStandardClientScopes,
         subject,
+        ...(input?.outside ? { outside: input.outside } : {}),
         label: input?.label ?? null,
         proofKeyThumbprint: input?.proofKeyThumbprint ?? null,
         ...(input?.requiresConnectApproval ? { requiresConnectApproval: true } : {}),
@@ -666,6 +676,7 @@ const make = Effect.gen(function* () {
           method: consumed.value.method,
           scopes: consumed.value.scopes,
           subject: consumed.value.subject,
+          ...(consumed.value.outside ? { outside: consumed.value.outside } : {}),
           ...(consumed.value.label ? { label: consumed.value.label } : {}),
           ...(consumed.value.proofKeyThumbprint
             ? { proofKeyThumbprint: consumed.value.proofKeyThumbprint }

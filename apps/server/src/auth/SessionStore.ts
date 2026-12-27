@@ -7,6 +7,7 @@ import {
   type AuthClientSession,
   type AuthEnvironmentScope,
   AuthWebSocketTicketUse,
+  KupaOutsideGrant,
   RuntimeMode,
   type ServerAuthSessionMethod,
 } from "@t3tools/contracts";
@@ -63,6 +64,7 @@ export interface VerifiedSession {
   readonly scopes: ReadonlyArray<AuthEnvironmentScope>;
   readonly proofKeyThumbprint?: string;
   readonly runtimeModeCeiling?: RuntimeMode;
+  readonly mcpGrant?: KupaOutsideGrant;
   /** An MCP client that is another T3 Code environment's peer link. */
   readonly peerLink?: true;
 }
@@ -411,6 +413,7 @@ export class SessionStore extends Context.Service<
       readonly client?: AuthClientMetadata;
       readonly proofKeyThumbprint?: string;
       readonly runtimeModeCeiling?: RuntimeMode;
+      readonly outsideApp?: NonNullable<AuthClientSession["outsideApp"]>;
       readonly peerLink?: boolean;
       readonly replaceActiveForSubjectAndMethod?: boolean;
       readonly replaceSessionId?: AuthSessionId;
@@ -492,8 +495,7 @@ const SIGNING_SECRET_NAME = "server-signing-key";
 const DEFAULT_SESSION_TTL = Duration.days(30);
 const DEFAULT_WEBSOCKET_TOKEN_TTL = Duration.minutes(5);
 
-const SessionClaims = Schema.Struct({
-  v: Schema.Literals([1, 2]),
+const sessionFields = {
   kind: Schema.Literal("session"),
   sid: AuthSessionId,
   sub: Schema.String,
@@ -507,7 +509,18 @@ const SessionClaims = Schema.Struct({
   rnw: Schema.optionalKey(Schema.Literal(1)),
   iat: Schema.Number,
   exp: Schema.Number,
-});
+};
+// Older servers must reject these credentials instead of silently dropping their project limits.
+const SessionClaims = Schema.Union([
+  Schema.Struct({ ...sessionFields, v: Schema.Literals([1, 2]) }),
+  Schema.Struct({
+    ...sessionFields,
+    v: Schema.Literal(3),
+    sub: Schema.Literal("mcp-client"),
+    method: Schema.Literal("bearer-access-token"),
+    grant: KupaOutsideGrant,
+  }),
+]);
 type SessionClaims = typeof SessionClaims.Type;
 
 const WebSocketClaims = Schema.Struct({
@@ -634,6 +647,7 @@ const make = Effect.gen(function* () {
     return Option.some(
       toAuthClientSession({
         sessionId: row.value.sessionId,
+        ...(row.value.outsideApp ? { outsideApp: row.value.outsideApp } : {}),
         subject: row.value.subject,
         scopes: row.value.scopes,
         method: row.value.method,
@@ -738,26 +752,39 @@ const make = Effect.gen(function* () {
       const sessionExpiresAt = input?.renewalWindow
         ? DateTime.add(issuedAt, { milliseconds: Duration.toMillis(input.renewalWindow) })
         : expiresAt;
-      const claims: SessionClaims = {
-        v: 1,
+      const base = {
         kind: "session",
         sid: sessionId,
-        sub: input?.subject ?? "browser",
         scopes: input?.scopes ?? AuthStandardClientScopes,
-        method: input?.method ?? "browser-session-cookie",
         ...(input?.proofKeyThumbprint ? { jkt: input.proofKeyThumbprint } : {}),
         ...(input?.runtimeModeCeiling ? { rtc: input.runtimeModeCeiling } : {}),
         ...(input?.peerLink === true ? { plk: 1 as const } : {}),
         ...(input?.renewalWindow ? { rnw: 1 as const } : {}),
         iat: issuedAt.epochMilliseconds,
         exp: expiresAt.epochMilliseconds,
-      };
+      } as const;
+      const claims: SessionClaims =
+        input?.outsideApp?.grant === undefined
+          ? {
+              ...base,
+              v: 1,
+              sub: input?.subject ?? "browser",
+              method: input?.method ?? "browser-session-cookie",
+            }
+          : {
+              ...base,
+              v: 3,
+              sub: "mcp-client",
+              method: "bearer-access-token",
+              grant: input.outsideApp.grant,
+            };
 
       const token = yield* signClaims(claims);
       const client = input?.client ?? createDefaultClientMetadata();
       const sessionRecord = {
         sessionId,
         subject: claims.sub,
+        ...(input?.outsideApp ? { outsideApp: input.outsideApp } : {}),
         scopes: claims.scopes,
         method: claims.method,
         client: {
@@ -801,6 +828,7 @@ const make = Effect.gen(function* () {
         toAuthClientSession({
           sessionId,
           subject: claims.sub,
+          ...(input?.outsideApp ? { outsideApp: input.outsideApp } : {}),
           scopes: claims.scopes,
           method: claims.method,
           client,
@@ -927,6 +955,7 @@ const make = Effect.gen(function* () {
         scopes: row.value.scopes,
         ...(claims.jkt ? { proofKeyThumbprint: claims.jkt } : {}),
         ...(claims.rtc ? { runtimeModeCeiling: claims.rtc } : {}),
+        ...(claims.v === 3 ? { mcpGrant: claims.grant } : {}),
         ...(claims.plk === 1 ? { peerLink: true as const } : {}),
       } satisfies VerifiedSession;
     },
@@ -1165,6 +1194,7 @@ const make = Effect.gen(function* () {
         toAuthClientSession({
           sessionId: row.sessionId,
           subject: row.subject,
+          ...(row.outsideApp ? { outsideApp: row.outsideApp } : {}),
           scopes: row.scopes,
           method: row.method,
           client: toClientMetadata(row.client),

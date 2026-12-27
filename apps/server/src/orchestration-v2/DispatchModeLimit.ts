@@ -1,6 +1,8 @@
 import {
   isRuntimeModeAbove,
   type OrchestrationV2DomainEvent,
+  type ProjectId,
+  type RunId,
   type ProviderInteractionMode,
   type RuntimeMode,
   type ThreadId,
@@ -20,6 +22,8 @@ export interface DispatchModeRefusal extends DispatchModes {
 
 /** Recheck target modes under the command lock; the user can raise them after preflight. */
 export interface DispatchModeLimitValue extends DispatchModes {
+  readonly projectId?: ProjectId;
+  readonly continuationId?: RunId;
   readonly refused?: Ref.Ref<DispatchModeRefusal | undefined>;
 }
 

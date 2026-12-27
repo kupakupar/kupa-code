@@ -265,6 +265,7 @@ export const make = Effect.gen(function* () {
       threadForceStop: true,
       kupaThreadRules: true,
       kupaRequirements: true,
+      outsideProjectGrants: true,
       hostPressure: true,
       environmentThemes: true,
       usageLimitSources: true,

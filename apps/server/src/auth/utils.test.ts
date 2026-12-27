@@ -3,6 +3,7 @@ import { describe, expect, it } from "vite-plus/test";
 import {
   deriveAuthClientMetadata,
   isDirectRouteRequest,
+  isLocalMcpRequest,
   isTailscalePeerRequest,
   resolveSessionCookieName,
 } from "./utils.ts";
@@ -89,6 +90,23 @@ describe("isDirectRouteRequest", () => {
     // Only a peer the server sees on Tailscale itself vouches for a name the client dialed.
     expect(isTailscalePeerRequest(request)).toBe(tailscalePeer);
   });
+});
+
+it("limits local MCP grants to a direct loopback peer and authority", () => {
+  const accepted = (remoteAddress?: string, headers: Record<string, string> = {}) =>
+    isLocalMcpRequest({
+      source: { socket: { remoteAddress } },
+      headers: { host: "127.0.0.1:5775", ...headers },
+    } as never);
+  expect(accepted("::ffff:127.0.0.1")).toBe(true);
+  expect(accepted("::1", { host: "[::1]:5775" })).toBe(true);
+  expect(accepted("127.0.0.1", { host: "localhost" })).toBe(true);
+  expect(accepted()).toBe(false);
+  expect(accepted("100.64.0.2")).toBe(false);
+  expect(accepted("127.0.0.1", { host: "outside.example" })).toBe(false);
+  expect(accepted("127.0.0.1", { "x-forwarded-for": "127.0.0.1" })).toBe(false);
+  expect(accepted("127.0.0.1", { forwarded: "for=unknown" })).toBe(false);
+  expect(accepted("127.0.0.1", { "cf-ray": "sample" })).toBe(false);
 });
 
 describe("session cookie isolation", () => {

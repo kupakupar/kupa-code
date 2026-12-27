@@ -40,6 +40,15 @@ import * as SqlClient from "effect/sql/SqlClient";
 import * as Statement from "effect/sql/Statement";
 import { McpSchema, McpServer } from "effect/ai";
 
+import * as EffectWorker from "../orchestration-v2/EffectWorker.ts";
+import * as Queue from "effect/Queue";
+import * as Stream from "effect/Stream";
+import type {
+  KupaOutsideDeliveryResult,
+  KupaOutsideSessionReadResult,
+  KupaOutsideMembersResult,
+  KupaOutsideTaskResult,
+} from "@t3tools/contracts";
 import * as McpToolkitSupport from "../../testkit/McpToolkitSupport.ts";
 import * as ProviderReplayHarness from "../../testkit/ProviderReplayHarness.ts";
 import * as ServerSecretStore from "../auth/ServerSecretStore.ts";
@@ -65,6 +74,8 @@ import * as SqlitePersistence from "../persistence/Sqlite.ts";
 import * as DocumentText from "../provider/DocumentText.ts";
 import * as ServerSettings from "../serverSettings.ts";
 import * as McpHttpServer from "./McpHttpServer.ts";
+import * as ProviderRegistryMock from "../provider/testUtils/providerRegistryMock.ts";
+import { GitVcsDriver } from "../vcs/GitVcsDriver.ts";
 import * as McpInvocationContext from "./McpInvocationContext.ts";
 import * as SpawnGroup from "./spawnGroup.ts";
 
@@ -83,7 +94,7 @@ const adapter: ProviderAdapter.ProviderAdapter["Service"] = {
   openSession: () => Effect.die("No provider process needed for these commands"),
 };
 
-const makeTestLayer = (database?: string) => {
+const makeTestLayer = (database?: string, provider = adapter) => {
   const layerDatabase = (
     database === undefined
       ? SqlitePersistence.layerMemory
@@ -111,7 +122,7 @@ const makeTestLayer = (database?: string) => {
   );
   const layerOrchestrator = ProviderReplayHarness.layerWithRegistry(
     { name: "link-origin" },
-    ProviderAdapterRegistry.layerFromAdapters([adapter]),
+    ProviderAdapterRegistry.layerFromAdapters([provider]),
     { databaseLayer: layerDatabase, runEffectWorker: false, threadGroupsEnabled: true },
   );
   const layerOrchestration = ThreadManagement.layer.pipe(
@@ -142,6 +153,7 @@ const makeTestLayer = (database?: string) => {
       const threads = yield* ThreadManagement.ThreadManagementService;
       return ThreadLaunch.ThreadLaunchService.of({
         ...real,
+        checkWorktreeBase: () => Effect.void,
         launch: (input: ThreadLaunch.ThreadLaunchInput) =>
           threads
             .dispatch({
@@ -155,6 +167,7 @@ const makeTestLayer = (database?: string) => {
               interactionMode: input.interactionMode,
               branch: null,
               worktreePath: null,
+              ...(input.group ? { group: input.group } : {}),
               ...(input.linkOrigin === undefined ? {} : { linkOrigin: input.linkOrigin }),
               ...(input.delegatedFrom === undefined ? {} : { delegatedFrom: input.delegatedFrom }),
               createdBy: input.createdBy,
@@ -202,6 +215,35 @@ const makeTestLayer = (database?: string) => {
     McpHttpServer.layerOrchestratorToolkit,
     McpHttpServer.layerThreadToolkit,
     McpHttpServer.layerProjectRegistration,
+    McpHttpServer.layerOutsideToolkit.pipe(
+      Layer.provide(
+        ProviderRegistryMock.layer([
+          {
+            instanceId,
+            driver: adapter.driver,
+            enabled: true,
+            installed: true,
+            version: "test",
+            status: "ready",
+            auth: { status: "authenticated" },
+            checkedAt: "2026-09-13T00:00:00.000Z",
+            models: [{ slug: "gpt-5", name: "Test model", isCustom: false, capabilities: null }],
+            slashCommands: [],
+            skills: [],
+          },
+        ]),
+      ),
+      Layer.provide(
+        Layer.effect(
+          GitVcsDriver,
+          Effect.map(GitVcsDriver, (git) => ({
+            ...git,
+            resolveCommit: () => Effect.succeed({ commitSha: "a".repeat(40) }),
+            listWorktreePaths: (root) => Effect.succeed([root, root + "/", "/p/checkout"]),
+          })),
+        ),
+      ),
+    ),
   ).pipe(
     Layer.provide(DocumentText.layer.pipe(Layer.provideMerge(NodeServices.layer))),
     Layer.provideMerge(McpHttpServer.layerInProcessMcpServer),
@@ -378,7 +420,418 @@ it.effect(
     }).pipe(Effect.provide(NodeServices.layer)),
 );
 
+const outsideClient = Effect.gen(function* () {
+  const sql = yield* SqlClient.SqlClient;
+  const sessionId = "outside-test";
+  yield* sql`INSERT INTO auth_sessions(session_id,subject,scopes,method,issued_at,expires_at)
+        VALUES(${sessionId},'mcp-client','[]','bearer','2020-01-01T00:00:00.000Z','2099-01-01T00:00:00.000Z')`;
+  const app: McpInvocationContext.McpInvocationScope = {
+    ...clientScope(sessionId, false, "auto"),
+    threadGroups: true,
+    client: {
+      sessionId,
+      label: "Example app",
+      access: "auto",
+      grant: { projectIds: [projectId], actions: ["send", "control", "organize"] },
+    },
+  };
+  const request = <T>(name: string, input: Record<string, unknown>) =>
+    call(app, "kupa_" + name, input).pipe(
+      Effect.map((result) => {
+        assert.equal(result.isError, false, JSON.stringify(result.content));
+        return result.structuredContent as T;
+      }),
+    );
+  return { app, request, sessionId };
+});
+it.effect(
+  "outside delivery follows a scripted provider after restart of a paused run and returns on human input",
+  () => {
+    const turns: McpToolkitSupport.ScriptedStartedTurn[] = [];
+    const driver = ProviderDriverKind.make("codex");
+    const scripted = McpToolkitSupport.makeScriptedProviderAdapter({
+      instanceId,
+      driver,
+      model: "gpt-5",
+      cwd: "/p/t3code",
+      capabilities: CodexProviderCapabilities,
+      turns,
+    });
+    return Effect.gen(function* () {
+      const { request } = yield* outsideClient;
+      const worker = yield* EffectWorker.OrchestrationEffectWorkerV2;
+      const threads = yield* ThreadManagement.ThreadManagementService;
+      const threadId = yield* launch(claudeCode, "Scripted", { runtimeMode: "auto" });
+      const { groupId } = yield* request<KupaOutsideMembersResult>("group_create", {
+        projectId,
+        name: "Synthetic",
+        members: [{ type: "existing", threadId }],
+        clientRequestId: "group",
+      });
+      const group = { projectId, groupId };
+      const delivery = yield* request<KupaOutsideDeliveryResult>("group_send", {
+        ...group,
+        to: [threadId],
+        clientRequestId: "send",
+        message: "Return a short result.",
+      });
+      const runId = delivery.recipients[0]?.runId;
+      const address = { projectId, threadId, runId };
+      yield* request<KupaOutsideTaskResult>("task_pause", { ...address, clientRequestId: "stop" });
+      const resumed = yield* request<KupaOutsideTaskResult>("task_resume", {
+        ...address,
+        clientRequestId: "resume",
+      });
+      const sequence = yield* threads.getThreadEventSequence(threadId);
+      yield* worker.drain();
+      yield* threads
+        .streamStoredEventsFrom({
+          threadId,
+          afterSequence: sequence,
+          eventType: "provider-turn.updated",
+        })
+        .pipe(
+          Stream.filter(
+            (e) => e.event.type === "provider-turn.updated" && e.event.payload.status === "running",
+          ),
+          Stream.runHead,
+        );
+      const live = turns.find((t) => t.turn.runId === resumed.run.runId)!;
+      assert.isDefined(live);
+      const { turn, events } = live;
+      const native = (yield* threads.getThreadProjection(threadId)).providerTurns.find(
+        (t) => t.runAttemptId === turn.attemptId,
+      )!;
+      const now = yield* DateTime.now;
+      const query = { ...group, deliveryId: delivery.deliveryId, waitMs: 45000 };
+      const waiting = yield* request<KupaOutsideDeliveryResult>("delivery_read", query).pipe(
+        Effect.forkScoped,
+      );
+      const approval = {
+        id: RuntimeRequestId.make("outside-approval"),
+        nodeId: turn.rootNodeId,
+        providerTurnId: native.id,
+        nativeRequestRef: null,
+        kind: "command",
+        status: "pending",
+        responseCapability: { type: "message" },
+        createdAt: now,
+        resolvedAt: null,
+      } as const;
+      yield* Queue.offer(events, {
+        type: "turn_item.updated",
+        driver,
+        turnItem: {
+          id: TurnItemId.make("outside-approval-card"),
+          threadId,
+          runId: turn.runId,
+          nodeId: turn.rootNodeId,
+          providerThreadId: native.providerThreadId,
+          providerTurnId: native.id,
+          nativeItemRef: null,
+          parentItemId: null,
+          ordinal: 1,
+          title: null,
+          status: "waiting",
+          startedAt: now,
+          completedAt: null,
+          updatedAt: now,
+          type: "approval_request",
+          requestId: approval.id,
+          requestKind: "command",
+          reason: "Review changes",
+          prompt: "git diff --stat",
+        },
+      });
+      yield* Queue.offer(events, {
+        type: "runtime_request.updated",
+        driver,
+        runtimeRequest: approval,
+      });
+      const card = (yield* Fiber.join(waiting)).recipients[0]?.pending[0];
+      assert.equal(card?.requestId, approval.id);
+      assert.equal(card?.summary, "Review changes\ngit diff --stat");
+      const before = yield* threads.getThreadEventSequence(threadId);
+      for (const event of [
+        {
+          type: "runtime_request.updated",
+          driver,
+          runtimeRequest: { ...approval, status: "cancelled", resolvedAt: now },
+        },
+        {
+          type: "message.updated",
+          driver,
+          message: {
+            id: MessageId.make("outside-answer"),
+            threadId,
+            runId: turn.runId,
+            nodeId: turn.rootNodeId,
+            role: "assistant",
+            text: "Synthetic result",
+            attachments: [],
+            streaming: false,
+            createdBy: "agent",
+            creationSource: "provider",
+            createdAt: now,
+            updatedAt: now,
+          },
+        },
+        {
+          type: "provider_turn.updated",
+          driver,
+          providerTurn: { ...native, status: "completed", completedAt: now },
+        },
+        {
+          type: "turn.terminal",
+          driver,
+          providerThreadId: native.providerThreadId,
+          providerTurnId: native.id,
+          runOrdinal: turn.runOrdinal,
+          status: "completed",
+          failure: null,
+          threadDisposition: "reusable",
+        },
+      ] satisfies ProviderAdapter.ProviderAdapterEvent[])
+        yield* Queue.offer(events, event);
+      yield* threads
+        .streamStoredEventsFrom({ threadId, afterSequence: before, eventType: "run.updated" })
+        .pipe(
+          Stream.filter(
+            (e) => e.event.type === "run.updated" && e.event.payload.status === "completed",
+          ),
+          Stream.runHead,
+        );
+      const final = yield* request<KupaOutsideDeliveryResult>("delivery_read", query);
+      assert.equal(final.recipients[0]?.status, "completed");
+      assert.equal(final.recipients[0]?.reply?.text, "Synthetic result");
+      assert.equal(turns.length, 1);
+    }).pipe(Effect.provide(makeTestLayer(undefined, scripted)), Effect.scoped);
+  },
+);
+it.effect(
+  "outside invitations keep an unprepared checkout out of broadcasts and reuse it on retry",
+  () =>
+    Effect.gen(function* () {
+      const { request } = yield* outsideClient;
+      const threads = yield* ThreadManagement.ThreadManagementService;
+      const info = yield* request<{ worktrees: readonly { path: string }[] }>("project_read", {
+        projectId,
+      });
+      assert.deepEqual(
+        info.worktrees.map((w) => w.path),
+        ["/p/checkout"],
+      );
+      const base = {
+        type: "new",
+        providerInstanceId: instanceId,
+        model: "gpt-5",
+        runtimeMode: "auto",
+      };
+      const create = {
+        projectId,
+        name: "Workspace team",
+        clientRequestId: "workspaces",
+        members: [
+          { ...base, name: "Ready", workspace: { type: "project" } },
+          { ...base, name: "Pending", workspace: { type: "new_worktree" } },
+          {
+            ...base,
+            name: "Unlisted",
+            workspace: { type: "existing_worktree", path: "/p/unlisted" },
+          },
+        ],
+      };
+      const first = yield* request<KupaOutsideMembersResult>("group_create", create);
+      assert.isOk(first.members[0]?.threadId);
+      assert.isOk(first.members[1]?.error);
+      assert.isOk(first.members[2]?.error);
+      const rows = (yield* threads.getShellSnapshot({ location: "active", projectId })).threads;
+      assert.lengthOf(rows, 2);
+      const pending = rows.find((t) => t.title === "Pending")!;
+      assert.isNotOk(pending.group);
+      const sent = yield* request<KupaOutsideDeliveryResult>("group_send", {
+        projectId,
+        groupId: first.groupId,
+        clientRequestId: "first",
+        to: "all",
+        message: "Test",
+      });
+      assert.deepEqual(
+        sent.recipients.map((r) => r.threadId),
+        [first.members[0]?.threadId],
+      );
+      yield* threads.dispatch({
+        type: "thread.metadata.update",
+        commandId: CommandId.make("bind:checkout"),
+        threadId: pending.id,
+        worktreePath: "/p/checkout",
+        branch: "test",
+      });
+      const retry = yield* request<KupaOutsideMembersResult>("group_create", create);
+      assert.equal(retry.members[1]?.threadId, pending.id);
+      assert.equal((yield* threads.getThreadShell(pending.id))?.group?.id, first.groupId);
+      assert.lengthOf(
+        (yield* threads.getShellSnapshot({ location: "active", projectId })).threads,
+        2,
+      );
+    }).pipe(Effect.provide(makeTestLayer())),
+);
 it.layer(makeTestLayer())("work a link starts", (it) => {
+  it.effect("outside apps share real group commands, fixed retries and human-only controls", () =>
+    Effect.gen(function* () {
+      const sql = yield* SqlClient.SqlClient;
+      const threads = yield* ThreadManagement.ThreadManagementService;
+      const { app, request, sessionId } = yield* outsideClient;
+      const first = yield* launch(claudeCode, "Outside One", { runtimeMode: "auto" });
+      const second = yield* launch(claudeCode, "Outside Two", { runtimeMode: "auto" });
+      const foreign = ProjectId.make("project:hidden");
+      const session = { projectId, threadId: first };
+      const result = yield* request<{ projects: readonly { projectId: string }[] }>("projects", {});
+      assert.deepEqual(
+        result.projects.map((p) => p.projectId),
+        [projectId],
+      );
+      assert.equal(
+        failureCode(yield* call(app, "kupa_session_read", { ...session, projectId: foreign })),
+        "invalid_request",
+      );
+      assert.equal(
+        failureCode(yield* call(app, "kupa_session_read", { ...session, threadId: "missing" })),
+        "invalid_request",
+      );
+      const create = {
+        projectId,
+        name: "Team",
+        members: [{ type: "existing", threadId: first }],
+        clientRequestId: "create-1",
+      };
+      const group = yield* request<KupaOutsideMembersResult>("group_create", create);
+      assert.equal(group.members[0]?.threadId, first);
+      assert.equal(
+        (yield* request<KupaOutsideMembersResult>("group_create", create)).repeated,
+        true,
+      );
+      const address = { projectId, groupId: group.groupId };
+      const send = { ...address, to: "all", message: "Synthetic work", clientRequestId: "send-1" };
+      const readOnly = {
+        ...app,
+        client: {
+          sessionId,
+          label: "Example app",
+          access: "auto" as const,
+          grant: { projectIds: [projectId], actions: ["organize"] as const },
+        },
+      };
+      assert.equal(
+        failureCode(yield* call(readOnly, "kupa_group_send", send)),
+        "capability_denied",
+      );
+      assert.equal(
+        failureCode(yield* call(app, "kupa_group_send", { ...send, to: [first, second] })),
+        "invalid_request",
+      );
+      const [delivery, retry] = yield* Effect.all(
+        [
+          request<KupaOutsideDeliveryResult>("group_send", send),
+          request<KupaOutsideDeliveryResult>("group_send", send),
+        ],
+        { concurrency: 2 },
+      );
+      assert.equal(delivery.deliveryId, retry.deliveryId);
+      assert.equal(delivery.recipients[0]?.error, null);
+      const runId = delivery.recipients[0]?.runId;
+      assert.isOk(runId);
+      const invite = {
+        ...address,
+        members: [{ type: "existing", threadId: second }],
+        clientRequestId: "invite-1",
+      };
+      assert.equal(
+        (yield* request<KupaOutsideMembersResult>("group_invite", invite)).members[0]?.threadId,
+        second,
+      );
+      assert.equal(
+        (yield* request<KupaOutsideDeliveryResult>("group_send", send)).recipients.length,
+        1,
+      );
+      assert.equal(
+        failureCode(yield* call(app, "kupa_group_send", { ...send, message: "changed" })),
+        "invalid_request",
+      );
+      const history = yield* request<KupaOutsideSessionReadResult>("session_read", session);
+      assert.equal(history.messages.length, 1);
+      assert.equal(history.messages[0]?.from, "app");
+      assert.equal(history.messages[0]?.name, "Example app");
+      assert.equal((yield* threads.getThreadProjection(first)).messages[0]?.createdBy, "agent");
+      assert.equal((yield* threads.getThreadProjection(second)).messages.length, 0);
+      const queued = yield* request<KupaOutsideDeliveryResult>("group_send", {
+        ...send,
+        to: [first],
+        clientRequestId: "queue-1",
+        mode: "queue",
+      });
+      assert.equal(queued.recipients[0]?.status, "queued");
+      const pause = { ...session, runId, clientRequestId: "pause-1" };
+      assert.equal(
+        failureCode(
+          yield* call(app, "kupa_task_pause", {
+            ...pause,
+            runId: queued.recipients[0]?.runId,
+            clientRequestId: "wrong",
+          }),
+        ),
+        "invalid_request",
+      );
+      const stopped = yield* request<KupaOutsideTaskResult>("task_pause", pause);
+      assert.equal(stopped.run.runId, runId);
+      const after = yield* request<KupaOutsideSessionReadResult>("session_read", session);
+      assert.isTrue(after.session.queueHeld);
+      assert.equal(after.session.resumableRunId, runId);
+      const resume = { ...pause, clientRequestId: "resume-1" };
+      const resumed = yield* request<KupaOutsideTaskResult>("task_resume", resume);
+      assert.notEqual(resumed.run.runId, runId);
+      assert.isTrue((yield* request<KupaOutsideTaskResult>("task_resume", resume)).repeated);
+      const report = yield* request<KupaOutsideDeliveryResult>("delivery_read", {
+        ...address,
+        deliveryId: delivery.deliveryId,
+      });
+      assert.equal(report.recipients[0]?.runId, resumed.run.runId);
+      assert.isFalse(
+        (yield* request<KupaOutsideSessionReadResult>("session_read", session)).session.queueHeld,
+      );
+      const again = { ...pause, runId: resumed.run.runId, clientRequestId: "pause-2" };
+      yield* request<KupaOutsideTaskResult>("task_pause", again);
+      yield* request<KupaOutsideTaskResult>("task_resume", resume);
+      assert.isTrue(
+        (yield* request<KupaOutsideSessionReadResult>("session_read", session)).session.queueHeld,
+      );
+      const mode = (runtimeMode: "auto" | "full-access") =>
+        threads.dispatch({
+          type: "thread.runtime-mode.set",
+          threadId: second,
+          commandId: CommandId.make("outside-mode:" + runtimeMode),
+          runtimeMode,
+        });
+      yield* mode("full-access");
+      const partial = { ...send, clientRequestId: "partial-1", mode: "queue" };
+      const incomplete = yield* request<KupaOutsideDeliveryResult>("group_send", partial);
+      assert.match(incomplete.recipients.find((r) => r.threadId === second)?.error ?? "", /above/);
+      assert.equal(incomplete.recipients.find((r) => r.threadId === first)?.error, null);
+      yield* mode("auto");
+      const full = yield* request<KupaOutsideDeliveryResult>("group_send", partial);
+      assert.isTrue(full.recipients.every((r) => r.error === null));
+      assert.equal(
+        full.recipients.find((r) => r.threadId === first)?.messageId,
+        incomplete.recipients.find((r) => r.threadId === first)?.messageId,
+      );
+      assert.equal((yield* threads.getThreadProjection(second)).messages.length, 1);
+      yield* sql`UPDATE auth_sessions SET revoked_at='2020-01-01' WHERE session_id=${sessionId}`;
+      assert.equal(
+        failureCode(yield* call(app, "kupa_session_read", session)),
+        "capability_denied",
+      );
+    }),
+  );
   it.effect("scopes direct sends to each recipient and replays pre-upgrade receipts", () =>
     Effect.gen(function* () {
       const threads = yield* ThreadManagement.ThreadManagementService;

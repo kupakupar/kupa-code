@@ -56,7 +56,13 @@ const permitsBatch = Effect.fn("UserGroupDelivery.permitsBatch")(function* (
   const batch = batchId(message.id);
   const group = message.groupId;
   // Clients' own commands are always the user's, so only the server can name an outside app here.
-  const written = message.createdBy === "user" || message.outsideSender !== undefined;
+  const written =
+    message.outsideSender === undefined
+      ? message.createdBy === "user"
+      : message.createdBy === "agent" &&
+        message.creationSource === "mcp" &&
+        !message.senderThreadId &&
+        !message.linkedSender;
   if (!group || !batch || !written || message.role !== "user") return false;
 
   // An attempt can change after a refusal. A successful delivery survives recall and projection cleanup.

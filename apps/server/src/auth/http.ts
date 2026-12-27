@@ -513,6 +513,14 @@ export const layer = HttpApiBuilder.group(
           function* (args) {
             yield* annotateEnvironmentRequest(args.endpoint.identifier);
             const session = yield* requireEnvironmentScope(AuthAccessWriteScope);
+            if (
+              "grant" in args.payload &&
+              args.payload.grant &&
+              (!args.payload.access ||
+                args.payload.bindToSessionKey ||
+                (args.payload.access === "read-only") !== (args.payload.grant.actions.length === 0))
+            )
+              return yield* failEnvironmentInvalidRequest("invalid_scope");
             const delegatedScopes = args.payload.access
               ? mcpClientScopes(args.payload.access)
               : (args.payload.scopes ?? AuthStandardClientScopes);

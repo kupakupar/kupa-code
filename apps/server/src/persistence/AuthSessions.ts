@@ -8,6 +8,7 @@ import * as SqlClient from "effect/sql/SqlClient";
 import * as SqlSchema from "effect/sql/SqlSchema";
 
 import {
+  AuthClientSession,
   AuthClientMetadataDeviceType,
   AuthEnvironmentScopes,
   AuthSessionId,
@@ -36,6 +37,7 @@ export const AuthSessionRecord = Schema.Struct({
   subject: Schema.String,
   scopes: AuthEnvironmentScopes,
   method: ServerAuthSessionMethod,
+  outsideApp: AuthClientSession.fields.outsideApp,
   client: AuthSessionClientMetadataRecord,
   issuedAt: Schema.DateTimeUtcFromString,
   expiresAt: Schema.DateTimeUtcFromString,
@@ -49,6 +51,7 @@ export const CreateAuthSessionInput = Schema.Struct({
   subject: Schema.String,
   scopes: AuthEnvironmentScopes,
   method: ServerAuthSessionMethod,
+  outsideApp: AuthClientSession.fields.outsideApp,
   client: AuthSessionClientMetadataRecord,
   issuedAt: Schema.DateTimeUtcFromString,
   expiresAt: Schema.DateTimeUtcFromString,
@@ -153,6 +156,9 @@ const AuthSessionDbRow = Schema.Struct({
   subject: Schema.String,
   scopes: Schema.fromJsonString(AuthEnvironmentScopes),
   method: ServerAuthSessionMethod,
+  outsideApp: Schema.NullOr(
+    Schema.fromJsonString(Schema.requiredKey(AuthClientSession.fields.outsideApp)),
+  ),
   clientLabel: Schema.NullOr(Schema.String),
   clientIpAddress: Schema.NullOr(Schema.String),
   clientUserAgent: Schema.NullOr(Schema.String),
@@ -170,6 +176,7 @@ const AuthSessionRawDbRow = Schema.Struct({
   subject: Schema.Unknown,
   scopes: Schema.Unknown,
   method: Schema.Unknown,
+  outsideApp: Schema.Unknown,
   clientLabel: Schema.Unknown,
   clientIpAddress: Schema.Unknown,
   clientUserAgent: Schema.Unknown,
@@ -187,6 +194,7 @@ const decodeAuthSessionDbRow = Schema.decodeUnknownEffect(AuthSessionDbRow);
 function toAuthSessionRecord(row: typeof AuthSessionDbRow.Type): AuthSessionRecord {
   return {
     sessionId: row.sessionId,
+    ...(row.outsideApp ? { outsideApp: row.outsideApp } : {}),
     subject: row.subject,
     scopes: row.scopes,
     method: row.method,
@@ -231,7 +239,7 @@ export const make = Effect.gen(function* () {
         sql`
         INSERT INTO auth_sessions (
           session_id,
-          subject,
+          outside_json, subject,
           scopes,
           method,
           client_label,
@@ -247,7 +255,7 @@ export const make = Effect.gen(function* () {
         )
         VALUES (
           ${input.sessionId},
-          ${input.subject},
+          ${input.outsideApp ? JSON.stringify(input.outsideApp) : null}, ${input.subject},
           ${JSON.stringify(input.scopes)},
           ${input.method},
           ${input.client.label},
@@ -274,7 +282,7 @@ export const make = Effect.gen(function* () {
       sql`
         SELECT
           session_id AS "sessionId",
-          subject AS "subject",
+          outside_json AS "outsideApp", subject AS "subject",
           scopes AS "scopes",
           method AS "method",
           client_label AS "clientLabel",
@@ -318,7 +326,7 @@ export const make = Effect.gen(function* () {
       sql`
         SELECT
           session_id AS "sessionId",
-          subject AS "subject",
+          outside_json AS "outsideApp", subject AS "subject",
           scopes AS "scopes",
           method AS "method",
           client_label AS "clientLabel",
