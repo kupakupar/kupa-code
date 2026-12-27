@@ -8,7 +8,10 @@ import * as SqlClient from "effect/sql/SqlClient";
 import { runMigrations } from "../Migrations.ts";
 
 const createdAt = "2026-10-01T00:00:00.000Z";
-const quote = serializeAssistantCitation({
+/** Databases older than this migration hold only the earlier link prefix. */
+const storedCitation = (citation: Parameters<typeof serializeAssistantCitation>[0]) =>
+  serializeAssistantCitation(citation).replace("kupa-citation:", "t3-citation:");
+const quote = storedCitation({
   version: 1,
   environmentId: EnvironmentId.make("environment:local"),
   threadId: ThreadId.make("thread:quoted"),
@@ -52,7 +55,7 @@ it.layer(NodeSqliteClient.layer({ filename: ":memory:" }))(
         yield* insertMessage("unreadable", 20261001);
         yield* insertMessage(
           "accented",
-          serializeAssistantCitation({
+          storedCitation({
             version: 1,
             environmentId: EnvironmentId.make("environment:local"),
             threadId: ThreadId.make("thread:quoted"),
