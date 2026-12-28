@@ -269,6 +269,7 @@ import {
   GroupDeliveryRefused,
   GroupSendGuard,
   isActiveGroupMember,
+  nativeSessionTitle,
   newGroupFor,
 } from "./threadGroups.ts";
 import * as UserGroupDelivery from "../collaboration/UserGroupDelivery.ts";
@@ -6729,8 +6730,9 @@ const makeOrchestrator = Effect.fn("orchestrationV2.Orchestrator.layer")(functio
     // Queued even while no session is live: it runs after any in-flight turn start publishes one.
     if (
       (command.type === "thread.metadata.update" ||
+        command.type === "thread.group.set" ||
         command.type === "thread.title.regeneration.complete") &&
-      updatedThread.title !== thread.title
+      nativeSessionTitle(updatedThread) !== nativeSessionTitle(thread)
     ) {
       yield* Ref.update(effects, (existing) => [
         ...existing,
@@ -6738,7 +6740,10 @@ const makeOrchestrator = Effect.fn("orchestrationV2.Orchestrator.layer")(functio
           id: `effect:${command.commandId}:provider-session.apply-thread-title`,
           commandId: command.commandId,
           threadId: command.threadId,
-          request: { type: "provider-session.apply-thread-title", title: updatedThread.title },
+          request: {
+            type: "provider-session.apply-thread-title",
+            title: nativeSessionTitle(updatedThread),
+          },
         } satisfies PendingOrchestrationEffectV2,
       ]);
     }

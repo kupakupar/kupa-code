@@ -147,6 +147,7 @@ import * as WindowsProcessEnvironment from "../../process/windowsProcessEnvironm
 import { getCodexServiceTierOptionValue } from "../../codexModelOptions.ts";
 import { ServerConfig } from "../../config.ts";
 import * as ServerSettings from "../../serverSettings.ts";
+import { nativeSessionTitle } from "../threadGroups.ts";
 import { expandHomePath } from "@t3tools/provider-core/server/pathExpansion";
 import { codexAudioExtensions, isCodexAudio } from "../../provider/CodexAudio.ts";
 import { buildCodexAdditionalContext } from "../../provider/CodexDeveloperInstructions.ts";
@@ -2080,6 +2081,33 @@ function codexUserMcpServers(
   );
 }
 
+// Project assignment is optional on older servers. A missing projectId is not evidence
+// that a thread is unassigned. Attached conversations keep their parent's listing mode.
+const isUnassignedConversation = Schema.is(
+  Schema.Struct({
+    thread: Schema.Struct({
+      id: Schema.String,
+      threadSource: Schema.Literal("user"),
+      originator: Schema.optionalKey(Schema.NullOr(Schema.String)),
+      projectId: Schema.Null,
+      attachedToThreadId: Schema.optionalKey(Schema.Null),
+      parentThreadId: Schema.optionalKey(Schema.Null),
+      ephemeral: Schema.optionalKey(Schema.Literal(false)),
+    }),
+  }),
+);
+
+const decodeKupaProject = Schema.decodeUnknownEffect(
+  Schema.Struct({
+    project: Schema.Struct({
+      id: Schema.NonEmptyString,
+      name: Schema.Literal("Kupa Code"),
+      metadata: Schema.Struct({ source: Schema.Literal("kupa-code") }),
+      roots: Schema.Tuple([]),
+    }),
+  }),
+);
+
 const hasInstructionSources = Schema.is(
   Schema.Struct({
     thread: Schema.Struct({ id: Schema.String }),
@@ -2836,6 +2864,7 @@ export const makeCodexAdapter = Effect.fn("makeCodexAdapter")(function* (
             servers: ReadonlySet<string>;
             backgroundCompaction: boolean;
             hasT3Mcp: boolean;
+            needsProject: boolean;
             instructions: ProviderAdapter.NativeInstructionSources | undefined;
           }
         >();
@@ -2848,6 +2877,7 @@ export const makeCodexAdapter = Effect.fn("makeCodexAdapter")(function* (
           hasT3Mcp: boolean,
           response: unknown,
           requestedAtMs: number,
+          createdHere = false,
         ) => {
           const previous = loadedConfig.get(id);
           // An in-place resume can repeat the same paths without re-reading their contents.
@@ -2866,6 +2896,12 @@ export const makeCodexAdapter = Effect.fn("makeCodexAdapter")(function* (
               : undefined;
           loadedConfig.set(id, {
             instructions,
+            needsProject:
+              previous?.needsProject !== false &&
+              isUnassignedConversation(response) &&
+              response.thread.id === id &&
+              (createdHere ||
+                response.thread.originator === buildCodexInitializeParams().clientInfo.name),
             servers: new Set([...(previous?.servers ?? []), ...names.all]),
             // An in-place resume cannot change async compaction.
             backgroundCompaction: previous?.backgroundCompaction ?? backgroundCompaction,
@@ -2891,6 +2927,41 @@ export const makeCodexAdapter = Effect.fn("makeCodexAdapter")(function* (
           if (renamed) appliedThreadNames.set(threadId, name);
           else appliedThreadNames.delete(threadId);
         });
+        // The project is a label only. Never substitute a shared cwd or add project roots.
+        const kupaProject = yield* Effect.cached(
+          Effect.suspend(() =>
+            client.raw.request("project/create", {
+              idempotencyKey: "kupa-code:desktop:v1",
+              name: "Kupa Code",
+              metadata: { source: "kupa-code" },
+              roots: [],
+            }),
+          ).pipe(Effect.flatMap(decodeKupaProject)),
+        );
+        const applyConversationIdentity = Effect.fn("CodexAdapter.applyConversationIdentity")(
+          function* (
+            threadId: string,
+            thread: ProviderAdapter.ProviderAdapterTurnInput["appThread"],
+          ) {
+            yield* applyThreadName(threadId, nativeSessionTitle(thread));
+            const loaded = loadedConfig.get(threadId);
+            if (!loaded?.needsProject || thread.historyOrigin === "v1_import") return;
+            loaded.needsProject = false;
+            yield* Effect.gen(function* () {
+              // A rollout may not exist until thread/name/set. Recheck for user moves since load.
+              const current = yield* client.raw.request("thread/read", {
+                threadId,
+                includeTurns: false,
+              });
+              if (!isUnassignedConversation(current) || current.thread.id !== threadId) return;
+              const { project } = yield* kupaProject;
+              yield* client.raw.request("thread/metadata/update", {
+                threadId,
+                projectId: project.id,
+              });
+            }).pipe(Effect.timeout("2 seconds"), Effect.ignore);
+          },
+        );
         /** Bind answers to the request's approval set so mode changes invalidate late answers. */
         const endSessionApprovalsOnModeChange = (context: ActiveCodexTurnContext) => {
           const nativeThreadId = context.providerThread.nativeThreadRef?.nativeId;
@@ -9407,7 +9478,7 @@ export const makeCodexAdapter = Effect.fn("makeCodexAdapter")(function* (
           goalActivations.set(threadId, activation);
           yield* Effect.gen(function* () {
             const goalBeforeStart = goalsByNativeThread.get(threadId);
-            yield* applyThreadName(threadId, turnInput.appThread.title);
+            yield* applyConversationIdentity(threadId, turnInput.appThread);
             yield* startNativeTurn(turnInput, yield* codexInput);
             if (activation.stopped) return;
             // A blocked update can land while the first turn starts; do not force active.
@@ -9935,6 +10006,7 @@ export const makeCodexAdapter = Effect.fn("makeCodexAdapter")(function* (
                           mcpSession !== undefined,
                           response,
                           requestedAtMs,
+                          !delegated && !attach,
                         );
                       }),
                     ),
@@ -10189,7 +10261,7 @@ export const makeCodexAdapter = Effect.fn("makeCodexAdapter")(function* (
               }
               // Not in startNativeTurn: a retry would replay its captured, possibly stale title.
               if (nativeThreadId != null) {
-                yield* applyThreadName(nativeThreadId, turnInput.appThread.title);
+                yield* applyConversationIdentity(nativeThreadId, turnInput.appThread);
               }
               yield* startNativeTurn(
                 turnInput,
