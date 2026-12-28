@@ -2088,14 +2088,20 @@ const isListedConversation = Schema.is(
   Schema.Struct({
     thread: Schema.Struct({
       id: Schema.String,
-      threadSource: Schema.Literal("user"),
+      threadSource: Schema.NullOr(Schema.Literal("user")),
+      forkedFromId: Schema.optionalKey(Schema.NullOr(Schema.NonEmptyString)),
       originator: Schema.optionalKey(Schema.NullOr(Schema.String)),
       projectId: Schema.NullOr(Schema.String),
       section: Schema.NullOr(Schema.Struct({ id: Schema.String })),
       attachedToThreadId: Schema.optionalKey(Schema.Null),
       parentThreadId: Schema.optionalKey(Schema.Null),
       ephemeral: Schema.optionalKey(Schema.Literal(false)),
-    }),
+    }).check(
+      // A normal thread/fork reports a null source even after a restart.
+      Schema.makeFilter(
+        (t) => t.threadSource === "user" || (t.forkedFromId != null && t.forkedFromId !== t.id),
+      ),
+    ),
   }),
 );
 
@@ -2104,6 +2110,8 @@ const sectionPermit = Semaphore.makeUnsafe(1);
 const kupaSectionName = "Kupa Code";
 const findOrCreateSection = Effect.fn("CodexAdapter.findOrCreateSection")(function* (
   client: Pick<CodexClient.CodexAppServerClient["Service"], "request">,
+  fileSystem: FileSystem.FileSystem,
+  homeMarker: string,
 ) {
   let cursor: string | undefined;
   let match: string | undefined;
@@ -2123,9 +2131,15 @@ const findOrCreateSection = Effect.fn("CodexAdapter.findOrCreateSection")(functi
     if (!cursor || visited.has(cursor)) return;
     visited.add(cursor);
   } while (true);
-  if (match !== undefined) return match;
-  const { section } = yield* client.request("threadSection/create", { name: kupaSectionName });
-  return section.name === kupaSectionName ? section.id : undefined;
+  // A missing section after first use means the user removed or renamed it.
+  if (yield* fileSystem.exists(homeMarker)) return match;
+  if (!match) {
+    const { section } = yield* client.request("threadSection/create", { name: kupaSectionName });
+    if (section.name !== kupaSectionName || !section.id) return;
+    match = section.id;
+  }
+  yield* fileSystem.writeFileString(homeMarker, "", { flag: "wx" });
+  return match;
 });
 
 const hasInstructionSources = Schema.is(
@@ -2671,6 +2685,7 @@ export const makeCodexAdapter = Effect.fn("makeCodexAdapter")(function* (
         >(undefined);
         // Codex rejects a second initialize on the shared app-server.
         const initializePermit = yield* Semaphore.make(1);
+        let sectionHome: string | undefined;
         const ensureInitialized = initializePermit.withPermit(
           Effect.gen(function* () {
             const alreadyInitialized = yield* Ref.get(initialized);
@@ -2680,13 +2695,12 @@ export const makeCodexAdapter = Effect.fn("makeCodexAdapter")(function* (
             const timedOut = yield* Ref.get(initializeTimeout);
             if (timedOut !== undefined) return yield* timedOut;
 
-            const userAgent = yield* client
+            const identity = yield* client
               .request("initialize", {
                 clientInfo: buildCodexInitializeParams().clientInfo,
                 capabilities: CODEX_CLIENT_CAPABILITIES,
               })
               .pipe(
-                Effect.map((response) => response.userAgent),
                 Effect.catchTags({
                   // Interruption can leave Codex initialized before the local flag is set.
                   CodexAppServerRequestError: (error) =>
@@ -2712,6 +2726,8 @@ export const makeCodexAdapter = Effect.fn("makeCodexAdapter")(function* (
                   },
                 }),
               );
+            sectionHome = identity?.codexHome;
+            const userAgent = identity?.userAgent;
             const version = userAgent && /\/(\S+)/u.exec(userAgent)?.[1];
             const parsedVersion = version ? parseSemver(version) : null;
             if (parsedVersion) {
@@ -2955,7 +2971,15 @@ export const makeCodexAdapter = Effect.fn("makeCodexAdapter")(function* (
             const { appThread: thread, providerThread } = turn;
             yield* applyThreadName(threadId, nativeSessionTitle(thread));
             const loaded = loadedConfig.get(threadId);
-            if (!loaded?.sectionCandidate || thread.historyOrigin === "v1_import") return;
+            const home = sectionHome;
+            if (
+              !home ||
+              !loaded?.sectionCandidate ||
+              thread.historyOrigin === "v1_import" ||
+              providerThread.ownerNodeId != null ||
+              IdAllocator.isDelegatedTaskThread(thread.id)
+            )
+              return;
             // A desktop launcher can replace originator. For older group members require a
             // delivered turn on this exact Kupa binding, never just a title or a working folder.
             if (
@@ -2969,11 +2993,12 @@ export const makeCodexAdapter = Effect.fn("makeCodexAdapter")(function* (
               return;
             loaded.sectionCandidate = null;
             yield* Effect.gen(function* () {
-              const key = Hex.encode(
-                yield* digest.digest(Digest.sha256, new TextEncoder().encode(threadId)),
-              );
+              const keyFor = (value: string) =>
+                digest
+                  .digest(Digest.sha256, new TextEncoder().encode(value))
+                  .pipe(Effect.map(Hex.encode));
               const dir = `${serverConfig.stateDir}/codex-sections`;
-              const marker = `${dir}/${key}`;
+              const marker = `${dir}/${yield* keyFor(threadId)}`;
               if (yield* fileSystem.exists(marker)) return;
               // A rollout may not exist until thread/name/set. Recheck for user moves since load.
               const read = client.raw.request("thread/read", {
@@ -2983,11 +3008,17 @@ export const makeCodexAdapter = Effect.fn("makeCodexAdapter")(function* (
               const current = yield* read;
               if (!isListedConversation(current) || current.thread.id !== threadId) return;
               const assigned = current.thread.section !== null || current.thread.projectId !== null;
-              const sectionId = assigned ? undefined : yield* findOrCreateSection(client);
+              yield* fileSystem.makeDirectory(dir, { recursive: true });
+              const sectionId = assigned
+                ? undefined
+                : yield* findOrCreateSection(
+                    client,
+                    fileSystem,
+                    `${dir}/home-${yield* keyFor(home)}`,
+                  );
               if (!assigned && !sectionId) return;
               // Codex reports null again after a manual removal. Reserve once before moving,
               // including across restarts and lost replies, without storing names or paths.
-              yield* fileSystem.makeDirectory(dir, { recursive: true });
               yield* fileSystem.writeFileString(marker, "", { flag: "wx" });
               if (!sectionId) return;
               // Section lookup can span pages. A pin or drag during that time wins.
@@ -11567,6 +11598,8 @@ export const makeCodexAdapter = Effect.fn("makeCodexAdapter")(function* (
                 mcpSession !== undefined,
                 response,
                 requestedAtMs,
+                threadInput.ownerNodeId == null &&
+                  !IdAllocator.isDelegatedTaskThread(threadInput.targetThreadId),
               );
               let forkedThread = response.thread;
               if (boundary.rollbackTurnCount > 0) {

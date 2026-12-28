@@ -37,7 +37,9 @@ Look for the group chat name in Codex. The member keeps its own name in Kupa Cod
 
 On versions that sync sidebar sections, look under **Kupa Code**. This is a custom group, so each conversation keeps its own working folder. Codex may also show it in Recents.
 
-Kupa Code places each eligible conversation once, including existing group conversations when you next use them. Pinned, grouped, and imported conversations keep their placement. You can move a conversation out again. If more than one section is named **Kupa Code**, Kupa leaves placement to you.
+Kupa Code places each eligible conversation once, including existing group conversations when you next use them. Pinned, grouped, and imported conversations keep their placement. You can move a conversation out again.
+
+If you delete or rename the section after Kupa Code has used it, Kupa Code stops placing new conversations there. To resume, create a single section named **Kupa Code**. If more than one section has that name, Kupa Code leaves placement to you.
 
 ## Keep new threads out of the Codex app
 
