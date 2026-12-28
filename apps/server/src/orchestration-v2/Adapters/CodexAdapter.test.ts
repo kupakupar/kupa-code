@@ -828,6 +828,9 @@ describe("CodexAdapter session lifecycle & initialize", () => {
     "fresh",
     "resumed",
     "legacy",
+    "legacy-fork",
+    "unidentified",
+    "child-fork",
     "personal",
     "imported",
     "moved",
@@ -841,9 +844,12 @@ describe("CodexAdapter session lifecycle & initialize", () => {
     (mode) =>
       Effect.gen(function* () {
         let listed = false;
+        const fork = mode === "legacy-fork" || mode === "child-fork";
         const native = {
           id: "group-member",
-          threadSource: "user",
+          threadSource: fork || mode === "unidentified" ? null : "user",
+          forkedFromId: fork ? "original" : null,
+          parentThreadId: mode === "child-fork" ? "agent" : null,
           originator:
             mode === "resumed" || mode === "imported" ? "Kupa Code" : "codex_work_desktop",
           projectId: null,
@@ -873,7 +879,8 @@ describe("CodexAdapter session lifecycle & initialize", () => {
                 if (mode === "unsupported")
                   return Effect.fail(codexRpcError(method, -32601, "Method not found"));
                 const section = { id: "existing", name: "Kupa Code" };
-                if (mode === "fresh") return Effect.succeed({ data: [] });
+                if (mode === "fresh" && native.id !== "after-restore")
+                  return Effect.succeed({ data: [] });
                 if (mode === "ambiguous")
                   return Effect.succeed({ data: [section, { ...section, id: "other" }] });
                 return Effect.succeed(
@@ -891,7 +898,13 @@ describe("CodexAdapter session lifecycle & initialize", () => {
             },
           },
         });
-        if (mode === "resumed" || mode === "personal" || mode === "imported" || mode === "legacy") {
+        if (
+          mode === "resumed" ||
+          mode === "personal" ||
+          mode === "imported" ||
+          mode === "legacy" ||
+          fork
+        ) {
           yield* controller.emitNotification("thread/closed", { threadId: native.id });
           yield* thread.resume();
         }
@@ -905,7 +918,7 @@ describe("CodexAdapter session lifecycle & initialize", () => {
           appThread,
           threadId: thread.threadId,
           runId: RunId.make("group-run"),
-          nativeThreadHasTurns: mode === "legacy" || mode === "imported",
+          nativeThreadHasTurns: mode === "legacy" || mode === "imported" || fork,
           runOrdinal: 1,
           providerTurnOrdinal: 1,
           attemptId: RunAttemptId.make("group-attempt"),
@@ -925,7 +938,8 @@ describe("CodexAdapter session lifecycle & initialize", () => {
         assert.deepEqual(calls("thread/name/set"), [
           { threadId: native.id, name: mode === "imported" ? "Codex" : "联调小组" },
         ]);
-        const eligible = mode === "fresh" || mode === "resumed" || mode === "legacy";
+        const eligible =
+          mode === "fresh" || mode === "resumed" || mode === "legacy" || mode === "legacy-fork";
         assert.lengthOf(calls("threadSection/create"), mode === "fresh" ? 1 : 0);
         assert.deepEqual(
           calls("thread/section/move"),
@@ -935,6 +949,25 @@ describe("CodexAdapter session lifecycle & initialize", () => {
         );
         assert.lengthOf(calls("turn/start"), 1);
         assert.equal(harness.terminals()[0]?.status, "completed");
+        if (mode === "fresh") {
+          // The second list is still empty: the user deleted or renamed the section.
+          native.id = "next-member";
+          const next = yield* harness.ensureThread({ threadId: ThreadId.make("next-member") });
+          yield* next.turn("Next");
+          assert.lengthOf(calls("threadSection/list"), 2);
+          assert.lengthOf(calls("threadSection/create"), 1);
+          assert.lengthOf(calls("thread/section/move"), 1);
+          native.id = "after-restore";
+          const restored = yield* harness.ensureThread({
+            threadId: ThreadId.make("after-restore"),
+          });
+          yield* restored.turn("Restored");
+          assert.lengthOf(calls("threadSection/create"), 1);
+          assert.deepEqual(calls("thread/section/move").at(1), {
+            threadId: native.id,
+            sectionId: "existing",
+          });
+        }
         if (mode === "resumed" || mode === "pinned") {
           // A manual removal and an untouched thread both read back with section: null.
           yield* controller.emitNotification("thread/closed", { threadId: native.id });
