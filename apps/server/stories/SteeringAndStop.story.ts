@@ -65,6 +65,8 @@ describe("Spec: Steering & Completion Races", () => {
           expectedGroup: null,
         }),
       ),
+      Story.call(Provider.applyThreadTitle, { threadId: t1, title: "Review" }),
+      Story.succeed(Provider.applyThreadTitle),
       Story.when(
         send("group message", {
           type: "message.dispatch",

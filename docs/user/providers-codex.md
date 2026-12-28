@@ -31,6 +31,12 @@ CODEX_HOME=~/.codex_personal codex login
 
 To switch accounts mid-thread, pick another compatible Codex instance sharing the same **CODEX_HOME path** from the model picker.
 
+## Find conversations in Codex
+
+Look for the group chat name in Codex. The member keeps its own name in Kupa Code. If the session is offline when you rename the group, its title catches up the next time you send a message. Leaving a group restores the conversation's own title.
+
+On versions that support projects, Kupa Code assigns ordinary conversations it creates to **Kupa Code** without changing their working folders. Existing Kupa sessions can join on their next turn if Codex identifies them as ours and they have no project. Conversations already in another project stay there. The Codex app may still include project conversations in Recents.
+
 ## Keep new threads out of the Codex app
 
 Threads you start here also show up in the recent list of the Codex app. To keep new ones out of it, turn on **Settings → Providers → Codex → Keep new threads out of the Codex app**. It needs Codex 0.180 or newer.

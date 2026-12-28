@@ -17,6 +17,11 @@ import * as Schema from "effect/Schema";
 
 const NAME_MAX_LENGTH = 80;
 
+/** Member names identify speakers inside Kupa. Native clients list conversations instead. */
+export const nativeSessionTitle = (
+  thread: Pick<OrchestrationV2ThreadShell, "group" | "title" | "historyOrigin">,
+) => (thread.historyOrigin === "v1_import" ? thread.title : (thread.group?.name ?? thread.title));
+
 /** A thread title as a group name: one line, within the length limit, never empty. */
 const groupName = (title: string) => {
   const kept: string[] = [];
