@@ -1512,6 +1512,45 @@ describe("ClaudeAdapter query policy, launch args, MCP config & redaction", () =
     }).pipe(Effect.provide(layerAdapterTest)),
   );
 
+  it.effect("names a group member's native session after the group, not the member", () =>
+    Effect.gen(function* () {
+      const h = yield* makeClaudeHarness();
+      const member = (name: string) => ({
+        title: "Claude",
+        appThread: { group: { id: "group-title", name } },
+      });
+      const nativeRename = (title: string) =>
+        Effect.gen(function* () {
+          yield* h.claude.emitAndWait({
+            ...F.status(null),
+            subtype: "session_title_changed",
+            title,
+          } as unknown as SDKMessage);
+          const target = h.harness.terminals().length + 1;
+          yield* h.claude.emitAndWait({
+            ...F.result({ result: "Renamed." }),
+            local_command: "rename",
+          } as SDKMessage);
+          yield* h.awaitTerminal(target);
+        });
+      const memberTitles = () =>
+        h.harness.eventsOf("app_thread.created").map((event) => event.appThread.title);
+
+      yield* h.startTurn("Check", member("Release crew"));
+      assert.equal(h.claude.latestOptions()?.title, "Release crew");
+      yield* h.finishTurn();
+
+      yield* h.startTurn("Check", member("Launch crew"));
+      assert.deepEqual(h.claude.renames(), ["Launch crew"]);
+      yield* nativeRename("Launch crew");
+      assert.deepEqual(memberTitles(), []);
+
+      yield* h.startTurn("/rename Reviewer", member("Launch crew"));
+      yield* nativeRename("Reviewer");
+      assert.deepEqual(memberTitles(), ["Reviewer"]);
+    }).pipe(Effect.provide(layerAdapterTest)),
+  );
+
   it.effect("closes the query when the message stream is interrupted mid-read", () =>
     Effect.gen(function* () {
       let closed = false;

@@ -16,6 +16,7 @@ import {
 } from "@t3tools/shared/toolActivity";
 import { field, text } from "../unknownField.ts";
 import { shouldPrepareBackgroundCompaction } from "../BackgroundCompaction.ts";
+import { nativeSessionTitle } from "../threadGroups.ts";
 import { mergeWorkflowAgentMetadata, type WorkflowAgentMetadata } from "../workflowAgentAnswers.ts";
 import {
   initialWorkflowAgentTranscriptCursor,
@@ -13610,7 +13611,11 @@ export const makeClaudeAdapter = Effect.fn("makeClaudeAdapter")(function* (
             context.nativeSessionTitle = null;
             // The native session already has this title; the next turn must not send it back.
             appliedSessionTitles.set(liveQuery.nativeThreadId, title);
-            if (title !== context.input.appThread.title) {
+            // A group member's session carries the group name, which must not become the member's.
+            if (
+              title !== context.input.appThread.title &&
+              title !== nativeSessionTitle(context.input.appThread)
+            ) {
               yield* emitProviderEvent({
                 type: "app_thread.created",
                 driver: CLAUDE_PROVIDER,
@@ -15582,7 +15587,7 @@ export const makeClaudeAdapter = Effect.fn("makeClaudeAdapter")(function* (
             modelSelection: turnInput.modelSelection,
             modelCatalog: catalog,
             nativeThreadId,
-            title: turnInput.appThread.title,
+            title: nativeSessionTitle(turnInput.appThread),
             resume: shouldResume,
             ...(resumeSessionAt === undefined ? {} : { resumeSessionAt }),
             cwd: turnInput.runtimePolicy.cwd,
@@ -15688,7 +15693,7 @@ export const makeClaudeAdapter = Effect.fn("makeClaudeAdapter")(function* (
           // A new session's spawn applied this turn's title. A resume keeps the session's stored
           // title, so the last applied one stays authoritative until a turn compares again.
           if (!shouldResume) {
-            appliedSessionTitles.set(nativeThreadId, turnInput.appThread.title);
+            appliedSessionTitles.set(nativeThreadId, nativeSessionTitle(turnInput.appThread));
           }
           for (const server of querySession.unavailableMcpServers ?? []) {
             yield* mcpSessions.reportStartup(
@@ -16083,7 +16088,7 @@ export const makeClaudeAdapter = Effect.fn("makeClaudeAdapter")(function* (
             yield* applySessionTitle(
               querySession.query,
               querySession.nativeThreadId,
-              turnInput.appThread.title,
+              nativeSessionTitle(turnInput.appThread),
             );
             const autoCompactWindow = yield* resolveAutoCompactWindow(
               querySession.settingsCwd,

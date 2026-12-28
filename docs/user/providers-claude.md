@@ -26,6 +26,12 @@ Add a second Claude instance in **Settings → Providers** pointing **CLAUDE_CON
 - Put API keys and endpoint overrides in **Environment variables** (not **Launch arguments**).
 - Paths in `--settings` and `--append-system-prompt-file` expand `~` to the server's home directory; other relative paths resolve from the thread's workspace.
 
+## Find threads in the Claude desktop app
+
+Threads you start here also show up in the Claude desktop app and in `claude --resume`. A thread in a group chat uses the group's name there. Older threads get it the next time you send them a message.
+
+The desktop app sorts conversations by the folder or repository they run in, so threads with their own worktree appear under separate folders. Kupa Code cannot collect them in one project. To keep them together, right-click them in the desktop app and move them to a group you create there.
+
 ## Compact long conversations
 
 - **Auto-compact threshold**: Set **Auto-compact after** (`100000`–`1000000` tokens) in the Claude instance settings to trigger summarization earlier without changing the model's context window.
