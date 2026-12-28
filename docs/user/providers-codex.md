@@ -35,7 +35,9 @@ To switch accounts mid-thread, pick another compatible Codex instance sharing th
 
 Look for the group chat name in Codex. The member keeps its own name in Kupa Code. If the session is offline when you rename the group, its title catches up the next time you send a message. Leaving a group restores the conversation's own title.
 
-On versions that support projects, Kupa Code assigns ordinary conversations it creates to **Kupa Code** without changing their working folders. Existing Kupa sessions can join on their next turn if Codex identifies them as ours and they have no project. Conversations already in another project stay there. The Codex app may still include project conversations in Recents.
+On versions that sync sidebar sections, look under **Kupa Code**. This is a custom group, so each conversation keeps its own working folder. Codex may also show it in Recents.
+
+Kupa Code places each eligible conversation once, including existing group conversations when you next use them. Pinned, grouped, and imported conversations keep their placement. You can move a conversation out again. If more than one section is named **Kupa Code**, Kupa leaves placement to you.
 
 ## Keep new threads out of the Codex app
 

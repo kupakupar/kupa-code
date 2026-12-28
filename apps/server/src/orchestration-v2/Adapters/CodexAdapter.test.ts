@@ -827,103 +827,123 @@ describe("CodexAdapter session lifecycle & initialize", () => {
   it.effect.each([
     "fresh",
     "resumed",
+    "legacy",
     "personal",
     "imported",
     "moved",
+    "pinned",
+    "pinned-during-list",
     "unsupported",
-    "foreign",
+    "ambiguous",
     "attached",
-  ] as const)("keeps the group name and safely handles a %s native Codex project", (mode) =>
-    Effect.gen(function* () {
-      const native = {
-        id: "group-member",
-        threadSource: "user",
-        originator: mode === "resumed" || mode === "imported" ? "Kupa Code" : "codex_work_desktop",
-        projectId: null,
-        createdAt: 1,
-        updatedAt: 1,
-      };
-      const { thread, controller, harness } = yield* openCodexHarness({
-        client: {
-          onRequest: (method, params, _controller, fallback) => {
-            if (method === "thread/start" || method === "thread/resume")
-              return Effect.succeed({ thread: native });
-            if (method === "thread/read")
-              return Effect.succeed({
-                thread: {
-                  ...native,
-                  projectId: mode === "moved" ? "personal" : null,
-                  attachedToThreadId: mode === "attached" ? "parent" : null,
-                },
-              });
-            if (method === "project/create") {
-              assert.deepEqual(params, {
-                idempotencyKey: "kupa-code:desktop:v1",
-                name: "Kupa Code",
-                metadata: { source: "kupa-code" },
-                roots: [],
-              });
-              if (mode === "unsupported")
-                return Effect.fail(codexRpcError(method, -32601, "Method not found"));
-              return Effect.succeed({
-                project: {
-                  id: "native-project",
-                  name: "Kupa Code",
-                  metadata: mode === "foreign" ? {} : { source: "kupa-code" },
-                  roots: [],
-                },
-              });
-            }
-            if (method === "thread/metadata/update") return Effect.succeed({});
-            return fallback();
+  ] as const)(
+    "keeps the group name and respects sidebar placement for a %s Codex session",
+    (mode) =>
+      Effect.gen(function* () {
+        let listed = false;
+        const native = {
+          id: "group-member",
+          threadSource: "user",
+          originator:
+            mode === "resumed" || mode === "imported" ? "Kupa Code" : "codex_work_desktop",
+          projectId: null,
+          section: null,
+          createdAt: 1,
+          updatedAt: 1,
+        };
+        const { thread, controller, harness } = yield* openCodexHarness({
+          client: {
+            onRequest: (method, params, _controller, fallback) => {
+              if (method === "thread/start" || method === "thread/resume")
+                return Effect.succeed({ thread: native });
+              if (method === "thread/read")
+                return Effect.succeed({
+                  thread: {
+                    ...native,
+                    projectId: mode === "moved" ? "personal" : null,
+                    section:
+                      mode === "pinned" || (mode === "pinned-during-list" && listed)
+                        ? { id: "pinned" }
+                        : null,
+                    attachedToThreadId: mode === "attached" ? "parent" : null,
+                  },
+                });
+              if (method === "threadSection/list") {
+                listed = true;
+                if (mode === "unsupported")
+                  return Effect.fail(codexRpcError(method, -32601, "Method not found"));
+                const section = { id: "existing", name: "Kupa Code" };
+                if (mode === "fresh") return Effect.succeed({ data: [] });
+                if (mode === "ambiguous")
+                  return Effect.succeed({ data: [section, { ...section, id: "other" }] });
+                return Effect.succeed(
+                  Object.hasOwn(params as object, "cursor")
+                    ? { data: [section] }
+                    : { data: [], nextCursor: "page-2" },
+                );
+              }
+              if (method === "threadSection/create") {
+                assert.deepEqual(params, { name: "Kupa Code" });
+                return Effect.succeed({ section: { id: "new", name: "Kupa Code" } });
+              }
+              if (method === "thread/section/move") return Effect.succeed({});
+              return fallback();
+            },
           },
-        },
-      });
-      if (mode === "resumed" || mode === "personal" || mode === "imported") {
-        yield* controller.emitNotification("thread/closed", { threadId: native.id });
-        yield* thread.resume();
-      }
-      const appThread = {
-        ...thread.appThread,
-        title: "Codex",
-        group: { id: "team", name: "联调小组" },
-        ...(mode === "imported" ? { historyOrigin: "v1_import" as const } : {}),
-      };
-      yield* harness.session.startTurn({
-        appThread,
-        threadId: thread.threadId,
-        runId: RunId.make("group-run"),
-        runOrdinal: 1,
-        providerTurnOrdinal: 1,
-        attemptId: RunAttemptId.make("group-attempt"),
-        rootNodeId: NodeId.make("group-node"),
-        providerThread: thread.currentProviderThread(),
-        message: AdapterHarness.turnMessage("Check"),
-        modelSelection: CODEX_TEST_MODEL_SELECTION,
-        runtimePolicy: CODEX_TEST_RUNTIME_POLICY,
-      });
-      yield* harness.awaitEventOf("turn.terminal");
-      const calls = (method: string) =>
-        controller
-          .requests()
-          .filter((request) => request.method === method)
-          .map((request) => request.params);
-      assert.equal(appThread.title, "Codex");
-      assert.deepEqual(calls("thread/name/set"), [
-        { threadId: native.id, name: mode === "imported" ? "Codex" : "联调小组" },
-      ]);
-      const eligible = mode === "fresh" || mode === "resumed";
-      assert.lengthOf(
-        calls("project/create"),
-        eligible || mode === "foreign" || mode === "unsupported" ? 1 : 0,
-      );
-      assert.deepEqual(
-        calls("thread/metadata/update"),
-        eligible ? [{ threadId: native.id, projectId: "native-project" }] : [],
-      );
-      assert.lengthOf(calls("turn/start"), 1);
-      assert.equal(harness.terminals()[0]?.status, "completed");
-    }).pipe(Effect.scoped, Effect.provide(layerAdapterTest)),
+        });
+        if (mode === "resumed" || mode === "personal" || mode === "imported" || mode === "legacy") {
+          yield* controller.emitNotification("thread/closed", { threadId: native.id });
+          yield* thread.resume();
+        }
+        const appThread = {
+          ...thread.appThread,
+          title: "Codex",
+          group: { id: "team", name: "联调小组" },
+          ...(mode === "imported" ? { historyOrigin: "v1_import" as const } : {}),
+        };
+        yield* harness.session.startTurn({
+          appThread,
+          threadId: thread.threadId,
+          runId: RunId.make("group-run"),
+          nativeThreadHasTurns: mode === "legacy" || mode === "imported",
+          runOrdinal: 1,
+          providerTurnOrdinal: 1,
+          attemptId: RunAttemptId.make("group-attempt"),
+          rootNodeId: NodeId.make("group-node"),
+          providerThread: thread.currentProviderThread(),
+          message: AdapterHarness.turnMessage("Check"),
+          modelSelection: CODEX_TEST_MODEL_SELECTION,
+          runtimePolicy: CODEX_TEST_RUNTIME_POLICY,
+        });
+        yield* harness.awaitEventOf("turn.terminal");
+        const calls = (method: string) =>
+          controller
+            .requests()
+            .filter((request) => request.method === method)
+            .map((request) => request.params);
+        assert.equal(appThread.title, "Codex");
+        assert.deepEqual(calls("thread/name/set"), [
+          { threadId: native.id, name: mode === "imported" ? "Codex" : "联调小组" },
+        ]);
+        const eligible = mode === "fresh" || mode === "resumed" || mode === "legacy";
+        assert.lengthOf(calls("threadSection/create"), mode === "fresh" ? 1 : 0);
+        assert.deepEqual(
+          calls("thread/section/move"),
+          eligible
+            ? [{ threadId: native.id, sectionId: mode === "fresh" ? "new" : "existing" }]
+            : [],
+        );
+        assert.lengthOf(calls("turn/start"), 1);
+        assert.equal(harness.terminals()[0]?.status, "completed");
+        if (mode === "resumed" || mode === "pinned") {
+          // A manual removal and an untouched thread both read back with section: null.
+          yield* controller.emitNotification("thread/closed", { threadId: native.id });
+          yield* thread.resume();
+          yield* thread.turn("Continue");
+          assert.lengthOf(calls("thread/read"), mode === "resumed" ? 2 : 1);
+          assert.lengthOf(calls("thread/section/move"), mode === "resumed" ? 1 : 0);
+        }
+      }).pipe(Effect.scoped, Effect.provide(layerAdapterTest)),
   );
 
   it.effect("attaches only a fresh conversation and never archives or retries a visible fork", () =>
