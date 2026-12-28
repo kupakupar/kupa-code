@@ -119,6 +119,7 @@ import * as Clock from "effect/Clock";
 import * as DateTime from "effect/DateTime";
 import * as Deferred from "effect/Deferred";
 import * as Effect from "effect/Effect";
+import * as Hex from "effect/encoding/Hex";
 import * as Exit from "effect/Exit";
 import * as Fiber from "effect/Fiber";
 import * as FileSystem from "effect/FileSystem";
@@ -2081,15 +2082,16 @@ function codexUserMcpServers(
   );
 }
 
-// Project assignment is optional on older servers. A missing projectId is not evidence
-// that a thread is unassigned. Attached conversations keep their parent's listing mode.
-const isUnassignedConversation = Schema.is(
+// Codex Desktop syncs custom sections independently of its local project list.
+// Never infer an unsectioned thread from missing fields on an older app-server.
+const isListedConversation = Schema.is(
   Schema.Struct({
     thread: Schema.Struct({
       id: Schema.String,
       threadSource: Schema.Literal("user"),
       originator: Schema.optionalKey(Schema.NullOr(Schema.String)),
-      projectId: Schema.Null,
+      projectId: Schema.NullOr(Schema.String),
+      section: Schema.NullOr(Schema.Struct({ id: Schema.String })),
       attachedToThreadId: Schema.optionalKey(Schema.Null),
       parentThreadId: Schema.optionalKey(Schema.Null),
       ephemeral: Schema.optionalKey(Schema.Literal(false)),
@@ -2097,16 +2099,34 @@ const isUnassignedConversation = Schema.is(
   }),
 );
 
-const decodeKupaProject = Schema.decodeUnknownEffect(
-  Schema.Struct({
-    project: Schema.Struct({
-      id: Schema.NonEmptyString,
-      name: Schema.Literal("Kupa Code"),
-      metadata: Schema.Struct({ source: Schema.Literal("kupa-code") }),
-      roots: Schema.Tuple([]),
-    }),
-  }),
-);
+// Different provider instances may share a Codex home. Section creation is not idempotent.
+const sectionPermit = Semaphore.makeUnsafe(1);
+const kupaSectionName = "Kupa Code";
+const findOrCreateSection = Effect.fn("CodexAdapter.findOrCreateSection")(function* (
+  client: Pick<CodexClient.CodexAppServerClient["Service"], "request">,
+) {
+  let cursor: string | undefined;
+  let match: string | undefined;
+  const visited = new Set<string>();
+  do {
+    const page = yield* client.request("threadSection/list", {
+      limit: 100,
+      ...(cursor ? { cursor } : {}),
+    });
+    for (const section of page.data) {
+      if (section.name !== kupaSectionName) continue;
+      if (match !== undefined || !section.id) return;
+      match = section.id;
+    }
+    cursor = page.nextCursor ?? undefined;
+    if (cursor === undefined) break;
+    if (!cursor || visited.has(cursor)) return;
+    visited.add(cursor);
+  } while (true);
+  if (match !== undefined) return match;
+  const { section } = yield* client.request("threadSection/create", { name: kupaSectionName });
+  return section.name === kupaSectionName ? section.id : undefined;
+});
 
 const hasInstructionSources = Schema.is(
   Schema.Struct({
@@ -2864,7 +2884,7 @@ export const makeCodexAdapter = Effect.fn("makeCodexAdapter")(function* (
             servers: ReadonlySet<string>;
             backgroundCompaction: boolean;
             hasT3Mcp: boolean;
-            needsProject: boolean;
+            sectionCandidate: "owned" | "verify" | null;
             instructions: ProviderAdapter.NativeInstructionSources | undefined;
           }
         >();
@@ -2896,12 +2916,15 @@ export const makeCodexAdapter = Effect.fn("makeCodexAdapter")(function* (
               : undefined;
           loadedConfig.set(id, {
             instructions,
-            needsProject:
-              previous?.needsProject !== false &&
-              isUnassignedConversation(response) &&
-              response.thread.id === id &&
-              (createdHere ||
-                response.thread.originator === buildCodexInitializeParams().clientInfo.name),
+            sectionCandidate:
+              previous?.sectionCandidate !== null &&
+              isListedConversation(response) &&
+              response.thread.id === id
+                ? createdHere ||
+                  response.thread.originator === buildCodexInitializeParams().clientInfo.name
+                  ? "owned"
+                  : "verify"
+                : null,
             servers: new Set([...(previous?.servers ?? []), ...names.all]),
             // An in-place resume cannot change async compaction.
             backgroundCompaction: previous?.backgroundCompaction ?? backgroundCompaction,
@@ -2927,39 +2950,56 @@ export const makeCodexAdapter = Effect.fn("makeCodexAdapter")(function* (
           if (renamed) appliedThreadNames.set(threadId, name);
           else appliedThreadNames.delete(threadId);
         });
-        // The project is a label only. Never substitute a shared cwd or add project roots.
-        const kupaProject = yield* Effect.cached(
-          Effect.suspend(() =>
-            client.raw.request("project/create", {
-              idempotencyKey: "kupa-code:desktop:v1",
-              name: "Kupa Code",
-              metadata: { source: "kupa-code" },
-              roots: [],
-            }),
-          ).pipe(Effect.flatMap(decodeKupaProject)),
-        );
         const applyConversationIdentity = Effect.fn("CodexAdapter.applyConversationIdentity")(
-          function* (
-            threadId: string,
-            thread: ProviderAdapter.ProviderAdapterTurnInput["appThread"],
-          ) {
+          function* (threadId: string, turn: ProviderAdapter.ProviderAdapterTurnInput) {
+            const { appThread: thread, providerThread } = turn;
             yield* applyThreadName(threadId, nativeSessionTitle(thread));
             const loaded = loadedConfig.get(threadId);
-            if (!loaded?.needsProject || thread.historyOrigin === "v1_import") return;
-            loaded.needsProject = false;
+            if (!loaded?.sectionCandidate || thread.historyOrigin === "v1_import") return;
+            // A desktop launcher can replace originator. For older group members require a
+            // delivered turn on this exact Kupa binding, never just a title or a working folder.
+            if (
+              loaded.sectionCandidate === "verify" &&
+              (thread.group == null ||
+                !turn.nativeThreadHasTurns ||
+                thread.id !== providerThread.appThreadId ||
+                providerThread.nativeThreadRef?.strength !== "strong" ||
+                providerThread.nativeThreadRef.nativeId !== threadId)
+            )
+              return;
+            loaded.sectionCandidate = null;
             yield* Effect.gen(function* () {
+              const key = Hex.encode(
+                yield* digest.digest(Digest.sha256, new TextEncoder().encode(threadId)),
+              );
+              const dir = `${serverConfig.stateDir}/codex-sections`;
+              const marker = `${dir}/${key}`;
+              if (yield* fileSystem.exists(marker)) return;
               // A rollout may not exist until thread/name/set. Recheck for user moves since load.
-              const current = yield* client.raw.request("thread/read", {
+              const read = client.raw.request("thread/read", {
                 threadId,
                 includeTurns: false,
               });
-              if (!isUnassignedConversation(current) || current.thread.id !== threadId) return;
-              const { project } = yield* kupaProject;
-              yield* client.raw.request("thread/metadata/update", {
-                threadId,
-                projectId: project.id,
-              });
-            }).pipe(Effect.timeout("2 seconds"), Effect.ignore);
+              const current = yield* read;
+              if (!isListedConversation(current) || current.thread.id !== threadId) return;
+              const assigned = current.thread.section !== null || current.thread.projectId !== null;
+              const sectionId = assigned ? undefined : yield* findOrCreateSection(client);
+              if (!assigned && !sectionId) return;
+              // Codex reports null again after a manual removal. Reserve once before moving,
+              // including across restarts and lost replies, without storing names or paths.
+              yield* fileSystem.makeDirectory(dir, { recursive: true });
+              yield* fileSystem.writeFileString(marker, "", { flag: "wx" });
+              if (!sectionId) return;
+              // Section lookup can span pages. A pin or drag during that time wins.
+              const latest = yield* read;
+              if (
+                isListedConversation(latest) &&
+                latest.thread.id === threadId &&
+                latest.thread.section === null &&
+                latest.thread.projectId === null
+              )
+                yield* client.request("thread/section/move", { threadId, sectionId });
+            }).pipe(sectionPermit.withPermit, Effect.timeout("2 seconds"), Effect.ignore);
           },
         );
         /** Bind answers to the request's approval set so mode changes invalidate late answers. */
@@ -9478,7 +9518,7 @@ export const makeCodexAdapter = Effect.fn("makeCodexAdapter")(function* (
           goalActivations.set(threadId, activation);
           yield* Effect.gen(function* () {
             const goalBeforeStart = goalsByNativeThread.get(threadId);
-            yield* applyConversationIdentity(threadId, turnInput.appThread);
+            yield* applyConversationIdentity(threadId, turnInput);
             yield* startNativeTurn(turnInput, yield* codexInput);
             if (activation.stopped) return;
             // A blocked update can land while the first turn starts; do not force active.
@@ -10261,7 +10301,7 @@ export const makeCodexAdapter = Effect.fn("makeCodexAdapter")(function* (
               }
               // Not in startNativeTurn: a retry would replay its captured, possibly stale title.
               if (nativeThreadId != null) {
-                yield* applyConversationIdentity(nativeThreadId, turnInput.appThread);
+                yield* applyConversationIdentity(nativeThreadId, turnInput);
               }
               yield* startNativeTurn(
                 turnInput,
